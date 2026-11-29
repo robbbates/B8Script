@@ -500,7 +500,7 @@ A checked fast build can be smaller than its unchecked one: the unchecked one's 
 | Program | Z80 | 8080 | 6502 | 6502, zero page | 6809 | Windows |
 |---|---|---|---|---|---|---|
 | **base** | | | | | | |
-| SIEVE, 1 pass | 1.09× | 1.09× | 1.10× | 1.10× | 1.10× | 1.11× |
+| SIEVE, 1 iteration | 1.19× | 1.21× | 1.17× | 1.18× | 1.19× | 1.17× |
 | PI, 100 digits | 1.21× | 1.16× | 1.20× | 1.21× | 1.14× | 1.12× |
 | MANDEL | 1.36× | 1.40× | 1.37× | 1.38× | 1.40× | 1.22× |
 | Tiny BASIC, a short program | 1.42× | 1.44× | 1.49× | 1.51× | 1.42× | 1.57× |
@@ -509,7 +509,7 @@ A checked fast build can be smaller than its unchecked one: the unchecked one's 
 | Qubic, scripted play | 1.26× | 1.28× | 1.28× | 1.29× | 1.28× | 1.28× |
 | Tetris, scripted play | 1.13× | 1.12× | 1.16× | 1.16× | 1.16× | 1.10× |
 | **fast** | | | | | | |
-| SIEVE, 1 pass | 2.24× | 2.30× | 2.18× | 2.23× | 2.26× | 3.32× |
+| SIEVE, 1 iteration | 2.49× | 2.56× | 2.40× | 2.46× | 2.46× | 3.52× |
 | PI, 100 digits | 2.05× | 1.98× | 1.90× | 1.87× | 1.94× | 3.12× |
 | MANDEL | 2.53× | 2.69× | 2.45× | 2.52× | 2.50× | 3.47× |
 | Tiny BASIC, a short program | 2.56× | 2.59× | 2.71× | 2.74× | 2.81× | 4.61× |
@@ -518,7 +518,7 @@ A checked fast build can be smaller than its unchecked one: the unchecked one's 
 | Qubic, scripted play | 2.35× | 2.48× | 2.48× | 2.55× | 2.64× | 3.70× |
 | Tetris, scripted play | 1.69× | 1.76× | 1.78× | 1.76× | 2.05× | 2.68× |
 
-The small builds' own counts, for SIEVE's pass: 56.8 M cycles on the Z80, 58.1 M on the 8080, 38.5 M and 37.7 M on the two 6502s, 24.0 M on the 6809 and 4.8 M x86 instructions. Tetris gains least everywhere because much of its time is spent in `n?` waits, which are timed and rightly don't get shorter.
+The small builds' own counts, for one iteration of SIEVE: 108.9 M cycles on the Z80, 110.7 M on the 8080, 71.4 M and 69.4 M on the two 6502s, 43.5 M on the 6809 and 9.2 M x86 instructions. Tetris gains least everywhere because much of its time is spent in `n?` waits, which are timed and rightly don't get shorter.
 
 To build the tiers, see [Building](#building).
 

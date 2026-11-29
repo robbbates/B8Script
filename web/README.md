@@ -42,7 +42,7 @@ Every game in [`games/`](../games/) and every program in [`programs/`](../progra
     |---|---|---|
     | MANDEL | 27 s | 22 s |
     | PI, 250 digits | 216 s | 252 s |
-    | SIEVE, 10 passes | 106 s | 77 s |
+    | SIEVE, 10 iterations | 201 s | 148 s |
   - Off, a program runs as fast as the browser can run it.
   - Like the line speed, it takes effect at once and is remembered.
 - **Timing:** `n?` waits n milliseconds by the clock.

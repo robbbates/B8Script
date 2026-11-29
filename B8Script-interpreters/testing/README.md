@@ -92,6 +92,7 @@ Notes on the harnesses:
 - A runner is `runner(program, input, timed=None)`, returns (output, how it ended), and keeps its harness in `runner.last`. The runners hand `check()` the build's own addresses (`plat`), so `ref.py` can reproduce a checked build's report exactly.
 - A run that only polls for a key, with no input left, is stopped as "waiting for input". Tiny BASIC's test ends that way, which is why the suites are quick.
 - The MC6809 emulator's SEX instruction is wrong (it never sets A to FFh). `harness_6809.py` replaces it.
+- The MC6809 emulator's cycle counter is wrong too: it runs 1.3 to 2 times high. `harness_6809.Run(..., cycles=True)` counts the datasheet's cycles instead, into `cycles`; the speed tables' 6809 column is counted that way. The other CPUs' counts are right as they are: `now` (Z80 and 8080 clock ticks), `m.processorCycles` (6502) and `icount` (Windows instructions, to the nearest 10,000).
 - KEY is modelled as the contract says: A = the key or 0, with the zero flag to match.
 
 A harness finds `PROG`, `KEY`, `CONOUT`, `EXIT` and (6502, 6809) `START` in the assembler listing (`.lst`), so a source must keep those symbol names. The runners also read `LET`, `LINEBUF` and `HEAPLIM`, and the editor tests `LEAVE`.

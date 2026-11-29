@@ -8,7 +8,7 @@ Every `.B8S` file is a complete program. Run it with any B8Script runner, the sa
 |---|---|---|
 | `TINYBAS.B8S` | **Tiny BASIC**: a BASIC interpreter written in B8Script, with PRINT, IF, FOR, GOSUB, INPUT and RND. | Type BASIC lines, then `RUN`. Ctrl-B stops a running program (BREAK); `BYE` or Ctrl-C leaves. |
 | `MON.B8S` | **MON**, a memory monitor in the manner of the Apple 1's Wozmon: look at memory, change it, run machine code. | See below. |
-| `SIEVE.B8S` | **The BYTE sieve**, the benchmark from *BYTE* magazine (1981): find the primes with the Sieve of Eratosthenes, over 8,191 flags. | Type how many passes to make. It prints a dot for each pass, then the count, `1899 primes`. Time it with a watch to compare machines. |
+| `SIEVE.B8S` | **The BYTE sieve**, the benchmark from *BYTE* magazine (1981): find the primes with the Sieve of Eratosthenes, over 8,191 flags. | Type how many iterations to make. As the original does, it prints `10 iterations` (for 10), then the count when they're done, `1899 primes`. Time it with a watch to compare machines. |
 | `PI.B8S` | **The digits of pi**, by the spigot of Rabinowitz and Wagon, which needs nothing bigger than a 16-bit cell. | Type how many digits, 1 to 250. They come out in groups of ten, fifty to a line. 250 digits take a while on an 8-bit machine. |
 | `MANDEL.B8S` | **The Mandelbrot set**, drawn in characters, 78 × 22, with 16-bit fixed-point arithmetic. | Just run it. Denser characters mean the point took longer to escape; `@` is inside the set. |
 
@@ -23,11 +23,11 @@ The programs in [`cpm/`](cpm/) read and write files through the CP/M BDOS, with 
 
 ## The benchmarks
 
-SIEVE, PI and MANDEL are written for speed, each step measured on the Z80 build. SIEVE and PI keep their published algorithms unchanged, so their times compare with other languages'; MANDEL's arithmetic gives the same result as the plain way for every point, with its squares from a table. Each `.TXT` says how. Times on a Z80 at 7.3728 MHz (an RC2014), with the small generic Z80 build, measured in an emulator with the output not counted:
+SIEVE is Gilbreath's program step for step, as BYTE published it: every flag is set, tested and cleared by a step of its own, and nothing is unrolled or left out, so its times compare with the published times of other languages. PI and MANDEL are written for speed, each step measured on the Z80 build. PI keeps its published algorithm unchanged, so its times compare too; MANDEL's arithmetic gives the same result as the plain way for every point, with its squares from a table. Each `.TXT` says how. Times on a Z80 at 7.3728 MHz (an RC2014), with the small generic Z80 build, measured in an emulator with the output not counted:
 
 | Run | Time |
 |---|---|
-| SIEVE, 10 passes | 77.0 s |
+| SIEVE, 10 iterations | 147.7 s |
 | PI, 100 digits | 42.9 s |
 | PI, 250 digits | 251.8 s |
 | MANDEL | 22.1 s |

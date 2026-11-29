@@ -23,6 +23,12 @@ be pressed while the program is busy are given at once: `brk_at` presses
 Ctrl-C once that many characters have been printed, and `timed` is a list of
 (n, keys): the keys are pressed once n characters have been printed.
 `looks` counts the calls of KEY.
+
+The emulator's own cycle counter is wrong: it runs 1.3 to 2 times high. With
+cycles=True the harness counts each instruction's cycles from the MC6809
+datasheet instead, into `cycles`: the opcode's base cycles, the indexed
+postbyte's extra cycles, one per byte pushed or pulled, and one for a long
+branch taken. Counting makes a run slower, so it is off unless asked for.
 """
 import os, sys, logging
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +43,24 @@ GAP = 1000           # instructions: two looks at the keyboard closer than this
                      # loop-backs or word calls are many thousands)
 IDLE = 20000         # empty looks in a row before a run counts as waiting
 CONS = ('CONCLS', 'CONEOL', 'CONCUR', 'CONAT')   # the console routines (ANSI = 0)
+IDX_EXTRA = {0x0: 2, 0x1: 3, 0x2: 2, 0x3: 3, 0x4: 0, 0x5: 1, 0x6: 1, 0x8: 1, 0x9: 4,
+             0xB: 4, 0xC: 1, 0xD: 5}   # indexed modes by the postbyte's low nibble: ,R+ ,R++ ,-R ,--R ,R B,R A,R n8,R n16,R D,R n8,PC n16,PC
+PSHPUL = (0x34, 0x35, 0x36, 0x37)     # PSHS PULS PSHU PULU
+
+
+def idx_cycles(pb):
+    """The extra cycles of an indexed postbyte."""
+    if not pb & 0x80:
+        return 1                      # 5-bit offset
+    if pb == 0x9F:
+        return 5                      # [n16]
+    e = IDX_EXTRA[pb & 0x0F]
+    return e + 3 if pb & 0x10 else e  # indirect adds 3
+
+
+def indexed(op):
+    lo = op & 0xFF
+    return (lo & 0xF0) in (0x60, 0xA0, 0xE0) or (op < 0x100 and 0x30 <= op <= 0x33)
 
 
 class Cfg(BaseConfig):
@@ -47,15 +71,15 @@ class Cfg(BaseConfig):
 
 
 class Run:
-    def __init__(self, hexf, lst, prog, inp=b'', maxops=2_000_000_000, brk_at=None, timed=()):
+    def __init__(self, hexf, lst, prog, inp=b'', maxops=2_000_000_000, brk_at=None, timed=(), cycles=False):
         self.sy = symbols(lst)
         cfg = Cfg({"verbosity": None, "trace": None})
         self.mem = Memory(cfg)
         self.cpu = CPU(self.mem, cfg)
         # MC6809 0.9.0 gets SEX wrong: it clears A for a positive B but never
         # sets it to FFh for a negative one. Put the real instruction in.
-        cycles, _ = self.cpu.opcode_dict[0x1D]
-        self.cpu.opcode_dict[0x1D] = (cycles, self._sex)
+        sex_cycles, _ = self.cpu.opcode_dict[0x1D]
+        self.cpu.opcode_dict[0x1D] = (sex_cycles, self._sex)
         org, img = load_hex(hexf)
         self.img_size = len(img)
         self.mem.load(org, img)
@@ -71,6 +95,31 @@ class Run:
         self.now = 0            # instructions run so far
         self.last_look = -GAP
         self.cpu.program_counter.set(self.sy['START'])
+        self.cycles = 0         # datasheet cycles so far, with cycles=True
+        if cycles:
+            self.cpu.get_and_call_next_op = self._counted(self.cpu.get_and_call_next_op)
+
+    def _counted(self, step):
+        """step, adding the instruction's datasheet cycles to self.cycles."""
+        table = self.cpu.opcode_dict
+        rd = self.mem.read_byte
+        pcr = self.cpu.program_counter
+        def counted():
+            pc = pcr.value
+            op = rd(pc); n = 1
+            if op in (0x10, 0x11):
+                op = (op << 8) | rd(pc + 1); n = 2
+            c = 6 if op == 0x1F else table[op][0]     # the table has TFR as 7
+            if indexed(op):
+                c += idx_cycles(rd(pc + n))
+            elif op in PSHPUL:
+                pb = rd(pc + 1)
+                c += sum((1, 1, 1, 1, 2, 2, 2, 2)[i] for i in range(8) if pb >> i & 1)
+            step()
+            if 0x1021 <= op <= 0x102F and pcr.value != (pc + 4) & 0xFFFF:
+                c += 1                                # long conditional branch taken
+            self.cycles += c
+        return counted
 
     def _sex(self, opcode):
         cpu = self.cpu

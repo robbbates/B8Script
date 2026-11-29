@@ -3,8 +3,8 @@
 usage: test_programs.py            check them on ref.py
        test_programs.py OUT        and on every build in OUT (as built by build.sh)
 
-ref.py's output is checked against models written here in Python: SIEVE's count of
-1899, PI's digits (themselves checked against Machin's formula), MANDEL's picture
+ref.py's output is checked against models written here in Python: SIEVE's text,
+from Gilbreath's sieve, PI's digits (themselves checked against Machin's formula), MANDEL's picture
 with the same 16-bit arithmetic, MON's lines. Then every build must print what
 ref.py prints. MON's start-up line names the heap top, which differs between
 builds, so its first line is left out; its R command runs one RET of the build's
@@ -19,6 +19,28 @@ from ref import Ref
 def tdiv(a, b):                         # '/' truncates toward zero
     q = abs(a) // abs(b)
     return q if (a < 0) == (b < 0) else -q
+
+
+def sieve_count():
+    """Gilbreath's sieve, as SIEVE.TXT does it: 1899."""
+    size = 8190
+    flags = [True] * (size + 1)
+    count = 0
+    for i in range(size + 1):
+        if flags[i]:
+            prime = i + i + 3
+            k = i + prime
+            while k <= size:
+                flags[k] = False
+                k += prime
+            count += 1
+    return count
+
+
+def sieve_text(n):
+    """SIEVE's output after n is typed."""
+    return (b'SIEVE: the BYTE benchmark. Iterations? %d\r\n%d iterations\r\n\r\n%d primes\r\n'
+            % (n, n, sieve_count() if n else 0))
 
 
 def pi_digits(n):
@@ -118,8 +140,11 @@ def check_ref():
         nonlocal bad
         bad += not cond
         print(f'{"PASS" if cond else "FAIL"}  {what}')
-    o = Ref(prog('SIEVE.B8S'), b'2\r').run(50_000_000)
-    ok('SIEVE  two passes, 1899 primes', o.endswith(b'Passes? 2\r\n..\r\n1899 primes\r\n'))
+    ok('SIEVE  the model counts 1899 primes', sieve_count() == 1899)
+    for f in ('SIEVE.B8S', 'SIEVE.TXT'):
+        for n in (0, 1, 2):
+            r = Ref(prog(f), b'%d\r' % n, checked=True)
+            ok(f'SIEVE  {f}, {n} iterations', r.run(100_000_000) == sieve_text(n) and r.error is None)
     for n in (1, 7, 50, 250):
         o = Ref(prog('PI.B8S'), b'%d\r' % n).run(400_000_000)
         ok(f'PI     {n} digits', o.split(b'\r\n', 1)[1] == pi_text(n))

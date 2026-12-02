@@ -1145,7 +1145,11 @@ The stacks are outside the 64 KB. The data stack is the program's own Windows st
 
 ## Appendix F: The family
 
-B8Script belongs to a small family of stack languages in which every command is one printable character and the interpreter reads the source text as it runs. Most of its core ideas appeared in earlier members. This appendix sets out where B8Script differs from them, for better and for worse. It was written from each language's published documentation in December 2026; implementations of the older languages vary, and later versions may have changed.
+B8Script belongs to a small family of stack languages in which every command is one printable character and the interpreter reads the source text as it runs.
+
+**How B8Script came to be.** B8Script was inspired by VTL (Very Tiny Language), whose single-character variables and commands fit an interpreter into a few hundred bytes. It was designed without knowledge of the languages below; its author learned of them only after B8Script was well developed. So the likenesses are not borrowings. They are a case of form following function: put a language on a small 8-bit machine, read its source one character at a time, and the same answers keep turning up (single-letter names, a stack, brackets that the interpreter skips over), because the constraints point to them. Good ideas tend to converge.
+
+Most of B8Script's core ideas had appeared in earlier members. This appendix sets out where B8Script differs from them, for better and for worse. It was written from each language's published documentation in December 2026; implementations of the older languages vary, and later versions may have changed.
 
 | Language | Year | By | Built for |
 |---|---|---|---|

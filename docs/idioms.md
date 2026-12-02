@@ -262,9 +262,18 @@ Executing `]` pops whatever address is on the return stack and jumps there, so c
 | Tail call | `f@G` | Jumps to f without returning here |
 | Continue | `}:{G` | Restarts the current block |
 | Exit the caller | `[E};]` | Returns from the word that called E |
+| Exit the caller from inside blocks | `[E};1(}};{1-:);]` | `cond( nE 0)` returns from the word, n blocks deep (see below) |
 | Run a typed line | `[X{] -72?:{1(:,13=\1+1)93%.}X` | Writes `]` over the CR, then runs the line |
 
 - **Know your depth.** Inside a block the top of the return stack is the block's start, not a return address.
+- **Exit the caller from inside blocks.** `\` leaves only the innermost block, so a word can't return from deep inside its loops with `\` alone. E does it: it drops its own return address, then loops n times taking the entry under its own loop's start (`}};{`), so the block starts above the word's return address are gone, and its `]` returns to the word's caller. n counts every return-stack entry above that address: each block entered, including the `(` that E is called in, and each value parked with `{`. E needs n of at least 1, so call it inside a block; directly in the word's body, `\` or `[E};]` already does the job.
+
+  ```text
+  [E};1(}};{1-:);]
+  [W 1(  ...  1(  ...  k@27=( 3E 0)  ... 1) ... 1) ...rest of W...]
+  ```
+
+  Here Esc returns from W out of two loops: the if-block and the two loops make 3. The count is written by hand, so check it whenever the nesting around a call changes. A wrong count is unsafe: too low and `]` jumps to a block start, too high and it takes the caller's entries. Compare *Return from inside a loop* under [Control flow](#control-flow), which needs a variable and a test after every closer but no count.
 - **Strings hide brackets.** An eval string may hold brackets that look unbalanced, because the skipper steps over strings whole; it must still end with `]` and leave the return stack as its caller expects.
 
 **From the programs**

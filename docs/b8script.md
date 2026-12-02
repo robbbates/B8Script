@@ -25,6 +25,7 @@ B8Script is a postfix stack language for 64 KB 8-bit computers. Every instructio
 - [Appendix C: 6502](#appendix-c-6502)
 - [Appendix D: 6809](#appendix-d-6809)
 - [Appendix E: Windows (32-bit x86)](#appendix-e-windows-32-bit-x86)
+- [Appendix F: The family](#appendix-f-the-family)
 
 ## Execution model
 
@@ -1139,5 +1140,69 @@ The stacks are outside the 64 KB. The data stack is the program's own Windows st
 **Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms. So `n?` uses a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait, which ends on a key or when the timer is due, to about a millisecond. On older Windows the waits are plain ones, to the tick. The builds start on Windows Vista and later.
 
 **Machine-code contract.** The code is 32-bit x86, entered by CALL: the return address is on top of the stack, and the data cells are above it, one 32-bit slot each with the cell in the low 16 bits. EBX holds the code's own address (00410000h plus its B8Script address). The code may change EAX, EBX, ECX, EDX and the flags, and may push and pop. It must keep ESI, EDI and EBP, and leave the direction flag clear. It returns with RET (C3h), which the loader writes; the slot then on top of the stack becomes the new TOS. Only the low 16 bits of a slot count: the interpreter sets the rest itself after the call.
+
+[↑ Back to top](#b8script-spec)
+
+## Appendix F: The family
+
+B8Script belongs to a small family of stack languages in which every command is one printable character and the interpreter reads the source text as it runs.
+
+**How B8Script came to be.** B8Script was inspired by VTL (Very Tiny Language), whose single-character variables and commands fit an interpreter into a few hundred bytes. It was designed without knowledge of the languages below; its author learned of them only after B8Script was well developed. So the likenesses are not borrowings. They are a case of form following function: put a language on a small 8-bit machine, read its source one character at a time, and the same answers keep turning up (single-letter names, a stack, brackets that the interpreter skips over), because the constraints point to them. Good ideas tend to converge.
+
+Most of B8Script's core ideas had appeared in earlier members. This appendix sets out where B8Script differs from them, for better and for worse. It was written from each language's published documentation in December 2026; implementations of the older languages vary, and later versions may have changed.
+
+| Language | Year | By | Built for |
+|---|---|---|---|
+| Mouse | 1979 | Peter Grogono | Microcomputers. Described in BYTE, then in a 1983 book with interpreters in Z80 assembly and Pascal |
+| FALSE | 1993 | Wouter van Oortmerssen | The Amiga. A 1024-byte compiler in 68000 assembly; an esoteric language |
+| Txtzyme | 2010 | Ward Cunningham | Driving a microcontroller's I/O from a serial line |
+| SIMPL | 2013 | Ken Boak | Arduino and other microcontrollers. Txtzyme plus user words A–Z |
+| STABLE | 2016 | Sandor Schneider | A minimal virtual machine in C |
+| MINT | 2021 | Ken Boak, John Hardy, Craig Jones | Small Z80 systems (TEC-1, RC2014). About 2K |
+
+Forth is the family's common ancestor in spirit: postfix order, a data stack and a return stack. It is a much larger system and isn't compared here.
+
+### What the family shares
+
+- One character per command, with digits for decimal numbers.
+- Single-letter names: most members have 26 variables, and most add 26 words or macros in the other case.
+- The source text is the program. Members that interpret it (Mouse, Txtzyme, SIMPL, STABLE, MINT, B8Script) skip false branches by reading forward through the text.
+- Integers only, as standard.
+
+### Where B8Script improves on the family
+
+| Area | B8Script | The family |
+|---|---|---|
+| A specification | One spec, with required, implementation-defined and unsafe behaviour separated, for Z80, 8080, 6502, 6809 and x86 builds that must print the same results | Mouse's book came closest. The others are defined by one implementation and its README |
+| Error checking | Checked builds stop with a code, the line and column, and both stacks | Mouse and STABLE have a trace. The others document no checks |
+| The break key | Every build stops on Ctrl-C, polled at loops and calls | Not specified in most members |
+| The console | Escapes for clear, clear to end of line, cursor on and off and cursor placement; variables printed inside strings; timed key waits; a line reader | Text out and one key in, with screen control left to terminal codes |
+| Control flow | One bracket pair gives if, do-while and while, with a flag tested at each end, and `\` leaves early | Mouse loops with `( )` and leaves with `^`; STABLE has separate `( )` for if and `[ ]` for while; FALSE uses lambdas with `?` and `#` |
+| Arithmetic | Full 16-bit multiply, and divide that leaves the remainder too | MINT multiplies 8 by 8 bits and divides 16 by 8. FALSE divides without a remainder |
+| The return stack | Open to programs with `{` and `}`, so eval, goto and tail calls are idioms | Hidden in Mouse, FALSE and STABLE |
+| Strings | A string is an address that can be stored, passed and printed later | Mouse, FALSE and STABLE print a string where it stands |
+| Binary data | The hex loader stores any bytes, zeros included, and can run them | MINT and FALSE can run machine code; few members can hold binary data in a program |
+| Speed | Three build tiers per CPU, a skip cache and measured benchmarks | Rarely measured or documented |
+
+### Where B8Script lacks
+
+| Area | B8Script | Who has it |
+|---|---|---|
+| Hex | No hex literals and no hex printing; both are idioms | MINT (`#1F3A`, and hex printing) |
+| Character literals | Write the code (`65`) | Mouse and FALSE (`'A`) |
+| Counted loops | Keep the count yourself | MINT (`n( )`, with the loop index available) |
+| Else | An idiom on a copied flag | MINT has an explicit else |
+| Arrays | Built by hand on the heap | MINT has array literals, indexing and a size |
+| Shifts | `:+` and `/` by a power of two | MINT has shift left and right |
+| I/O ports | Machine code only | MINT reads and writes ports directly |
+| Stack shuffles | Dup, drop and swap; over and rot go through the return stack | FALSE has rot and pick; STABLE and MINT have over |
+| Parameters and locals | None: words share the 26 variables, and clobbering is the programmer's to avoid | Mouse passes parameters to macros |
+| Code as values | Anonymous blocks exist, but control flow doesn't use them | FALSE builds all its control flow on lambdas |
+| Leaving a word from inside a block | `\` leaves only the innermost block; see *Exit the caller from inside blocks* in [idioms.md](idioms.md#words-and-code-as-data) | Not checked for the other members |
+| Floating point | None | STABLE, as an option |
+| Storage | None of its own; machine code or the OS | STABLE saves blocks to a file |
+| Names | 26 words and 26 variables | The same limit across the family. Only Forth, outside it, has open-ended names |
+
+B8Script's gains are mostly in its definition and its implementations: one spec across CPUs, checked builds, the console and the measured speed. Its gaps are mostly conveniences that other members spend characters on, and the one-character rule leaves B8Script no characters to spend: every printable character already has a job.
 
 [↑ Back to top](#b8script-spec)

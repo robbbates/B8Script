@@ -714,6 +714,7 @@ Develop on a checked build, which stops with an error code, the line and column,
 | Trace a value | `:#" "$` |
 | Mark a place | `"@3"$` |
 | Test machine code by itself | A scrap program that loads it, calls it with known values and prints what it leaves, before the program relies on it (LEDIT's move and scanner) |
+| Read a stripped program | `b8pretty.py NAME.B8S` lists it as infix pseudo-code with the source beside each line, and works out each word's stack effect; a names file (`NAME.SYM`) names the letters |
 
 - **Take the sentinel out** before the program goes into a pipe, since it prints.
 - **A checked run is not proof.** Checked builds zero the variables, so a program that reads before it stores can work there and fail unchecked.

@@ -28,6 +28,7 @@ B8Script is a tiny stack language interpreted from its source text: every comman
 
 ## Files and names
 - Write the commented source as NAME.TXT, and make the stripped program NAME.B8S with `python3 B8Script-interpreters/testing/b8strip.py NAME.TXT NAME.B8S`. `b8strip.py --same NAME.TXT NAME.B8S` checks that they match. Tweet-sized games have one too: the .B8S, kept in stripped form, is what counts against the limit. The web player's Source button shows the .TXT.
+- To read a stripped program, yours or anyone's, list it with `python3 B8Script-interpreters/testing/b8pretty.py NAME.B8S`: infix pseudo-code with the source beside it. A names file, `NAME.SYM`, gives the letters names in the listing (see `games/MASTER.SYM`). It is optional and only for reading: the program never sees it.
 - Names are at most 8 characters (CP/M) and must not repeat any name in games/, games/tweet140/, games/tweet280/, programs/ or programs/cpm/.
 - Where it goes:
   - full-size games in games/;

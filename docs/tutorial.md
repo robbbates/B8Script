@@ -256,20 +256,27 @@ What's the `0` before the `)`? The closing bracket also takes a number from the 
 
 ### If-else
 
-To do one thing or the other, you need the answer twice: once for the *then* block and once, flipped, for the *else* block.
+To do one thing or the other, write a second block straight after the first one's `)`, with no space between: `)(`. That second block is the **else**.
 
 ```text
-3a! a@5>:{( "Big"$ 0)}0=( "Small"$ 0)
+3a! a@5>( "Big"$ 0)( "Small"$ 0)
 ```
 
 This prints `Small`. Step by step:
 
 1. `a@5>` asks whether a is greater than 5.
-2. `:` copies the answer, and `{` tucks the copy away safely on a second, hidden stack.
-3. `( "Big"$ 0)` runs only if the answer was true.
-4. `}` brings the copy back, `0=` flips it, and `( "Small"$ 0)` runs only if the original answer was false.
+2. `( "Big"$ 0)` runs only if the answer was true. If it does run, its `0)` also skips the block glued on after it.
+3. If the answer was false, the first block is skipped, and the block glued on after it, `( "Small"$ 0)`, runs instead. The else block doesn't take a number from the stack: it just runs.
 
-The hidden stack is called the **return stack**. B8Script uses it to remember where blocks start, so always pair `{` with `}` in the same block, and don't jump out of the block between them.
+The space matters. `0) (` with a space is a new, ordinary block, and its `(` would want a number of its own.
+
+**The old way.** Programs written before B8Script had `)(` keep the answer for a second test:
+
+```text
+3a! a@5>:{( "Big"$ 0)}0=( "Small"$ 0)
+```
+
+`:` copies the answer and `{` tucks the copy away on a second, hidden stack; after the first block `}` brings it back, and `0=` flips it for the second block. The hidden stack is called the **return stack**. B8Script uses it to remember where blocks start, so always pair `{` with `}` in the same block, and don't jump out of the block between them. You'll meet this form in older games: it does the same job, five bytes longer.
 
 **Challenge 5.** Store a temperature in `t`. Print `Freezing!` if it's below 0, and `Not freezing` otherwise. Test it with 10 and with −5 (that's `-5t!`).
 
@@ -499,7 +506,7 @@ Every character this tutorial used. In the *Stack* column, the left side is what
 | Pattern | Code |
 | --- | --- |
 | If | `flag( ... 0)` |
-| If-else | `flag:{( ... 0)}0=( ... 0)` |
+| If-else | `flag( ... 0)( ... 0)` |
 | Loop while | `1( ... flag)` |
 | Loop with a break | `1( ... flag\ ... 1)` |
 | Add 1 to i | `i@1+i!` |
@@ -525,7 +532,7 @@ No peeking until you've tried! There's usually more than one right answer; if yo
 **5.**
 
 ```text
-10t! t@0<:{( "Freezing!"$ 0)}0=( "Not freezing"$ 0)
+10t! t@0<( "Freezing!"$ 0)( "Not freezing"$ 0)
 ```
 
 Change the start to `-5t!` for the freezing test.
@@ -563,8 +570,8 @@ t@100>( "/M/JWow, that's a lot!"$ 0)
 
 ```text
    g@s@= t@7= | 0=)
-g@s@=:{( "/M/JGot it in /t tries!/M/J"$ 0)}
-0=( "/M/JOut of guesses! It was /s/M/J"$ 0)
+g@s@=( "/M/JGot it in /t tries!/M/J"$ 0)(
+  "/M/JOut of guesses! It was /s/M/J"$ 0)
 ```
 
 The loop now ends when the guess is right *or* the seventh guess is used up. Afterwards an if-else decides which message you've earned.

@@ -35,6 +35,10 @@ happens that a reader must see: a store, a print, a call, a block.
     the break doesn't see what the block took.
   - A loop that ends only at its break, 1(...1), shows as repeat { } again,
     and leaves what the stack held at the break.
+  - An else, a ( written right after a ), shows as else { }. It sees the
+    stack the block before it saw, and the two arms are taken to leave the
+    same. A third block in a row, )( ... )( ..., can never run: it shows as
+    unreachable { }.
 
 The names file gives the letters names, one per line, with # for comments:
     s secret              a variable: the letter, then its name
@@ -114,6 +118,9 @@ def tokenize(s):
         elif c.isupper():
             toks.append(Tok('call', c, c))
             i += 1
+        elif c == '(' and i > 0 and s[i - 1] == ')':
+            toks.append(Tok('op', 'else', c))    # )( : an else, which takes no flag
+            i += 1
         else:
             toks.append(Tok('op', c, c))
             i += 1
@@ -122,9 +129,9 @@ def tokenize(s):
 
 # ---------------------------------------------------------------- tree
 
-class Block:                      # ( ... )
-    def __init__(self, items):
-        self.items = items
+class Block:                      # ( ... ), or an else: )( ... )
+    def __init__(self, items, is_else=False):
+        self.items, self.is_else = items, is_else
 
 
 class Def:                        # [X ... ]  [x ... ]  [ ... ]
@@ -138,9 +145,9 @@ def parse(toks, i=0, closer=None):
         t = toks[i]
         if t.kind == 'op' and t.val in ')]':
             return items, i + 1
-        if t.kind == 'op' and t.val == '(':
+        if t.kind == 'op' and t.val in ('(', 'else'):
             body, i = parse(toks, i + 1, ')')
-            items.append(Block(body))
+            items.append(Block(body, t.val == 'else'))
         elif t.kind == 'def':
             body, i = parse(toks, i + 1, ']')
             items.append(Def(t.val, body, t.src))
@@ -172,6 +179,7 @@ def count(items, eff):
     prev = None
     sw = None
     brk = None
+    base = None                           # the depth the last block started at
 
     def move(pop, push):
         nonlocal d, mn
@@ -180,8 +188,16 @@ def count(items, eff):
         d += push
 
     for idx, t in enumerate(items):
+        if isinstance(t, Block) and t.is_else and base is not None:
+            # an else runs instead of the block before it, from the depth that
+            # one started at, and is taken to leave the same
+            bd, bmn, _ = count(t.items, eff)
+            mn = min(mn, base + bmn, base + bd - 1)
+            continue
         if isinstance(t, Block):
-            move(1, 0)
+            if not t.is_else:
+                move(1, 0)
+            base = d
             bd, bmn, bbrk = count(t.items, eff)
             mn = min(mn, d + bmn, d + bd - 1)
             k = bd - 1                        # the closing flag is popped
@@ -291,6 +307,7 @@ class Printer:
         self.tree = tree
         self.brk = []
         self.last_arm = None
+        self.last_block = None   # (stack before, stack after) the last block: for an else
         # the variables the program uses: a parameter name in a names file
         # that would read as one of them gets a ' added
         self.used = used if used is not None else set('abcdefghijklmnopqrstuvwxyz')
@@ -600,10 +617,13 @@ class Printer:
         last = items[-1] if items else None
         closes_once = isinstance(last, Tok) and last.kind == 'num' and last.val == 0
         body = items[:-1] if closes_once else items
-        cond = pop()
-        self.settle(st, ind)
         dd, _, _ = count(items, self.eff)
         net = dd - 1
+        if blk.is_else:
+            self.do_else(blk, st, ind, ctx, under, pop, items, closes_once, body, net)
+            return
+        cond = pop()
+        self.settle(st, ind)
         guard = closes_once and net < 0 and isinstance(nxt, Tok) and nxt.val == '\\'
         if closes_once and net < 0 and not guard:
             # the second arm of an if/else that both take values: it sees
@@ -614,10 +634,30 @@ class Printer:
             self.last_arm = (net, list(st), None)
         before = list(st)
         self.enter_block(blk, st, ind, ctx, under, pop, items, closes_once, body, cond)
+        self.last_block = (before, list(st), False)
         if guard:
             st[:] = before
         if closes_once and net < 0 and not guard:
             self.last_arm = (net, self.last_arm[1], list(st))
+
+    def do_else(self, blk, st, ind, ctx, under, pop, items, closes_once, body, net):
+        """An else, )( ... ): it runs only when the block before it was
+        skipped, so it starts from the stack that block started from. Values
+        it leaves go to the names the first arm left (as the arms of a
+        switch do); one that takes values sees them as the first arm did."""
+        self.settle(st, ind)
+        prev = self.last_block
+        if prev is not None:
+            before, after, chained = prev
+            if net > 0 and len(st) == len(after):
+                st[:] = after
+            elif len(st) == len(after):
+                st[:] = before
+        else:
+            before, chained = list(st), False
+        head = E('unreachable' if chained else 'else')
+        self.enter_block(blk, st, ind, ctx, under, pop, items, closes_once, body, head)
+        self.last_block = (before, list(st), True)
 
     def enter_block(self, blk, st, ind, ctx, under, pop, items, closes_once, body, cond):
         # values the body takes from below get slot names, so a loop that
@@ -641,6 +681,8 @@ class Printer:
         head = 'repeat {' if loop else 'block {' if once else f'if {cond.text} {{'
         if not loop and not once and not closes_once:
             head = f'if {cond.text}, repeat {{'
+        if cond.text in ('else', 'unreachable') and cond.lit is None:
+            head = f'{cond.text} {{' if closes_once else f'{cond.text}, repeat {{'
         self.src += '('
         self.emit(ind, head)
         self.brk.append(None)

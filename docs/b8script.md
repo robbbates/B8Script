@@ -123,6 +123,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 | Char | Meaning | Effect |
 |---|---|---|
 | `(` `)` | Block start, block end | `( flag -- )` |
+| `)(` **†** | Else: a `(` written directly after `)` | `( -- )` |
 | `\` **†** | Break if true | `( flag -- )` |
 | `[` **†** | Define: `[X` a word, `[x` a variable, `[ ` an anonymous block | `[ `: `( -- addr )` |
 | `]` **†** | Return |  |
@@ -152,7 +153,8 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 - `{` `}` **Share the return stack with blocks.** Inside a block, the top entry is the block's start, so keep them paired unless you mean a trick.
 - `a`–`z` **Start undefined.** Store before you read.
 - `_` **Signed, and it does not negate.** A positive count allocates, a negative count releases, and `0_` just reads the heap top. One call moves the top by at most 32767 bytes; allocate more with two calls. Negate with `-1*`. See *Heap* below.
-- `\` **Exits the innermost block or word.** At `)` it continues after the block; at `]` it returns. Outside any block or word, it ends the program.
+- `)(` **Takes no flag.** A `(` with nothing between it and the `)` before it is that block's else: it runs only when the block was skipped. With a space, `) (`, the `(` is an ordinary block start that takes a flag. See *Else* under [Control flow](#control-flow).
+- `\` **Exits the innermost block or word.** At `)` it continues after the block (passing over an else written after it); at `]` it returns. Outside any block or word, it ends the program.
 - `[` **Looks at the next character.** An uppercase letter defines that word; a lowercase letter stores the body's address in that variable; a space pushes the body's address (an anonymous block). Either way it then skips to the matching `]`. Any other character is unsafe: a checked build stops with `W`. Executing `]` jumps to whatever address is on top of the return stack.
 - `A`–`Z` **Start undefined.** Calling a word that was never defined is unsafe: a checked build stops with `U`.
 - `"` **The address points into the program text.** An unclosed string runs on into memory (a checked build stops with `Q`).
@@ -167,7 +169,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
   The rest is implementation-defined, so that a platform's own line reader (a monitor's routine, say) can be used, as long as a key held by the break check comes first in the line (see [The break key](#the-break-key)): how Backspace is echoed, what Delete and other control keys do, whether a full line ends by itself, and whether the CR is echoed. -1? reads one character confirmed with CR. A key that arrives while no ? is running may be lost on machines without a UART; a one-byte UART keeps only the newest.
 - `` ` `` **Two jobs, chosen by the next character.** A hex digit (`0`–`9`, `A`–`F` or `a`–`f`) loads bytes; anything else executes. Words `A`–`F` and variables `a`–`f` right after a grave count as hex, so to execute when one follows, put a space after the grave: `` x@` b@ ``.
 
-Besides digits, four characters look at the text after them: `"`, `-`, `[` and `` ` ``.
+Besides digits, four characters look at the text after them: `"`, `-`, `[` and `` ` ``. And a false `(`, a false `)` and a true `\` look at the character after the `)` they end at, for an else.
 
 [↑ Back to top](#b8script-spec)
 
@@ -177,18 +179,35 @@ One pair of round brackets gives every structure. The closing flag decides wheth
 
 | Char | True | False |
 |---|---|---|
-| `(` | Push the address after `(` to the return stack, enter | Skip to the matching `)` |
-| `)` | Jump to the address on top of the return stack, keep it | Pop it, continue |
-| `\` | Skip to the next `)` or `]` at this level: `)` pops the block start, `]` returns. With no closer, the program ends | Nothing |
+| `(` | Push the address after `(` to the return stack, enter | Skip to the matching `)`. If a `(` follows it directly, step past that `(`, push the address after it and enter: the else runs |
+| `)` | Jump to the address on top of the return stack, keep it | Pop it, continue. While a `(` follows directly, step past it and skip that block: an else is not run |
+| `\` | Skip to the next `)` or `]` at this level: `)` pops the block start and passes over an else after it, as a false `)` does; `]` returns. With no closer, the program ends | Nothing |
 
 | Structure | Form |
 |---|---|
 | If | `flag( body 0)` |
+| If-else | `flag( then 0)( else 0)` |
+| Else-if | `a( A 0)( b( B 0)( C 0) 0)` |
 | Do-while | `1( body flag)` |
 | While, test in the middle | `1( test 0=\ body 1)` |
-| If-else | `:{( then 0)}0=( else 0)` |
+| Loop, else if it never ran | `n@( body n@)( none 0)` |
 | Guard clause | `[W cond\ rest]` |
 | Halt | `1\` at the top level |
+
+**Else.** A `(` written directly after a `)`, with nothing between them, is an else: `flag( then 0)( else 0)`. It takes no flag. What it does depends only on the way the program reached the `)(`; nothing is stored anywhere.
+
+- A false `(` skips its block to the `)` and finds the `(` after it: that block is entered, as a true `(` enters one (its start is pushed). The else runs.
+- A block that is left, by a false `)` or by a true `\` that finds the `)`, finds the `(` after it: that block is skipped, and so is every block written directly after it. The else is not run.
+- A true `)` jumps back as always and never looks past itself.
+- The space matters, as in `5-3` and `5- 3`: in `) (` the `(` is an ordinary block start and takes a flag.
+
+What follows from that:
+
+- **Chains.** In `A( a 0)( b 0)( c 0)` only a or b can ever run: c, and any block written directly after it, is unreachable.
+- **Else-if is nesting:** `a@( A 0)( b@( B 0)( C 0) 0)`.
+- **A loop with an else:** `n@( body n@)( none 0)` runs none only when the body never ran. A loop that ran ends at a false `)`, which passes over the else.
+- **The else is a block like any other.** It holds its start on the return stack while it runs: a true `)` at its end jumps back to its start, and `\` leaves it. When it is left, any block written directly after it is passed over, as after any other block.
+- **Only `)` makes an else.** `[` never looks past its `]`, so a `(` after `]` is an ordinary block start.
 
 **Definitions.** `[X body]` stores the address after `X` in word X's cell, then skips to the matching `]`. `X` pushes the address after the letter onto the return stack and jumps to the body; executing `]` pops an address and jumps to it. A definition must run before its word is called, and running it again redefines the word. Recursion works.
 
@@ -196,7 +215,7 @@ One pair of round brackets gives every structure. The closing flag decides wheth
 
 ### How skipping works
 
-Three things skip text without running it: a false `(`, a `[` (after reading the character that follows it) and a true `\`. All three use the same routine, the **skipper**. It reads forward from where it was called and stops at the first closer that belongs to the level it started at. It does not run anything, and it looks at only five characters: `(` `[` `)` `]` `"`.
+Four things skip text without running it: a false `(`, a `[` (after reading the character that follows it), a true `\`, and an else that is passed over (after a block is left: see *Else* above). All four use the same routine, the **skipper**; an else is skipped from just after its `(`, exactly as a false `(` skips. It reads forward from where it was called and stops at the first closer that belongs to the level it started at. It does not run anything, and it looks at only five characters: `(` `[` `)` `]` `"`.
 
 1. Start with a depth of 0.
 2. Read the next character.
@@ -210,7 +229,7 @@ Three things skip text without running it: a false `(`, a `[` (after reading the
 
 ```mermaid
 flowchart TD
-    S(["called by a false (, a [ or a true \"]) --> D0["depth = 0"]
+    S(["called by a false (, a [, a true \ or a passed-over else"]) --> D0["depth = 0"]
     D0 --> R["read next character"]
     R --> Q{"#quot; ?"}
     Q -- yes --> STR["step over the string:<br>read to the closing #quot;,<br>stepping over / and the next character"] --> R
@@ -229,11 +248,12 @@ What the caller does with the closer:
 
 | Called by | Closer found at depth 0 | Then |
 |---|---|---|
-| False `(` | `)` | Carry on after it |
-| `[` | `]` | Carry on after it (the body has been passed over, its address stored or pushed) |
-| True `\` | `)` | Pop the block start, carry on after it: the block is left |
+| False `(` | `)` | Carry on after it. If a `(` follows directly, step past it, push the address after it and enter: the else |
+| `[` | `]` | Carry on after it (the body has been passed over, its address stored or pushed). It does not look for an else |
+| True `\` | `)` | Pop the block start, carry on after it: the block is left. If a `(` follows directly, pass over that else as a false `)` does |
 | True `\` | `]` | Return: pop an address and jump to it |
-| False `(` or `[` | the other kind, or NUL | Unsafe: a checked build stops with `N` |
+| A passed-over else (after a false `)`, or a true `\` at `)`) | `)` | Carry on after it. If another `(` follows directly, step past it and skip that block too |
+| False `(`, `[` or a passed-over else | the other kind, or NUL | Unsafe: a checked build stops with `N` (for an else, at its `(`) |
 | True `\` | NUL | The program ends (this is how `1\` halts at the top level) |
 
 Two consequences are worth remembering:
@@ -259,7 +279,7 @@ An example. Here a false `(` skips from just after itself:
 
 Then `3#` runs and prints 3. Nothing else printed, and word A was never defined, because a skip runs nothing.
 
-**Brackets must balance.** Any text that may be skipped must balance by the skipper's count, and each opener must close with its own kind: `(` with `)`, `[` with `]`. Mixed kinds are unsafe. They balance for the skipper but run differently, and nothing useful comes of it. A checked build stops with `N` when a skip from `(` or `[` reaches NUL or reaches a closer of the wrong kind at its own level. A `\` that finds no closer still ends the program, as `1\` does.
+**Brackets must balance.** Any text that may be skipped must balance by the skipper's count, and each opener must close with its own kind: `(` with `)`, `[` with `]`. Mixed kinds are unsafe. They balance for the skipper but run differently, and nothing useful comes of it. A checked build stops with `N` when a skip from `(` or `[` reaches NUL or reaches a closer of the wrong kind at its own level; an else that is passed over counts as a skip from its own `(`. A `\` that finds no closer still ends the program, as `1\` does.
 
 **A skip may be remembered.** The text of a running program doesn't change, so an implementation may remember where a skip from each place ended, and the next time skip there at once (the base and fast builds of the interpreters here do: see [Speed](#speed)). A program that changes its own text while it runs may then be skipped by the old text: that is unsafe.
 
@@ -469,6 +489,7 @@ Also in [idioms.md](idioms.md): [arithmetic and flags](idioms.md#arithmetic-comp
 
 - **Subtract before a number needs a space.** `5- 3` subtracts; `5-3` pushes −3. It applies after any operator: `7*- 48` multiplies, subtracts, then pushes 48, but `7*-48` multiplies, then pushes −48.
 - **Watch `-` before `0)`.** `39-0)` is 39, then −0, then a close: write `39- 0)`.
+- **`)(` is an else; `) (` is not.** Write the else's `(` hard against the `)`. A space or a line break between them makes an ordinary block start, which takes a flag. Strippers must keep that space (the repository's `b8strip.py` does).
 - **Store before you read.** Variables start with garbage. Seed a random counter with `0r!`.
 - **Prefer the stack to variables inside reusable words.** A word that stores into `n` or `d` clobbers any caller using them. The stack-only modulo `M` avoids this.
 - **Keep `{` and `}` paired inside a block** unless you mean a return-stack trick: `)` jumps to whatever is on top.
@@ -555,6 +576,7 @@ This chapter is for anyone writing an interpreter. The first part lists what the
 ### Fixed requirements
 
 - **Characters.** Every character in the Character reference, with exactly the effects given, including the look-ahead of `"`, `-`, `[` and `` ` ``.
+- **Else.** A `(` directly after `)`, as under *Else* in [Control flow](#control-flow): a false `(` that skips to `)(` enters the else; a false `)`, or a true `\` that finds `)`, passes over every block written directly after it; a true `)` never looks ahead. Nothing is stored: the way the IP reached the `)(` decides.
 - **Cells.** 16-bit, little-endian in memory, unaligned; arithmetic wraps.
 - **Numbers.** Decimal only, wrapping at 16 bits; `-` before a digit negates.
 - **Strings.** The `/` escape is decoded only by `$`. A character from 60h to 7Eh after the `/` is one of the escapes in the table under [Literals](#literals): `/a` to `/z` print the variable as `#` does, reading it then, and the five console escapes do as [The console](#the-console) says, `/~` taking its two cells. Any other character after the `/` (below 60h, DEL, or 80h–FFh) is printed with bit 6 cleared (AND BFh), with no further tests, so `//` and `/"` give themselves because they have no bit 6. Skips step over `/` and the next character, whatever it is.
@@ -1177,7 +1199,7 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Error checking | Checked builds stop with a code, the line and column, and both stacks | Mouse and STABLE have a trace. The others document no checks |
 | The break key | Every build stops on Ctrl-C, polled at loops and calls | Not specified in most members |
 | The console | Escapes for clear, clear to end of line, cursor on and off and cursor placement; variables printed inside strings; timed key waits; a line reader | Text out and one key in, with screen control left to terminal codes |
-| Control flow | One bracket pair gives if, do-while and while, with a flag tested at each end, and `\` leaves early | Mouse loops with `( )` and leaves with `^`; STABLE has separate `( )` for if and `[ ]` for while; FALSE uses lambdas with `?` and `#` |
+| Control flow | One bracket pair gives if, else, do-while and while, with a flag tested at each end, and `\` leaves early. The else, `)(`, costs no character and no state: it is the same brackets written together | Mouse loops with `( )` and leaves with `^`; STABLE has separate `( )` for if and `[ ]` for while; FALSE uses lambdas with `?` and `#` |
 | Arithmetic | Full 16-bit multiply, and divide that leaves the remainder too | MINT multiplies 8 by 8 bits and divides 16 by 8. FALSE divides without a remainder |
 | The return stack | Open to programs with `{` and `}`, so eval, goto and tail calls are idioms | Hidden in Mouse, FALSE and STABLE |
 | Strings | A string is an address that can be stored, passed and printed later | Mouse, FALSE and STABLE print a string where it stands |
@@ -1191,7 +1213,6 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Hex | No hex literals and no hex printing; both are idioms | MINT (`#1F3A`, and hex printing) |
 | Character literals | Write the code (`65`) | Mouse and FALSE (`'A`) |
 | Counted loops | Keep the count yourself | MINT (`n( )`, with the loop index available) |
-| Else | An idiom on a copied flag | MINT has an explicit else |
 | Arrays | Built by hand on the heap | MINT has array literals, indexing and a size |
 | Shifts | `:+` and `/` by a power of two | MINT has shift left and right |
 | I/O ports | Machine code only | MINT reads and writes ports directly |
@@ -1203,6 +1224,6 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Storage | None of its own; machine code or the OS | STABLE saves blocks to a file |
 | Names | 26 words and 26 variables | The same limit across the family. Only Forth, outside it, has open-ended names |
 
-B8Script's gains are mostly in its definition and its implementations: one spec across CPUs, checked builds, the console and the measured speed. Its gaps are mostly conveniences that other members spend characters on, and the one-character rule leaves B8Script no characters to spend: every printable character already has a job.
+B8Script's gains are mostly in its definition and its implementations: one spec across CPUs, checked builds, the console and the measured speed. Its gaps are mostly conveniences that other members spend characters on, and the one-character rule leaves B8Script no characters to spend: every printable character already has a job. (The else is the exception that proves it: it got no character of its own, only a meaning for two brackets written together, `)(`, which MINT spends a character on.)
 
 [↑ Back to top](#b8script-spec)

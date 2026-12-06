@@ -338,7 +338,7 @@ B8Script comes in two kinds of build. An **unchecked** build checks nothing, for
 
 **It never checks:** the hex loader and machine code, reads with `@` and `,` (reading anywhere is harmless on these machines, and programs read ROM and I/O), arithmetic overflow (cells are untyped, so neither signed nor unsigned overflow can be flagged without breaking address arithmetic and the wraps programs rely on), and deliberately unbalanced `{` `}`.
 
-**What it costs:** a bigger, slower interpreter. Stack overruns are tested once per character, so they are caught up to one character late, and the place reported can be one character past the cause.
+**What it costs:** a bigger, slower interpreter. Stack overruns are tested once per character, so they are caught up to one character late, and the place reported can be one character past the cause. A block end that underflows a stack and then passes over an else (`)(`) may be caught only after the else, as that same character's work.
 
 **Don't treat a checked run as proof.** A checked build zeros variables, and an unchecked build does not. A program that reads a variable before storing to it can work on one and fail on the other. See [Don't rely on](#dont-rely-on).
 

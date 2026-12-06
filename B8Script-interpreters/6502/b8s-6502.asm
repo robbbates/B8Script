@@ -97,8 +97,7 @@ T1      EQU     05h
 T2      EQU     06h
 D0      EQU     08h             ; divisor (division, number printing)
 D1      EQU     09h
-SKL     EQU     T1              ; (QK) 05 and 08: where a skip started, for
-SKH     EQU     D0              ;   the skip cache
+SKE     EQU     T1              ; (QK) 05: the skip cache's entry for this skip
 V       EQU     T0              ; (FAST) 04-05 the dispatcher's jump vector
         IF      1-CHECKED
 KEYBUF  EQU     07h             ; a key held back by the break check (0: none)
@@ -159,7 +158,8 @@ DSH     EQU     0300h           ; data stack, high bytes
 DSE     EQU     0FCh            ; X when the data stack is empty
 LETPAGE EQU     04h
 LET     EQU     LETPAGE*256
-PROG    EQU     0500h           ; where the loader puts the program text
+PROG    EQU     0500h           ; where the loader puts the program text (it
+                                ;   must start a page: see error)
 PROG1   EQU     PROG+1
 HEAPLIM EQU     0E0h-QK         ; the heap must stay below E000h (a page);
                                 ;   below DF00h in the QK builds, where
@@ -413,7 +413,7 @@ h_tor:  PLA
         LDA     TL
         PHA
         JSR     drop
-        BNE     next            ; always
+tor9:   BNE     next            ; always
 
 h_fromr:PLA
         PLA
@@ -462,13 +462,40 @@ h_break:JSR     flag
 rdrop:  PLA
         PLA
         PLA
-        PLA                     ; (the block start's high byte: never 0)
-        IF      1-QK
-        BNE     next            ; always
+        PLA
+; The block is left (a false ')', or a true '\' that found ')'). A '(' right
+; after its ')' is an else block, ")(": it is skipped, as a false '(' skips,
+; and so is each one that follows it directly. Y is 0 on the way in (flag
+; leaves a false flag in it, and skip leaves 0 too).
+relse:  LDA     (IP),Y
+        CMP     #'('
+        IF      1-CHECKED
+        BNE     next
         ENDIF
-        IF      QK
-        JMP     next            ; (closeq moved next out of reach)
+        IF      CHECKED
+        BNE     tor9            ; (next, through h_tor's branch: out of reach)
         ENDIF
+rels:                           ; (the unchecked fast build's false ')' too)
+        IF      CHECKED
+        ; An N in the else is reported at its '(', with the stacks as the
+        ; block end left them: R: without the block start.
+        TXA                     ; (TSX trashes X)
+        TSX
+        STX     RSV
+        TAX
+        LDA     IP
+        STA     PLACE
+        LDA     IP+1
+        STA     PLACE+1
+        ENDIF
+        JSR     incip
+        IF      1-CHECKED
+        JSR     skip
+        ENDIF
+        IF      CHECKED
+        JSR     skpar           ; (] is the wrong closer, as for a false '(')
+        ENDIF
+        BNE     relse           ; always: a skip ends with Z clear and Y = 0
 
 ; getk: a key for '?' in A (zero flag clear), or A = 0 with the zero flag
 ; set when there is none. Keeps X and Y. The held key goes first, and is
@@ -637,7 +664,7 @@ push:   DEX                     ; ':' and every push (keeps Y)
         STA     DSL,X
         LDA     TH
         STA     DSH,X
-        RTS
+opr:    RTS                     ; (and h_open's)
 
         IF      SBASEU
 ; a-z, in the unchecked QK builds: a variable followed by '@' or '!' is
@@ -676,6 +703,45 @@ lws:    JSR     incip           ; x!: the cell = TOS, and NOS comes up
 ;  ---- Speed-ups (QK builds) ---------------------------------------------
 ;  The skip cache and the faster skip are at skip, '*' at h_mul and '/' at
 ;  udiv; x@ and x! (unchecked) at lowq, above.
+        ENDIF
+
+
+
+
+; '(' ( flag -- ): true pushes the block start and enters; false skips to
+; the matching ')'. A '(' right after that ')' is the else block, ")(": a
+; false '(' enters it, as a true '(' enters its own block.
+h_open: JSR     flag            ; (keeps the carry clear)
+        BNE     pushn
+opf:                            ; (the checked fast build's false '(' too)
+        IF      1-CHECKED
+        JSR     skip
+        ENDIF
+        IF      CHECKED
+        JSR     skpar
+        ENDIF
+        LDA     (IP),Y          ; (skip leaves Y = 0)
+        CMP     #'('
+        BNE     opr             ; (an RTS) no else
+        JSR     incip           ; the else: past its '(', and in
+        CLC
+; pushn: take the step frame off, push the reading position on the return
+; stack, and go on. With the carry set (a word call) the reading position
+; then becomes the address in the letter cell at LET,Y.
+pushn:  PLA
+        PLA                     ; drop the step frame
+        LDA     IP+1
+        PHA
+        LDA     IP
+        PHA
+        BCC     nxt
+        LDA     LET,Y
+        STA     IP
+        LDA     LET+1,Y
+        STA     IP+1
+nxt:    JMP     pnext
+
+        IF      QK
 ; A true ')' reads the block start where it is, under the step frame,
 ; instead of popping it and pushing it back. The break key is looked at as
 ; pnext would.
@@ -693,34 +759,6 @@ cq1:    PLA
         PLA                     ; the step frame
         JMP     pkey
         ENDIF
-
-
-
-
-; '(' ( flag -- ): true pushes the block start and enters; false skips to
-; the matching ')'.
-h_open: JSR     flag            ; (keeps the carry clear)
-        IF      1-CHECKED
-        BEQ     skip
-        ENDIF
-        IF      CHECKED
-        BEQ     skpar
-        ENDIF
-; pushn: take the step frame off, push the reading position on the return
-; stack, and go on. With the carry set (a word call) the reading position
-; then becomes the address in the letter cell at LET,Y.
-pushn:  PLA
-        PLA                     ; drop the step frame
-        LDA     IP+1
-        PHA
-        LDA     IP
-        PHA
-        BCC     nxt
-        LDA     LET,Y
-        STA     IP
-        LDA     LET+1,Y
-        STA     IP+1
-nxt:    JMP     pnext
 
 
 ; '[' followed by a letter stores the body's address in that letter's cell:
@@ -775,9 +813,10 @@ skdef:
         LDA     #')'            ; the wrong closer for [
         ENDIF
 
-; skip: read past text to the closer at this level, and return it in A.
-; Brackets of both kinds count together; strings are stepped over whole. A
-; NUL first ends the program.
+; skip: read past text to the closer at this level, and return it in A,
+; with Y = 0 and Z clear (h_open and relse count on both). Brackets of both
+; kinds count together; strings are stepped over whole. A NUL first ends the
+; program.
 ; In the checked build A holds, on the way in, the wrong closer for the
 ; opener that started the skip, kept in T0: ] for (, ) for [, and 0 for \,
 ; which takes either. Meeting the wrong closer at this level, or the end
@@ -835,7 +874,12 @@ sk3:    INC     D1
 ; address}, in CPAGE, found by the start's low byte times 4. Only skips that
 ; start in the program text are kept (the line buffer changes); the cache is
 ; emptied when the program starts. A program that changes its own text while
-; it runs is not looked after.
+; it runs is not looked after. A miss writes the start into its entry at
+; once, and keeps the entry's place in SKE (1, which no entry has, for a skip
+; that is not kept), so that the end can go in when the scan finds it. A scan
+; that fails ends the program, and the next run empties the cache, so a
+; half-written entry is never found.
+        LDY     #1              ; (no entry)
         LDA     IP+1
         CMP     #>PROG
         BCC     sks             ; below the program text: no cache
@@ -845,10 +889,10 @@ sk3:    INC     D1
         TAY                     ; Y -> the entry
         LDA     IP
         CMP     CPAGE*256,Y
-        BNE     sks
+        BNE     skm
         LDA     IP+1
         CMP     CPAGE*256+1,Y
-        BNE     sks
+        BNE     skm
         LDA     CPAGE*256+2,Y   ; a hit: the IP goes to the closer, which is
         STA     IP              ;   read
         LDA     CPAGE*256+3,Y
@@ -856,10 +900,11 @@ sk3:    INC     D1
         LDY     #0
         LDA     (IP),Y
         JMP     incip
-sks:    LDA     IP
-        STA     SKL
+skm:    LDA     IP              ; a miss: the entry's start now, its end when
+        STA     CPAGE*256,Y     ;   the scan has found it
         LDA     IP+1
-        STA     SKH
+        STA     CPAGE*256+1,Y
+sks:    STY     SKE             ; the entry, or 1 for none
         LDY     #0
         STY     D1              ; depth
 ; The scan reads at IP+Y. Most characters are nothing to it, and two range
@@ -914,17 +959,9 @@ sqc:    DEC     D1              ; ) ]
         ENDIF
         IF      QK
         PHA
-        LDA     SKH             ; remember the skip, if it started in the
-        CMP     #>PROG          ;   program text
-        BCC     sq9
-        LDA     SKL
-        ASL
-        ASL
-        TAY
-        LDA     SKL
-        STA     CPAGE*256,Y
-        LDA     SKH
-        STA     CPAGE*256+1,Y
+        LDY     SKE             ; the entry, if the skip is kept
+        CPY     #1
+        BEQ     sq9
         LDA     IP
         SEC
         SBC     #1
@@ -932,7 +969,8 @@ sqc:    DEC     D1              ; ) ]
         LDA     IP+1
         SBC     #0
         STA     CPAGE*256+3,Y
-sq9:    PLA
+sq9:    LDY     #0              ; (Y = 0 and Z clear on the way out, as the
+        PLA                     ;   other skips leave them)
         RTS                     ; the closer at this level
 ; sqip: IP = IP + Y. Keeps A.
 sqip:   PHA
@@ -2375,10 +2413,8 @@ error:  PHA                     ; the letter
         LDA     #0
         TAY
         JSR     pushay          ; TOS = the line, 0 so far
-        LDA     PLACE
-        CMP     #<PROG
-        LDA     PLACE+1
-        SBC     #>PROG
+        LDA     PLACE+1         ; (PROG starts a page: the place's page
+        CMP     #>PROG          ;   alone tells)
         BCC     lc9             ; below the program: line 0
         INC     TL
         JSR     rstip
@@ -2716,7 +2752,7 @@ fs_opn: LDA     TL              ; (
         INX
         TAY
         BEQ     fop1
-        LDA     IP+1            ; true: the block starts at the IP
+fopt:   LDA     IP+1            ; true: the block starts at the IP
         PHA
         LDA     IP
         PHA
@@ -2724,8 +2760,21 @@ fs_opn: LDA     TL              ; (
         BNE     fop2
         JSR     fpoll
 fop2:   NEXTF
-fop1:   JSR     skpo            ; false: skip to the matching )
-        NEXTF
+        ENDIF
+        IF      FAST*(1-CHECKED)
+fop1:   JSR     skip            ; false: skip to the matching )
+        LDA     (IP),Y          ; (Y = 0) a '(' right after it: the else
+        CMP     #'('            ;   block, ")(", which is entered as a
+        BNE     fop3            ;   true '(' enters its own
+        JSR     incip
+        BNE     fopt            ; always: A is '('
+fop3:   NEXTA                   ; (A = the next character, the IP at it)
+        ENDIF
+        IF      FAST*CHECKED
+fop1:   JSR     opf             ; false: h_open's, from its skip on (opf
+        NEXTF                   ;   pops this call to enter an else)
+        ENDIF
+        IF      FAST
 fs_cls: LDA     TL              ; )
         ORA     TH
         LDY     DSL,X
@@ -2748,20 +2797,25 @@ fs_cls: LDA     TL              ; )
 fcl2:   NEXTF
 fcl1:   PLA                     ; false: drop it
         PLA
-        NEXTF
+        ENDIF
+        IF      FAST*(1-CHECKED)
+        LDA     (IP),Y          ; (Y = 0: the flag) a '(' next: an else,
+        CMP     #'('            ;   ")(", to skip
+        BEQ     fcl3
+        NEXTA                   ; (A = the next character, the IP at it)
+fcl3:   JMP     rels
+        ENDIF
+        IF      FAST*CHECKED
+        JMP     relse           ; (an else may follow; Y = 0: the flag)
+        ENDIF
+        IF      FAST
 fs_ret: PLA                     ; ]
         STA     IP
         PLA
         STA     IP+1
         NEXTF
         ENDIF
-; skpo: a false ( skips (the checked build: ] is the wrong closer for it)
-        IF      FAST*CHECKED
-skpo:   LDA     #']'
-        JMP     skip
-        ENDIF
         IF      FAST*(1-CHECKED)
-skpo:   JMP     skip
 ; ! and . (unchecked)
 ft_sto: LDY     #0              ; !
         LDA     DSL,X

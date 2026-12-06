@@ -157,7 +157,8 @@ DSE     EQU     0F0h            ; X when the data stack is empty
 DSFULL  EQU     10h             ; X when it is full
 LETPAGE EQU     04h
 LET     EQU     LETPAGE*256
-PROG    EQU     0500h           ; where the loader puts the program text
+PROG    EQU     0500h           ; where the loader puts the program text (it
+                                ;   must start a page: see lcol)
 PROG1   EQU     PROG+1
 HEAPLIM EQU     0E0h            ; the heap must stay below E000h (a page)
 HEAP    EQU     LET+7Ch         ; the heap pointer (the heap top)
@@ -322,9 +323,8 @@ ud2:    DEY
 ; (QK) '*' with an operand below 256 takes 8 rounds, not 16: that one
 ; becomes the multiplier, so the product's low byte comes out of the NOS
 ; cell's low byte and its high byte is left in T0. Most multiplications have
-; one: a count or a small constant. (A macro, as it sits in a different
-; place in the checked and the unchecked builds, to keep the handlers'
-; pages.)
+; one: a count or a small constant. (A macro, from when it sat in a
+; different place in the checked and the unchecked builds.)
 .macro  MULQ
 mulq:   LDA     3,X
         BEQ     mq8             ; the multiplier is below 256
@@ -782,6 +782,20 @@ next:
         IF      (1-CHECKED)*FAST
         JMP     fnext           ; (the fast build: see "The fast build")
         ENDIF
+        IF      1-CHECKED
+; relse: a block is left (a false ')', or a true '\' that found ')'), and
+; its start popped. A '(' right after its ')' is an else block, ")(": it is
+; skipped, as a false '(' skips, and so is each one that follows it
+; directly. (It sits here, where a short branch reaches next; the checked
+; build's is further down.)
+relse:  LDY     #0
+rl1:    LDA     (IP),Y
+        CMP     #'('
+        BNE     next
+rl2:    JSR     incip
+        JSR     skip
+        BNE     rl1             ; always: a skip leaves Z clear and Y = 0
+        ENDIF
         IF      CHECKED
         JMP     next
         ENDIF
@@ -933,12 +947,12 @@ an1:    LDA     0,X
         RTS
 
 ; '(' ( flag -- ): true pushes the block start and enters; false skips to
-; the matching ')'.
+; the matching ')' (at opf), and then enters the else block if one follows.
 h_open: JSR     flag            ; (keeps the carry clear)
-        IF      (1-CHECKED)*(1-QK)
-        BEQ     skip
+        IF      QK
+        BEQ     opf
         ENDIF
-        IF      CHECKED+QK
+        IF      1-QK
         BEQ     skpar
         ENDIF
 ; pushn: take the step frame off, push the reading position on the return
@@ -956,13 +970,32 @@ pushn:  PLA
         LDA     LET+1,Y
         STA     IP+1
 nxt:    JMP     pnext
+        IF      QK
+; opf: a false '(' skips to the matching ')'. A '(' right after that ')' is
+; the else block, ")(": it is entered, as a true '(' enters its own block.
+; (The small builds have theirs further down, through skpar.)
+opf:
+        ENDIF
+        IF      QK*CHECKED
+        LDA     #']'            ; the wrong closer for (
+        ENDIF
+        IF      QK
+        JSR     skip
+        LDA     (IP),Y          ; (skip leaves Y = 0)
+        CMP     #'('
+        BNE     ab9             ; (an RTS) no else
+        JSR     incip           ; the else: past its '(', and in
+        CLC
+        BCC     pushn           ; always
+        ENDIF
 
 ; ---- no handler starts between here and the next heading: these routines
 ; ---- fill the space up to the page boundary and past it ---------------------
 
-; skip: read past text to the closer at this level, and return it in A.
-; Brackets of both kinds count together; strings are stepped over whole. A
-; NUL first ends the program. (The checked build's skip is further down.)
+; skip: read past text to the closer at this level, and return it in A,
+; with Y = 0 and Z clear (opf and relse count on both). Brackets of both
+; kinds count together; strings are stepped over whole. A NUL first ends the
+; program. (The checked build's skip is further down.)
         IF      (1-CHECKED)*(1-QK)
 skip:   LDA     #0
         STA     T2              ; depth
@@ -986,16 +1019,9 @@ sk3:    INC     T2
         BNE     sk1
 endprog:JMP     EXIT
         ENDIF
-        IF      CHECKED
-; A false ( skips: the wrong closer for it is ].
-skpar:  LDA     #']'
-        JMP     skip
-        ENDIF
-        IF      (1-CHECKED)*QK
-skpar:  JMP     skip            ; (QK: the skip is further down)
-        ENDIF
-        IF      (1-CHECKED)*QK*(1-FAST)
-        MULQ                    ; (QK: here, where the skip was)
+        IF      1-QK
+; A false ( skips, at opf (out of the handlers' pages).
+skpar:  JMP     opf
         ENDIF
 
 
@@ -1011,6 +1037,9 @@ neg1:   LDA     #0
         SBC     1,X
         STA     1,X
 ab9:    RTS
+        IF      SBASEU
+        CLOSEQ                  ; (here, to start page 3's handlers in it)
+        ENDIF
 
 ; =============================================================================
 ;  Page 2 of 3: handlers of ) * + , - . / : ; < = > ?
@@ -1234,8 +1263,8 @@ h_break:JSR     flag
 rdrop:  PLA
         PLA
         PLA
-        PLA                     ; (the block start's high byte: never 0)
-        BNE     nxt2            ; always
+        PLA
+        JMP     relse           ; (an else may follow: see relse)
 
 ; ']' returns: pull an address and jump to it. ')' comes in at ret1 with the
 ; carry clear, and then the address is pushed back.
@@ -1455,16 +1484,15 @@ chkst:  PHA
         ENDIF
         IF      QK
 ;  ---- Speed-ups (QK builds) ---------------------------------------------
-;  '*' is at mulq (in page 1 unchecked, to keep the handlers' pages; here
-;  checked and in the fast build), x@ and x! (unchecked) at lowq.
+;  '*' is at mulq, x@ and x! (unchecked) at lowq.
         ENDIF
-        IF      CHECKED*QK*(1-FAST)
+        IF      QK*(1-FAST)
         MULQ
         ENDIF
         IF      FAST
         MULF
         ENDIF
-        IF      QK
+        IF      QK*(1-SBASEU)
         CLOSEQ
         ENDIF
         IF      SBASEU
@@ -1615,8 +1643,9 @@ sqc1:
         LDA     IP+1
         SBC     #0
         STA     CPAGE*256+3,Y
-sq9:    PLA
-        RTS                     ; the closer at this level
+sq9:    LDY     #0              ; (Y = 0 and Z clear on the way out, as the
+        PLA                     ;   other skips leave them: opf and relse
+        RTS                     ;   count on it)
 ; sqip: IP = IP + Y. Keeps A.
 sqip:   PHA
         TYA
@@ -2101,6 +2130,26 @@ e_sund: LDX     #DSE            ; D:0
 e_sovr: LDA     #'S'
 ejmp:   JMP     error
 
+; relse: as in page 1 (the unchecked builds' is there), and an N in the else
+; is reported at its '(', with the stacks as the block end left them: R:
+; without the block start.
+relse:  LDY     #0
+rl1:    LDA     (IP),Y
+        CMP     #'('
+        BNE     next
+rl2:    TXA                     ; (TSX trashes X)
+        TSX
+        STX     RSV
+        TAX
+        LDA     IP
+        STA     PLACE
+        LDA     IP+1
+        STA     PLACE+1
+        JSR     incip
+        LDA     #']'            ; (as for a false '(')
+        JSR     skip
+        BNE     rl1             ; always: Z clear and Y = 0
+
 ; skip, checked: as the unchecked one above, and A holds, on the way in, the wrong closer for the
 ; opener that started the skip, kept in T0: ] for (, ) for [, and 0 for \,
 ; which takes either. Meeting the wrong closer at this level, or the end
@@ -2146,6 +2195,27 @@ cbreak  EQU     endp            ; the unchecked build stops without a word
         ENDIF
         IF      CHECKED
 cbreak  EQU     e_break         ; the checked build reports B
+        ENDIF
+
+        IF      1-QK
+; opf: a false '(' skips to the matching ')' (h_open comes here through
+; skpar, with the step frame on). A '(' right after that ')' is the else
+; block, ")(": it is entered, as a true '(' enters its own block. (The QK
+; builds have theirs in page 1, by pushn.)
+opf:
+        ENDIF
+        IF      CHECKED*(1-QK)
+        LDA     #']'            ; the wrong closer for (
+        ENDIF
+        IF      1-QK
+        JSR     skip
+        LDA     (IP),Y          ; (skip leaves Y = 0)
+        CMP     #'('
+        BNE     opf9            ; no else
+        JSR     incip           ; the else: past its '(', and in
+        CLC
+        JMP     pushn
+opf9:   RTS
         ENDIF
 
 ; getk: a key for '?' in A (zero flag clear), or A = 0 with the zero flag
@@ -2537,10 +2607,8 @@ lcol:   LDA     #0
         STA     CO
         LDA     #>LINEBUF
         STA     CO+1
-        LDA     P
-        CMP     #<PROG
-        LDA     P+1
-        SBC     #>PROG
+        LDA     P+1             ; (PROG starts a page: the place's page
+        CMP     #>PROG          ;   alone tells)
         BCC     lc9             ; below the program: line 0
         INC     LN
         JSR     rstip
@@ -2831,7 +2899,7 @@ fs_opn: INX                     ; (
         LDA     0FEh,X
         ORA     0FFh,X
         BEQ     fop1
-        LDA     IP+1            ; true: the block starts at the IP
+fopt:   LDA     IP+1            ; true: the block starts at the IP
         PHA
         LDA     IP
         PHA
@@ -2839,8 +2907,21 @@ fs_opn: INX                     ; (
         BNE     fop2
         JSR     fpoll
 fop2:   NEXTF
-fop1:   JSR     skpo            ; false: skip to the matching )
-        NEXTF
+        ENDIF
+        IF      FAST*(1-CHECKED)
+fop1:   JSR     skip            ; false: skip to the matching )
+        LDA     (IP),Y          ; (Y = 0) a '(' right after it: the else
+        CMP     #'('            ;   block, ")(", which is entered as a
+        BNE     fop3            ;   true '(' enters its own
+        JSR     incip
+        BNE     fopt            ; always: A is '('
+fop3:   NEXTA                   ; (A = the next character, the IP at it)
+        ENDIF
+        IF      FAST*CHECKED
+fop1:   JSR     opf             ; false: h_open's, at opf (which pops this
+        NEXTF                   ;   call to enter an else)
+        ENDIF
+        IF      FAST
 fs_cls: INX                     ; )
         INX
         LDA     0FEh,X
@@ -2859,20 +2940,26 @@ fs_cls: INX                     ; )
 fcl2:   NEXTF
 fcl1:   PLA                     ; false: drop it
         PLA
-        NEXTF
+        ENDIF
+        IF      FAST*(1-CHECKED)
+        LDY     #0              ; a '(' next: an else, ")(", to skip
+        LDA     (IP),Y
+        CMP     #'('
+        BEQ     fcl3
+        NEXTA                   ; (A = the next character, the IP at it)
+fcl3:   JMP     rl2
+        ENDIF
+        IF      FAST*CHECKED
+        JMP     relse           ; (an else may follow)
+        ENDIF
+        IF      FAST
 fs_ret: PLA                     ; ]
         STA     IP
         PLA
         STA     IP+1
         NEXTF
         ENDIF
-; skpo: a false ( skips (the checked build: ] is the wrong closer for it)
-        IF      FAST*CHECKED
-skpo:   LDA     #']'
-        JMP     skip
-        ENDIF
         IF      FAST*(1-CHECKED)
-skpo:   JMP     skip
 ; ! and . (unchecked)
 ft_sto: LDA     2,X             ; !
         STA     (0,X)

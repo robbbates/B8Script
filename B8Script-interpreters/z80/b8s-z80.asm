@@ -708,8 +708,19 @@ h_break:LD      A,H
         CALL    skip
         OR      A               ; skip returns 0 for ')'
         JR      NZ,h_ret
+; A block is left (a false ')', or '\' at its ')'): pop its start, and skip
+; its else, if it has one (see els, out past the handlers' pages). (A CP/M
+; build's POPR is a CALL: no bigger here than the jump to rdrop2.) Looking
+; for the else here instead would save a jump, but costs 4 bytes in the
+; handlers' pages for 0.6% of a loop of empty if-blocks, and nothing that
+; shows in a real program.
+        IF      1-CPM
+rdrop:  JP      rdrop2
+        ENDIF
+        IF      CPM
 rdrop:  POPR       
-        NEXT       
+        JP      els
+        ENDIF
 
 ; '[' followed by a letter stores the body's address in that letter's cell:
 ; uppercase is a word, lowercase a variable. Followed by a space it pushes
@@ -744,8 +755,7 @@ skipnx:
         IF      CHECKED
         DEC     BC              ; back onto the letter, so that skip finds its
         ENDIF                   ;   opener, the '[', just before where it starts
-skipo:  CALL    skip
-        NEXT       
+skipo:  JP      skipop          ; (a false '(' looks for its else there)
 
 h_fetch:LD      E,(HL)          ; '@'
         INC     HL
@@ -761,12 +771,12 @@ h_fetch:LD      E,(HL)          ; '@'
 ; =============================================================================
 
 ; '(' ( flag -- ): true pushes the block start and enters; false skips to
-; the matching ')'.
+; the matching ')', and enters the else after it if there is one (skipop).
 h_open: LD      A,H
         OR      L
         POP     HL
         JR      Z,skipo
-        PUSH    BC              ; the block starts at the IP
+opn1:   PUSH    BC              ; the block starts at the IP
         JR      rpushn
 
 ; ')' ( flag -- ): true jumps back to the block start (and keeps it); false
@@ -1438,6 +1448,37 @@ rdn1:   LD      A,(BC)
         LD      D,0
         ADD     HL,DE
         JR      rdn1
+
+; ---- else: ")(" ---------------------------------------------------------
+; A '(' written right after a ')' takes no flag: it is the else of the block
+; that ')' ends. No state is kept: what happens depends only on how the IP
+; got to the ")(". (Out here, past the handlers' two pages, where size
+; costs no layout.)
+; skipop: a false '(' (and '[': skipo) skips; then, if the skip ended at a
+; ')' with a '(' right after it, that '(' is entered as a true '(' would be:
+; the else runs. ('[' ends at ']', and so never finds an else.)
+skipop: CALL    skip
+        OR      A               ; skip returns 0 for ')'
+        JR      NZ,els9
+        LD      A,(BC)
+        CP      '('
+        JR      NZ,els9
+        INC     BC              ; the else's start
+        JP      opn1
+; rdrop2: a block is left (a false ')', or a true '\' at its ')'): pop its
+; start; then a '(' right after the ')' is an else that is not run: skip it,
+; and every block written right after that one too (only one of a chain of
+; them can ever run: the first, or the second).
+        IF      1-CPM
+rdrop2: POPR       
+        ENDIF
+els:    LD      A,(BC)
+        CP      '('
+        JR      NZ,els9
+        INC     BC              ; past the '(', where its skip starts (as a
+        CALL    skip            ;   false '(''s would, so a checked build
+        JR      els             ;   reports an N at that '(')
+els9:   NEXT       
 
 ; skipstr: IP is inside a string; step past its closing quote. '/' escapes
 ; the next character, so '/"' does not end it. Leaves A = 22h.
@@ -3213,7 +3254,13 @@ fs_open: ; (
         PUSH    BC              ; the block start
         JP      rpushn
 fs_op0: CALL    skip
+        LD      A,(BC)
+        CP      '('             ; an else after the ')'?
+        JR      Z,fs_op1
         NEXTF      
+fs_op1: INC     BC              ; yes: it is entered as a true '(' would be
+        PUSH    BC
+        JP      rpushn
 fs_close: ; )
         LD      A,D
         OR      E
@@ -3228,7 +3275,13 @@ fs_close: ; )
         CALL    Z,pollk
         NEXTF      
 fs_cl0: POPR       
+fs_cl1: LD      A,(BC)
+        CP      '('             ; an else after the ')'? It is skipped, and
+        JR      Z,fs_cl2        ;   every block right after it too
         NEXTF      
+fs_cl2: INC     BC
+        CALL    skip
+        JR      fs_cl1
 fs_ret: EX      DE,HL           ; ]
         LD      C,(IY+0)
         LD      B,(IY+1)

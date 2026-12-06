@@ -190,6 +190,14 @@ ACHK    EQU     fchk
         IF      1-FAST*CHECKED
 ACHK    EQU     0
         ENDIF
+; FOPF: the skip of a false '(', and of an else that is skipped (see
+; rdrop): the checked one, opf, checks the closer as well (see h_def).
+        IF      CHECKED
+FOPF    EQU     opf
+        ENDIF
+        IF      1-CHECKED
+FOPF    EQU     skip
+        ENDIF
         .macro  NEXTF
         DS      CHECKED,0BDh    ; (checked: JSR fchk)
         DS      CHECKED,ACHK/256
@@ -721,7 +729,7 @@ hx1:    LDB     #16
 hx2:    LDA     #39h            ; RTS
         STA     ,X
         STX     ,U
-        RTS
+hx9:    RTS
 exec:   PULU    PC              ; jump to it: the code's RTS returns to the
                                 ;   dispatcher
 
@@ -746,14 +754,20 @@ hv9:    RTS
 ; ']' returns: pop an address and jump to it. (PULS X,Y: the dispatcher's
 ; return address into X, then the saved IP into Y.)
 h_ret:  PULS    X,Y
-        JMP     ,X
+hjx:    JMP     ,X              ; (rdrop leaves through here too)
 
 ; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; drops the block start, ']' returns. No closer at all ends the program.
+; leaves the block as a false ')' does (rdrop: the block start is dropped,
+; and an else after it skipped), ']' returns. No closer at all ends the
+; program.
 h_break:LDD     ,U++
-        IF      1-QK
+        IF      CHECKED*(1-QK)
         BEQ     sk9             ; false: nothing to do
         BSR     skip
+        ENDIF
+        IF      (1-CHECKED)*(1-QK)
+        BEQ     hx9             ; false: nothing to do (the grave's RTS)
+        JSR     skip            ; (unchecked: in the tail)
         ENDIF
         IF      QK
         BEQ     hv9             ; false: nothing to do (hexc's RTS)
@@ -764,8 +778,40 @@ h_break:LDD     ,U++
         LBMI    fin             ; (and FFh for the NUL: the program ends)
         ENDIF
         BNE     h_ret
-rdrop:  PULS    D,X             ; the return address and the block start
-        TFR     D,PC            ; back to the dispatcher
+        IF      QK
+        JMP     rdrop           ; (base: in the tail, by its skip)
+        ENDIF
+        IF      1-QK
+; rdrop: a block is left (a false ')', or a true '\' that found its ')').
+; Its start is dropped; then a '(' right after the ')' is an else block,
+; which is skipped as a false '(' skips (FOPF: the same skip, and in the
+; checked build the same check, with N reported at the else's own '('),
+; and so is every one that follows it directly: ")( )( )". Nothing is
+; stored: the else is the ")(" in the text. The way out is the dispatcher's
+; return address in X, as before, so a false ')' pays only the compare.
+; (base has its own, by its skip in the tail.)
+rdrop:  PULS    X               ; the return address
+        LEAS    2,S             ; and the block start, dropped
+els:    LDA     ,Y
+        CMPA    #'('
+        BNE     hjx             ; no else: back to the dispatcher
+        ENDIF
+        IF      CHECKED*(1-QK)
+        STY     <AT             ; an N in its skip is reported at its '(',
+        STS     <SSAV           ;   with the return stack as the ')' left it
+        ENDIF
+        IF      1-QK
+        LEAY    1,Y
+        ENDIF
+        IF      CHECKED*(1-QK)
+        BSR     FOPF            ; (X is kept)
+        ENDIF
+        IF      (1-CHECKED)*(1-QK)
+        JSR     FOPF            ; (X is kept)
+        ENDIF
+        IF      1-QK
+        BRA     els
+        ENDIF
 
 ; '[' followed by a letter stores the body's address in that letter's cell:
 ; uppercase is a word, lowercase a variable. Followed by a space it pushes
@@ -797,11 +843,8 @@ h_def:  LDA     ,Y+
         STA     1,X
         FCB     8Ch             ; (CMPX #: steps over the PSHU)
 def2:   PSHU    Y               ; an anonymous block: push its address
-        IF      (1-CHECKED)*(1-QK)
-        ; fall into skip
-        ENDIF
-        IF      QK*(1-CHECKED)
-        JMP     skip            ; (base: in the tail, with its cache)
+        IF      1-CHECKED
+        JMP     skip            ; (in the tail; base's with its cache)
         ENDIF
         IF      CHECKED
         ; Checked: the skip must end at a ']' (A = 2), or for a false '(',
@@ -836,26 +879,16 @@ of1:    TSTA
 ; Checked: a NUL, or a string that runs into it, returns A = FFh, and the
 ; caller decides: '\' ends the program, '(' and '[' stop with N, as they do
 ; for a closer of the other kind. The place is the opener, still in AT.
-; (base has its own, with the skip cache, in the tail: see "Speed-ups".)
-        IF      1-QK
+; (The unchecked one is in the tail, out of the dispatch ranges, and base
+; has its own, with the skip cache, in the tail: see "Speed-ups".)
+        IF      CHECKED*(1-QK)
 skip:   CLRB
 sk1:    LDA     ,Y+
-        ENDIF
-        IF      (1-CHECKED)*(1-QK)
-        LBEQ    fin
-        ENDIF
-        IF      CHECKED*(1-QK)
         BEQ     ssn             ; A = FFh
-        ENDIF
-        IF      1-QK
         CMPA    #22h
         BNE     sk2
         BSR     skipstr         ; leaves A = 22h, which matches nothing below
-        ENDIF
-        IF      CHECKED*(1-QK)
         BCS     sk9             ; (or FFh, with the carry set: unclosed)
-        ENDIF
-        IF      1-QK
 sk2:    SUBA    #'('
         BEQ     sk3
         DECA                    ; ')'
@@ -954,18 +987,16 @@ ln5:    STA     B,X             ; A = 13
 ; =============================================================================
 
 ; '(' ( flag -- ): true pushes the block start and enters; false skips to
-; the matching ')'.
+; the matching ')', and if a '(' follows it at once, ")(", that is the else
+; block: it is entered instead, as a true '(' would enter it.
 h_open: LDD     ,U++
-        IF      (1-CHECKED)*(1-QK)
-        BEQ     skip            ; tail call: skip ends in RTS
-        ENDIF
-        IF      QK*(1-CHECKED)
-        LBEQ    skip            ; (base: in the tail)
-        ENDIF
-        IF      CHECKED
-        LBEQ    opf             ; checked: skip, and check the closer
-        ENDIF
-        PULS    X
+        BNE     op1
+        JSR     FOPF            ; false: skip (checked: and check the closer)
+        LDA     ,Y              ; ")(": a '(' right after the ')' is an else
+        CMPA    #'('            ;   block, and it runs: it is entered as a
+        BNE     op9             ;   true '(' enters, from after its '('
+        LEAY    1,Y
+op1:    PULS    X               ; true: push the block start and enter
         PSHS    Y
         JMP     ,X
 
@@ -989,10 +1020,11 @@ h_cfetch:LDX    ,U              ; ','
         CLRA
 cf1:    LDB     ,X
         STD     ,U
-        RTS
+op9:    RTS
 
-; ')' ( flag -- ): true jumps back to the block start (and keeps it); false
-; drops it and carries on.
+; ')' ( flag -- ): true jumps back to the block start (and keeps it), and
+; never looks at what follows; false drops it and carries on, past any else
+; blocks right after it (rdrop).
 h_close:LDD     ,U++
         LBEQ    rdrop
         LDY     2,S             ; the block start, under the return address
@@ -1249,7 +1281,7 @@ sl9:    BSR     pmsg
         LDD     #RSTOP          ; the return stack's depth, (RSTOP - S) / 2,
         SUBD    <SSAV           ;   S as it was when this character began
         BSR     pdh
-        JSR     pmsg
+        BSR     pmsg
         FCB     13,10+80h
         JMP     EXIT
 
@@ -1519,6 +1551,30 @@ pm1:    LDA     ,X
 pm:     JMP     pmsg
         ENDIF
 
+        IF      (1-CHECKED)*(1-QK)
+; skip, unchecked small (see the checked one, after h_def). It is out here,
+; past the dispatch ranges, which have no room for it.
+skip:   CLRB
+sk1:    LDA     ,Y+
+        LBEQ    fin
+        CMPA    #22h
+        BNE     sk2
+        JSR     skipstr         ; leaves A = 22h, which matches nothing below
+sk2:    SUBA    #'('
+        BEQ     sk3
+        DECA                    ; ')'
+        BEQ     sk4
+        SUBA    #'['-')'
+        BEQ     sk3
+        CMPA    #']'-'['
+        BNE     sk1
+sk4:    DECB
+        BPL     sk1
+        RTS                     ; the closer at this level
+sk3:    INCB
+        BRA     sk1
+        ENDIF
+
         IF      QK
 ; =============================================================================
 ;  Speed-ups (base, and the fast build)
@@ -1596,6 +1652,35 @@ sqc:    CLRA                    ; )
         STY     2,X             ; the closer at this level: the entry's end
         RTS
 
+; rdrop: a block is left (a false ')', or a true '\' that found its ')'),
+; as small's (with h_break), but by the skip, and with X kept around it.
+; The fast build's false ')' comes to els1 with an else to skip.
+rdrop:  PULS    X               ; the return address
+        LEAS    2,S             ; and the block start, dropped
+els:    LDA     ,Y
+        CMPA    #'('
+        BEQ     els1
+        JMP     ,X              ; no else: back to the dispatcher
+els1:
+        ENDIF
+        IF      QK*CHECKED
+        STY     <AT             ; an N in its skip is reported at its '(',
+        STS     <SSAV           ;   with the return stack as the ')' left it
+        ENDIF
+        IF      QK
+        LEAY    1,Y
+        PSHS    X
+        ENDIF
+        IF      QK*CHECKED
+        JSR     opf
+        ENDIF
+        IF      QK*(1-CHECKED)
+        BSR     skip
+        ENDIF
+        IF      QK
+        PULS    X
+        BRA     els
+
 ; base: a power of two, 2^k, is a shift: q = a >> k and r = a AND (2^k - 1).
 ; That is 2, and 256 for a high byte, and the 32 or 64 of fixed point.
 udiv:   LDD     ,U
@@ -1663,14 +1748,12 @@ fchk:   LEAX    (0-DSLIM)&0FFFFh,U
         LEAX    2,S
         STX     <SSAV           ; and the return stack, as it is then
         RTS
-FOPF    EQU     opf             ; (a false '(': the checked skip)
 FSTORE  EQU     ft_store        ; ('!' and '.' are checked: the thunks)
 FCSTORE EQU     ft_cstore
 FHIGH   EQU     fhi             ; (80h-FFh: X)
 fhi:    JMP     e_resv          ; 80h-FFh: reserved
         ENDIF
         IF      FAST*(1-CHECKED)
-FOPF    EQU     skip
 FSTORE  EQU     fs_store
 FCSTORE EQU     fs_cstore
 FHIGH   EQU     fign            ; (80h-FFh are ignored)
@@ -1807,10 +1890,13 @@ fmu2:   LDA     3,U
         STD     ,U
         NEXTF
 fs_open:LDD     ,U++            ; (
-        BEQ     fop0
-        PSHS    Y               ; true: the block starts at the IP
-        NEXTF
-fop0:   JSR     FOPF            ; false: skip to the ')'
+        BNE     fop1
+        JSR     FOPF            ; false: skip to the ')'
+        LDA     ,Y              ; ")(": the else block runs (see h_open)
+        CMPA    #'('
+        BNE     fcl1            ;   (no else: fs_close's NEXTF)
+        LEAY    1,Y
+fop1:   PSHS    Y               ; true: the block starts at the IP
         NEXTF
 fs_close:LDD    ,U++            ; )
         BEQ     fcl0
@@ -1820,7 +1906,11 @@ fs_close:LDD    ,U++            ; )
         JSR     pk1
 fcl1:   NEXTF
 fcl0:   LEAS    2,S             ; false: drop the block start
-        NEXTF
+        LDA     ,Y              ; ")(": an else, to be skipped (see rdrop)
+        CMPA    #'('
+        BNE     fcl1
+        LDX     #fcl1           ; rdrop's loop skips it, and any that
+        JMP     els1            ;   follow, then goes to fcl1's NEXTF
 fs_ret: PULS    Y               ; ]
         NEXTF
         ENDIF

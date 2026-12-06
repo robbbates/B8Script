@@ -50,6 +50,24 @@ PTLATE  EQU     1-(1-CPM)*(1-EDITOR)*(1-CHECKED)*(1-ANS) ; (1: the table goes af
                                 ;   not before them: wherever it doesn't cross a
                                 ;   page. chktab.py says if it does)
 QK      EQU     SBASE+FAST-SBASE*FAST ; (the speed-ups: base, or the fast build)
+ELNO    EQU     (1-EDITOR)*(1-CHECKED)*((1-CPM)*(1-QK)+CPM*SBASE) ; (the
+                                ;   unchecked generic small and CP/M base)
+ELIN    EQU     1-TABP0-ELNO    ; (1: the else's code sits where the pages
+                                ;   meet, where it saves jumps: see "else",
+                                ;   by rdnum. The unchecked generic small
+                                ;   and editor builds and the unchecked CP/M
+                                ;   base one have it out of the way: there
+                                ;   the inner loop's short jumps would not
+                                ;   reach the letters and digits.)
+STLATE  EQU     (1-CPM)*(1-EDITOR)*(1-(1-CHECKED)*(1-QK)) ; (1: the generic
+                                ;   startup's tail is past the handlers'
+                                ;   pages: stlate)
+CPST2   EQU     CPM*(1-EDITOR)*(1-QK*(1-CHECKED)) ; (1: so is the CP/M one,
+                                ;   after the loader; in the unchecked base
+                                ;   CP/M build that would leave too little in
+                                ;   the first page, and it is in there)
+CPED2   EQU     CPM*EDITOR*(1-QK*(1-CHECKED)) ; (1: the CP/M editor's start is
+                                ;   by edit0, for the same reason)
 SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
                                 ;  builds take; the fast build has its own)
 
@@ -173,7 +191,7 @@ RSAVE   EQU     LET+34h         ; gap after Z: return stack pointer, saved
                                 ;   around machine code (and in the checked
                                 ;   build the address '$' prints from);
 PCNT    EQU     LET+36h         ;   the break-key poll count (see rpushn);
-SKPL    EQU     LET+3Ch         ;   the checked skip's starting place;
+SKPL    EQU     LET+3Ch         ;   the base skip's start (the cache's key);
 NPEND   EQU     LET+38h         ;   minus the address of the program's end
                                 ;   (the heap's first byte), for the checked '_';
 EDLN    EQU     LET+3Ah         ;   the editor: the number of the line that ^E
@@ -313,8 +331,8 @@ DTPG    EQU     0
         DW      0               ; 06  spare
         ENDIF
         IF      (1-CPM)*(1-EDITOR)*CHECKED*(1-QK)
-        JR      init            ; 04  (the rest of the startup is close by)
-        DW      0               ; 06  spare
+        JP      init            ; 04  (the rest of the startup: stlate)
+        DB      0               ; 07  spare
         ENDIF
         IF      (1-CPM)*(1-EDITOR)*CHECKED*QK
         JP      qinit           ; 04  (the skip cache is emptied first)
@@ -329,19 +347,11 @@ DTPG    EQU     0
         IF      CPM*(1-EDITOR)
         JP      start           ; 03
         ENDIF
-        IF      CPM*EDITOR*CHECKED
-        ; Clear the lower half of the letter page: every variable starts at
-        ; 0, every word cell holds 0000h, the address an undefined word is
-        ; caught at (see e_hi: the byte there is CP/M's JP, C3h), and no key
-        ; is held back.
-        LD      HL,LET
-        XOR     A
-ini1:   LD      (HL),A
-        INC     L
-        JP      P,ini1          ; +00h to +7Fh
-        ENDIF
-        IF      CPM*EDITOR
-        CALL    load            ; the file named on the command line
+        IF      CPED2
+        JP      init            ; 03  (next to the editor, out of the
+        ENDIF                   ;     handlers' first page)
+        IF      CPM*EDITOR*(1-CPED2)
+        CALL    load            ; 03  the file named on the command line
         JP      edit0
         ENDIF
         IF      1-CPM
@@ -353,7 +363,7 @@ rpop:   LD      E,(IY+0)        ; 08
 ctl:    ADD     A,21h           ; 10  back to c; zero only for NUL
         JR      NZ,next0        ;     the rest are ignored
 endprog:JP      EXIT            ;     the program has ended
-        NOP                     ; 17  spare
+jphl:   JP      (HL)            ; 17  (for the machine-code call)
 ; ---- RST 18h: drop TOS, then next ------------------------------------------
 rst18:  POP     DE              ; 18  discard the RST's return address
 drp:    POP     HL              ;     new TOS = NOS
@@ -386,8 +396,13 @@ rst30:  POP     DE              ; 30  discard the RST's return address
 ; ctl: the inner loop comes here for characters below 21h. A = c - 21h.
 ctl:    ADD     A,21h           ; back to c; zero only for NUL
         JR      NZ,next0        ; the rest are ignored
+        ENDIF
+        IF      CPM*EDITOR
 endprog:JP      EXIT            ; the program has ended
         ENDIF
+        IF      CPM*(1-EDITOR)
+endprog:RST     0               ; the program has ended: a warm boot (EXIT,
+        ENDIF                   ;   0000h)
 
 ; =============================================================================
 ;  The inner loop: read one character and sort it by range.
@@ -491,8 +506,8 @@ punct:  ADD     A,PTAB & 0FFh   ; PTAB never crosses a page
         LD      D,0
         ENDIF
         IF      (1-CPM)*(1-FAST)
-        RL      D               ; its page: 0 + carry
-        ENDIF
+        RL      D               ; its page: 0 + carry (and the carry is
+        ENDIF                   ;   left clear: h_eq and h_mul count on it)
         IF      CPM*(1-FAST)
         LD      D,1
         JR      NC,pu1
@@ -504,45 +519,30 @@ pu1:
         RET                     ;   when the handler starts
         ENDIF
 
-; The rest of the startup: here so that the generic reset code can reach it
-; with JR. st0: find the program's NUL; the heap starts after it.
-; (The editor build has its own copy of this, next to the editor.)
-; A checked build first clears the lower half of the letter page (A = 0):
-; every variable starts at 0, every word cell holds 0000h, the address an
-; undefined word is caught at (see e_hi), and no key is held back.
-        IF      (1-CPM)*(1-EDITOR)*CHECKED
-init:   LD      HL,LET
-ini1:   LD      (HL),A
-        INC     L
-        JP      P,ini1          ; +00h to +7Fh
-        LD      BC,PROG         ; the IP
-        ENDIF
-        IF      (1-CPM)*(1-EDITOR)
+; The rest of the startup, in the small unchecked generic build: here so
+; that the reset code can reach it with JR. st0: find the program's NUL; the
+; heap starts after it. (The other builds have it out past the handlers'
+; pages, where it leaves them room: see stlate. The editor build has its
+; own copy of this, next to the editor.)
+        IF      (1-CPM)*(1-EDITOR)*(1-STLATE)
 st0:    LD      H,B
         LD      L,C
         XOR     A
 st1:    CP      (HL)
         INC     HL
         JR      NZ,st1
-        ENDIF
-        IF      1-EDITOR
-st2:    LD      (HEAP),HL
-        ENDIF
-        IF      CHECKED*(1-EDITOR)
-        NEGH                    ; minus the heap's first address: '_' may not
-        LD      (NPEND),HL      ;   release below it
-        ENDIF
-        IF      (1-CHECKED)*(1-EDITOR)*(1-CPM)
+        LD      (HEAP),HL
         LD      H,A             ; (A = 0) no key is held, and the break key
-        LD      L,A             ;   is on (the checked build has cleared
-        ENDIF                   ;   these)
-        IF      (1-CHECKED)*(1-EDITOR)*CPM
-        LD      HL,0
-        ENDIF
-        IF      (1-CHECKED)*(1-EDITOR)
+        LD      L,A             ;   is on
         LD      (KEYBUF),HL
+        LD      IY,RSTOP        ; the return stack is empty
+        NEXT                    ; (its return address is thrown away)
         ENDIF
-        IF      1-EDITOR
+        IF      CPM*(1-EDITOR)*(1-CPST2)
+st2:    LD      (HEAP),HL       ; (the unchecked base CP/M build: from the
+        LD      H,A             ;   loader, with A = 0) no key is held, and
+        LD      L,A             ;   the break key is on
+        LD      (KEYBUF),HL
         SETIX
         LD      IY,RSTOP        ; the return stack is empty
         NEXT                    ; (its return address is thrown away)
@@ -598,6 +598,41 @@ h_alloc:LD      DE,(HEAP)
         EX      DE,HL
         NEXT       
 
+; ---- machine code: the grave -----------------------------------------------
+; '`' plus a hex digit loads bytes: ( addr -- addr' ). Pairs of hex digits
+; are stored from addr until a non-hex character; then a RET (C9h) is
+; written and its address is left. An odd last digit is consumed and dropped.
+; '`' plus anything else calls the machine code at TOS: ( addr -- ). The
+; code is entered by CALL with the data stack above the return address; it
+; must keep BC, and on return the top cell becomes the new TOS.
+; (Here in the builds with the else where the pages meet, ELIN, so that the
+; else fits in there within the short jumps' reach of rpushn; the others
+; have it after h_tor, where the inner loop's short jumps still reach the
+; letters and digits.)
+        IF      ELIN
+h_grave:CALL    hexc
+        ENDIF
+        IF      ELIN*(1-CPM*CHECKED)
+        JR      NC,exec
+        ENDIF
+        IF      ELIN*CPM*CHECKED
+        JP      NC,exec         ; (out of the way: see rpop)
+        ENDIF
+        IF      ELIN
+hx1:    LD      (HL),A          ; the high digit goes in first ...
+        CALL    hexc
+        JR      NC,hx2          ; odd digit: consumed, and the RET below
+        RLD                     ;   overwrites it
+        INC     HL              ; ... and RLD shifts it up under the low one
+        CALL    hexc
+        JR      C,hx1
+hx2:    LD      (HL),0C9h       ; (never range-checked: the spec says so)
+        NEXT       
+        ENDIF
+        IF      CPM*ELIN
+jphl:   JP      (HL)            ; (for the machine-code call; at 17h in a
+        ENDIF                   ;   generic build)
+
         IF      1-CPM*CHECKED
 exec:   LD      (RSAVE),IY      ; machine code may change IX and IY
         CALL    jphl
@@ -652,7 +687,7 @@ rpushn: POP     DE
         LD      (IY-2),E
         DEC     IY
         DEC     IY
-        PUSH    HL
+rpoll:  PUSH    HL
         LD      HL,PCNT
         DEC     (HL)
         POP     HL              ; (the zero flag lasts)
@@ -661,31 +696,31 @@ rpushn: POP     DE
 ; '{' TOS to the return stack: the new TOS comes up, the old one goes across.
 h_tor:  EX      (SP),HL
         JR      rpushn
+        IF      CPM*(1-ELIN)
 jphl:   JP      (HL)            ; (for the machine-code call)
+        ENDIF
 
-; ---- machine code: the grave -----------------------------------------------
-; '`' plus a hex digit loads bytes: ( addr -- addr' ). Pairs of hex digits
-; are stored from addr until a non-hex character; then a RET (C9h) is
-; written and its address is left. An odd last digit is consumed and dropped.
-; '`' plus anything else calls the machine code at TOS: ( addr -- ). The
-; code is entered by CALL with the data stack above the return address; it
-; must keep BC, and on return the top cell becomes the new TOS.
+; (the grave, in the builds without ELIN: see above)
+        IF      1-ELIN
 h_grave:CALL    hexc
-        IF      1-CPM*CHECKED
+        ENDIF
+        IF      (1-ELIN)*(1-CPM*CHECKED)
         JR      NC,exec
         ENDIF
-        IF      CPM*CHECKED
-        JP      NC,exec         ; (out of the way: see rpop)
+        IF      (1-ELIN)*CPM*CHECKED
+        JP      NC,exec
         ENDIF
-hx1:    LD      (HL),A          ; the high digit goes in first ...
+        IF      1-ELIN
+hx1:    LD      (HL),A
         CALL    hexc
-        JR      NC,hx2          ; odd digit: consumed, and the RET below
-        RLD                     ;   overwrites it
-        INC     HL              ; ... and RLD shifts it up under the low one
+        JR      NC,hx2
+        RLD
+        INC     HL
         CALL    hexc
         JR      C,hx1
-hx2:    LD      (HL),0C9h       ; (never range-checked: the spec says so)
+hx2:    LD      (HL),0C9h
         NEXT       
+        ENDIF
 
 ; ---- where the two pages meet ----------------------------------------------
 ; The first page ends somewhere among the next four handlers, ] \ [ @ (they
@@ -708,16 +743,24 @@ h_break:LD      A,H
         CALL    skip
         OR      A               ; skip returns 0 for ')'
         JR      NZ,h_ret
-; A block is left (a false ')', or '\' at its ')'): pop its start, and skip
-; its else, if it has one (see els, out past the handlers' pages). (A CP/M
-; build's POPR is a CALL: no bigger here than the jump to rdrop2.) Looking
-; for the else here instead would save a jump, but costs 4 bytes in the
-; handlers' pages for 0.6% of a loop of empty if-blocks, and nothing that
-; shows in a real program.
-        IF      1-CPM
+; rdrop: a block is left (a false ')', or '\' at its ')'): pop its start,
+; and skip its else, if it has one, and every block written right after
+; that (see "else", by rdnum: here in the builds with ELIN, where it saves
+; jumps, or else out past the handlers' pages). (A CP/M build's POPR is a
+; CALL: no bigger here than the jump to rdrop2.)
+        IF      ELIN
+rdrop:  POPR       
+els:    LD      A,(BC)
+        CP      '('
+        JR      NZ,brk1         ; no (more) else: go on
+        INC     BC              ; past the '(', where its skip starts
+        CALL    skip
+        JR      els
+        ENDIF
+        IF      (1-ELIN)*(1-CPM)
 rdrop:  JP      rdrop2
         ENDIF
-        IF      CPM
+        IF      (1-ELIN)*CPM
 rdrop:  POPR       
         JP      els
         ENDIF
@@ -755,7 +798,23 @@ skipnx:
         IF      CHECKED
         DEC     BC              ; back onto the letter, so that skip finds its
         ENDIF                   ;   opener, the '[', just before where it starts
+        IF      1-ELIN
 skipo:  JP      skipop          ; (a false '(' looks for its else there)
+        ENDIF
+        IF      ELIN
+; skipop: a false '(' (and '[': skipo) skips. If that ended at a ')' (A = 0;
+; '[' ends at ']', A = 2) with a '(' right after it, that '(' is an else,
+; and it is entered as a true '(' would be.
+skipo:
+skipop: CALL    skip
+        LD      D,A
+        LD      A,(BC)
+        SUB     '('
+        OR      D               ; zero only for a ')' and then a '('
+        JR      NZ,brk1
+        INC     BC              ; the else's start
+        JR      opn1
+        ENDIF
 
 h_fetch:LD      E,(HL)          ; '@'
         INC     HL
@@ -775,7 +834,12 @@ h_fetch:LD      E,(HL)          ; '@'
 h_open: LD      A,H
         OR      L
         POP     HL
+        IF      1-ELIN
         JR      Z,skipo
+        ENDIF
+        IF      ELIN
+        JR      Z,skipop
+        ENDIF
 opn1:   PUSH    BC              ; the block starts at the IP
         JR      rpushn
 
@@ -788,17 +852,17 @@ h_close:LD      A,H
         IF      QK
         JP      closeq          ; (out of the handlers' pages: see Speed-ups)
         ENDIF
-        IF      1-QK
+        IF      (1-QK)*(1-CPM)
         POPR                    ; pop the block start ...
         LD      B,D
         LD      C,E
         PUSH    BC
-        ENDIF
-        IF      (1-QK)*(1-CPM)
         JR      rpushn          ; ... and push it back
         ENDIF
         IF      (1-QK)*CPM
-        JP      rpushn
+        LD      C,(IY+0)        ; the block start, read where it lies (CP/M's
+        LD      B,(IY+1)        ;   POPR is a CALL: this is shorter, and
+        JR      rpoll           ;   faster), and rpushn's break check
         ENDIF
 
 ; ---- arithmetic and logic: ( NOS TOS -- result ) ---------------------------
@@ -844,7 +908,9 @@ tf:     SBC     HL,HL           ; carry -> -1 or 0
         NEXT       
 
 h_eq:   POP     DE
-        OR      A
+        IF      CPM+FAST-CPM*FAST
+        OR      A               ; (the generic dispatcher leaves the carry
+        ENDIF                   ;   clear: see punct)
         SBC     HL,DE
         LD      A,H
         OR      L
@@ -858,7 +924,14 @@ h_mul:  POP     DE              ; DE = multiplicand
         PUSH    BC
         LD      A,H
         LD      C,L             ; A:C = multiplier
+        ENDIF
+        IF      (1-QK)*(1-CPM)
+        SBC     HL,HL           ; 0 (the carry is clear: see punct)
+        ENDIF
+        IF      (1-QK)*CPM
         LD      HL,0
+        ENDIF
+        IF      1-QK
         LD      B,16
 mul1:   ADD     HL,HL
         SLA     C
@@ -975,7 +1048,12 @@ PRAGAIN EQU     h_print         ; (and where /~ goes back to)
 ; the stack as it was before the '$'. /~ comes back to hp1.)
 h_print:LD      (RSAVE),HL
 hp1:    CALL    prstr
+        ENDIF
+        IF      CHECKED*(1-CPM+CPM*FAST)
         DROP       
+        ENDIF
+        IF      CHECKED*CPM*(1-FAST)
+        JR      pr9             ; (CP/M's DROP is 3 bytes: printing has time)
         ENDIF
 
 h_emit: LD      A,L             ; "'"
@@ -984,7 +1062,12 @@ pr9:    DROP
 
 ; '#' prints TOS as a signed decimal number, with no space after it.
 h_num:  CALL    psgn
+        IF      1-CPM*(1-FAST)
         DROP       
+        ENDIF
+        IF      CPM*(1-FAST)
+        JR      pr9
+        ENDIF
 
 ; '?' ( n -- c ) or ( -n -- addr )
 ;   n > 0: wait about n ms for a key; 0 if none came
@@ -1030,13 +1113,12 @@ ln2:    CALL    getk
         JR      Z,ln5
         CP      8
         JR      Z,ln4
-        LD      E,A
-        LD      A,L
+        LD      (HL),A          ; (when the line is full this is the CR's
+        LD      A,L             ;   place, which is written later anyway)
         CP      D
         JR      Z,ln2           ; full
-        LD      (HL),E
+        LD      A,(HL)
         INC     L
-        LD      A,E
 ln3:    PUTA       
         JR      ln2
 ln4:    DEC     L               ; Backspace: one back, and echo it,
@@ -1272,7 +1354,7 @@ uq5:    LD      D,E
 udv0:   PUSH    BC
         LD      A,H
         LD      C,L
-        LD      HL,0
+        SBC     HL,HL           ; 0: every way in has the carry clear
         LD      B,16
 udv1:   SLA     C
         RLA
@@ -1452,33 +1534,39 @@ rdn1:   LD      A,(BC)
 ; ---- else: ")(" ---------------------------------------------------------
 ; A '(' written right after a ')' takes no flag: it is the else of the block
 ; that ')' ends. No state is kept: what happens depends only on how the IP
-; got to the ")(". (Out here, past the handlers' two pages, where size
-; costs no layout.)
+; got to the ")(".
 ; skipop: a false '(' (and '[': skipo) skips; then, if the skip ended at a
 ; ')' with a '(' right after it, that '(' is entered as a true '(' would be:
 ; the else runs. ('[' ends at ']', and so never finds an else.)
-skipop: CALL    skip
-        OR      A               ; skip returns 0 for ')'
-        JR      NZ,els9
-        LD      A,(BC)
-        CP      '('
-        JR      NZ,els9
-        INC     BC              ; the else's start
-        JP      opn1
 ; rdrop2: a block is left (a false ')', or a true '\' at its ')'): pop its
 ; start; then a '(' right after the ')' is an else that is not run: skip it,
 ; and every block written right after that one too (only one of a chain of
-; them can ever run: the first, or the second).
-        IF      1-CPM
+; them can ever run: the first, or the second). Each skip starts past the
+; '(', as a false '(''s would, so a checked build reports an N at that '('.
+; The builds with ELIN have both where the handlers' pages meet (rdrop by
+; h_break, skipop by h_def), which saves jumps; the others have them here.
+        IF      1-ELIN
+skipop: CALL    skip
+        LD      D,A             ; skip returns 0 for ')'
+        LD      A,(BC)
+        SUB     '('
+        OR      D               ; zero only for a ')' and then a '('
+        JR      NZ,els9
+        INC     BC              ; the else's start
+        JP      opn1
+        ENDIF
+        IF      (1-ELIN)*(1-CPM)
 rdrop2: POPR       
         ENDIF
+        IF      1-ELIN
 els:    LD      A,(BC)
         CP      '('
         JR      NZ,els9
-        INC     BC              ; past the '(', where its skip starts (as a
-        CALL    skip            ;   false '(''s would, so a checked build
-        JR      els             ;   reports an N at that '(')
+        INC     BC              ; past the '(', where its skip starts
+        CALL    skip
+        JR      els
 els9:   NEXT       
+        ENDIF
 
 ; skipstr: IP is inside a string; step past its closing quote. '/' escapes
 ; the next character, so '/"' does not end it. Leaves A = 22h.
@@ -1520,14 +1608,15 @@ skipstr:LD      A,(BC)
 ; The checked build also looks at the character the skip was started by,
 ; which is always the one just before where it starts: '(' must end at ')',
 ; '[' at ']', and neither may run into the NUL (N); a string with no closing
-; quote counts as running into it. '\' takes either closer. SKPL keeps the
-; place where the skip started, for the report.
+; quote counts as running into it. '\' takes either closer. The place where
+; the skip started is kept for the report (on the stack here, and in SKPL
+; with the cache).
         IF      1-QK
 ; (Without base: no skip cache.)
 skip:
         ENDIF
         IF      CHECKED*(1-QK)
-        LD      (SKPL),BC
+        PUSH    BC              ; where it starts, for N's report
         DEC     BC
         LD      A,(BC)
         INC     BC
@@ -1572,11 +1661,13 @@ sk4:    DEC     D
         AND     6               ;   '\' has bit 2: so this is 2 for the wrong
         CP      2               ;   closer, and only then
         LD      A,D
-        RET     NZ
-        JR      sk7
-sk6:    BIT     2,E             ; the text ran out:
+        JR      Z,sk6           ; (the wrong closer: N, at sk6, as the
+                                ;   opener is '(' or '[', never '\')
+        POP     DE              ; (the start)
+        RET
+sk6:    POP     BC              ; the start: N's place is the opener
+        BIT     2,E             ; the text ran out:
         JP      NZ,SKEND        ;   '\' with no closer ends the program
-sk7:    LD      BC,(SKPL)       ; N. The place is the opener
         LD      A,'N'
         JP      errp            ; (errp drops skip's return address)
         ENDIF
@@ -1946,11 +2037,51 @@ lws:    INC     BC              ; x!: the cell = TOS, and NOS comes up
         IF      (1-CPM)*(1-EDITOR)*(1-CHECKED)*QK
 qstart: LD      BC,PROG         ; the generic reset goes on here: the IP,
         CALL    skclr           ;   an empty skip cache, and the rest of the
-        JP      st0             ;   startup
-        ENDIF
+        ENDIF                   ;   startup (st0, just below)
         IF      (1-CPM)*(1-EDITOR)*CHECKED*QK
-qinit:  CALL    skclr           ; (keeps A, which init wants 0)
-        JP      init
+qinit:  CALL    skclr           ; (keeps A, which init wants 0; on into init)
+        ENDIF
+
+; stlate: the rest of the generic startup (but the small unchecked build's,
+; which is in the first page), here and not in the handlers' first page,
+; which it would only crowd. st0: find the program's NUL; the heap starts
+; after it. A checked build first clears the lower half of the letter page
+; (A = 0): every variable starts at 0, every word cell holds 0000h, the
+; address an undefined word is caught at (see e_hi), and no key is held
+; back.
+        IF      STLATE*CHECKED
+init:   LD      HL,LET
+ini1:   LD      (HL),A
+        INC     L
+        JP      P,ini1          ; +00h to +7Fh
+        LD      BC,PROG         ; the IP
+        ENDIF
+        IF      STLATE
+st0:    LD      H,B
+        LD      L,C
+        ENDIF
+        IF      STLATE*(1-CHECKED)
+        XOR     A               ; (the checked build's A is still 0)
+        ENDIF
+        IF      STLATE
+st1:    CP      (HL)
+        INC     HL
+        JR      NZ,st1
+        LD      (HEAP),HL
+        ENDIF
+        IF      STLATE*CHECKED
+        NEGH                    ; minus the heap's first address: '_' may not
+        LD      (NPEND),HL      ;   release below it
+        ENDIF
+        IF      STLATE*(1-CHECKED)
+        LD      H,A             ; (A = 0) no key is held, and the break key
+        LD      L,A             ;   is on (the checked build has cleared
+        LD      (KEYBUF),HL     ;   these)
+        ENDIF
+        IF      STLATE
+        SETIX
+        LD      IY,RSTOP        ; the return stack is empty
+        NEXT                    ; (its return address is thrown away)
         ENDIF
 
 ; =============================================================================
@@ -2053,6 +2184,7 @@ pk1:    CP      3               ; (getk joins here)
 ctlc:   LD      A,(BRKOFF)
         OR      A
 ct0:    JP      Z,brk
+        IF      1-EDITOR
         PUSH    DE
         LD      DE,250*MSLOOP
 ct1:    CALL    rawk
@@ -2062,6 +2194,13 @@ ct1:    CALL    rawk
         OR      E
         JR      NZ,ct1
 ct2:    POP     DE              ; A = the second key, or 0 if none came
+        ENDIF
+        IF      EDITOR
+        PUSH    BC
+        LD      BC,250*MSLOOP
+        CALL    wkey            ; (the editor's, for Esc too)
+        POP     BC              ; A = the second key, or 0 if none came
+        ENDIF
         CP      3
         JR      Z,ct0           ; (the zero flag takes the JP there)
         OR      A
@@ -2451,21 +2590,6 @@ phalf:  SRL     H
 ;  The data stack is the CPU's stack, so the editor works on top of whatever
 ;  the last line left there, with TOS pushed like the rest.
 ; =============================================================================
-        IF      EDGEN
-init:                           ; reset (A = 0)
-        ENDIF
-        IF      EDGEN*CHECKED
-; Clear the lower half of the letter page: every variable starts at 0, and
-; every word cell holds 0000h, the address an undefined word is caught at
-; (see e_hi).
-        LD      HL,LET
-ini1:   LD      (HL),A
-        INC     L
-        JP      P,ini1          ; +00h to +7Fh
-        ENDIF
-        IF      EDGEN
-        JR      edit0
-        ENDIF
         IF      EDITOR
 ; Right arrow: one to the right, by printing the character there
 right:  LD      A,L
@@ -2479,12 +2603,8 @@ right:  LD      A,L
 ; wait about 5 ms for a second key: after a '[' read on to the letter that
 ; ends the sequence, and act on C (right) and D (left).
 esc:    LD      BC,5*MSLOOP
-es1:    CALL    rawk
+        CALL    wkey
         JR      NZ,es2
-        DEC     BC
-        LD      A,B
-        OR      C
-        JR      NZ,es1
         CALL    fin             ; no second key: the line is dropped
         JR      edit
 es2:    CP      '['
@@ -2505,6 +2625,27 @@ left:   LD      A,L
 lf1:    PUTA       
         JR      ed1
 
+; init: the start (generic: reset, with A = 0; CP/M: from the .COM's
+; start). A checked build clears the lower half of the letter page: every
+; variable starts at 0, every word cell holds 0000h, the address an
+; undefined word is caught at (see e_hi: the byte there is AFh, or CP/M's
+; JP, C3h), and no key is held back. CP/M then loads the file named on the
+; command line. On into edit0.
+init:
+        ENDIF
+        IF      EDITOR*CPM*CHECKED
+        XOR     A
+        ENDIF
+        IF      EDITOR*CHECKED
+        LD      HL,LET
+ini1:   LD      (HL),A
+        INC     L
+        JP      P,ini1          ; +00h to +7Fh
+        ENDIF
+        IF      CPED2
+        CALL    load            ; the file named on the command line
+        ENDIF
+        IF      EDITOR
 ; edit0: reset, an error or a break: both stacks are cleared, and the cursor
 ;   is shown, in case the program had hidden it and could not show it again.
 ; skend: a program that ended inside skip: its return address goes.
@@ -2614,11 +2755,9 @@ ic1:    LD      A,(HL)
         INC     L
         INC     E
         LD      D,E
-ic2:    CALL    tail
-        JR      ed1
-; tail: print the line from the cursor to D (a low byte), and bring the
+; ic2: print the line from the cursor to D (a low byte), and bring the
 ; cursor back with backspaces. Nothing at all if the cursor is at D.
-tail:   LD      C,L
+ic2:    LD      C,L
 ta1:    LD      A,L
         CP      D
         JR      Z,ta2
@@ -2628,7 +2767,7 @@ ta1:    LD      A,L
         JR      ta1
 ta2:    LD      A,L
         CP      C
-        RET     Z
+        JP      Z,ed1
         PUTK    08h             ; backspace
         DEC     L
         JR      ta2
@@ -2636,6 +2775,16 @@ ta2:    LD      A,L
 ; ekey: wait for a key
 ekey:   CALL    rawk
         JR      Z,ekey
+        RET
+
+; wkey: wait for a key, BC rounds of rawk at most: A = the key, or A = 0
+; and the zero flag if none came. (For Esc, and for ctlc's second key.)
+wkey:   CALL    rawk
+        RET     NZ
+        DEC     BC
+        LD      A,B
+        OR      C
+        JR      NZ,wkey
         RET
 
 ; The command keys, and where each goes (after fin).
@@ -2951,13 +3100,13 @@ setname:LD      DE,LINEBUF
         LD      A,(DE)
         CP      13
         JR      Z,fcbclr
-        LD      HL,CFCB
-        LD      (HL),0          ; the current drive
+        LD      HL,CFCB+11
         LD      B,11
-sn1:    INC     L
-        LD      (HL),' '
+sn1:    LD      (HL),' '        ; the name and type: spaces
+        DEC     L
         DJNZ    sn1
-        LD      L,CFCB+1
+        LD      (HL),B          ; the current drive (B = 0)
+        INC     L
 sn2:    LD      A,(DE)
         INC     DE
         CP      13
@@ -2973,10 +3122,9 @@ sn4:    LD      (HL),A
         INC     L
         JR      sn2
 fcbclr: LD      HL,CFCB+12
-        LD      B,24
 fc1:    LD      (HL),0
-        INC     HL
-        DJNZ    fc1
+        INC     L
+        JP      P,fc1           ; +12 to +35: up to the buffer at 80h
         RET
 
 ; fbdos: BDOS function C on the file
@@ -3052,15 +3200,33 @@ ld1:    PUSH    DE
         ADD     HL,DE
         EX      DE,HL
         JR      ld1
-ld2:    LD      (HL),0          ; the end of the file counts as NUL
+ld2:    XOR     A
+        LD      (HL),A          ; the end of the file counts as NUL
         INC     HL              ; the heap starts after it
         LD      BC,PROG         ; the IP
         ENDIF
         IF      CPM*(1-EDITOR)*QK
-        CALL    skclr           ; an empty skip cache
+        CALL    skclr           ; an empty skip cache (keeps A and HL)
         ENDIF
-        IF      CPM*(1-EDITOR)
-        JP      st2
+        IF      CPM*(1-EDITOR)*(1-CPST2)
+        JP      st2             ; (in the first page)
+        ENDIF
+        IF      CPST2
+        LD      (HEAP),HL
+        ENDIF
+        IF      CPST2*CHECKED
+        NEGH                    ; minus the heap's first address: '_' may not
+        LD      (NPEND),HL      ;   release below it
+        ENDIF
+        IF      CPST2*(1-CHECKED)
+        LD      H,A             ; (A = 0) no key is held, and the break key
+        LD      L,A             ;   is on (the checked build has cleared
+        LD      (KEYBUF),HL     ;   these)
+        ENDIF
+        IF      CPST2
+        SETIX
+        LD      IY,RSTOP        ; the return stack is empty
+        NEXT                    ; (its return address is thrown away)
         ENDIF
 
         IF      FAST

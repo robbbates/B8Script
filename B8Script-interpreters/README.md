@@ -46,35 +46,35 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked, `ANSI = 0` | Unchecked, `ANSI = 1` | Checked, `ANSI = 0` | Checked, `ANSI = 1` |
 |---|---|---|---|---|---|
-| Z80 | small | 835 | 886 | 1,219 | 1,266 |
-| Z80 | base | 1,054 | 1,118 | 1,402 | 1,449 |
+| Z80 | small | 857 | 908 | 1,227 | 1,274 |
+| Z80 | base | 1,066 | 1,118 | 1,413 | 1,460 |
 | Z80 | fast | 4,352 | 4,352 | 4,608 | 4,608 |
-| Z80 with the line editor | small | 1,355 | 1,405 | 1,742 | 1,788 |
-| Z80 with the line editor | base | 1,568 | 1,618 | 1,951 | 1,968 |
-| 8080 | small | 926 | 980 | 1,348 | 1,402 |
-| 8080 | base | 1,134 | 1,188 | 1,528 | 1,582 |
+| Z80 with the line editor | small | 1,370 | 1,420 | 1,744 | 1,790 |
+| Z80 with the line editor | base | 1,584 | 1,634 | 1,944 | 1,976 |
+| 8080 | small | 948 | 1,002 | 1,365 | 1,419 |
+| 8080 | base | 1,147 | 1,201 | 1,531 | 1,585 |
 | 8080 | fast | 4,352 | 4,352 | 4,864 | 4,864 |
-| 6502, stack in pages 2-3 | small | 1,208 | 1,265 | 1,707 | 1,750 |
-| 6502, stack in pages 2-3 | base | 1,534 | 1,591 | 1,976 | 2,019 |
-| 6502, stack in pages 2-3 | fast | 7,448 | 7,505 | 5,506 † | 5,549 † |
-| 6502, stack in zero page | small | 1,155 | 1,217 | 1,673 | 1,721 |
-| 6502, stack in zero page | base | 1,474 | 1,536 | 1,937 | 1,985 |
-| 6502, stack in zero page | fast | 6,940 | 7,002 | 5,060 † | 5,108 † |
-| 6809 | small | 873 | 934 | 1,264 | 1,313 |
-| 6809 | base | 1,023 | 1,084 | 1,377 | 1,426 |
-| 6809 | fast | 4,651 | 4,712 | 4,254 † | 4,303 † |
+| 6502, stack in pages 2-3 | small | 1,233 | 1,290 | 1,742 | 1,785 |
+| 6502, stack in pages 2-3 | base | 1,551 | 1,608 | 2,003 | 2,046 |
+| 6502, stack in pages 2-3 | fast | 7,474 | 7,531 | 5,528 † | 5,571 † |
+| 6502, stack in zero page | small | 1,192 | 1,254 | 1,719 | 1,767 |
+| 6502, stack in zero page | base | 1,505 | 1,567 | 1,980 | 2,028 |
+| 6502, stack in zero page | fast | 6,982 | 7,044 | 5,098 † | 5,146 † |
+| 6809 | small | 902 | 963 | 1,290 | 1,339 |
+| 6809 | base | 1,053 | 1,114 | 1,413 | 1,462 |
+| 6809 | fast | 4,683 | 4,744 | 4,286 † | 4,335 † |
 
 **CP/M .COM files** (always ANSI):
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,017 | 1,414 |
-| Z80 | base | 1,231 | 1,593 |
+| Z80 | small | 1,024 | 1,416 |
+| Z80 | base | 1,251 | 1,601 |
 | Z80 | fast | 4,608 | 4,864 |
-| Z80 with the line editor | small | 1,646 | 2,048 |
-| Z80 with the line editor | base | 1,860 | 2,227 |
-| 8080 | small | 1,129 | 1,583 |
-| 8080 | base | 1,341 | 1,763 |
+| Z80 with the line editor | small | 1,651 | 2,047 |
+| Z80 with the line editor | base | 1,866 | 2,232 |
+| 8080 | small | 1,151 | 1,605 |
+| 8080 | base | 1,348 | 1,765 |
 | 8080 | fast | 4,608 | 4,864 |
 
 **Windows .EXE files** (always ANSI):
@@ -82,16 +82,16 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Tier | | Unchecked | Checked | With the editor, unchecked | With the editor, checked |
 |---|---|---|---|---|---|
 | small | The file | 2,560 | 3,072 | 3,072 | 3,584 |
-| small | Code and table | 1,319 | 1,829 | 2,021 | 2,543 |
+| small | Code and table | 1,335 | 1,845 | 2,037 | 2,559 |
 | base | The file | 2,560 | 3,072 | 3,584 | 4,096 |
-| base | Code and table | 1,509 | 1,973 | 2,207 | 2,687 |
-| fast | The file | 8,192 | 7,680 † | 8,704 | 8,704 |
-| fast | Code and tables | 6,963 | 6,575 † | 7,663 | 7,291 † |
+| base | Code and table | 1,529 | 1,993 | 2,227 | 2,707 |
+| fast | The file | 8,192 | 7,680 † | 8,704 | 8,192 † |
+| fast | Code and tables | 6,943 | 6,555 † | 7,643 | 7,271 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
-- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 357, 359, 143 and 133 bytes to spare before their next step up.
+- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 341, 343, 127 and 117 bytes to spare before their next step up.
 - The letter cells, stacks and line buffer are all in RAM, so they aren't counted.
 - The CP/M size is the .COM file, which includes the program loader.
 - Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key 60 to 80 (about 30 of them the break-off cell and its wait for a second Ctrl-C); a checked build's checks and report about 380 more; the line editor about 520 (generic) or 630 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
@@ -439,7 +439,7 @@ R:0
 | Data stack | pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS in zero page | zero page $10-$EF, 112 cells, each cell two bytes side by side |
 | Zero page used | $00-$09 ($07 is the held key in the unchecked build, and with $06 the place of the character being run in the checked one) | $00, $01, $04-$06, $08, $09, and the stack ($0E-$0F are scratch when it is full). A checked build's report also uses $02, $03, $0A and $0B, after the program has stopped |
 | Dispatch table (small and base) | whole addresses (64 bytes) | one byte each (32 bytes), with the layout rules above |
-| Size, small (`ANSI = 0`) | 1,208 / 1,707 checked | 1,155 / 1,673 checked |
+| Size, small (`ANSI = 0`) | 1,233 / 1,742 checked | 1,192 / 1,719 checked |
 
 The zero-page one is smaller because a cell that holds an address is used as the pointer where it lies (`(0,X)`), a drop is two `INX`, and the 16-bit operators work a byte at a time through one short routine called twice. Machine code written for one needs changing for the other: see the contracts below.
 

@@ -151,6 +151,21 @@ ERRS = [
     ('e_nest5', b'5 0( "abc', b'', None),
     ('e_nest6', b'1(\r\n  2 [x 1 ( 2 ) ) "no"$ ]\r\n0)', b'', None),
     ('e_nest7', b'[a 1( [ ( ) ] 0) ) "no"$', b'', None),
+    # an else that does not balance: N, at the else's "(" (where its skip
+    # started), with the stacks as the block end left them
+    ('e_else', b'1( 1 0)( 2 3', b'', None),
+    ('e_else2', b'7 1( 1\\ 0)( ] "no"$', b'', None),
+    ('e_else3', b'0( 0)( 1 0)( 5 ] "no"$', b'', None),
+    ('e_else4', b'"ok"$\r\n5 1( 0)(\r\n 1( 0)', b'', None),
+    ('e_else5', b'[A 1( 0)( ] "no"$] 9 A "no"$', b'', None),
+    # the return stack: an entered else holds its start, a skipped one holds nothing
+    # (an r is found a character late, after ] or } has used what it found,
+    # so the place and what } pushed are not compared: see e_rund)
+    ('e_else_r', b'0( 0)( 1 2 ] "no"$', b'', PLACE % b'r' + rb'D:4: 1 2 1 2\r\nR:0\r\n'),
+    ('e_else_r2', b'0( 0)( }} "no"$', b'', PLACE % b'r' + rb'D:[12]: -?\d+( -?\d+)?\r\nR:0\r\n'),
+    ('e_else_rd', b'[A 0( 0)( 5 0/ 0)] A "no"$', b'', None),
+    ('e_else_rd2', b'[A 1( 0)( 0) 5 0/] A "no"$', b'', None),
+    ('e_else_S', b'0( 0)( 7 1)', b'', PLACE % b'S' + rb'D:\d{3}: \.\.\.( [71]){8}\r\nR:1\r\n'),
     # the place: a line and a column from 1, in a program of several lines
     ('e_place', b'1 2\r\n3 4\r\n 5 0/ "no"$\r\n6', b'', None),
     ('e_place2', b'1\n2\n\n3 [5', b'', None),
@@ -177,6 +192,39 @@ ERRS = [
     ('e_atq3', b'4_x! 47x@. 126x@1+. 0x@2+. 7 x@$ "no"$', b'', rb'.*' + PLACE % b's' + rb'D:0:\r\nR:0\r\n'),
     # the report starts on a new line, whatever was printed before it
     ('e_out', b'"abc"$ 1 0/', b'', None),
+]
+
+# Else: a "(" written directly after ")" takes no flag. A false "(" enters
+# it; a block that is left (a false ")" or a true "\\" that finds ")")
+# skips it, and every block that follows it directly. ") (" is not else.
+SUITE += [
+    ('else_t', b'1( "T"$ 0)( "E"$ 0)', b''),
+    ('else_f', b'0( "T"$ 0)( "E"$ 0)', b''),
+    ('else_nest', b'0( "A"$ 0)( 1( "B"$ 0)( "C"$ 0) 0) "!"$', b''),
+    ('else_brk', b'1( "x"$ 1\\ "no"$ 0)( "E"$ 0)"end"$', b''),
+    ('else_loop', b'5 1( :# 1-: )( "never"$ 0)', b''),
+    ('else_chain1', b'1( "A"$ 0)( "B"$ 0)( "C"$ 0) "."$', b''),
+    ('else_chain0', b'0( "A"$ 0)( "B"$ 0)( "C"$ 0) "."$', b''),
+    ('else_chain00', b'0( "A"$ 0)( 0)( "C"$ 0)( "D"$ 0) "."$', b''),
+    # a pre-test loop with an else: it runs only when the body never ran
+    ('else_while', b'0n! n@( "b"$ n@1-:n! n@)( "E"$ 0) 2n! n@( "b"$ n@1-:n! n@)( "E"$ 0)', b''),
+    ('else_while2', b'0i! 1( i@ 3= \\ i@# i@1+i! 1)( "E"$ 0) "."$', b''),
+    # else-if by nesting
+    ('else_if', b'[T :1=( ;"one"$ 0)( 2=( "two"$ 0)( "many"$ 0) 0)] 1T 2T 3T', b''),
+    # the space matters: ") (" is a block end and a block start
+    ('else_space', b'0 0( "A"$ 0) ( "B"$ 0) "."$ 1 1( "C"$ 0) ( "D"$ 0) "."$', b''),
+    # a skipped else is skipped whole: strings, brackets and definitions in it
+    ('else_skip', b'1( "a"$ 0)( ")(" [Q "q"$] 0) "."$ 0( 0)( [Q "q"$] 0) Q', b''),
+    ('else_inner', b'1( 1( 1\\ 0)( "no"$ 0) "in"$ 0)( "no2"$ 0) "out"$', b''),
+    # the else is a block like any other: a true ")" loops, a "\\" leaves it
+    ('else_again', b'3n! 0( 0)( n@# n@1-:n! )', b''),
+    ('else_leave', b'0( 0)( "e"$ 1\\ "no"$ 0)( "c"$ 0) "."$', b''),
+    # in a loop, so that the skip cache's remembered skips are taken
+    ('else_cache', b'0i! 1( i@1&( "o"$ 0)( "e"$ 0) i@1+:i! 6<)', b''),
+    ('else_cache2', b'0i! 1( i@3/%;:0=( ;"a"$ 0)( 1=( "b"$ 0)( "c"$ 0) 0) i@1+:i! 7<)', b''),
+    ('else_word', b'[E( "t"$ 0)( "f"$ 0)] 1E 0E 0i! 1( i@1&E i@1+:i! 4<)', b''),
+    # in the line buffer (not cached)
+    ('else_line', b'[X{] -72?:{1(:,13=\\1+1)93%.}X "."$', b'0( 1#0)( 2#1( 3#0)( 4#0)0)\r'),
 ]
 
 # Unchecked and checked builds: \ with no closer ends the program quietly,

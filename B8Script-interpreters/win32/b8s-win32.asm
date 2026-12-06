@@ -222,6 +222,7 @@ tstart:
 %define P_pmsg  CHECKED
 %define P_pdec  CHECKED
 %define P_hexc  1
+%define P_skip  !QK                     ; (small; base and fast call it direct)
 %macro  CALLP 1
  %if P_%1
         call    [V(p_%1)]
@@ -436,9 +437,37 @@ upper:  mov     edx,esi
 rpush:  sub     edi,4
         mov     [edi],edx
 rpoll:  dec     byte [V(v_pcnt)]
-        jnz     .rp1
+        jnz     rpnx
         call    pollk
-.rp1:   jmp     ebp
+rpnx:   jmp     ebp
+
+%if FAST == 0
+; The else: a '(' written directly after a ')' takes no flag; it is the
+; block's else. Nothing is stored: each place that leaves a block looks at
+; the byte after its ')'. (The fast build has its own, in fs_open, fs_close
+; and fs_break.) ") (" with a space is no else.
+;
+; opf: a false '(' skips to its ')'. A '(' right after it is the else, which
+; runs: it is entered just as a true '(' enters (at h_open.t, so the break
+; key's count too), its start the address after that '('.
+opf:    CALLP   skip
+        cmp     byte [esi],'('
+        jne     rpnx
+        inc     esi
+        jmp     h_open.t
+
+; clse: a block is left (a false ')', or a true '\' that found its ')'):
+; its start goes, and then every '(' that directly follows is an else, not
+; run: skipped from the address after it, as a false '(' skips (the same
+; skip, so the checked build's N is at that '(', and the base build caches
+; it).
+clse:   scasd
+skel:   cmp     byte [esi],'('
+        jne     rpnx
+        inc     esi
+        CALLP   skip
+        jmp     skel
+%endif
 
 ; negnum, for '-'
 negnum: push    ebx
@@ -649,36 +678,42 @@ pch:    CALLP   putc
 ;  jumps.)
 ; =============================================================================
 hbase:
+%if FAST == 0                           ; (the fast build has its own: fs_)
+; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
+; drops the block start and skips the elses after it (clse), ']' returns
+; (on into h_ret, and looks at nothing after it). No closer at all ends
+; the program.
+h_break:test    bx,bx
+        pop     ebx
+        jz      nx
+        CALLP   skip
+        test    al,al                   ; skip returns 0 for ')'
+        jz      clse
+%endif
+
 ; ']' returns: pop an address and jump to it.
 h_ret:  mov     esi,[edi]
 rdrop:  scasd                           ; drop the return stack's top
 nx:     jmp     ebp
 
-; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; drops the block start, ']' returns. No closer at all ends the program.
-h_break:test    bx,bx
-        pop     ebx
-        jz      nx
-        call    skip
-        test    al,al                   ; skip returns 0 for ')'
-        jnz     h_ret
-        jmp     rdrop
-
-; ')' ( flag -- ): true jumps back to the block start (and keeps it); false
-; drops it and carries on. The loop-back looks at the break key.
+%if FAST == 0
+; ')' ( flag -- ): true jumps back to the block start (and keeps it), and
+; never looks ahead; false drops it, skips the elses after it (clse) and
+; carries on. The loop-back looks at the break key.
 h_close:test    bx,bx
         pop     ebx
-        jz      rdrop
+        jz      clse
         mov     esi,[edi]
         jmp     rpoll
 
 ; '(' ( flag -- ): true pushes the block start and enters; false skips to
-; the matching ')'.
+; the matching ')', and runs the else if one follows (opf).
 h_open: test    bx,bx
         pop     ebx
-        jz      skipo
-        mov     edx,esi
+        jz      opf
+.t:     mov     edx,esi
         jmp     rpush
+%endif
 
 ; '{' TOS to the return stack, '}' back.
 h_tor:  mov     edx,ebx
@@ -852,7 +887,7 @@ def1:   xor     eax,eax
 %if CHECKED
         dec     esi                     ; back onto the letter: skip finds its
 %endif                                  ;   opener, '[', just before it
-skipo:  call    skip
+skipo:  CALLP   skip
         jmp     ebp
 
 %if CHECKED
@@ -2203,16 +2238,22 @@ fs_cstore:                              ; .
         mov     [ebx],dl
         pop     ebx
         NEXTF
+; '(' ')' and backslash, with the else (see clse: the same rules, with the
+; dispatcher inline where the else isn't).
 fs_open:test    bx,bx                   ; (
         pop     ebx
         jz      .op1
-        sub     edi,4                   ; the block start
+.op0:   sub     edi,4                   ; the block start
         mov     [edi],esi
         dec     byte [V(v_pcnt)]
         jz      fpoll
         NEXTF
 .op1:   call    skip
+        cmp     byte [esi],'('
+        je      .op2
         NEXTF
+.op2:   inc     esi                     ; ")(": the else runs, entered as a
+        jmp     .op0                    ;   true '(' enters
 fs_close:test   bx,bx                   ; )
         pop     ebx
         jz      .cl1
@@ -2220,8 +2261,13 @@ fs_close:test   bx,bx                   ; )
         dec     byte [V(v_pcnt)]
         jz      fpoll
         NEXTF
-.cl1:   add     edi,4
+.cl1:   add     edi,4                   ; (a false ')', or backslash at ')')
+.cl2:   cmp     byte [esi],'('
+        je      .cl3
         NEXTF
+.cl3:   inc     esi                     ; ")(": the else is skipped, as a false
+        call    skip                    ;   '(' skips, and so is the next
+        jmp     .cl2
 fs_ret: mov     esi,[edi]               ; ]
         add     edi,4
         NEXTF
@@ -2229,10 +2275,10 @@ fs_break:test   bx,bx                   ; backslash
         pop     ebx
         jz      .br2
         call    skip
-        test    al,al                   ; ')': the block start goes; ']' returns
-        jz      .br1
+        test    al,al                   ; ')': the block start goes, and the
+        jz      fs_close.cl1            ;   elses after it; ']' returns
         mov     esi,[edi]
-.br1:   add     edi,4
+        add     edi,4
 .br2:   NEXTF
 fs_tor: sub     edi,4                   ; {
         mov     [edi],ebx
@@ -2403,6 +2449,7 @@ ptrs:   PTR     putc
         PTR     pmsg
         PTR     pdec
         PTR     hexc
+        PTR     skip
 
 ; =============================================================================
 ;  The inner loop: read one character and sort it by range.

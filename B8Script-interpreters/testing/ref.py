@@ -127,6 +127,15 @@ class Ref:
                     return c
                 d -= 1
 
+    def skip_else(self):
+        """A block was left (a false ")" or a true "\\"): a "(" right after
+        its ")" is an else block, which is skipped, and so is every one that
+        follows it directly."""
+        while self.m[self.ip] == 0x28:
+            self.at = self.ip                       # an N is reported at its "("
+            self.ip += 1
+            self.skip(0x28)
+
     def key(self):
         if not self.inp:
             raise NeedKey
@@ -339,17 +348,22 @@ class Ref:
                 self.rs.append(self.ip)
             else:
                 self.skip(c)
+                if self.m[self.ip] == 0x28:         # ")(": the else block runs
+                    self.ip += 1
+                    self.rs.append(self.ip)
         elif C == ')':
             if p():
                 self.under = 'r'
                 self.ip = self.rs[-1]
             else:
                 self.rpop()
+                self.skip_else()
         elif C == '\\':
             if p():
                 k = self.skip(c)
                 if k == ord(')'):
                     self.rpop()
+                    self.skip_else()
                 else:
                     self.ip = self.rpop()
         elif C == '[':

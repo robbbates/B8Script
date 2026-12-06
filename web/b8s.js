@@ -93,6 +93,10 @@ class B8 {
     }
   }
 
+  skipElse() {           // a block was left: skip every else, )( ..., after it
+    while (this.m[this.ip] === 40) { this.at = this.ip++; this.skip(40); }   // an N is reported at its (
+  }
+
   skip(opener) {          // to the closer at this level (see ref.py)
     let d = 0;
     const at = this.at;
@@ -285,18 +289,22 @@ class B8 {
         break;
       }
       case 40:                                                                    // (
-        if (this.pop()) this.rs.push(this.ip); else this.skip(c);
+        if (this.pop()) this.rs.push(this.ip);
+        else {
+          this.skip(c);
+          if (this.m[this.ip] === 40) this.rs.push(++this.ip);   // )( : the else runs
+        }
         break;
       case 41:                                                                    // )
         if (this.pop()) {
           if (!this.rs.length) { if (this.checked) throw new Err('r', this.at); this.ip = 0; }
           else this.ip = this.rs[this.rs.length - 1];
-        } else this.rpop();
+        } else { this.rpop(); this.skipElse(); }
         break;
       case 92:                                                                    // \
         if (this.pop()) {
           const k = this.skip(c);
-          if (k === 41) this.rpop(); else this.ip = this.rpop();
+          if (k === 41) { this.rpop(); this.skipElse(); } else this.ip = this.rpop();
         }
         break;
       case 91: {                                                                  // [

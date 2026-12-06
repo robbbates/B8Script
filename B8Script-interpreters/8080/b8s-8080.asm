@@ -46,6 +46,11 @@ SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
 PTLATE  EQU     SBASEU*(1-CPM)  ; (1: the table goes after psgn and pdec, not
                                 ;   before the routines: wherever it doesn't
                                 ;   cross a page. chktab.py says if it does)
+ELIN    EQU     (1-FAST)*(1-CPM*(1-QK)) ; (1: the else's code sits in
+                                ;   the handlers, where it saves jumps; the
+                                ;   small CP/M builds have no room there.
+                                ;   See "else", by skip)
+HRZ     EQU     (1-CPM)*CHECKED ; (1: ']' sits in page zero's spare bytes)
 
 ; -----------------------------------------------------------------------------
 ;  Register use, everywhere in the interpreter
@@ -332,11 +337,16 @@ DTPG    EQU     0
                                 ;   (and `start` sets SP): its first byte, C3h,
                                 ;   is what an undefined word runs into, as
                                 ;   CP/M's own JMP at 0000h is in a .COM: e_hi.
-        IF      (1-CPM)*CHECKED
-        DB      0,0,0           ; 03  spare
+        IF      HRZ
+h_ret:  PUSH    H               ; 03  ']' (see h_ret, where the other builds
+ret2:   POPR                    ;     have it): in the checked generic build
+        MOV     B,H             ;     it fills the bytes that the JMP leaves
+        MOV     C,L             ;     spare, and its page, the first, is
+        DROPZ                   ;     where ']' may start
         ENDIF
-rdrop:  POPR                    ; 06  drop the top of the return stack, then
-        DROPZ                   ;     drop TOS (a spent flag) and go on
+        IF      (1-CPM)*(1-CHECKED)
+        DB      0,0             ; 06  spare
+        ENDIF
 ; ---- RST 1: rpop: pop the return stack into HL (DE is lost) -----------------
 rpop:   LHLD    RSP             ; 08
         MOV     E,M
@@ -572,7 +582,7 @@ rpushd: LHLD    RSP
         DCX     H
         MOV     M,E
         SHLD    RSP
-        LXI     H,BRKCNT
+rpbrk:  LXI     H,BRKCNT        ; (a true ')' joins here)
         DCR     M
         POP     H               ; (keeps the flags)
         CZ      pollk
@@ -611,15 +621,19 @@ hx2:    MVI     M,0C9h          ; (never range-checked: the spec says so)
 ; second page, and every one above in the first; chktab.py checks both.
 
 ; ']' returns: pop an address and jump to it. TOS is parked on the stack
-; while rpop uses HL, and the drop at the end brings it back.
+; while rpop uses HL, and the drop at the end brings it back. (The checked
+; generic build has it in page zero instead.)
+        IF      1-HRZ
 h_ret:  PUSH    H
 ret2:   POPR     
         MOV     B,H
         MOV     C,L
         DROP     
+        ENDIF
 
 ; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; drops the block start, ']' returns. No closer at all ends the program.
+; drops the block start and skips any else after it (rdrop), ']' returns
+; (and looks at nothing after it). No closer at all ends the program.
 ; The flag stays in HL as the spent cell that rdrop and ret2 drop.
 h_break:MOV     A,H
         ORA     L
@@ -627,7 +641,22 @@ h_break:MOV     A,H
         CALL    skip
         ORA     A               ; skip returns 0 for ')'
         JNZ     ret2
+        IF      1-ELIN
         JMP     rdrop
+        ENDIF
+        IF      ELIN
+; rdrop: a block is left, by a false ')' or by a true '\' that found ')':
+; drop the block start and the spent flag, then skip the else that follows
+; and every one after it (see "else", by skip).
+rdrop:  POPR
+        POP     H
+elsk:   LDAX    B
+        CPI     '('
+        JNZ     next0           ; no (more) else: go on
+        INX     B
+        CALL    skip            ; skipped as a false '(' skips
+        JMP     elsk
+        ENDIF
 
 ; '[' followed by a letter stores the body's address in that letter's cell:
 ; uppercase is a word, lowercase a variable. Followed by a space it pushes
@@ -682,23 +711,40 @@ h_fetch:MOV     E,M             ; '@'
 ; ---- flow control ----------------------------------------------------------
 
 ; '(' ( flag -- ): true pushes the block start and enters; false skips to
-; the matching ')'.
+; the matching ')', and then enters the else if one follows (opf).
 h_open: MOV     A,H
         ORA     L
         POP     H
-        JZ      skipo
-        PUSH    H               ; (rpushd pops it again)
+        IF      1-ELIN
+        JZ      opf             ; (out of the handlers' pages: see "else")
+        ENDIF
+        IF      ELIN
+        JNZ     openb
+opf:    CALL    skip            ; false: skip the block
+        LDAX    B
+        CPI     '('
+        JNZ     next0           ; no else: go on
+        INX     B               ; ")(": enter the else, which starts after
+        ENDIF                   ;   its '(', as a true '(' enters a block
+openb:  PUSH    H               ; (rpushd pops it again)
         MOV     D,B
         MOV     E,C             ; the block starts at the IP
         JMP     rpushd
 
 ; ')' ( flag -- ): true jumps back to the block start (and keeps it); false
-; drops it and carries on.
+; drops it, skips any else after it (rdrop) and carries on.
 h_close:MOV     A,H
         ORA     L
         JZ      rdrop
         IF      QK
-        JMP     closeq          ; (out of the handlers' pages: see Speed-ups)
+        ; (The builds with the speed-ups read the block start where it is,
+        ; on top of the return stack, instead of popping it and pushing it
+        ; back; the break key is looked at as rpushd would, in its tail.)
+        LHLD    RSP
+        MOV     C,M
+        INX     H
+        MOV     B,M
+        JMP     rpbrk
         ENDIF
         IF      1-QK
         POPR                    ; pop the block start ...
@@ -1643,6 +1689,50 @@ csi:    MVI     A,27
         RET
         ENDIF
 
+; ---- else ------------------------------------------------------------------
+; A '(' written directly after a ')' (no space) takes no flag: it is the
+; else of the block before it, and runs only when that block's '(' was
+; false. Nothing is stored for it: whoever ends a block just looks at the
+; next byte.
+;
+; opf: a false '(' skips its block; if an else follows, it is entered
+; exactly as a true '(' enters a block (openb, so the break key is looked
+; at too).
+;
+; rdrop: a block is left, by a false ')' or by a true '\' that found ')':
+; drop the block start and the spent flag, then skip the else that
+; follows, and the next one, as long as they come. Each else is skipped as
+; a false '(' skips, from just past its '(': so the checked build's skip
+; finds it as its opener and reports an N at it, and the skip cache keys
+; it by that address as usual. A true ')' and a '\' that found ']' look at
+; nothing.
+;
+; Both sit in the handlers (in h_open, and after h_break) where they save a
+; jump (ELIN); the small CP/M builds have no room left in the handlers'
+; second page, so they have them here, where elsk falls into skip with its
+; own address pushed as the return address. The fast build has its own
+; (fs_op0, fs_cl0).
+        IF      (1-FAST)*(1-ELIN)
+opf:    CALL    skip
+        LDAX    B
+        CPI     '('
+        JNZ     next0           ; no else: go on
+        INX     B               ; the else starts after its '('
+        JMP     openb
+rdrop:  POPR
+        POP     H
+elsk:   LDAX    B
+        CPI     '('
+        JNZ     next0           ; no (more) else: go on
+        INX     B
+        LXI     D,elsk          ; skip, and come back to look again
+        PUSH    D
+        ENDIF
+        IF      FAST
+opf     EQU     skipo           ; (h_open and h_close are not used there; '\'
+rdrop   EQU     fs_cl0          ;   joins the fast build's own false ')')
+        ENDIF
+
 ; skip: read past text to the closer at this level, and return A = 0 if it
 ; was ')' and 2 if it was ']'. Brackets of both kinds count together;
 ; strings are stepped over whole. A NUL first ends the program (for '\' with
@@ -1788,8 +1878,10 @@ sq1:    LDAX    B
         MOV     A,E             ; the text ran out:
         ANI     4
         JNZ     endprog         ;   '\' with no closer ends the program
-        POP     B
-sq7:    MVI     A,'N'           ; N. The place is the opener
+        POP     D
+sq7:    MOV     B,D             ; N. The place is the opener (DE = where
+        MOV     C,E             ;   the skip started)
+        MVI     A,'N'
         JMP     errp            ; (errp drops skip's return address)
         ENDIF
         IF      QK
@@ -1811,11 +1903,7 @@ sq4:    DCR     D
         CPI     2
         MOV     A,D
         POP     D               ; (where the skip started)
-        JNZ     sq8
-        MOV     B,D
-        MOV     C,E
-        JMP     sq7
-sq8:
+        JZ      sq7
         ENDIF
         IF      QK*(1-CHECKED)
         POP     D               ; where the skip started
@@ -1942,18 +2030,6 @@ mq4:    XCHG
         POP     B
         ORA     A
         JMP     mq1             ; the high byte, as a small multiplier
-; A true ')' reads the block start where it is, on top of the return stack,
-; instead of popping it and pushing it back; the break key is looked at as
-; rpushd would.
-closeq: LHLD    RSP
-        MOV     C,M
-        INX     H
-        MOV     B,M
-        LXI     H,BRKCNT
-        DCR     M
-        POP     H               ; (keeps the flags)
-        CZ      pollk
-        NEXTQ    
         ENDIF
         IF      SBASEU
 ; a-z, in the unchecked builds: a variable followed by '@' or '!' is fetched
@@ -2099,7 +2175,7 @@ rpushd: LHLD    RSP
         DCX     H
         MOV     M,E
         SHLD    RSP
-        LXI     H,BRKCNT
+rpbrk:  LXI     H,BRKCNT        ; (a true ')' joins here)
         DCR     M
         POP     H               ; (keeps the flags)
         CZ      pollk
@@ -2433,12 +2509,17 @@ skc1:   MOV     M,A
         INR     L
         JNZ     skc1
         ENDIF
+        IF      CHECKED*QK
+        MVI     H,LETPAGE       ; (A = 0 and L = 0 from the loop above)
+        ENDIF
+        IF      CHECKED*(1-QK)
+        LXI     H,LET
+        XRA     A
+        ENDIF
         IF      CHECKED
         ; Clear the lower half of the letter page: every variable starts at
         ; 0, every word cell holds 0000h, the address an undefined word is
         ; caught at (see e_hi), and no key is held back.
-        LXI     H,LET
-        XRA     A
 ini1:   MOV     M,A
         INR     L
         JP      ini1            ; +00h to +7Fh
@@ -2646,7 +2727,7 @@ fs_mul: POP     H               ; * (the two the other way round: the same)
 fs_open:MOV     A,D             ; (
         ORA     E
         JZ      fs_op0
-        LHLD    RSP
+fs_op1: LHLD    RSP
         DCX     H
         MOV     M,B
         DCX     H
@@ -2657,9 +2738,15 @@ fs_open:MOV     A,D             ; (
         POP     H
         CZ      pollk
         NEXTF
-fs_op0: POP     H
+fs_op0: POP     H               ; false: skip the block
         CALL    skip
+        LDAX    B
+        CPI     '('
+        JZ      fs_op2
         NEXTF
+fs_op2: INX     B               ; ")(": the else is entered as a true '('
+        PUSH    H               ;   enters (fs_op1 pops TOS again)
+        JMP     fs_op1
 fs_close:MOV     A,D            ; )
         ORA     E
         JZ      fs_cl0
@@ -2672,12 +2759,18 @@ fs_close:MOV     A,D            ; )
         POP     H
         CZ      pollk
         NEXTF
-fs_cl0: LHLD    RSP
-        INX     H
-        INX     H
+fs_cl0: LHLD    RSP             ; false (and '\' that found ')': rdrop):
+        INX     H               ;   drop the block start and the flag, then
+        INX     H               ;   skip every else that follows
         SHLD    RSP
         POP     H
+fs_cl1: LDAX    B
+        CPI     '('
+        JZ      fs_cl2
         NEXTF
+fs_cl2: INX     B               ; (a skip from just past the '(', as a
+        CALL    skip            ;   false '(' skips)
+        JMP     fs_cl1
 fs_ret: LHLD    RSP             ; ]
         MOV     C,M
         INX     H

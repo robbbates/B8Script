@@ -123,6 +123,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 | Char | Meaning | Effect |
 |---|---|---|
 | `(` `)` | Block start, block end | `( flag -- )` |
+| `)(` **†** | Else: a `(` written directly after `)` | `( -- )` |
 | `\` **†** | Break if true | `( flag -- )` |
 | `[` **†** | Define: `[X` a word, `[x` a variable, `[ ` an anonymous block | `[ `: `( -- addr )` |
 | `]` **†** | Return |  |
@@ -152,7 +153,8 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 - `{` `}` **Share the return stack with blocks.** Inside a block, the top entry is the block's start, so keep them paired unless you mean a trick.
 - `a`–`z` **Start undefined.** Store before you read.
 - `_` **Signed, and it does not negate.** A positive count allocates, a negative count releases, and `0_` just reads the heap top. One call moves the top by at most 32767 bytes; allocate more with two calls. Negate with `-1*`. See *Heap* below.
-- `\` **Exits the innermost block or word.** At `)` it continues after the block; at `]` it returns. Outside any block or word, it ends the program.
+- `)(` **Takes no flag.** A `(` with nothing between it and the `)` before it is that block's else: it runs only when the block was skipped. With a space, `) (`, the `(` is an ordinary block start that takes a flag. See *Else* under [Control flow](#control-flow).
+- `\` **Exits the innermost block or word.** At `)` it continues after the block (passing over an else written after it); at `]` it returns. Outside any block or word, it ends the program.
 - `[` **Looks at the next character.** An uppercase letter defines that word; a lowercase letter stores the body's address in that variable; a space pushes the body's address (an anonymous block). Either way it then skips to the matching `]`. Any other character is unsafe: a checked build stops with `W`. Executing `]` jumps to whatever address is on top of the return stack.
 - `A`–`Z` **Start undefined.** Calling a word that was never defined is unsafe: a checked build stops with `U`.
 - `"` **The address points into the program text.** An unclosed string runs on into memory (a checked build stops with `Q`).
@@ -167,7 +169,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
   The rest is implementation-defined, so that a platform's own line reader (a monitor's routine, say) can be used, as long as a key held by the break check comes first in the line (see [The break key](#the-break-key)): how Backspace is echoed, what Delete and other control keys do, whether a full line ends by itself, and whether the CR is echoed. -1? reads one character confirmed with CR. A key that arrives while no ? is running may be lost on machines without a UART; a one-byte UART keeps only the newest.
 - `` ` `` **Two jobs, chosen by the next character.** A hex digit (`0`–`9`, `A`–`F` or `a`–`f`) loads bytes; anything else executes. Words `A`–`F` and variables `a`–`f` right after a grave count as hex, so to execute when one follows, put a space after the grave: `` x@` b@ ``.
 
-Besides digits, four characters look at the text after them: `"`, `-`, `[` and `` ` ``.
+Besides digits, four characters look at the text after them: `"`, `-`, `[` and `` ` ``. And a false `(`, a false `)` and a true `\` look at the character after the `)` they end at, for an else.
 
 [↑ Back to top](#b8script-spec)
 
@@ -177,18 +179,35 @@ One pair of round brackets gives every structure. The closing flag decides wheth
 
 | Char | True | False |
 |---|---|---|
-| `(` | Push the address after `(` to the return stack, enter | Skip to the matching `)` |
-| `)` | Jump to the address on top of the return stack, keep it | Pop it, continue |
-| `\` | Skip to the next `)` or `]` at this level: `)` pops the block start, `]` returns. With no closer, the program ends | Nothing |
+| `(` | Push the address after `(` to the return stack, enter | Skip to the matching `)`. If a `(` follows it directly, step past that `(`, push the address after it and enter: the else runs |
+| `)` | Jump to the address on top of the return stack, keep it | Pop it, continue. While a `(` follows directly, step past it and skip that block: an else is not run |
+| `\` | Skip to the next `)` or `]` at this level: `)` pops the block start and passes over an else after it, as a false `)` does; `]` returns. With no closer, the program ends | Nothing |
 
 | Structure | Form |
 |---|---|
 | If | `flag( body 0)` |
+| If-else | `flag( then 0)( else 0)` |
+| Else-if | `a( A 0)( b( B 0)( C 0) 0)` |
 | Do-while | `1( body flag)` |
 | While, test in the middle | `1( test 0=\ body 1)` |
-| If-else | `:{( then 0)}0=( else 0)` |
+| Loop, else if it never ran | `n@( body n@)( none 0)` |
 | Guard clause | `[W cond\ rest]` |
 | Halt | `1\` at the top level |
+
+**Else.** A `(` written directly after a `)`, with nothing between them, is an else: `flag( then 0)( else 0)`. It takes no flag. What it does depends only on the way the program reached the `)(`; nothing is stored anywhere.
+
+- A false `(` skips its block to the `)` and finds the `(` after it: that block is entered, as a true `(` enters one (its start is pushed). The else runs.
+- A block that is left, by a false `)` or by a true `\` that finds the `)`, finds the `(` after it: that block is skipped, and so is every block written directly after it. The else is not run.
+- A true `)` jumps back as always and never looks past itself.
+- The space matters, as in `5-3` and `5- 3`: in `) (` the `(` is an ordinary block start and takes a flag.
+
+What follows from that:
+
+- **Chains.** In `A( a 0)( b 0)( c 0)` only a or b can ever run: c, and any block written directly after it, is unreachable.
+- **Else-if is nesting:** `a@( A 0)( b@( B 0)( C 0) 0)`.
+- **A loop with an else:** `n@( body n@)( none 0)` runs none only when the body never ran. A loop that ran ends at a false `)`, which passes over the else.
+- **The else is a block like any other.** It holds its start on the return stack while it runs: a true `)` at its end jumps back to its start, and `\` leaves it. When it is left, any block written directly after it is passed over, as after any other block.
+- **Only `)` makes an else.** `[` never looks past its `]`, so a `(` after `]` is an ordinary block start.
 
 **Definitions.** `[X body]` stores the address after `X` in word X's cell, then skips to the matching `]`. `X` pushes the address after the letter onto the return stack and jumps to the body; executing `]` pops an address and jumps to it. A definition must run before its word is called, and running it again redefines the word. Recursion works.
 
@@ -196,7 +215,7 @@ One pair of round brackets gives every structure. The closing flag decides wheth
 
 ### How skipping works
 
-Three things skip text without running it: a false `(`, a `[` (after reading the character that follows it) and a true `\`. All three use the same routine, the **skipper**. It reads forward from where it was called and stops at the first closer that belongs to the level it started at. It does not run anything, and it looks at only five characters: `(` `[` `)` `]` `"`.
+Four things skip text without running it: a false `(`, a `[` (after reading the character that follows it), a true `\`, and an else that is passed over (after a block is left: see *Else* above). All four use the same routine, the **skipper**; an else is skipped from just after its `(`, exactly as a false `(` skips. It reads forward from where it was called and stops at the first closer that belongs to the level it started at. It does not run anything, and it looks at only five characters: `(` `[` `)` `]` `"`.
 
 1. Start with a depth of 0.
 2. Read the next character.
@@ -210,7 +229,7 @@ Three things skip text without running it: a false `(`, a `[` (after reading the
 
 ```mermaid
 flowchart TD
-    S(["called by a false (, a [ or a true \"]) --> D0["depth = 0"]
+    S(["called by a false (, a [, a true \ or a passed-over else"]) --> D0["depth = 0"]
     D0 --> R["read next character"]
     R --> Q{"#quot; ?"}
     Q -- yes --> STR["step over the string:<br>read to the closing #quot;,<br>stepping over / and the next character"] --> R
@@ -229,11 +248,12 @@ What the caller does with the closer:
 
 | Called by | Closer found at depth 0 | Then |
 |---|---|---|
-| False `(` | `)` | Carry on after it |
-| `[` | `]` | Carry on after it (the body has been passed over, its address stored or pushed) |
-| True `\` | `)` | Pop the block start, carry on after it: the block is left |
+| False `(` | `)` | Carry on after it. If a `(` follows directly, step past it, push the address after it and enter: the else |
+| `[` | `]` | Carry on after it (the body has been passed over, its address stored or pushed). It does not look for an else |
+| True `\` | `)` | Pop the block start, carry on after it: the block is left. If a `(` follows directly, pass over that else as a false `)` does |
 | True `\` | `]` | Return: pop an address and jump to it |
-| False `(` or `[` | the other kind, or NUL | Unsafe: a checked build stops with `N` |
+| A passed-over else (after a false `)`, or a true `\` at `)`) | `)` | Carry on after it. If another `(` follows directly, step past it and skip that block too |
+| False `(`, `[` or a passed-over else | the other kind, or NUL | Unsafe: a checked build stops with `N` (for an else, at its `(`) |
 | True `\` | NUL | The program ends (this is how `1\` halts at the top level) |
 
 Two consequences are worth remembering:
@@ -259,7 +279,7 @@ An example. Here a false `(` skips from just after itself:
 
 Then `3#` runs and prints 3. Nothing else printed, and word A was never defined, because a skip runs nothing.
 
-**Brackets must balance.** Any text that may be skipped must balance by the skipper's count, and each opener must close with its own kind: `(` with `)`, `[` with `]`. Mixed kinds are unsafe. They balance for the skipper but run differently, and nothing useful comes of it. A checked build stops with `N` when a skip from `(` or `[` reaches NUL or reaches a closer of the wrong kind at its own level. A `\` that finds no closer still ends the program, as `1\` does.
+**Brackets must balance.** Any text that may be skipped must balance by the skipper's count, and each opener must close with its own kind: `(` with `)`, `[` with `]`. Mixed kinds are unsafe. They balance for the skipper but run differently, and nothing useful comes of it. A checked build stops with `N` when a skip from `(` or `[` reaches NUL or reaches a closer of the wrong kind at its own level; an else that is passed over counts as a skip from its own `(`. A `\` that finds no closer still ends the program, as `1\` does.
 
 **A skip may be remembered.** The text of a running program doesn't change, so an implementation may remember where a skip from each place ended, and the next time skip there at once (the base and fast builds of the interpreters here do: see [Speed](#speed)). A program that changes its own text while it runs may then be skipped by the old text: that is unsafe.
 
@@ -318,7 +338,7 @@ B8Script comes in two kinds of build. An **unchecked** build checks nothing, for
 
 **It never checks:** the hex loader and machine code, reads with `@` and `,` (reading anywhere is harmless on these machines, and programs read ROM and I/O), arithmetic overflow (cells are untyped, so neither signed nor unsigned overflow can be flagged without breaking address arithmetic and the wraps programs rely on), and deliberately unbalanced `{` `}`.
 
-**What it costs:** a bigger, slower interpreter. Stack overruns are tested once per character, so they are caught up to one character late, and the place reported can be one character past the cause.
+**What it costs:** a bigger, slower interpreter. Stack overruns are tested once per character, so they are caught up to one character late, and the place reported can be one character past the cause. A block end that underflows a stack and then passes over an else (`)(`) may be caught only after the else, as that same character's work.
 
 **Don't treat a checked run as proof.** A checked build zeros variables, and an unchecked build does not. A program that reads a variable before storing to it can work on one and fail on the other. See [Don't rely on](#dont-rely-on).
 
@@ -469,6 +489,7 @@ Also in [idioms.md](idioms.md): [arithmetic and flags](idioms.md#arithmetic-comp
 
 - **Subtract before a number needs a space.** `5- 3` subtracts; `5-3` pushes −3. It applies after any operator: `7*- 48` multiplies, subtracts, then pushes 48, but `7*-48` multiplies, then pushes −48.
 - **Watch `-` before `0)`.** `39-0)` is 39, then −0, then a close: write `39- 0)`.
+- **`)(` is an else; `) (` is not.** Write the else's `(` hard against the `)`. A space or a line break between them makes an ordinary block start, which takes a flag. Strippers must keep that space (the repository's `b8strip.py` does).
 - **Store before you read.** Variables start with garbage. Seed a random counter with `0r!`.
 - **Prefer the stack to variables inside reusable words.** A word that stores into `n` or `d` clobbers any caller using them. The stack-only modulo `M` avoids this.
 - **Keep `{` and `}` paired inside a block** unless you mean a return-stack trick: `)` jumps to whatever is on top.
@@ -555,6 +576,7 @@ This chapter is for anyone writing an interpreter. The first part lists what the
 ### Fixed requirements
 
 - **Characters.** Every character in the Character reference, with exactly the effects given, including the look-ahead of `"`, `-`, `[` and `` ` ``.
+- **Else.** A `(` directly after `)`, as under *Else* in [Control flow](#control-flow): a false `(` that skips to `)(` enters the else; a false `)`, or a true `\` that finds `)`, passes over every block written directly after it; a true `)` never looks ahead. Nothing is stored: the way the IP reached the `)(` decides.
 - **Cells.** 16-bit, little-endian in memory, unaligned; arithmetic wraps.
 - **Numbers.** Decimal only, wrapping at 16 bits; `-` before a digit negates.
 - **Strings.** The `/` escape is decoded only by `$`. A character from 60h to 7Eh after the `/` is one of the escapes in the table under [Literals](#literals): `/a` to `/z` print the variable as `#` does, reading it then, and the five console escapes do as [The console](#the-console) says, `/~` taking its two cells. Any other character after the `/` (below 60h, DEL, or 80h–FFh) is printed with bit 6 cleared (AND BFh), with no further tests, so `//` and `/"` give themselves because they have no bit 6. Skips step over `/` and the next character, whatever it is.
@@ -692,12 +714,12 @@ Against the small build of the same CPU, on the same eight runs (in clock cycles
 
 | CPU | Base costs | Base | Fast | Fast size |
 |---|---|---|---|---|
-| Z80 | 180–230 bytes | 1.13–1.47× | 1.69–2.56× | 4,352–4,864 bytes |
-| 8080 | 180–212 bytes | 1.12–1.49× | 1.76–2.69× | 4,352–4,864 bytes |
-| 6502, stack in pages 2–3 | 269–326 bytes | 1.16–1.49× | 1.78–2.71× | 5,506–7,448 bytes |
-| 6502, stack in zero page | 264–319 bytes | 1.16–1.51× | 1.76–2.74× | 5,060–6,940 bytes |
-| 6809 | 113–150 bytes | 1.14–1.52× | 1.94–2.95× | 4,254–4,651 bytes |
-| Windows (x86) | 144–190 bytes of code | 1.10–1.57× | 2.68–4.61× | 7,680–8,704-byte files |
+| Z80 | 185–227 bytes | 1.13–1.47× | 1.69–2.56× | 4,352–4,864 bytes |
+| 8080 | 160–199 bytes | 1.12–1.49× | 1.76–2.69× | 4,352–4,864 bytes |
+| 6502, stack in pages 2–3 | 261–318 bytes | 1.16–1.49× | 1.78–2.71× | 5,528–7,474 bytes |
+| 6502, stack in zero page | 261–313 bytes | 1.16–1.51× | 1.76–2.74× | 5,098–6,982 bytes |
+| 6809 | 123–151 bytes | 1.14–1.52× | 1.94–2.95× | 4,286–4,683 bytes |
+| Windows (x86) | 148–194 bytes of code | 1.10–1.57× | 2.68–4.61× | 7,680–8,704-byte files |
 
 The interpreters README has every run on every CPU.
 
@@ -966,14 +988,14 @@ Each build comes in the three tiers, in `B8Script-interpreters/z80/small/`, `bas
 
 | Build | File | Bytes: small, base, fast | Notes |
 |---|---|---|---|
-| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,219, 1,402, 4,608 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,266, 1,449, 4,608 |
-| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 835, 1,054, 4,352 | With `ANSI = 1`, 886, 1,118, 4,352 |
-| CP/M runner, checked | `B8S.COM` | 1,414, 1,593, 4,864 | `B8S PROG.B8S` |
-| CP/M runner, unchecked | `B8SU.COM` | 1,017, 1,231, 4,608 |  |
-| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 1,742, 1,951, none | The suggested standard under [Environments](#environments); see the interpreters README |
-| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,355, 1,568, none |  |
-| CP/M with the line editor, checked | `B8SE.COM` | 2,048, 2,227, none | `B8SE PROG.B8S`, or with no file |
-| The same, unchecked | `B8SUE.COM` | 1,646, 1,860, none |  |
+| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,227, 1,413, 4,608 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,274, 1,460, 4,608 |
+| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 857, 1,066, 4,352 | With `ANSI = 1`, 908, 1,118, 4,352 |
+| CP/M runner, checked | `B8S.COM` | 1,416, 1,601, 4,864 | `B8S PROG.B8S` |
+| CP/M runner, unchecked | `B8SU.COM` | 1,024, 1,251, 4,608 |  |
+| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 1,744, 1,944, none | The suggested standard under [Environments](#environments); see the interpreters README |
+| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,370, 1,584, none |  |
+| CP/M with the line editor, checked | `B8SE.COM` | 2,047, 2,232, none | `B8SE PROG.B8S`, or with no file |
+| The same, unchecked | `B8SUE.COM` | 1,651, 1,866, none |  |
 
 A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 180 to 230 bytes bigger than small and 1.1 to 1.6 times as fast; fast is about twice as fast as small, and has no editor (one can be added if there's enough interest). See [Speed](#speed) and the interpreters README.
 
@@ -1019,7 +1041,7 @@ All four must keep BC and IY, and all but `CONAT` also HL. The flags may change.
 
 ## Appendix B: 8080
 
-Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (926, 1,134 and 4,352; with `ANSI = 1`, 980, 1,188 and 4,352), and checked, `b8s-8080-base-rom-0000.bin` (1,348, 1,528 and 4,864; 1,402, 1,582 and 4,864), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,129, 1,341 and 4,608), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,583, 1,763 and 4,864).
+Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (948, 1,147 and 4,352; with `ANSI = 1`, 1,002, 1,201 and 4,352), and checked, `b8s-8080-base-rom-0000.bin` (1,365, 1,531 and 4,864; 1,419, 1,585 and 4,864), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,151, 1,348 and 4,608), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,605, 1,765 and 4,864).
 
 The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY) and the contract are the Z80's (the break-off cell is 827Bh in the generic builds, 0A7Bh in `B8SU.COM` and 0B7Bh in `B8S.COM`; 087Bh and 0A7Bh in `B8SUS.COM` and `B8SS.COM`; 167Bh and 177Bh in `B8SUF.COM` and `B8SF.COM`; the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
 
@@ -1031,10 +1053,10 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 | | `b8s-6502.asm` | `b8s-6502-zp.asm` |
 |---|---|---|
-| Bytes, small (unchecked, checked), `ANSI = 0` | 1,208 and 1,707 | 1,155 and 1,673 |
-| The same, `ANSI = 1` | 1,265 and 1,750 | 1,217 and 1,721 |
-| Base, `ANSI = 0` | 1,534 and 1,976 | 1,474 and 1,937 |
-| Fast, `ANSI = 0` | 7,448 and 5,506 | 6,940 and 5,060 |
+| Bytes, small (unchecked, checked), `ANSI = 0` | 1,233 and 1,742 | 1,192 and 1,719 |
+| The same, `ANSI = 1` | 1,290 and 1,785 | 1,254 and 1,767 |
+| Base, `ANSI = 0` | 1,551 and 2,003 | 1,505 and 1,980 |
+| Fast, `ANSI = 0` | 7,474 and 5,528 | 6,982 and 5,098 |
 | Data stack | Pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS at $02/$03 | Zero page $10–$EF, 112 cells, each cell two bytes side by side |
 | Return stack | Page 1 (the hardware stack), about 110 entries | Same |
 | Letter page | $0400 | $0400 |
@@ -1067,7 +1089,7 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 ## Appendix D: 6809
 
-Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,377; 1,426) and `b8s-6809-base-rom-unchecked-F000.bin` (1,023; 1,084); small, `b8s-6809-small-rom-F000.bin` (checked, 1,264; 1,313) and `b8s-6809-small-rom-unchecked-F000.bin` (873; 934); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,254; 4,303) and `b8s-6809-fast-rom-unchecked-E000.bin` (4,651; 4,712). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it.
+Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,413; 1,462) and `b8s-6809-base-rom-unchecked-F000.bin` (1,053; 1,114); small, `b8s-6809-small-rom-F000.bin` (checked, 1,290; 1,339) and `b8s-6809-small-rom-unchecked-F000.bin` (902; 963); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,286; 4,335) and `b8s-6809-fast-rom-unchecked-E000.bin` (4,683; 4,744). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it.
 
 | Item | Hex | Unsigned | Signed |
 |---|---|---|---|
@@ -1113,7 +1135,7 @@ Each comes in the three tiers. The table names the base files, in `B8Script-inte
 |---|---|---|---|
 | Runner, checked | `B8S.EXE` | 3,072, 3,072, 7,680 | `B8S PROG.B8S` |
 | Runner, unchecked | `B8SU.EXE` | 2,560, 2,560, 8,192 |  |
-| With the line editor, checked | `B8SE.EXE` | 3,584, 4,096, 8,704 | `B8SE PROG.B8S`, or with no file. The suggested standard under [Environments](#environments) |
+| With the line editor, checked | `B8SE.EXE` | 3,584, 4,096, 8,192 | `B8SE PROG.B8S`, or with no file. The suggested standard under [Environments](#environments) |
 | The same, unchecked | `B8SUE.EXE` | 3,072, 3,584, 8,704 |  |
 
 The small ones, in `win32/small/`, have an S after `B8S` (`B8SS.EXE`, `B8SUS.EXE`, `B8SSE.EXE`, `B8SUSE.EXE`), and the fast ones, in `win32/fast/`, an F (`B8SF.EXE`, `B8SUF.EXE`, `B8SFE.EXE`, `B8SUFE.EXE`). The skip cache of base and fast is outside the 64 KB, so the memory map is the same in every tier.
@@ -1177,7 +1199,7 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Error checking | Checked builds stop with a code, the line and column, and both stacks | Mouse and STABLE have a trace. The others document no checks |
 | The break key | Every build stops on Ctrl-C, polled at loops and calls | Not specified in most members |
 | The console | Escapes for clear, clear to end of line, cursor on and off and cursor placement; variables printed inside strings; timed key waits; a line reader | Text out and one key in, with screen control left to terminal codes |
-| Control flow | One bracket pair gives if, do-while and while, with a flag tested at each end, and `\` leaves early | Mouse loops with `( )` and leaves with `^`; STABLE has separate `( )` for if and `[ ]` for while; FALSE uses lambdas with `?` and `#` |
+| Control flow | One bracket pair gives if, else, do-while and while, with a flag tested at each end, and `\` leaves early. The else, `)(`, costs no character and no state: it is the same brackets written together | Mouse loops with `( )` and leaves with `^`; STABLE has separate `( )` for if and `[ ]` for while; FALSE uses lambdas with `?` and `#` |
 | Arithmetic | Full 16-bit multiply, and divide that leaves the remainder too | MINT multiplies 8 by 8 bits and divides 16 by 8. FALSE divides without a remainder |
 | The return stack | Open to programs with `{` and `}`, so eval, goto and tail calls are idioms | Hidden in Mouse, FALSE and STABLE |
 | Strings | A string is an address that can be stored, passed and printed later | Mouse, FALSE and STABLE print a string where it stands |
@@ -1191,7 +1213,6 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Hex | No hex literals and no hex printing; both are idioms | MINT (`#1F3A`, and hex printing) |
 | Character literals | Write the code (`65`) | Mouse and FALSE (`'A`) |
 | Counted loops | Keep the count yourself | MINT (`n( )`, with the loop index available) |
-| Else | An idiom on a copied flag | MINT has an explicit else |
 | Arrays | Built by hand on the heap | MINT has array literals, indexing and a size |
 | Shifts | `:+` and `/` by a power of two | MINT has shift left and right |
 | I/O ports | Machine code only | MINT reads and writes ports directly |
@@ -1203,6 +1224,6 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Storage | None of its own; machine code or the OS | STABLE saves blocks to a file |
 | Names | 26 words and 26 variables | The same limit across the family. Only Forth, outside it, has open-ended names |
 
-B8Script's gains are mostly in its definition and its implementations: one spec across CPUs, checked builds, the console and the measured speed. Its gaps are mostly conveniences that other members spend characters on, and the one-character rule leaves B8Script no characters to spend: every printable character already has a job.
+B8Script's gains are mostly in its definition and its implementations: one spec across CPUs, checked builds, the console and the measured speed. Its gaps are mostly conveniences that other members spend characters on, and the one-character rule leaves B8Script no characters to spend: every printable character already has a job. (The else is the exception that proves it: it got no character of its own, only a meaning for two brackets written together, `)(`, which MINT spends a character on.)
 
 [↑ Back to top](#b8script-spec)

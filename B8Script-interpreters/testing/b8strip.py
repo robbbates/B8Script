@@ -13,14 +13,16 @@ stripped program too (put it outside loops: it runs).
 
 White space is space, the other control characters and DEL. All of it goes,
 except one space wherever taking it out would join two things into something
-else. Only four characters look at the character after them, and digits
-join into numbers, so a space is kept:
+else. Only four characters look at the character after them, digits join
+into numbers, and ')(' is an else, so a space is kept:
   - between two digits: '12 34' is two numbers, '1234' one;
   - after a '-' with a digit next: '5- 3' subtracts 3, '5-3' pushes 5 and -3;
   - after a '[' : '[ ' is an anonymous block, and '[' before a letter would
     define that letter;
   - after a grave with a hex character next: '` b' executes, '`b' would load
-    hex; and after a hex load, before a hex character, which it would load.
+    hex; and after a hex load, before a hex character, which it would load;
+  - between ')' and '(': ') (' is a block end and then a block start that
+    takes a flag, ')(' an else, which takes none.
 A comment taken out counts as white space, so '5"c";3' becomes '5 3'.
 
 Strings are kept exactly as they are, '/' escapes and all.
@@ -30,6 +32,7 @@ import sys
 HEX = b'0123456789ABCDEFabcdef'
 DIG = b'0123456789'
 QUOTE, SEMI, MINUS, OPEN, GRAVE, SLASH = 0x22, 0x3B, 0x2D, 0x5B, 0x60, 0x2F
+LPAR, RPAR = 0x28, 0x29
 
 
 def blank(c):
@@ -71,7 +74,8 @@ def strip(src):
         if gap and out:
             p = out[-1]
             if ((p in DIG and c in DIG) or (p == MINUS and c in DIG) or p == OPEN
-                    or (p == GRAVE and c in HEX) or (inhex and c in HEX)):
+                    or (p == GRAVE and c in HEX) or (inhex and c in HEX)
+                    or (p == RPAR and c == LPAR)):
                 out.append(32)
         gap = False
         if c == QUOTE:

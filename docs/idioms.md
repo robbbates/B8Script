@@ -169,18 +169,50 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 
 ## Control flow
 
-One pair of round brackets makes every structure: the flag before `(` decides whether to enter, the flag before `)` whether to go round again, and `\` leaves early when true.
+One pair of round brackets makes every structure: the flag before `(` decides whether to enter, the flag before `)` whether to go round again, and `\` leaves early when true. A `(` written hard against a `)` is that block's else, `)(`: it takes no flag, and runs only when the block before it was skipped (see *Else* under Control flow in [the spec](b8script.md#control-flow)).
 
 | Structure | Code |
 | --- | --- |
 | If | `flag( body 0)` |
 | Do-while | `1( body flag)` |
 | While, test in the middle | `1( test 0=\ body 1)` |
-| If-else | `:{( then 0)}0=( else 0)` |
+| If-else | `flag( then 0)( else 0)` |
+| Else-if | `a( A 0)( b( B 0)( C 0) 0)` |
+| Loop, else if it never ran | `n@( body n@)( none 0)` |
 | Guard clause | `[W cond\ rest]` |
 | Halt | `1\` at the top level |
 | Countdown on the stack | `10 1( :# 1-: );` |
 | Quit on a key | `1( 1?113=\ ...frame... 1)` |
+
+**If-else.** The else is the second block, written right after the first one's `)`:
+
+```text
+k@32=( "space"$ 0)( "other"$ 0)
+```
+
+A false flag skips the first block and enters the second; a true one runs the first, and its `0)` passes over the second. Each arm starts from the same stack, so arms may take and leave values: `v@0<( -1 0)( 1 0)` leaves −1 or 1. The space matters: `0) (` ends one block and starts an ordinary one, which takes a flag.
+
+*The way before `)(`.* Programs written before the else keep the flag for a second test, which still works anywhere:
+
+| Old form | Code | Cost |
+| --- | --- | --- |
+| Flag parked on the return stack | `:{( then 0)}0=( else 0)` | Five bytes more than `)(`, and the then-part may use the stack freely |
+| Flag copied on the data stack | `:( then 0)0=( else 0)` | Three bytes more; the then-part must leave the stack as it found it |
+| Else by NOT | `:( then 0)~( else 0)` | Two bytes more; the same limit as the copy, and right only on a real −1/0 flag |
+
+**Else-if.** There is no else-if: nest the next test inside the else. Each level adds one `0)` at the end:
+
+```text
+k@1=( "one"$ 0)( k@2=( "two"$ 0)( k@3=( "three"$ 0)( "many"$ 0) 0) 0)
+```
+
+Only the first two blocks of a chain `)( ... )(` can ever run, so a third block in a row is never reached: nest instead.
+
+**Loop with an else.** A loop whose test comes first, `n@( body n@)`, ends at a false `)`, which passes over an else. So the else runs only when the loop never did:
+
+```text
+c@( ... c@1-:c! )( "nothing to do"$ 0)
+```
 
 **Continue.** `skip\` ends this pass early and the outer loop goes on:
 
@@ -228,8 +260,8 @@ v 1(
 | Guard that returns a value | `a@,13=:(n@%0)\` | Puts the result under the flag inside the block, then leaves (IDOL) |
 | Message, then leave the loop | `1<:(" you lose"$0)\` | The same shape at the top level (NIM) |
 | Priority ladder | `q@-1>:( q@m! 0)\ k@-1>:( k@m! 0)\` | Take a win, else a block, else fall through (QUBIC) |
-| If-else on a copied flag | `:( then 0)0=( else 0)` | The flag stays on the data stack, so the then-part must leave the stack as it found it (KLONDIKE, LIGHTS) |
-| Else by NOT | `:( then 0)~( else 0)` | One byte shorter than `0=`; right only on a real −1/0 flag (SUPERTRK) |
+| If-else on a copied flag | `:( then 0)0=( else 0)` | The way before `)(`: the flag stays on the data stack, so the then-part must leave the stack as it found it (KLONDIKE, LIGHTS). Now `( then 0)( else 0)` |
+| Else by NOT | `:( then 0)~( else 0)` | The way before `)(`: one byte shorter than `0=`, right only on a real −1/0 flag (SUPERTRK). Now `( then 0)( else 0)` |
 | Choose, then act once | `" CRASH"v@5<(;" LANDED"0)$` | Push one string; if the test holds, drop it and push the other; print once (LANDER) |
 | Choose one of three, print once | `" WIN"p@(;" LOSE"0)q@p@&(;" DRAW"0)$` | Each test that holds drops the message on the stack and pushes its own; one `$` prints what is left (DUEL in tweet280) |
 | Last case takes the selector | `:1=( ... 0) :2=( ... 0) 5=( ... 0)` | Every case copies but the last, so nothing is left to drop (BATTLE, QUBIC) |
@@ -659,12 +691,12 @@ Every character costs a byte of memory and a dispatch each time it runs, so the 
 | Put variables in the text | `"Day /d"$` is 9 bytes; `"Day "$d@#` is 10, and each further number saves 4 more (most games) |
 | Place text with the escape, for a few places | `5 10"/~Hi"$` needs no word; past about eight places a cursor word `[Y"/~"$]` is shorter overall (IDOL keeps Y; MAZE and DUEL write the escape) |
 | Let the value be the flag | `4:(` pushes a count and enters the loop (TICTAC) |
-| Use `~` for an else on a real flag | One byte less than `0=` |
+| Use `)(` for an else | `( then 0)( else 0)` is 2 bytes shorter than `:( then 0)~( else 0)`, 3 shorter than `:( then 0)0=( else 0)` and 5 shorter than `:{( then 0)}0=( else 0)` |
 | Double with `:+`, halve with `2/;` | Both are fast; other multiplies and divides run the full routine |
 | Take both results of `/` | One division gives row and column |
 | Keep hot constants in variables | A literal is read digit by digit each time it runs; `m@` is one fetch |
 | Keep comments out of hot code | A comment is a string that is skipped each pass; put notes before the word (all games) |
-| Strip finished programs | Keep only the spaces that separate: `12 34`, `5- 3`, `0 1(`, `1 1_.`, a load before a hex character (`b8strip.py`) |
+| Strip finished programs | Keep only the spaces that separate: `12 34`, `5- 3`, `0 1(`, `1 1_.`, `0) (`, a load before a hex character (`b8strip.py`) |
 | Tables beat if-chains | One multiply and fetch decide a character's class (TINYBAS) |
 | Store data as biased text | `"BCDLNVWX"+,77-` is shorter than code that builds the table |
 | Derive, don't store | Names, prices and maps redrawn from a seed shrink both memory and save codes (IDOL) |
@@ -683,6 +715,8 @@ The minus before a digit is the one that bites most, especially in the small gam
 | --- | --- |
 | `5-3` pushes 5 and −3 | Write `5- 3`; it applies after any operator, so `0>-10*` pushes −10. Search outside strings for `-` before a digit |
 | `39-0)` is 39, −0, close | Write `39- 0)` |
+| `0) (` is not an else | Only `)(`, with nothing between, is an else; with a space the `(` takes a flag. A stripper must keep that space (`b8strip.py` does) |
+| A third block in a row never runs | In `a( 0)( 0)( c 0)` c is unreachable: nest an else-if instead |
 | `48-32767&` is 48, then −32767 | The same slip after any operator: write `48- 32767&`, and `e@=` rather than `e@-0=` (LEDIT) |
 | Variables start with garbage | Store before you read; a checked build hides this by zeroing them |
 | `x#` prints an address | You meant `x@#` (tutorial) |

@@ -339,8 +339,8 @@ TESTS += [
     # a save code made, loaded back, and played on: the state cells and the stock
     # here are checked by idol_save() below; here the messages
     ('IDOL', 'a save code', b'nmsssb\rcss\rv',
-     [b'Save code: cMIVd2vD-BP5q_XvytvjNOXj4es2fvBMuX4lS-LB8ucy1M6M']),
-    ('IDOL', 'a mistyped save code refused, then the right one', b'lcMIVd2vD-BP5q_XvytvjNOXj4es2fvBMuX4lS-LB8ucy1N6M\rlcMIVd2vD-BP5q_XvytvjNOXj4es2fvBMuX4lS-LB8ucy1M6M\r',
+     [b'Save code: cEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV8aE']),
+    ('IDOL', 'a mistyped save code refused, then the right one', b'lcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV9aE\rlcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV8aE\r',
      [b'That code is not right.', b'Docked at Kaxe.', b'Cr 20\x1b', b'Debt 5050', b'Fuel 4/7', b'Cargo 20/20']),
 ]
 
@@ -358,7 +358,7 @@ IDOL_SAVES = [
 
 # Idol's save code, made in Python from the format in IDOL.TXT (the notes before
 # routine 70), so that a test can start from a state set up for it: the cells 0
-# to 33 at their widths, the stock where you are, a salt, the XOR, the check
+# to 33 at their widths, the stock where you are, a salt, the obfuscation (r - v), the check
 IDOL_WIDTHS = [16, 10, 10, 14, 15, 6] + [7] * 8 + [2, 3, 3, 3, 2, 2, 7, 4, 1, 1, 5, 6, 6, 2, 6, 3, 7, 10, 15, 1]
 IDOL_ALPHA = b'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 
@@ -371,7 +371,7 @@ def idol_code(cells, stock, salt=5):
     for i in range(1, len(vals)):
         r = (r * 25173 + 13849) & 0xFFFF            # R, as in the program
         q = int((r - 65536 if r > 32767 else r) / 256)
-        vals[i] ^= (q & 255) % 64
+        vals[i] = ((q & 255) % 64 - vals[i]) & 63   # r - v, mod 64: undoes itself
     c = 0
     for v in vals:
         c = (c * 3 + v) & 63

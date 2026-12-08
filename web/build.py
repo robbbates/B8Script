@@ -36,6 +36,7 @@ KEYS = {
     'programs/PI.B8S': ([], DIGITS),
     'programs/SIEVE.B8S': ([], DIGITS),
     'programs/TINYBAS.B8S': ([], ['^B', 'Ret']),
+    'programs/B8SCALC.B8S': (['. i .', 'j k l'], ['= /', 'y n', 'Bs Ret']),
     'games/BATTLE.B8S': (['. w .', 'a s d'], ['t r', 'Spc q']),
     'games/BREAKOUT.B8S': (['a d'], ['Spc', 'q']),
     'games/CHESS.B8S': (['a b c d', 'e f g h', 'y n q'], ['1 2 3 4', '5 6 7 8', 'Bs Ret']),

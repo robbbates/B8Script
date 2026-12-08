@@ -1,0 +1,288 @@
+"B8SCALC for B8Script: a spreadsheet whose formulas are B8Script. 8 columns, A to H,";
+"by 20 rows, on an 80 x 24 ANSI terminal. Copyright Robb Bates, under the PolyForm";
+"Noncommercial License 1.0.0.";
+"";
+"The help: what /H prints, kept here as the word L, so that it is written once. In";
+"its strings /M/J ends a line, // is a slash and /{ clears the screen.";
+"L: ( -- )  show the help, two pages";
+[L "/{B8SCALC: a spreadsheet whose formulas are B8Script                   Help 1 of 2/M/J/M/J"$
+   "A cell holds up to 30 characters. One that starts with /" is a label, shown as/M/J"$
+   "text. Anything else is a formula: B8Script that must leave exactly one value,/M/J"$
+   "or the cell shows ERR. A plain number is a formula too: 42 pushes 42./M/J"$
+   "References put the row first. The columns A to H are words ( row -- value ):/M/J"$
+   "  1A 2A+   is A1 + A2           3B 2*   is twice B3/M/J"$
+   "Numbers are 16-bit integers, -32768 to 32767. A column shows 0, 1 or 2 decimal/M/J"$
+   "places (//F), only as a format: with 2 places 1250 shows as 12.50, so a cell/M/J"$
+   "there holds only -327.68 to 327.67. Columns start at 0 places. 12.5 typed in a/M/J"$
+   "2-place column is stored as 1250, and -3 as 300~: formulas see the integers./M/J"$
+   "Helpers (A to H are the columns; I to Z and the variables are the sheet's):/M/J"$
+   "  r1 r2 c S   the sum of rows r1 to r2 of column c, 0 (A) to 7 (H)/M/J"$
+   "  a b T       a times b in hundredths, a*b//100   a b Q   a*100//b/M/J"$
+   "  a b I       the smaller    a b J   the larger    r c V   row r, column c/M/J"$
+   "Use only the stack and these. A formula that takes more than it pushes or/M/J"$
+   "divides by zero is unsafe: a checked build stops, others may crash./M/J"$
+   "After each change the sheet recalculates in passes (A1, B1 ... H20) until/M/J"$
+   "nothing changes, at most 10; then * marks the cells still changing./M/J/M/J"$
+   "Press a key."$ 0?;
+   "/{Keys                                                               Help 2 of 2/M/J/M/J"$
+   "  i j k l or the arrows   move/M/J"$
+   "  Return or =             edit the cell on the bottom line: Backspace rubs out,/M/J"$
+   "                          Return stores, Esc or an empty line keeps the cell/M/J"$
+   "  //F   decimal places for this column      //C   clear this cell/M/J"$
+   "  //Z   clear the whole sheet               //S   save/M/J"$
+   "  //L   load                                //H   this help/M/J"$
+   "  //Q   quit/M/J/M/J"$
+   "Save prints the sheet as text to copy from the terminal: a line per cell/M/J"$
+   "(B3 1A 2A+), a line per column format (#B 2), and END with a check sum./M/J"$
+   "Load: paste that text back. It replaces the sheet. Only one character can wait/M/J"$
+   "to be read, so set the terminal to wait 20-50 ms after each line it sends, and/M/J"$
+   "faster than 9600 baud 1 ms after each character too (Tera Term and minicom/M/J"$
+   "have both settings). A lost character makes the sum wrong, and load says so./M/J/M/J"$
+   "Press a key."$ 0?;]
+
+"How it works: formulas run with the eval idiom, [X{], in row-major passes until one";
+"changes nothing (at most 10), with two guard values under each. Load reads the whole";
+"paste with a tight loop first and parses it after: parsing each line as it came would";
+"need about a 50 ms gap after each line on the Z80.";
+"";
+"Data: 5,865 heap bytes taken at the start; nothing is allocated per edit.";
+"  t  160 text slots of 32 bytes: the length (0 for empty), the text (at most 30),";
+"     and a ] after it, so the formula at t+1 runs with X.";
+"  v  160 values, a cell each      s  160 state bytes      f  8 column formats";
+"  b  64 bytes: the line being edited (0-31) and a number converted from it (32-63)";
+"  q  193 bytes: 0() 64 times and a ], run before each recalculation (see R)";
+"  Cell i is row i/8 and column i mod 8, so A1 is 0, B1 is 1 and H20 is 159.";
+"  A state byte is the kind, 0 empty, 1 label, 2 value, 3 ERR, plus 4 when the";
+"  value changed in the last pass (the * mark) and 8 when the cell must be drawn.";
+"";
+"Variables";
+"  b f q s t v  the blocks above     x y  the cursor, column 0-7 and row 0-19";
+"  c  cells changed in the last pass: not 0 means the sheet hasn't settled";
+"  w  the whole screen must be drawn   r  the bottom line must be drawn again";
+"  z  a message to show on line 22, or 0   d  line 22 holds a message   o  quit";
+"  i p  R's cell and pass   u e a g  U's cell, count, value and old state";
+"  k m n  the helpers' scratch (S T Q), and N's   j  P's cell   g l  W's key and length";
+"  g h l  M's slot, count and cell. The command handlers use the rest as scratch.";
+
+"Routines";
+
+"Y: ( row col -- )  cursor to a row and column, both from 0";
+[Y"/~"$]
+"X: ( addr -- )  run the text at addr, which ends with ]: the eval idiom";
+[X{]
+"K: ( addr n -- )  print n bytes as they are (a / is not an escape)";
+[K1( :1<\ %:,'1+% 1- 1);;]
+
+"Helpers for formulas: they use only the stack and k m n.";
+"I: ( a b -- min )  J: ( a b -- max )  the Math kit's";
+[I{:}%{:}%>(%0);]
+[J{:}%{:}%<(%0);]
+"V: ( row col -- value )  rows from 1, columns from 0; 0 outside the sheet";
+[V :32767&8<{ %1- :32767&20<}& ( 8*+ :+v@+@ 0)( ;;0 0)]
+"A to H: ( row -- value )  the columns";
+[A0V] [B1V] [C2V] [D3V] [E4V] [F5V] [G6V] [H7V]
+"S: ( r1 r2 col -- sum )  the sum of rows r1 to r2 of a column, 0 (A) to 7 (H)";
+[S k! n! 0% 1( :n@>\ :{ k@V+ } 1+ 1);]
+"T: ( a b -- a*b/100 )  With |a| = 100aq+ar and |b| = 100bq+br, |a||b|/100 is";
+"  100aq bq + aq br + ar bq + ar br/100: no part overflows unless the answer does.";
+"  m is the sign, k bq, n br.";
+[T :0<{%:0<}-m! :0<(~0)% :0<(~0) 100/n!k! 100/
+   :k@* % n@*100/; + % :n@* % k@*100* ++ m@(~0)]
+"Q: ( a b -- a*100/b )  |a|/|b|, then two digits by long division. 10r can overflow,";
+"  so r is added 10 times modulo |b|, as acc-(|b|-r) once acc >= |b|-r, counting the";
+"  wraps. m is the sign, k |b|, n the remainder.";
+[Q :0<{%:0<}-m! :0<(~0)% :0<(~0)k! k@/n!
+   2 1( { 0 0 10 1( { :k@n@-<0=( k@n@-- %1+% 0)( n@+ 0) } 1-:); n! %10*+ } 1-:);
+   m@(~0)]
+
+"The sheet";
+
+"U: ( i -- )  evaluate cell i, in one word. The guards 30001 and -30002 go under";
+"  the formula; values are popped (e counts, a keeps the last) down to them. Not";
+"  exactly one is ERR, worth 0. A changed value is counted in c and marked (4); the";
+"  cell is drawn (8) if its value, kind or mark changed. g is the old state.";
+[U :u! s@+,3&2<\
+   30001 30002~ t@u@32*+1+X
+   0e! 1( {:}%{:}% 30002~=%30001=&\ a! 1e^; 1);;
+   e@1-( 0a! 3 0)( 2 0) e!
+   v@u@:++ :@a@- {a@%!} 0=0= :( 1c^; 4e^; 0)
+   s@u@+ :,g! % g@7&e@- |( 8 0)( g@8& 0) e@+ %.]
+
+"R: ( -- )  recalculate. The base and fast interpreters cache where skips end, by";
+"  address, and could skip an edited formula by its old brackets, so q first runs";
+"  skips that evict every entry of their 64-entry caches. The state is in i p c.";
+[R q@X 0p! 1( 0c! 0i! 1( i@U 1i^ 160<) 1p^ 10< c@& )
+   c@( "Not settled after 10 passes: * marks the cells that changed in the last."z! 0)]
+
+"N: ( v d -- )  print v with d places, right-aligned in 7. The - is printed by hand,";
+"  as -0.50 has a whole part of 0; digits are counted on -|n|, which always fits.";
+"  k places, m v, n the whole part.";
+[N k! :m! 1 k@(;10 k@1-(;100 0) 0) /; :n!
+   :0>(~0) 1 {:}%9~<- {:}%99~<- {:}%999~<- %9999~<- m@0<- k@:0=0=-+
+   7%- 1( :1<\ 32' 1- 1);
+   k@0=( m@# 0)(
+      m@0<( 45' 0) n@:0<(~0)# 46'
+      m@ 1 k@(;10 k@1-(;100 0) 0) /%; :0<(~0) :10< k@2=&( 48' 0) # 0)]
+
+"P: ( i -- )  draw cell i, [ ] round the current one, * before a marked one, and";
+"  clear its draw bit. j is the cell.";
+[P j! s@j@+:,:8&-%.
+   j@8/ %2+% 9*3+ Y
+   j@ y@8*x@+ =( 91 0)( s@j@+,4&( 42 0)( 32 0) 0) '
+   s@j@+,3& :0=( ; "       "$ 0)(
+      :1-\ ; t@j@32*+ :,1- 7I :7%- { %1+% 1( :1<\ %1+:,'% 1- 1);; } 1( :1<\ 32' 1- 1); 0)(
+      :2-\ ; v@j@:++@ f@j@8/%;+, N 0)(
+      ; "    ERR"$ 0)
+   j@ y@8*x@+ =( 93 0)( 32 0) ']
+
+"O: ( -- )  the status line, row 0: the cell's address, its text and its value";
+[O 0 0Y x@65+' y@1+# y@9<(32'0) "  "$
+   t@y@8*x@+32*+ :1+%, K
+   s@y@8*x@++,3& :2<( ; 0)( 3=( "  = ERR"$ 0)( "  ="$ v@y@8*x@+:++@ f@x@+, N 0) 0)
+   c@( "   (not settled)"$ 0) "/}"$]
+
+"W: ( -- flag )  edit the line in b, length l, at the cursor, up to 30. True for";
+"  Return with something in the line. g is the key.";
+[W b@l@K
+   1( 0?:g!
+      :8=%127=|( l@( 1~l^; 8'32'8' 0) 0)(
+         g@31> g@127<& l@30<&( g@:' b@l@+. 1l^; 0) 0)
+      g@13=g@27=|0=)
+   g@13= l@0>&]
+
+"M: ( src n i -- )  store n bytes as cell i's text, between its length and a ], and";
+"  set its kind. g is the slot, h the count, l the cell.";
+[M :l! 32*t@+:g! 1+ % :h! 1( :1<\ 1-{ {:}%, {:}%. 1+%1+% } 1);;;
+   h@g@. 93 g@h@+1+.
+   h@0=( 0 0)( g@1+,34=( 1 0)( 2 0) 0) :2<( 0 v@l@:++! 0) 8+ s@l@+.]
+
+"Z: ( -- )  clear the whole sheet and the formats";
+[Z 0i! 1( 0t@i@32*+. 0v@i@:++! 8s@i@+. 1i^ 160<) 0i! 1( 0f@i@+. 1i^ 8<)]
+
+"Main program";
+
+5120_t! 320_v! 160_s! 8_f! 64_b!
+"q: 0() 64 times and ]: the 64 skips start 3 bytes apart, covering all low 6 bits.";
+193_:q! 64 1( { 48{:}%. 1+ 40{:}%. 1+ 41{:}%. 1+ } 1-:); 93%.
+Z 0c! 0o! 0d! 1w! "B8SCALC: //H for help"z!
+
+1(
+   "The whole screen: the column letters, the row numbers, and every cell to draw";
+   w@( "/{"$ 1 0Y "   "$ 0 1( "    "$ :65+' "    "$ 1+:8<);
+      0 1( :2+0Y :1+:10<(32'0)# 1+:20<);
+      0i! 1( s@i@+:,8|%. 1i^ 160<) 0w! 1r! 0)
+   0i! 1( s@i@+,8&( i@P 0) 1i^ 160<)
+   O
+   z@( 22 0Y z@$ "/}"$ 1d! 0)( d@( 22 0Y "/}"$ 0d! 0) 0) 0z!
+   r@( 23 0Y "i j k l move   Return edit   // command   //H help/}"$ 0r! 0)
+   y@2+ x@9*4+ Y
+   "A key, with Esc [ A to D, the arrows, turned into i k l j";
+   0? :27=( ; 0? :91=( ; 0? 65- :32767&4<( "iklj"+, 0)( ;0 0) 0) 0)
+   :105-32767&4<( g!
+      s@y@8*x@++:,8|%.
+      g@105=g@107=- y@+ 0J 19I y!  g@106=g@108=- x@+ 0J 7I x!
+      s@y@8*x@++:,8|%. 0)(
+   :13={:61=}|0=\ ;
+      "Edit. The text goes into b, a plain integer (digits, a ~ last) in decimal form:";
+      "n the length, e the digits, m 1 while plain, p 1 for a ~, k the places.";
+      y@8*x@+u!  f@x@+,k!
+      t@u@32*+ :1+j! ,n!  0e! 1m! 0p!
+      0i! 1( i@n@<0=\ j@i@+, :47>{:58<}&( ; 1e^; 0)( 126= i@n@1-=&( 1p! 0)( 0m! 0) 0) 1i^; 1)
+      0l! m@ e@0>&( p@( 45b@l@+.1l^; 0)
+            e@k@>( 0i! 1( j@i@+, b@l@+.1l^; 1i^ e@k@-<) 0)( 48b@l@+.1l^; 0)
+            k@( 46b@l@+.1l^;  k@e@- 1( :1<\ 48b@l@+.1l^; 1- 1);
+               e@k@-0J i! 1( i@e@<0=\ j@i@+, b@l@+.1l^; 1i^; 1) 0) 0)(
+         j@b@n@ 1( :1<\ 1-{ {:}%, {:}%. 1+%1+% } 1);;; n@l! 0)
+      23 0Y x@65+' y@1+# ": /}"$
+      W(
+         "A plain decimal? j the start, n digits, m points, e 0 once anything else came.";
+         0 b@,45=(;1 0) j! 0n! 0m! 1e!
+         j@i! 1( i@l@<0=\ b@i@+, :47>{:58<}&( ; 1n^; 0)( 46=( 1m^; 0)( 0e! 0) 0) 1i^; 1)
+         e@ n@0>& m@2<&(
+            "Yes: into b+32 with k places: a the value, h digits written, p 1 after the";
+            "point, n digits after it, m 1 past 32767.";
+            0a! 0h! 0p! 0n! 0m! j@i!
+            1( i@l@<0=\ b@i@+,
+               :46=( ; 1p! 0)(
+                  p@ n@k@<0=&( ; 0)(
+                     p@( 1n^; 0)
+                     :48- 32767%- 10/; a@<( 1m! 0)
+                     :48- a@10*+:a!( :b@h@+32+. 1h^; 0) ; 0) 0)
+               1i^; 1)
+            1( n@k@<0=\ 48
+               :48- 32767%- 10/; a@<( 1m! 0)
+               :48- a@10*+:a!( :b@h@+32+. 1h^; 0) ;
+               1n^; 1)
+            h@0=( 48b@32+. 1h! 0)
+            b@,45= a@&( 126b@h@+32+. 1h^; 0)
+            m@( "Too big for this column: the cell is as it was."z! 0)( b@32+ h@ u@M R 0) 0)(
+            b@ l@ u@M R 0) 0)
+      1r! 0)(
+   :47-\ ;
+      "A command: / and a letter, in either case";
+      23 0Y "Command: F format  C clear  Z clear all  S save  L load  H help  Q quit/}"$
+      1r! 0?95&
+      :70=( ;
+         23 0Y "Decimal places for column "$ x@65+' " (0, 1 or 2)? /}"$
+         0? 48- :32767&3<( f@x@+. 0i! 1( s@i@8*x@++:,8|%. 1i^ 20<) 0)( ; 0) 0)(
+      :67-\ ;
+         23 0Y "Clear "$ x@65+' y@1+# "? (y//n) /}"$
+         0?32|121=( 0 0 y@8*x@+M R 0) 0)(
+      :90-\ ;
+         23 0Y "Clear the whole sheet? (y//n) /}"$
+         0?32|121=( Z R 0) 0)(
+      :83-\ ;
+         "Save: each line's bytes are added up in h as they are printed";
+         "/{"$ 0h!
+         0i! 1( t@i@32*+ :,:(
+               i@8/ 65+:h^;' 1+ 10/ %:( 48+:h^;' 0)( ; 0) 48+:h^;' 32:h^;'
+               %1+% 1( :1<\ %:,:h^;'1+% 1- 1);; 13'10' 0)( ;; 0)
+            1i^ 160<)
+         0i! 1( f@i@+, :( 35:h^;' i@65+:h^;' 32:h^;' 48+:h^;' 13'10' 0)( ; 0) 1i^ 8<)
+         "END n, unsigned: n & 32767 + 32768 (3276 tens and 8)";
+         "END "$ h@0<( h@32767& 10/ 8+ 10/ { + 3276+ # } # 0)( h@# 0) 13'10'
+         13'10' "Copy the lines above. Press a key."$ 0?; 1w! 0)(
+      :76-\ ;
+         "Load into a 6,144-byte block: j its start, p the next byte, e its end, k the";
+         "line's start. The inner loop takes printable bytes with no skip, the cheapest";
+         "it can; the outer looks for Esc or END. n is 1 END, 2 Esc, 0 full; a the end.";
+         "/{Paste the saved sheet now. Esc cancels./M/J"$
+         6144_:j!:p!:k! 6144+e! 0n!
+         1( 1( 0?:p@. 31> 1p^ e@<&)
+            p@e@<( p@1-,27=( 2n! 0)( k@,69= k@1+,78=& k@2+,68=&( 1n! 0)( p@k! 0) 0) 0)
+            n@0= p@e@<&)
+         p@1-a!
+         "Drain for 100 ms: line ends after END, anything after Esc or a full block.";
+         n@1=( 1( 100? :13=%10=|) 0)( 1( 100? ) 0)
+         n@2=( "Cancelled: the sheet is as it was./M/J"$ 0)(
+            "Parse: i reads, k a line's start, m the sum, r cells, u bad lines, d END, n its sum.";
+            Z 0m! 0r! 0u! 0d! j@i!
+            1( i@a@<0=\
+               i@k! 1( i@a@<0=\ i@,32<\ 1i^; 1)
+               i@k@-(
+                  k@,69= k@1+,78=& k@2+,68=& k@3+,32=&(
+                     1d! 0 k@4+e! 1( e@,48-:32767&10<0=\ %10*+ 1e^; 1); n! 0)(
+                  k@ 1( :i@<0=\ :,m^; 1+ 1);
+                  k@,35-\
+                     i@k@-4= k@1+,65-:p!32767&8<& k@2+,32=& k@3+,48-:e!32767&3<&(
+                        e@ f@p@+. 0)( 1u^; 0) 0)(
+                  k@,65-:p!32767&8<
+                     0 k@1+e! 1( e@,48-:32767&10<0=\ %10*+ 1e^; 1); :n! 1-32767&20< &
+                     e@,32= & i@e@-2- 32767&30< &(
+                        e@1+ i@e@-1- n@1-8*p@+ M 1r^; 0)( 1u^; 0) 0) 0)
+               1i^; 1)
+            "Every problem is reported; p is 1 once there is one.";
+            "Read /r cells."$ 0p!
+            d@0=( " No END line."$ 1p! 0)( n@m@-( " The sum is wrong: a character was lost."$ 1p! 0) 0)
+            u@( " Lines not understood: /u."$ 1p! 0)
+            p@( " The sheet may be incomplete./M/J"$ 0)( " The sum is right./M/J"$ 0) 0)
+         j@0_-_;
+         R "Press a key."$ 0?; 1w! 0)(
+      :72-\ ;
+         L 1w! 0)(
+      :81-\ ;
+         23 0Y "Quit? (y//n) /}"$ 0?32|121=( 1o! 0) 0)(
+      ; 0) 0)(
+   ; 0)
+o@0=)
+"/{"$

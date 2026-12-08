@@ -1,6 +1,6 @@
 # B8Script programs
 
-Programs for B8Script that aren't games: a BASIC interpreter, a memory monitor, a benchmark, two classic demonstrations of arithmetic, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
+Programs for B8Script that aren't games: a BASIC interpreter, a memory monitor, a spreadsheet, a benchmark, two classic demonstrations of arithmetic, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
 
 Every `.B8S` file is a complete program. Run it with any B8Script runner, the same way as a game (`B8S PI.B8S`, on Windows or CP/M; see [`games/README.md`](../games/README.md#running-a-game)). Each one also has a `NAME.TXT` with comments that explain how it works. It runs the same as the `.B8S`, which is that file with the comments and spaces stripped out.
 
@@ -8,6 +8,7 @@ Every `.B8S` file is a complete program. Run it with any B8Script runner, the sa
 |---|---|---|
 | `TINYBAS.B8S` | **Tiny BASIC**: a BASIC interpreter written in B8Script, with PRINT, IF, FOR, GOSUB, INPUT and RND. | Type BASIC lines, then `RUN`. Ctrl-B stops a running program (BREAK); `BYE` or Ctrl-C leaves. |
 | `MON.B8S` | **MON**, a memory monitor in the manner of the Apple 1's Wozmon: look at memory, change it, run machine code. | See below. |
+| `B8SCALC.B8S` | **B8SCALC**, a spreadsheet whose formulas are B8Script: 8 columns by 20 rows on an 80 × 24 ANSI terminal, recalculated until it settles. | A cell starting with `"` is a label; anything else is a formula that must leave one value, else it shows ERR. The columns are words `( row -- value )`: `1A 2A+` is A1 + A2. Numbers are 16-bit integers, shown with 0, 1 or 2 decimal places per column (`/F`), so ±327.67 at 2. Helpers: `r1 r2 c S` sums rows of column c (0–7), `a b T` and `a b Q` multiply and divide hundredths, `I` and `J` are min and max. i j k l or the arrows move, Return or `=` edits; `/F` format, `/C` clear, `/Z` clear all, `/S` save, `/L` load (paste with 20–50 ms after each line), `/H` help, `/Q` quit. |
 | `SIEVE.B8S` | **The BYTE sieve**, the benchmark from *BYTE* magazine (1981): find the primes with the Sieve of Eratosthenes, over 8,191 flags. | Type how many iterations to make. As the original does, it prints `10 iterations` (for 10), then the count when they're done, `1899 primes`. Time it with a watch to compare machines. |
 | `PI.B8S` | **The digits of pi**, by the spigot of Rabinowitz and Wagon, which needs nothing bigger than a 16-bit cell. | Type how many digits, 1 to 250. They come out in groups of ten, fifty to a line. 250 digits take a while on an 8-bit machine. |
 | `MANDEL.B8S` | **The Mandelbrot set**, drawn in characters, 78 × 22, with 16-bit fixed-point arithmetic. | Just run it. Denser characters mean the point took longer to escape; `@` is inside the set. |

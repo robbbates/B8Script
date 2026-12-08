@@ -388,6 +388,8 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | Unsigned compare | `32768+` on both sides, then `<` | Flipping both sign bits turns the signed compare unsigned (TINYBAS). Adding 32768 flips bit 15 as XOR would: its carry falls off the top |
 | Numbers past 32767 | `y@9999>( 10000~y^; 1x^; 0)` | Keep x×10000+y in two cells and carry (G2048, IDOL money) |
 | Percentage in 16 bits | `s@5*7/;` | s×1000/1400 reduced so it never overflows (GREED) |
+| Fixed-point multiply without overflow | `[T :0<{%:0<}-m! :0<(~0)% :0<(~0) 100/n!k! 100/ :k@* % n@*100/; + % :n@* % k@*100* ++ m@(~0)]` | `( a b -- a*b/100 )` for values in hundredths. With a = 100aq+ar and b = 100bq+br, the product over 100 is 100·aq·bq + aq·br + ar·bq + ar·br/100, and no part overflows unless the answer does; m keeps the sign, truncating toward zero (B8SCALC) |
+| Fixed-point divide without overflow | `[Q :0<{%:0<}-m! :0<(~0)% :0<(~0)k! k@/n! 2 1( { 0 0 10 1( { :k@n@-<0=( k@n@-- %1+% 0)( n@+ 0) } 1-:); n! %10*+ } 1-:); m@(~0)]` | `( a b -- a*100/b )`: the whole quotient, then two digits by long division. 10 × the remainder can overflow, so the remainder is added ten times modulo the divisor (as acc − (d − r) once acc ≥ d − r), counting the wraps (B8SCALC) |
 | Random pick that skips the current one | `63R:5G@<0=-` | Adds 1 to any roll at or above the current value (IDOL) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -642,6 +644,8 @@ Executing `]` pops whatever address is on the return stack and jumps there, so c
 | Save the random state | `[Q r@{ ... }r!]` | A deterministic draw inside leaves the game's sequence untouched (IDOL) |
 | Neighbour chain | `[T:F:1-F:1+F:6-F6+F]` | Copy the base before each call; the last call consumes it (LIGHTS14) |
 | One mover for two players | `[S{D+1023&:64/"/~"$}':g@+:,%1%.]` | Both players share every line but the steering (DUEL) |
+| Eval that counts what it left | `30001 30002~ a@X 0e! 1( {:}%{:}% 30002~=%30001=&\ v! 1e^; 1);;` | Two guard values go under the code; values are popped, counted in e, until the guards are on top again. e = 1 is a good result, anything else an error, and the stack is as it was. Code that takes more than it pushes eats the guards, so this catches mistakes, not malice (B8SCALC) |
+| Flush the skip cache | `193_:q! 64 1( { 48{:}%. 1+ 40{:}%. 1+ 41{:}%. 1+ } 1-:); 93%.`, then `q@X` | The base and fast builds of the Z80, 8080, 6502 and 6809 remember where each skip ended, by the low 6 bits of its start address, for code in the heap too. Code rewritten in place can then be skipped by its old brackets. 64 empty `0()` skips 3 bytes apart start at every value of the low 6 bits, so running them evicts every entry (B8SCALC) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
@@ -725,6 +729,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Exactly three digits | `[U :100/;48+' :10/;10M48+' 10M48+']` | No loop (SUPERTRK) |
 | Right-aligned | `[A 1-%:{:9>%:99>%:999>%9999>++++ 6%-"      "+$ }#]` | `( n w -- )` counts digits with flags and prints the tail of a string of six spaces (IDOL) |
 | Digits without a buffer | `[N 1~% 1(10/ 48+% :0=0=); 1(E :0<0=);]` | Stacks the digits above a −1 marker, then prints them back (IDOL) |
+| Unsigned decimal | `h@0<( h@32767& 10/ 8+ 10/ { + 3276+ # } # 0)( h@# 0)` | Prints 0–65535. Past 32767 the value is (h & 32767) + 32768, which is 3276 tens and 8, so the 8 goes into the last digit and the carry into the tens (B8SCALC) |
 | Wipe old digits | `s@# " "$`, or `/}` after the number | A shorter number leaves nothing behind (KLONDIKE, BREAKOUT) |
 | A live template | `"v/x;"g!`, then `1x! g@$ 2x! g@$` | The string's address is kept, and each `g@$` prints x as it is then: `v1;` and then `v2;`. The other side of the stored-message gotcha (tests.py) |
 | Status line in one string | `"/~DUNGEON  Level /l  HP /h//20  Gold /g  Potions /p  Sword "$` | Placed, with four variables, in one `$`; `/h//20` prints h, then a slash (DUNGEON) |
@@ -782,6 +787,8 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Echo printable keys only | `:32>(:' 0)` | (KLONDIKE, WUMPUS, QUBIC) |
 | Letter, then digit | Remember a letter key in l; a digit after it fires | Two-key commands like B7 (BATTLE) |
 | A pause | `999?;` | About a second, cut short by a key (SIMON) |
+| Take a paste as fast as it comes | `1( 0?:p@. 31> 1p^ e@<&)` inside the line loop | The inner loop stores every byte and runs while they are printable and the buffer has room, with no skip, so a character costs as little as it can (about 3,500 Z80 cycles on the base build). The control character that ends it is at p−1 for the outer loop to look at. Parse once the whole paste is in (B8SCALC) |
+| A check sum for pasted text | `:h^;'` when printing, `:,m^;` when reading | Add every byte as it is printed and print the sum last; reading back, add the same bytes and compare. A lost character shows (B8SCALC) |
 | A random pause that spots a jumped start | `t@2047&999+?` | A key back means too early (REFLEX) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -979,6 +986,7 @@ These are the slips that bite most, especially in the small games.
 | Stray keys as indexes | Mask them into range, or they write outside a table (LIGHTS14) |
 | System values differ by build | The heap limit, free memory and the break-off cell are in each CPU's appendix in [implementing.md](implementing.md); a program that uses them is tied to that build |
 | A kit letter used for something else | The [kit letters](#kit-letters) are a convention: a program that loads a kit must not define the same letter again |
+| Code rewritten in place runs wrongly on a fast build | The base and fast builds cache where skips end, by address, heap included; run the skip-cache flush (under [Words and code as data](#words-and-code-as-data)) after changing code and before running it (B8SCALC) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 

@@ -730,9 +730,9 @@ Against the small build of the same CPU, on the same eight runs (in clock cycles
 |---|---|---|---|---|
 | Z80 | 185–237 bytes | 1.13–1.47× | 1.69–2.56× | 4,608–4,864 bytes |
 | 8080 | 160–210 bytes | 1.12–1.49× | 1.76–2.69× | 4,608–4,864 bytes |
-| 6502, stack in pages 2–3 | 261–337 bytes | 1.16–1.49× | 1.78–2.71× | 5,508–7,728 bytes |
-| 6502, stack in zero page | 261–331 bytes | 1.16–1.51× | 1.76–2.74× | 5,081–7,242 bytes |
-| 6809 | 123–165 bytes | 1.14–1.52× | 1.94–2.95× | 4,262–5,385 bytes |
+| 6502, stack in pages 2–3 | 261–337 bytes | 1.16–1.49× | 1.78–2.71× | 5,516–7,736 bytes |
+| 6502, stack in zero page | 261–331 bytes | 1.16–1.51× | 1.76–2.74× | 5,089–7,250 bytes |
+| 6809 | 120–162 bytes | 1.14–1.52× | 1.94–2.95× | 4,266–5,389 bytes |
 | Windows (x86) | 148–206 bytes of code | 1.10–1.57× | 2.68–4.61× | 7,680–9,728-byte files |
 
 The interpreters README has every run on every CPU.
@@ -1002,14 +1002,14 @@ Each build comes in the three tiers, in `B8Script-interpreters/z80/small/`, `bas
 
 | Build | File | Bytes: small, base, fast | Notes |
 |---|---|---|---|
-| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,220, 1,406, 4,608 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,267, 1,453, 4,608 |
-| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 847, 1,066, 4,608 | With `ANSI = 1`, 898, 1,118, 4,608 |
-| CP/M runner, checked | `B8S.COM` | 1,406, 1,591, 4,864 | `B8S PROG.B8S` |
-| CP/M runner, unchecked | `B8SU.COM` | 1,011, 1,248, 4,608 |  |
-| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 1,737, 1,944, none | The suggested standard under [Environments](#environments); see the interpreters README |
-| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,360, 1,584, none |  |
-| CP/M with the line editor, checked | `B8SE.COM` | 2,037, 2,222, none | `B8SE PROG.B8S`, or with no file |
-| The same, unchecked | `B8SUE.COM` | 1,638, 1,863, none |  |
+| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,223, 1,409, 4,608 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,270, 1,456, 4,608 |
+| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 850, 1,069, 4,608 | With `ANSI = 1`, 901, 1,120, 4,608 |
+| CP/M runner, checked | `B8S.COM` | 1,409, 1,594, 4,864 | `B8S PROG.B8S` |
+| CP/M runner, unchecked | `B8SU.COM` | 1,014, 1,251, 4,608 |  |
+| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 1,740, 1,944, none | The suggested standard under [Environments](#environments); see the interpreters README |
+| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,363, 1,587, none |  |
+| CP/M with the line editor, checked | `B8SE.COM` | 2,040, 2,225, none | `B8SE PROG.B8S`, or with no file |
+| The same, unchecked | `B8SUE.COM` | 1,641, 1,866, none |  |
 
 A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 180 to 230 bytes bigger than small and 1.1 to 1.6 times as fast; fast is about twice as fast as small, and has no editor (one can be added if there's enough interest). See [Speed](#speed) and the interpreters README.
 
@@ -1055,7 +1055,7 @@ All four must keep BC and IY, and all but `CONAT` also HL. The flags may change.
 
 ## Appendix B: 8080
 
-Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (937, 1,147 and 4,608; with `ANSI = 1`, 991, 1,201 and 4,608), and checked, `b8s-8080-base-rom-0000.bin` (1,357, 1,523 and 4,608; 1,411, 1,577 and 4,864), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,136, 1,344 and 4,608), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,593, 1,753 and 4,864).
+Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (940, 1,150 and 4,608; with `ANSI = 1`, 994, 1,204 and 4,608), and checked, `b8s-8080-base-rom-0000.bin` (1,360, 1,526 and 4,864; 1,414, 1,580 and 4,864), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,139, 1,347 and 4,608), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,596, 1,756 and 4,864).
 
 The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY) and the contract are the Z80's (the break-off cell is 827Bh in the generic builds, 0A7Bh in `B8SU.COM` and 0B7Bh in `B8S.COM`; 087Bh and 0A7Bh in `B8SUS.COM` and `B8SS.COM`; 167Bh and 177Bh in `B8SUF.COM` and `B8SF.COM`; the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
 
@@ -1067,10 +1067,10 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 | | `b8s-6502.asm` | `b8s-6502-zp.asm` |
 |---|---|---|
-| Bytes, small (unchecked, checked), `ANSI = 0` | 1,230 and 1,750 | 1,194 and 1,729 |
-| The same, `ANSI = 1` | 1,287 and 1,793 | 1,256 and 1,777 |
-| Base, `ANSI = 0` | 1,567 and 2,011 | 1,525 and 1,990 |
-| Fast, `ANSI = 0` | 7,728 and 5,508 | 7,242 and 5,081 |
+| Bytes, small (unchecked, checked), `ANSI = 0` | 1,237 and 1,757 | 1,201 and 1,736 |
+| The same, `ANSI = 1` | 1,294 and 1,800 | 1,263 and 1,784 |
+| Base, `ANSI = 0` | 1,574 and 2,018 | 1,532 and 1,997 |
+| Fast, `ANSI = 0` | 7,736 and 5,516 | 7,250 and 5,089 |
 | Data stack | Pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS at $02/$03 | Zero page $10–$EF, 112 cells, each cell two bytes side by side |
 | Return stack | Page 1 (the hardware stack), about 110 entries | Same |
 | Letter page | $0400 | $0400 |
@@ -1103,7 +1103,7 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 ## Appendix D: 6809
 
-Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,415; 1,464) and `b8s-6809-base-rom-unchecked-F000.bin` (1,067; 1,128); small, `b8s-6809-small-rom-F000.bin` (checked, 1,292; 1,341) and `b8s-6809-small-rom-unchecked-F000.bin` (902; 963); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,262; 4,311) and `b8s-6809-fast-rom-unchecked-E000.bin` (5,385; 5,446). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it.
+Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,419; 1,468) and `b8s-6809-base-rom-unchecked-F000.bin` (1,071; 1,132); small, `b8s-6809-small-rom-F000.bin` (checked, 1,299; 1,348) and `b8s-6809-small-rom-unchecked-F000.bin` (909; 970); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,266; 4,315) and `b8s-6809-fast-rom-unchecked-E000.bin` (5,389; 5,450). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it.
 
 | Item | Hex | Unsigned | Signed |
 |---|---|---|---|

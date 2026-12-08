@@ -552,10 +552,10 @@
 005D                             ; Punctuation: A = the PTAB index. The handler starts with HL = TOS,
 005D                             ; untouched, and A, DE free.
 005D                          IF   1-FAST   
-005D   C6 C5        PUNCT:    ADD   A,PTAB & 0FFh   ; PTAB never crosses a page
+005D   C6 C8        PUNCT:    ADD   A,PTAB & 0FFh   ; PTAB never crosses a page
 005F   5F                     LD   E,A   
 0060   16 02                  LD   D,PTAB / 256   ; (0 if the table is in page zero)
-0062   FE DC                  CP   (PTAB & 0FFh) + NPG1   ; carry: one of the first NPG1
+0062   FE DF                  CP   (PTAB & 0FFh) + NPG1   ; carry: one of the first NPG1
 0064   1A                     LD   A,(DE)   
 0065   5F                     LD   E,A   ; the handler's low byte
 0066                          ENDIF      
@@ -779,7 +779,7 @@
 00AD                             ; Digits: step back onto the first digit and read the whole number.
 00AD   E5           DIGIT:    PUSH   HL   
 00AE   0B                     DEC   BC   
-00AF   CD 67 02               CALL   rdnum   
+00AF   CD 68 02               CALL   rdnum   
 00B2                          ;*Macro unroll:  NEXT
 00B2   F7                     DS   (1-CPM)*(1-FAST),0F7h   
 00B3                          DS   CPM+FAST-CPM*FAST,0DDh   
@@ -825,7 +825,7 @@
 00CF   21 36 82               LD   HL,PCNT   
 00D2   35                     DEC   (HL)   
 00D3   E1                     POP   HL   ; (the zero flag lasts)
-00D4   CC 11 03               CALL   Z,pollk   
+00D4   CC 14 03               CALL   Z,pollk   
 00D7                          ;*Macro unroll:  NEXT
 00D7   F7                     DS   (1-CPM)*(1-FAST),0F7h   
 00D8                          DS   CPM+FAST-CPM*FAST,0DDh   
@@ -838,7 +838,7 @@
 00DB                          ENDIF      
 00DB                             ; (the grave, in the builds without ELIN: see above)
 00DB                          IF   1-ELIN   
-00DB   CD E5 02     H_GRAVE:   CALL   hexc   
+00DB   CD E8 02     H_GRAVE:   CALL   hexc   
 00DE                          ENDIF      
 00DE                          IF   (1-ELIN)*(1-CPM*CHECKED)   
 00DE   30 C0                  JR   NC,exec   
@@ -848,11 +848,11 @@
 00E0                          ENDIF      
 00E0                          IF   1-ELIN   
 00E0   77           HX1:      LD   (HL),A   
-00E1   CD E5 02               CALL   hexc   
+00E1   CD E8 02               CALL   hexc   
 00E4   30 08                  JR   NC,hx2   
 00E6   ED 6F                  RLD      
 00E8   23                     INC   HL   
-00E9   CD E5 02               CALL   hexc   
+00E9   CD E8 02               CALL   hexc   
 00EC   38 F2                  JR   C,hx1   
 00EE   36 C9        HX2:      LD   (HL),0C9h   
 00F0                          ;*Macro unroll:  NEXT
@@ -877,449 +877,454 @@
 00F4   F7           BRK1:     DS   (1-CPM)*(1-FAST),0F7h   
 00F5                          DS   CPM+FAST-CPM*FAST,0DDh   
 00F5                          DS   CPM+FAST-CPM*FAST,0E9h   
-00F5                             ; "\" ( flag -- ): true skips to the next ")" or "]" at this level; ")"
-00F5                             ; drops the block start, "]" returns. No closer at all ends the program.
+00F5                             ; "\" ( flag -- ): true skips to the next ")" or "]" at this level; "]"
+00F5                             ; returns, ")" drops the block start and enters a block written right after
+00F5                             ; it (rdrop, with the carry). No closer at all ends the program.
 00F5   7C           H_BREAK:   LD   A,H   
 00F6   B5                     OR   L   
 00F7   E1                     POP   HL   
 00F8   28 FA                  JR   Z,brk1   
-00FA   CD A4 02               CALL   skip   
-00FD   B7                     OR   A   ; skip returns 0 for ")"
-00FE   20 F1                  JR   NZ,h_ret   
-0100                             ; rdrop: a block is left (a false ")", or "\" at its ")"): pop its start,
-0100                             ; and skip its else, if it has one, and every block written right after
-0100                             ; that (see "else", by rdnum: here in the builds with ELIN, where it saves
-0100                             ; jumps, or else out past the handlers" pages). (A CP/M build"s POPR is a
-0100                             ; CALL: no bigger here than the jump to rdrop2.)
-0100                          IF   ELIN   
+00FA   CD A7 02               CALL   skip   
+00FD   FE 01                  CP   1   ; skip returns 0 for ")": the carry, and only
+00FF   30 F0                  JR   NC,h_ret   ;   then
+0101                             ; rdrop: a block ends (a false ")" with no carry, or "\" at its ")" with the
+0101                             ; carry): pop its start (POPR keeps the flags). Then a "(" right after the
+0101                             ; ")": "\" enters it (skipel, with A = 0), and a false ")" skips it and
+0101                             ; every block written right after that (see "else", by rdnum: here in the
+0101                             ; builds with ELIN, where it saves jumps, or else out past the handlers'
+0101                             ; pages). (A CP/M build's POPR is a CALL: no bigger here than the jump to
+0101                             ; rdrop2.)
+0101                          IF   ELIN   
                               ;*Macro unroll: rdrop:  POPR
                     RDROP:    DS   1-CPM,0CFh   
                               DS   CPM,0CDh   
                               DS   CPM,AROP&0FFh   
                               DS   CPM,AROP/256   
+                              JR   C,skipel   ; "\": the next block is entered
                     ELS:      LD   A,(BC)   
                               CP   "("   
                               JR   NZ,brk1   ; no (more) else: go on
                               INC   BC   ; past the "(", where its skip starts
                               CALL   skip   
                               JR   els   
-0100                          ENDIF      
-0100                          IF   (1-ELIN)*(1-CPM)   
-0100   C3 8B 02     RDROP:    JP   rdrop2   
-0103                          ENDIF      
-0103                          IF   (1-ELIN)*CPM   
+0101                          ENDIF      
+0101                          IF   (1-ELIN)*(1-CPM)   
+0101   C3 8C 02     RDROP:    JP   rdrop2   
+0104                          ENDIF      
+0104                          IF   (1-ELIN)*CPM   
                               ;*Macro unroll: rdrop:  POPR
                     RDROP:    DS   1-CPM,0CFh   
                               DS   CPM,0CDh   
                               DS   CPM,AROP&0FFh   
                               DS   CPM,AROP/256   
-                              JP   els   
-0103                          ENDIF      
-0103                             ; "[" followed by a letter stores the body"s address in that letter"s cell:
-0103                             ; uppercase is a word, lowercase a variable. Followed by a space it pushes
-0103                             ; the body"s address instead. Either way it then skips to the matching "]'.
-0103                             ; (The unchecked build takes anything that is not a letter as the space; the
-0103                             ; checked build stops on it.)
-0103   0A           H_DEF:    LD   A,(BC)   
-0104   03                     INC   BC   
-0105   D6 41                  SUB   "A"   ; a letter gives 0-25 or 32-57: lowercase
-0107   5F                     LD   E,A   ;   lands 64 bytes up
-0108   E6 DF                  AND   0DFh   ; fold case
-010A   FE 1A                  CP   26   
-010C   30 0B                  JR   NC,def2   ; not a letter
-010E   CB 23                  SLA   E   
-0110   16 82                  LD   D,LETPAGE   ; DE -> cell
-0112   79                     LD   A,C   
-0113   12                     LD   (DE),A   
-0114   1C                     INC   E   
-0115   78                     LD   A,B   
-0116   12                     LD   (DE),A   
-0117   18 03                  JR   skipnx   
-0119                DEF2:        
-0119                          IF   CHECKED   
+                              JP   elsc   
+0104                          ENDIF      
+0104                             ; "[" followed by a letter stores the body"s address in that letter"s cell:
+0104                             ; uppercase is a word, lowercase a variable. Followed by a space it pushes
+0104                             ; the body"s address instead. Either way it then skips to the matching "]'.
+0104                             ; (The unchecked build takes anything that is not a letter as the space; the
+0104                             ; checked build stops on it.)
+0104   0A           H_DEF:    LD   A,(BC)   
+0105   03                     INC   BC   
+0106   D6 41                  SUB   "A"   ; a letter gives 0-25 or 32-57: lowercase
+0108   5F                     LD   E,A   ;   lands 64 bytes up
+0109   E6 DF                  AND   0DFh   ; fold case
+010B   FE 1A                  CP   26   
+010D   30 0B                  JR   NC,def2   ; not a letter
+010F   CB 23                  SLA   E   
+0111   16 82                  LD   D,LETPAGE   ; DE -> cell
+0113   79                     LD   A,C   
+0114   12                     LD   (DE),A   
+0115   1C                     INC   E   
+0116   78                     LD   A,B   
+0117   12                     LD   (DE),A   
+0118   18 03                  JR   skipnx   
+011A                DEF2:        
+011A                          IF   CHECKED   
                               LD   A,E   
                               CP   " "-"A"+256   
                               JP   NZ,e_brack   ; anything but a letter or a space
-0119                          ENDIF      
-0119   E5                     PUSH   HL   ; an anonymous block: push its address
-011A   60                     LD   H,B   
-011B   69                     LD   L,C   
-011C                SKIPNX:      
-011C                          IF   CHECKED   
+011A                          ENDIF      
+011A   E5                     PUSH   HL   ; an anonymous block: push its address
+011B   60                     LD   H,B   
+011C   69                     LD   L,C   
+011D                SKIPNX:      
+011D                          IF   CHECKED   
                               DEC   BC   ; back onto the letter, so that skip finds its
-011C                          ENDIF      ;   opener, the "[", just before where it starts
-011C                          IF   1-ELIN   
-011C   C3 7D 02     SKIPO:    JP   skipop   ; (a false "(" looks for its else there)
-011F                          ENDIF      
-011F                          IF   ELIN   
+011D                          ENDIF      ;   opener, the "[", just before where it starts
+011D                          IF   1-ELIN   
+011D   C3 7E 02     SKIPO:    JP   skipop   ; (a false "(" looks for its else there)
+0120                          ENDIF      
+0120                          IF   ELIN   
                                  ; skipop: a false "(" (and "[": skipo) skips. If that ended at a ")" (A = 0;
                                  ; "[" ends at "]", A = 2) with a "(" right after it, that "(" is an else,
-                                 ; and it is entered as a true "(" would be.
+                                 ; and it is entered as a true "(" would be. ("\" at a ")" comes in at
+                                 ; skipel, with A = 0.)
                     SKIPO:       
                     SKIPOP:   CALL   skip   
-                              LD   D,A   
+                    SKIPEL:   LD   D,A   
                               LD   A,(BC)   
                               SUB   "("   
                               OR   D   ; zero only for a ")" and then a "("
                               JR   NZ,brk1   
                               INC   BC   ; the else's start
                               JR   opn1   
-011F                          ENDIF      
-011F   5E           H_FETCH:   LD   E,(HL)   ; "@"
-0120   23                     INC   HL   
-0121   56                     LD   D,(HL)   
-0122   EB                     EX   DE,HL   
-0123                          ;*Macro unroll:  NEXT
-0123   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-0124                          DS   CPM+FAST-CPM*FAST,0DDh   
-0124                          DS   CPM+FAST-CPM*FAST,0E9h   
-0124                             ; =============================================================================
-0124                             ;  Handlers that must start in the image's second page.
-0124                             ;  "?" is the last (with "," inside it), so its long tail may run past that
-0124                             ;  page.
-0124                             ; =============================================================================
-0124                             ; "(" ( flag -- ): true pushes the block start and enters; false skips to
-0124                             ; the matching ")", and enters the else after it if there is one (skipop).
-0124   7C           H_OPEN:   LD   A,H   
-0125   B5                     OR   L   
-0126   E1                     POP   HL   
-0127                          IF   1-ELIN   
-0127   28 F3                  JR   Z,skipo   
-0129                          ENDIF      
-0129                          IF   ELIN   
+0120                          ENDIF      
+0120   5E           H_FETCH:   LD   E,(HL)   ; "@"
+0121   23                     INC   HL   
+0122   56                     LD   D,(HL)   
+0123   EB                     EX   DE,HL   
+0124                          ;*Macro unroll:  NEXT
+0124   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+0125                          DS   CPM+FAST-CPM*FAST,0DDh   
+0125                          DS   CPM+FAST-CPM*FAST,0E9h   
+0125                             ; =============================================================================
+0125                             ;  Handlers that must start in the image's second page.
+0125                             ;  "?" is the last (with "," inside it), so its long tail may run past that
+0125                             ;  page.
+0125                             ; =============================================================================
+0125                             ; "(" ( flag -- ): true pushes the block start and enters; false skips to
+0125                             ; the matching ")", and enters the else after it if there is one (skipop).
+0125   7C           H_OPEN:   LD   A,H   
+0126   B5                     OR   L   
+0127   E1                     POP   HL   
+0128                          IF   1-ELIN   
+0128   28 F3                  JR   Z,skipo   
+012A                          ENDIF      
+012A                          IF   ELIN   
                               JR   Z,skipop   
-0129                          ENDIF      
-0129   C5           OPN1:     PUSH   BC   ; the block starts at the IP
-012A   18 97                  JR   rpushn   
-012C                             ; ")" ( flag -- ): true jumps back to the block start (and keeps it); false
-012C                             ; drops it and carries on.
-012C   7C           H_CLOSE:   LD   A,H   
-012D   B5                     OR   L   
-012E   E1                     POP   HL   
-012F   28 CF                  JR   Z,rdrop   
-0131                          IF   QK   
+012A                          ENDIF      
+012A   C5           OPN1:     PUSH   BC   ; the block starts at the IP
+012B   18 96                  JR   rpushn   
+012D                             ; ")" ( flag -- ): true jumps back to the block start (and keeps it); false
+012D                             ; drops it and carries on.
+012D   7C           H_CLOSE:   LD   A,H   
+012E   B5                     OR   L   
+012F   E1                     POP   HL   
+0130   28 CF                  JR   Z,rdrop   
+0132                          IF   QK   
                               JP   closeq   ; (out of the handlers' pages: see Speed-ups)
-0131                          ENDIF      
-0131                          IF   (1-QK)*(1-CPM)   
-0131                          ;*Macro unroll:  POPR                    ; pop the block start ...
-0131   CF                     DS   1-CPM,0CFh   ; pop the block start ...
-0132                          DS   CPM,0CDh   
-0132                          DS   CPM,AROP&0FFh   
-0132                          DS   CPM,AROP/256   
-0132   42                     LD   B,D   
-0133   4B                     LD   C,E   
-0134   C5                     PUSH   BC   
-0135   18 8C                  JR   rpushn   ; ... and push it back
-0137                          ENDIF      
-0137                          IF   (1-QK)*CPM   
+0132                          ENDIF      
+0132                          IF   (1-QK)*(1-CPM)   
+0132                          ;*Macro unroll:  POPR                    ; pop the block start ...
+0132   CF                     DS   1-CPM,0CFh   ; pop the block start ...
+0133                          DS   CPM,0CDh   
+0133                          DS   CPM,AROP&0FFh   
+0133                          DS   CPM,AROP/256   
+0133   42                     LD   B,D   
+0134   4B                     LD   C,E   
+0135   C5                     PUSH   BC   
+0136   18 8B                  JR   rpushn   ; ... and push it back
+0138                          ENDIF      
+0138                          IF   (1-QK)*CPM   
                               LD   C,(IY+0)   ; the block start, read where it lies (CP/M's
                               LD   B,(IY+1)   ;   POPR is a CALL: this is shorter, and
                               JR   rpoll   ;   faster), and rpushn's break check
-0137                          ENDIF      
-0137                             ; ---- arithmetic and logic: ( NOS TOS -- result ) ---------------------------
-0137                          ;*Macro unroll: h_sub:  NEGH                    ; a - b = a + (-b): fall into '+'
-0137   E7           H_SUB:    DS   1-CPM,0E7h   ; a - b = a + (-b): fall into "+"
-0138                          DS   CPM,0CDh   
-0138                          DS   CPM,ANEG&0FFh   
-0138                          DS   CPM,ANEG/256   
-0138   D1           H_ADD:    POP   DE   
-0139   19                     ADD   HL,DE   
-013A                          ;*Macro unroll:  NEXT
-013A   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-013B                          DS   CPM+FAST-CPM*FAST,0DDh   
-013B                          DS   CPM+FAST-CPM*FAST,0E9h   
-013B   D1           H_AND:    POP   DE   
-013C   7C                     LD   A,H   
-013D   A2                     AND   D   
-013E   67                     LD   H,A   
-013F   7D                     LD   A,L   
-0140   A3                     AND   E   
-0141   6F                     LD   L,A   
-0142                          ;*Macro unroll:  NEXT
-0142   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-0143                          DS   CPM+FAST-CPM*FAST,0DDh   
-0143                          DS   CPM+FAST-CPM*FAST,0E9h   
-0143                             ; Signed compares. Both are "HL < DE" for the right pair: "<" swaps the two
-0143                             ; cells first. Flipping both sign bits turns a signed compare into an
-0143                             ; unsigned one (and XOR clears the carry for SBC); SBC HL,HL then turns the
-0143                             ; carry into -1 or 0 with no branch.
-0143   E3           H_LT:     EX   (SP),HL   ; a < b: HL = a, and b is popped next
-0144   D1           H_GT:     POP   DE   ; a > b  is  b < a: HL = b, DE = a
-0145   7C                     LD   A,H   
-0146   EE 80                  XOR   80h   
-0148   67                     LD   H,A   
-0149   7A                     LD   A,D   
-014A   EE 80                  XOR   80h   
-014C   57                     LD   D,A   
-014D   ED 52                  SBC   HL,DE   ; carry if HL < DE
-014F   ED 62        TF:       SBC   HL,HL   ; carry -> -1 or 0
-0151                          ;*Macro unroll:  NEXT
-0151   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-0152                          DS   CPM+FAST-CPM*FAST,0DDh   
-0152                          DS   CPM+FAST-CPM*FAST,0E9h   
-0152   D1           H_EQ:     POP   DE   
-0153                          IF   CPM+FAST-CPM*FAST   
+0138                          ENDIF      
+0138                             ; ---- arithmetic and logic: ( NOS TOS -- result ) ---------------------------
+0138                          ;*Macro unroll: h_sub:  NEGH                    ; a - b = a + (-b): fall into '+'
+0138   E7           H_SUB:    DS   1-CPM,0E7h   ; a - b = a + (-b): fall into "+"
+0139                          DS   CPM,0CDh   
+0139                          DS   CPM,ANEG&0FFh   
+0139                          DS   CPM,ANEG/256   
+0139   D1           H_ADD:    POP   DE   
+013A   19                     ADD   HL,DE   
+013B                          ;*Macro unroll:  NEXT
+013B   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+013C                          DS   CPM+FAST-CPM*FAST,0DDh   
+013C                          DS   CPM+FAST-CPM*FAST,0E9h   
+013C   D1           H_AND:    POP   DE   
+013D   7C                     LD   A,H   
+013E   A2                     AND   D   
+013F   67                     LD   H,A   
+0140   7D                     LD   A,L   
+0141   A3                     AND   E   
+0142   6F                     LD   L,A   
+0143                          ;*Macro unroll:  NEXT
+0143   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+0144                          DS   CPM+FAST-CPM*FAST,0DDh   
+0144                          DS   CPM+FAST-CPM*FAST,0E9h   
+0144                             ; Signed compares. Both are "HL < DE" for the right pair: "<" swaps the two
+0144                             ; cells first. Flipping both sign bits turns a signed compare into an
+0144                             ; unsigned one (and XOR clears the carry for SBC); SBC HL,HL then turns the
+0144                             ; carry into -1 or 0 with no branch.
+0144   E3           H_LT:     EX   (SP),HL   ; a < b: HL = a, and b is popped next
+0145   D1           H_GT:     POP   DE   ; a > b  is  b < a: HL = b, DE = a
+0146   7C                     LD   A,H   
+0147   EE 80                  XOR   80h   
+0149   67                     LD   H,A   
+014A   7A                     LD   A,D   
+014B   EE 80                  XOR   80h   
+014D   57                     LD   D,A   
+014E   ED 52                  SBC   HL,DE   ; carry if HL < DE
+0150   ED 62        TF:       SBC   HL,HL   ; carry -> -1 or 0
+0152                          ;*Macro unroll:  NEXT
+0152   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+0153                          DS   CPM+FAST-CPM*FAST,0DDh   
+0153                          DS   CPM+FAST-CPM*FAST,0E9h   
+0153   D1           H_EQ:     POP   DE   
+0154                          IF   CPM+FAST-CPM*FAST   
                               OR   A   ; (the generic dispatcher leaves the carry
-0153                          ENDIF      ;   clear: see punct)
-0153   ED 52                  SBC   HL,DE   
-0155   7C                     LD   A,H   
-0156   B5                     OR   L   
-0157   FE 01                  CP   1   ; carry only if a - b = 0
-0159   18 F4                  JR   tf   
-015B                             ; "*": shift-and-add, 16 rounds; only the low 16 bits are kept. The
-015B                             ; multiplier shifts up through A:C.
-015B                          IF   1-QK   
-015B   D1           H_MUL:    POP   DE   ; DE = multiplicand
-015C   C5                     PUSH   BC   
-015D   7C                     LD   A,H   
-015E   4D                     LD   C,L   ; A:C = multiplier
-015F                          ENDIF      
-015F                          IF   (1-QK)*(1-CPM)   
-015F   ED 62                  SBC   HL,HL   ; 0 (the carry is clear: see punct)
-0161                          ENDIF      
-0161                          IF   (1-QK)*CPM   
+0154                          ENDIF      ;   clear: see punct)
+0154   ED 52                  SBC   HL,DE   
+0156   7C                     LD   A,H   
+0157   B5                     OR   L   
+0158   FE 01                  CP   1   ; carry only if a - b = 0
+015A   18 F4                  JR   tf   
+015C                             ; "*": shift-and-add, 16 rounds; only the low 16 bits are kept. The
+015C                             ; multiplier shifts up through A:C.
+015C                          IF   1-QK   
+015C   D1           H_MUL:    POP   DE   ; DE = multiplicand
+015D   C5                     PUSH   BC   
+015E   7C                     LD   A,H   
+015F   4D                     LD   C,L   ; A:C = multiplier
+0160                          ENDIF      
+0160                          IF   (1-QK)*(1-CPM)   
+0160   ED 62                  SBC   HL,HL   ; 0 (the carry is clear: see punct)
+0162                          ENDIF      
+0162                          IF   (1-QK)*CPM   
                               LD   HL,0   
-0161                          ENDIF      
-0161                          IF   1-QK   
-0161   06 10                  LD   B,16   
-0163   29           MUL1:     ADD   HL,HL   
-0164   CB 21                  SLA   C   
-0166   17                     RLA      
-0167   30 01                  JR   NC,mul2   
-0169   19                     ADD   HL,DE   
-016A   10 F7        MUL2:     DJNZ   mul1   
-016C   C1                     POP   BC   
-016D                          ;*Macro unroll:  NEXT
-016D   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-016E                          DS   CPM+FAST-CPM*FAST,0DDh   
-016E                          DS   CPM+FAST-CPM*FAST,0E9h   
-016E                          ENDIF      
-016E                          IF   QK   
+0162                          ENDIF      
+0162                          IF   1-QK   
+0162   06 10                  LD   B,16   
+0164   29           MUL1:     ADD   HL,HL   
+0165   CB 21                  SLA   C   
+0167   17                     RLA      
+0168   30 01                  JR   NC,mul2   
+016A   19                     ADD   HL,DE   
+016B   10 F7        MUL2:     DJNZ   mul1   
+016D   C1                     POP   BC   
+016E                          ;*Macro unroll:  NEXT
+016E   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+016F                          DS   CPM+FAST-CPM*FAST,0DDh   
+016F                          DS   CPM+FAST-CPM*FAST,0E9h   
+016F                          ENDIF      
+016F                          IF   QK   
                     H_MUL:    POP   DE   ; DE = multiplicand
                               JP   mulq   ; (out of the handlers' pages: see Speed-ups)
-016E                          ENDIF      
-016E                             ; "/" ( a b -- q r ): the remainder is on top. Truncates toward zero; r takes
-016E                             ; a's sign. Divide |a| by |b|, then q gets the sign of a XOR b and r the sign
-016E                             ; of a. Dividing by zero returns two cells of no meaning; the checked build
-016E                             ; stops on it.
-016E                H_DIV:       
-016E                          IF   CHECKED   
+016F                          ENDIF      
+016F                             ; "/" ( a b -- q r ): the remainder is on top. Truncates toward zero; r takes
+016F                             ; a's sign. Divide |a| by |b|, then q gets the sign of a XOR b and r the sign
+016F                             ; of a. Dividing by zero returns two cells of no meaning; the checked build
+016F                             ; stops on it.
+016F                H_DIV:       
+016F                          IF   CHECKED   
                               LD   A,H   
                               OR   L   
                               JP   Z,e_zero   
-016E                          ENDIF      
-016E   D1                     POP   DE   ; DE = a, HL = b
-016F   D5                     PUSH   DE   ; a, for r's sign
-0170   7A                     LD   A,D   
-0171   AC                     XOR   H   
-0172   F5                     PUSH   AF   ; S flag = sign of q
-0173   CB 7C                  BIT   7,H   
-0175   C4 20 00               CALL   NZ,neg16   ; HL = |b|
-0178   EB                     EX   DE,HL   
-0179   CB 7C                  BIT   7,H   
-017B   C4 20 00               CALL   NZ,neg16   ; HL = |a|, DE = |b|
-017E   CD 40 02               CALL   udiv   ; HL = q, DE = r
-0181   F1                     POP   AF   
-0182   FC 20 00               CALL   M,neg16   ; q's sign
-0185   EB                     EX   DE,HL   ; HL = r, DE = q
-0186   F1                     POP   AF   ; A = a's high byte
-0187   B7                     OR   A   
-0188   FC 20 00               CALL   M,neg16   ; r's sign
-018B   D5                     PUSH   DE   ; q under r
-018C                          ;*Macro unroll:  NEXT
-018C   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-018D                          DS   CPM+FAST-CPM*FAST,0DDh   
-018D                          DS   CPM+FAST-CPM*FAST,0E9h   
-018D                             ; ---- stack and storage -----------------------------------------------------
-018D   E5           H_DUP:    PUSH   HL   ; ":"
-018E                          ;*Macro unroll:  NEXT
-018E   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-018F                          DS   CPM+FAST-CPM*FAST,0DDh   
-018F                          DS   CPM+FAST-CPM*FAST,0E9h   
-018F   E3           H_SWAP:   EX   (SP),HL   ; "%"
-0190                          ;*Macro unroll:  NEXT
-0190   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-0191                          DS   CPM+FAST-CPM*FAST,0DDh   
-0191                          DS   CPM+FAST-CPM*FAST,0E9h   
-0191                             ; (The checked build tests the address before it takes the value off the
-0191                             ; stack, so that an error report shows both.)
-0191                H_CSTORE:      ; "." ( c addr -- )
-0191                          IF   CHECKED   
+016F                          ENDIF      
+016F   D1                     POP   DE   ; DE = a, HL = b
+0170   D5                     PUSH   DE   ; a, for r's sign
+0171   7A                     LD   A,D   
+0172   AC                     XOR   H   
+0173   F5                     PUSH   AF   ; S flag = sign of q
+0174   CB 7C                  BIT   7,H   
+0176   C4 20 00               CALL   NZ,neg16   ; HL = |b|
+0179   EB                     EX   DE,HL   
+017A   CB 7C                  BIT   7,H   
+017C   C4 20 00               CALL   NZ,neg16   ; HL = |a|, DE = |b|
+017F   CD 41 02               CALL   udiv   ; HL = q, DE = r
+0182   F1                     POP   AF   
+0183   FC 20 00               CALL   M,neg16   ; q's sign
+0186   EB                     EX   DE,HL   ; HL = r, DE = q
+0187   F1                     POP   AF   ; A = a's high byte
+0188   B7                     OR   A   
+0189   FC 20 00               CALL   M,neg16   ; r's sign
+018C   D5                     PUSH   DE   ; q under r
+018D                          ;*Macro unroll:  NEXT
+018D   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+018E                          DS   CPM+FAST-CPM*FAST,0DDh   
+018E                          DS   CPM+FAST-CPM*FAST,0E9h   
+018E                             ; ---- stack and storage -----------------------------------------------------
+018E   E5           H_DUP:    PUSH   HL   ; ":"
+018F                          ;*Macro unroll:  NEXT
+018F   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+0190                          DS   CPM+FAST-CPM*FAST,0DDh   
+0190                          DS   CPM+FAST-CPM*FAST,0E9h   
+0190   E3           H_SWAP:   EX   (SP),HL   ; "%"
+0191                          ;*Macro unroll:  NEXT
+0191   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+0192                          DS   CPM+FAST-CPM*FAST,0DDh   
+0192                          DS   CPM+FAST-CPM*FAST,0E9h   
+0192                             ; (The checked build tests the address before it takes the value off the
+0192                             ; stack, so that an error report shows both.)
+0192                H_CSTORE:      ; "." ( c addr -- )
+0192                          IF   CHECKED   
                               CALL   chkst   
-0191                          ENDIF      
-0191   D1                     POP   DE   
-0192   73                     LD   (HL),E   
-0193                          ;*Macro unroll: h_drop: DROP                    ; ';' is this one byte
-0193   DF           H_DROP:   DS   (1-CPM)*(1-FAST),0DFh   ; ";" is this one byte
-0194                          DS   CPM+FAST-CPM*FAST,0E1h   
-0194                          DS   CPM+FAST-CPM*FAST,0DDh   
-0194                          DS   CPM+FAST-CPM*FAST,0E9h   
-0194                H_STORE:      ; "!" ( n addr -- )
-0194                          IF   CHECKED   
+0192                          ENDIF      
+0192   D1                     POP   DE   
+0193   73                     LD   (HL),E   
+0194                          ;*Macro unroll: h_drop: DROP                    ; ';' is this one byte
+0194   DF           H_DROP:   DS   (1-CPM)*(1-FAST),0DFh   ; ";" is this one byte
+0195                          DS   CPM+FAST-CPM*FAST,0E1h   
+0195                          DS   CPM+FAST-CPM*FAST,0DDh   
+0195                          DS   CPM+FAST-CPM*FAST,0E9h   
+0195                H_STORE:      ; "!" ( n addr -- )
+0195                          IF   CHECKED   
                               CALL   chkst   
-0194                          ENDIF      
-0194   D1                     POP   DE   
-0195   73                     LD   (HL),E   
-0196   23                     INC   HL   
-0197   72                     LD   (HL),D   
-0198                          ;*Macro unroll:  DROP
-0198   DF                     DS   (1-CPM)*(1-FAST),0DFh   
-0199                          DS   CPM+FAST-CPM*FAST,0E1h   
-0199                          DS   CPM+FAST-CPM*FAST,0DDh   
-0199                          DS   CPM+FAST-CPM*FAST,0E9h   
-0199                             ; ---- console ---------------------------------------------------------------
-0199                             ; 22h pushes the address of the text after it and skips the string.
-0199   E5           H_STR:    PUSH   HL   
-019A   60                     LD   H,B   
-019B   69                     LD   L,C   
-019C   CD 99 02               CALL   skipstr   
-019F                          IF   CHECKED   
+0195                          ENDIF      
+0195   D1                     POP   DE   
+0196   73                     LD   (HL),E   
+0197   23                     INC   HL   
+0198   72                     LD   (HL),D   
+0199                          ;*Macro unroll:  DROP
+0199   DF                     DS   (1-CPM)*(1-FAST),0DFh   
+019A                          DS   CPM+FAST-CPM*FAST,0E1h   
+019A                          DS   CPM+FAST-CPM*FAST,0DDh   
+019A                          DS   CPM+FAST-CPM*FAST,0E9h   
+019A                             ; ---- console ---------------------------------------------------------------
+019A                             ; 22h pushes the address of the text after it and skips the string.
+019A   E5           H_STR:    PUSH   HL   
+019B   60                     LD   H,B   
+019C   69                     LD   L,C   
+019D   CD 9C 02               CALL   skipstr   
+01A0                          IF   CHECKED   
                               OR   A   ; 0: the text ran out before the closing quote
                               JP   Z,e_quote   
-019F                          ENDIF      
-019F                          ;*Macro unroll:  NEXT
-019F   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-01A0                          DS   CPM+FAST-CPM*FAST,0DDh   
-01A0                          DS   CPM+FAST-CPM*FAST,0E9h   
-01A0                             ; "$" prints the string at TOS, decoding escapes: "/" plus a character from
-01A0                             ; 60h to 7Eh is one of the escapes at pesc; "/" plus any other character
-01A0                             ; clears that character"s bit 6 (/M is CR, and / then DEL gives "?"; "/',
-01A0                             ; '"' and '?' have no bit 6, so //, /" and /? give themselves).
-01A0                          IF   1-CHECKED   
-01A0   7E           H_PRINT:   LD   A,(HL)   
-01A1   23                     INC   HL   
-01A2   FE 22                  CP   22h   
-01A4   28 15                  JR   Z,pr9   
-01A6   FE 2F                  CP   "/"   
-01A8   20 0C                  JR   NZ,pr1   
-01AA   7E                     LD   A,(HL)   
-01AB   23                     INC   HL   
-01AC   FE 60                  CP   60h   
-01AE   38 04                  JR   C,pr0   
-01B0   FE 7F                  CP   7Fh   
-01B2   38 56                  JR   C,pesc   
-01B4   E6 BF        PR0:      AND   0BFh   
-01B6                          ;*Macro unroll: pr1:    PUTA
-01B6   EF           PR1:      DS   1-CPM,0EFh   
-01B7                          DS   CPM,0CDh   
-01B7                          DS   CPM,APUT&0FFh   
-01B7                          DS   CPM,APUT/256   
-01B7   18 E7                  JR   h_print   
-01B9                PRLOOP:   EQU   h_print   ; (where the escapes go back to)
-01B9                PRAGAIN:   EQU   h_print   ; (and where /~ goes back to)
-01B9                          ENDIF      
-01B9                          IF   CHECKED   
+01A0                          ENDIF      
+01A0                          ;*Macro unroll:  NEXT
+01A0   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+01A1                          DS   CPM+FAST-CPM*FAST,0DDh   
+01A1                          DS   CPM+FAST-CPM*FAST,0E9h   
+01A1                             ; "$" prints the string at TOS, decoding escapes: "/" plus a character from
+01A1                             ; 60h to 7Eh is one of the escapes at pesc; "/" plus any other character
+01A1                             ; clears that character"s bit 6 (/M is CR, and / then DEL gives "?"; "/',
+01A1                             ; '"' and '?' have no bit 6, so //, /" and /? give themselves).
+01A1                          IF   1-CHECKED   
+01A1   7E           H_PRINT:   LD   A,(HL)   
+01A2   23                     INC   HL   
+01A3   FE 22                  CP   22h   
+01A5   28 15                  JR   Z,pr9   
+01A7   FE 2F                  CP   "/"   
+01A9   20 0C                  JR   NZ,pr1   
+01AB   7E                     LD   A,(HL)   
+01AC   23                     INC   HL   
+01AD   FE 60                  CP   60h   
+01AF   38 04                  JR   C,pr0   
+01B1   FE 7F                  CP   7Fh   
+01B3   38 56                  JR   C,pesc   
+01B5   E6 BF        PR0:      AND   0BFh   
+01B7                          ;*Macro unroll: pr1:    PUTA
+01B7   EF           PR1:      DS   1-CPM,0EFh   
+01B8                          DS   CPM,0CDh   
+01B8                          DS   CPM,APUT&0FFh   
+01B8                          DS   CPM,APUT/256   
+01B8   18 E7                  JR   h_print   
+01BA                PRLOOP:   EQU   h_print   ; (where the escapes go back to)
+01BA                PRAGAIN:   EQU   h_print   ; (and where /~ goes back to)
+01BA                          ENDIF      
+01BA                          IF   CHECKED   
                                  ; (The checked build has the loop as a routine, prstr, which the error
                                  ; report uses too. The address is kept meanwhile, for a report: it shows
                                  ; the stack as it was before the "$". /~ comes back to hp1.)
                     H_PRINT:   LD   (RSAVE),HL   
                     HP1:      CALL   prstr   
-01B9                          ENDIF      
-01B9                          IF   CHECKED*(1-CPM+CPM*FAST)   
+01BA                          ENDIF      
+01BA                          IF   CHECKED*(1-CPM+CPM*FAST)   
                               ;*Macro unroll:  DROP
                               DS   (1-CPM)*(1-FAST),0DFh   
                               DS   CPM+FAST-CPM*FAST,0E1h   
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-01B9                          ENDIF      
-01B9                          IF   CHECKED*CPM*(1-FAST)   
+01BA                          ENDIF      
+01BA                          IF   CHECKED*CPM*(1-FAST)   
                               JR   pr9   ; (CP/M's DROP is 3 bytes: printing has time)
-01B9                          ENDIF      
-01B9   7D           H_EMIT:   LD   A,L   ; "'"
-01BA                          ;*Macro unroll:  PUTA
-01BA   EF                     DS   1-CPM,0EFh   
-01BB                          DS   CPM,0CDh   
-01BB                          DS   CPM,APUT&0FFh   
-01BB                          DS   CPM,APUT/256   
-01BB                          ;*Macro unroll: pr9:    DROP
-01BB   DF           PR9:      DS   (1-CPM)*(1-FAST),0DFh   
-01BC                          DS   CPM+FAST-CPM*FAST,0E1h   
-01BC                          DS   CPM+FAST-CPM*FAST,0DDh   
-01BC                          DS   CPM+FAST-CPM*FAST,0E9h   
-01BC                             ; "#" prints TOS as a signed decimal number, with no space after it.
-01BC   CD F7 02     H_NUM:    CALL   psgn   
-01BF                          IF   1-CPM*(1-FAST)   
-01BF                          ;*Macro unroll:  DROP
-01BF   DF                     DS   (1-CPM)*(1-FAST),0DFh   
-01C0                          DS   CPM+FAST-CPM*FAST,0E1h   
-01C0                          DS   CPM+FAST-CPM*FAST,0DDh   
-01C0                          DS   CPM+FAST-CPM*FAST,0E9h   
-01C0                          ENDIF      
-01C0                          IF   CPM*(1-FAST)   
+01BA                          ENDIF      
+01BA   7D           H_EMIT:   LD   A,L   ; "'"
+01BB                          ;*Macro unroll:  PUTA
+01BB   EF                     DS   1-CPM,0EFh   
+01BC                          DS   CPM,0CDh   
+01BC                          DS   CPM,APUT&0FFh   
+01BC                          DS   CPM,APUT/256   
+01BC                          ;*Macro unroll: pr9:    DROP
+01BC   DF           PR9:      DS   (1-CPM)*(1-FAST),0DFh   
+01BD                          DS   CPM+FAST-CPM*FAST,0E1h   
+01BD                          DS   CPM+FAST-CPM*FAST,0DDh   
+01BD                          DS   CPM+FAST-CPM*FAST,0E9h   
+01BD                             ; "#" prints TOS as a signed decimal number, with no space after it.
+01BD   CD FA 02     H_NUM:    CALL   psgn   
+01C0                          IF   1-CPM*(1-FAST)   
+01C0                          ;*Macro unroll:  DROP
+01C0   DF                     DS   (1-CPM)*(1-FAST),0DFh   
+01C1                          DS   CPM+FAST-CPM*FAST,0E1h   
+01C1                          DS   CPM+FAST-CPM*FAST,0DDh   
+01C1                          DS   CPM+FAST-CPM*FAST,0E9h   
+01C1                          ENDIF      
+01C1                          IF   CPM*(1-FAST)   
                               JR   pr9   
-01C0                          ENDIF      
-01C0                             ; "?" ( n -- c ) or ( -n -- addr )
-01C0                             ;   n > 0: wait about n ms for a key; 0 if none came
-01C0                             ;   n = 0: wait for a key
-01C0                             ;   n < 0: read a line of at most -n characters, with echo. The buffer
-01C0                             ;          holds 127 characters and the CR: a bigger count is taken as 127.
-01C0   CB 7C        H_KEY:    BIT   7,H   
-01C2   20 19                  JR   NZ,line   
-01C4   1E 28        KT1:      LD   E,MSLOOP   ; one millisecond, roughly
-01C6   CD 3F 03     KT2:      CALL   getk   
-01C9   20 0E                  JR   NZ,kt3   
-01CB   1D                     DEC   E   
-01CC   20 F8                  JR   NZ,kt2   
-01CE   7C                     LD   A,H   ; 0? never counts down: it waits
-01CF   B5                     OR   L   
-01D0   28 F2                  JR   Z,kt1   
-01D2   2B                     DEC   HL   
-01D3   7C                     LD   A,H   
-01D4   B5                     OR   L   
-01D5   20 ED                  JR   NZ,kt1   ; A = 0 if the time ran out
-01D7   FE                     DB   0FEh   ; (CP n: steps over the one byte of ",")
-01D8   7E           H_CFETCH:   LD   A,(HL)   ; "," shares "?"s ending: A becomes TOS
-01D9   6F           KT3:      LD   L,A   
-01DA   26 00                  LD   H,0   
-01DC                          ;*Macro unroll:  NEXT
-01DC   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-01DD                          DS   CPM+FAST-CPM*FAST,0DDh   
-01DD                          DS   CPM+FAST-CPM*FAST,0E9h   
-01DD                             ; Backspace takes the last character back (and is echoed as it
-01DD                             ; is), CR ends (stored, not echoed), every other key is stored and
-01DD                             ; echoed until the line is full. (CP/M too: getk reads through BDOS
-01DD                             ; 6.) The line buffer starts at offset 80h of its page, so L alone
-01DD                             ; is the place in the line: D holds the L of a full line.
-01DD   11 7F 00     LINE:     LD   DE,127   ; TOS is minus the count: adding 127 carries
-01E0   19                     ADD   HL,DE   ;   only for 1 to 127, and leaves 127 - count
-01E1   9F                     SBC   A,A   
-01E2   A5                     AND   L   ; (0 for a count that is too big)
-01E3   2F                     CPL      
-01E4   57                     LD   D,A   ; D = the L of a full line: 80h + count, FFh
-01E5                             ;   at most
-01E5   21 80 82               LD   HL,LINEBUF   
-01E8   CD 3F 03     LN2:      CALL   getk   
-01EB   28 FB                  JR   Z,ln2   
-01ED   FE 0D                  CP   13   
-01EF   28 15                  JR   Z,ln5   
-01F1   FE 08                  CP   8   
-01F3   28 0A                  JR   Z,ln4   
-01F5   77                     LD   (HL),A   ; (when the line is full this is the CR's
-01F6   7D                     LD   A,L   ;   place, which is written later anyway)
-01F7   BA                     CP   D   
-01F8   28 EE                  JR   Z,ln2   ; full
-01FA   7E                     LD   A,(HL)   
-01FB   2C                     INC   L   
-01FC                          ;*Macro unroll: ln3:    PUTA
-01FC   EF           LN3:      DS   1-CPM,0EFh   
-01FD                          DS   CPM,0CDh   
-01FD                          DS   CPM,APUT&0FFh   
-01FD                          DS   CPM,APUT/256   
-01FD   18 E9                  JR   ln2   
-01FF   2D           LN4:      DEC   L   ; Backspace: one back, and echo it,
-0200   FA FC 01               JP   M,ln3   ;   unless the line was empty (L left the
-0203   2C                     INC   L   ;   upper half of the page)
-0204   18 E2                  JR   ln2   
-0206   77           LN5:      LD   (HL),A   ; the CR
-0207   2E 80                  LD   L,LINEBUF & 0FFh   
-0209                          ;*Macro unroll:  NEXT
-0209   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-020A                          DS   CPM+FAST-CPM*FAST,0DDh   
-020A                          DS   CPM+FAST-CPM*FAST,0E9h   
-020A                             ; =============================================================================
-020A                             ;  More routines (no handler starts past this point)
-020A                             ; =============================================================================
-020A                          IF   CHECKED   
+01C1                          ENDIF      
+01C1                             ; "?" ( n -- c ) or ( -n -- addr )
+01C1                             ;   n > 0: wait about n ms for a key; 0 if none came
+01C1                             ;   n = 0: wait for a key
+01C1                             ;   n < 0: read a line of at most -n characters, with echo. The buffer
+01C1                             ;          holds 127 characters and the CR: a bigger count is taken as 127.
+01C1   CB 7C        H_KEY:    BIT   7,H   
+01C3   20 19                  JR   NZ,line   
+01C5   1E 28        KT1:      LD   E,MSLOOP   ; one millisecond, roughly
+01C7   CD 42 03     KT2:      CALL   getk   
+01CA   20 0E                  JR   NZ,kt3   
+01CC   1D                     DEC   E   
+01CD   20 F8                  JR   NZ,kt2   
+01CF   7C                     LD   A,H   ; 0? never counts down: it waits
+01D0   B5                     OR   L   
+01D1   28 F2                  JR   Z,kt1   
+01D3   2B                     DEC   HL   
+01D4   7C                     LD   A,H   
+01D5   B5                     OR   L   
+01D6   20 ED                  JR   NZ,kt1   ; A = 0 if the time ran out
+01D8   FE                     DB   0FEh   ; (CP n: steps over the one byte of ",")
+01D9   7E           H_CFETCH:   LD   A,(HL)   ; "," shares "?"s ending: A becomes TOS
+01DA   6F           KT3:      LD   L,A   
+01DB   26 00                  LD   H,0   
+01DD                          ;*Macro unroll:  NEXT
+01DD   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+01DE                          DS   CPM+FAST-CPM*FAST,0DDh   
+01DE                          DS   CPM+FAST-CPM*FAST,0E9h   
+01DE                             ; Backspace takes the last character back (and is echoed as it
+01DE                             ; is), CR ends (stored, not echoed), every other key is stored and
+01DE                             ; echoed until the line is full. (CP/M too: getk reads through BDOS
+01DE                             ; 6.) The line buffer starts at offset 80h of its page, so L alone
+01DE                             ; is the place in the line: D holds the L of a full line.
+01DE   11 7F 00     LINE:     LD   DE,127   ; TOS is minus the count: adding 127 carries
+01E1   19                     ADD   HL,DE   ;   only for 1 to 127, and leaves 127 - count
+01E2   9F                     SBC   A,A   
+01E3   A5                     AND   L   ; (0 for a count that is too big)
+01E4   2F                     CPL      
+01E5   57                     LD   D,A   ; D = the L of a full line: 80h + count, FFh
+01E6                             ;   at most
+01E6   21 80 82               LD   HL,LINEBUF   
+01E9   CD 42 03     LN2:      CALL   getk   
+01EC   28 FB                  JR   Z,ln2   
+01EE   FE 0D                  CP   13   
+01F0   28 15                  JR   Z,ln5   
+01F2   FE 08                  CP   8   
+01F4   28 0A                  JR   Z,ln4   
+01F6   77                     LD   (HL),A   ; (when the line is full this is the CR's
+01F7   7D                     LD   A,L   ;   place, which is written later anyway)
+01F8   BA                     CP   D   
+01F9   28 EE                  JR   Z,ln2   ; full
+01FB   7E                     LD   A,(HL)   
+01FC   2C                     INC   L   
+01FD                          ;*Macro unroll: ln3:    PUTA
+01FD   EF           LN3:      DS   1-CPM,0EFh   
+01FE                          DS   CPM,0CDh   
+01FE                          DS   CPM,APUT&0FFh   
+01FE                          DS   CPM,APUT/256   
+01FE   18 E9                  JR   ln2   
+0200   2D           LN4:      DEC   L   ; Backspace: one back, and echo it,
+0201   FA FD 01               JP   M,ln3   ;   unless the line was empty (L left the
+0204   2C                     INC   L   ;   upper half of the page)
+0205   18 E2                  JR   ln2   
+0207   77           LN5:      LD   (HL),A   ; the CR
+0208   2E 80                  LD   L,LINEBUF & 0FFh   
+020A                          ;*Macro unroll:  NEXT
+020A   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+020B                          DS   CPM+FAST-CPM*FAST,0DDh   
+020B                          DS   CPM+FAST-CPM*FAST,0E9h   
+020B                             ; =============================================================================
+020B                             ;  More routines (no handler starts past this point)
+020B                             ; =============================================================================
+020B                          IF   CHECKED   
                                  ; prstr: print the string at HL, to its closing quote, decoding "/" (this is
                                  ; "$", and the texts of the report). A NUL first is an error: Q.
                     PRSTR:    LD   A,(HL)   
@@ -1353,62 +1358,62 @@
                               CALL   prstr   
                               EX   (SP),HL   
                               RET      
-020A                          ENDIF      
-020A                             ; pesc: the escapes of "$". A = the character after the "/", 60h to 7Eh, and
-020A                             ; HL points past it. Each goes back into the loop that prints the string
-020A                             ; (PRLOOP), but /~ has the stack to see to, and goes back by PRAGAIN.
-020A                             ;    /a-/z   print the variable, as "#" does
-020A                             ;    /{      clear the screen, the cursor to the top left
-020A                             ;    /}      clear from the cursor to the end of the line
-020A                             ;    /|  /`  show the cursor, hide it
-020A                             ;    /~      ( row col -- ) the cursor to that row and column, from 0
-020A   FE 7E        PESC:     CP   7Eh   
-020C   28 1C                  JR   Z,pat   
-020E   11 A0 01               LD   DE,PRLOOP   ; the others return into the loop
-0211   D5                     PUSH   DE   
-0212   D6 7B                  SUB   7Bh   ; 00bbIDAsIHwgMSwg 2, and no borrow
-0214   30 1D                  JR   NC,pcon   
-0216   C6 1A                  ADD   A,1Ah   ; a-z: 0-25, and a carry; `: FFh, and none
-0218   30 22                  JR   NC,phide   
-021A   87                     ADD   A,A   ; the variable's cell
-021B   C6 40                  ADD   A,40h   
-021D   E5                     PUSH   HL   
-021E   6F                     LD   L,A   
-021F   26 82                  LD   H,LETPAGE   
-0221   7E                     LD   A,(HL)   
-0222   2C                     INC   L   
-0223   66                     LD   H,(HL)   
-0224   6F                     LD   L,A   
-0225   CD F7 02               CALL   psgn   
-0228   E1                     POP   HL   
-0229   C9                     RET      
-022A                             ; /~ ( row col addr -- ): the two cells under the string's address go. In
-022A                             ; the checked build "$" is the routine prstr: its own return address goes
-022A                             ; first, and hp1 calls it again afterwards. There each /~ first looks that
-022A                             ; its two cells are there, and is s if not, before it prints anything.
-022A                PAT:         
-022A                          IF   CHECKED   
+020B                          ENDIF      
+020B                             ; pesc: the escapes of "$". A = the character after the "/", 60h to 7Eh, and
+020B                             ; HL points past it. Each goes back into the loop that prints the string
+020B                             ; (PRLOOP), but /~ has the stack to see to, and goes back by PRAGAIN.
+020B                             ;    /a-/z   print the variable, as "#" does
+020B                             ;    /{      clear the screen, the cursor to the top left
+020B                             ;    /}      clear from the cursor to the end of the line
+020B                             ;    /|  /`  show the cursor, hide it
+020B                             ;    /~      ( row col -- ) the cursor to that row and column, from 0
+020B   FE 7E        PESC:     CP   7Eh   
+020D   28 1C                  JR   Z,pat   
+020F   11 A1 01               LD   DE,PRLOOP   ; the others return into the loop
+0212   D5                     PUSH   DE   
+0213   D6 7B                  SUB   7Bh   ; 00bbIDAsIHwgMSwg 2, and no borrow
+0215   30 1D                  JR   NC,pcon   
+0217   C6 1A                  ADD   A,1Ah   ; a-z: 0-25, and a carry; `: FFh, and none
+0219   30 22                  JR   NC,phide   
+021B   87                     ADD   A,A   ; the variable's cell
+021C   C6 40                  ADD   A,40h   
+021E   E5                     PUSH   HL   
+021F   6F                     LD   L,A   
+0220   26 82                  LD   H,LETPAGE   
+0222   7E                     LD   A,(HL)   
+0223   2C                     INC   L   
+0224   66                     LD   H,(HL)   
+0225   6F                     LD   L,A   
+0226   CD FA 02               CALL   psgn   
+0229   E1                     POP   HL   
+022A   C9                     RET      
+022B                             ; /~ ( row col addr -- ): the two cells under the string's address go. In
+022B                             ; the checked build "$" is the routine prstr: its own return address goes
+022B                             ; first, and hp1 calls it again afterwards. There each /~ first looks that
+022B                             ; its two cells are there, and is s if not, before it prints anything.
+022B                PAT:         
+022B                          IF   CHECKED   
                               EX   (SP),HL   ; the text pointer over prstr's return address
                               LD   HL,(6-DSTOP)&0FFFFh   ; a carry: the two cells aren't there
                               ADD   HL,SP   
                               JP   C,e_under   
                               POP   HL   
-022A                          ENDIF      
-022A   D1                     POP   DE   ; DE = the column
-022B   E3                     EX   (SP),HL   ; HL = the row; the text pointer is kept
-022C                          IF   1-ANS   
-022C   CD 15 FF               CALL   CONAT   
-022F   E1                     POP   HL   
-0230   C3 A0 01               JP   PRAGAIN   
-0233                             ; With ANSI = 0 the machine's routines do the rest.
-0233   CA 0C FF     PCON:     JP   Z,CONCLS   ; /{
-0236   FE 02                  CP   2   
-0238   CA 0F FF               JP   Z,CONEOL   ; /}
-023B   FE                     DB   0FEh   ; /|  (CP n steps over the XOR: A = 1, show)
-023C   AF           PHIDE:    XOR   A   ; /`  (A = 0: hide)
-023D   C3 12 FF               JP   CONCUR   
-0240                          ENDIF      
-0240                          IF   ANS   
+022B                          ENDIF      
+022B   D1                     POP   DE   ; DE = the column
+022C   E3                     EX   (SP),HL   ; HL = the row; the text pointer is kept
+022D                          IF   1-ANS   
+022D   CD 15 FF               CALL   CONAT   
+0230   E1                     POP   HL   
+0231   C3 A1 01               JP   PRAGAIN   
+0234                             ; With ANSI = 0 the machine's routines do the rest.
+0234   CA 0C FF     PCON:     JP   Z,CONCLS   ; /{
+0237   FE 02                  CP   2   
+0239   CA 0F FF               JP   Z,CONEOL   ; /}
+023C   FE                     DB   0FEh   ; /|  (CP n steps over the XOR: A = 1, show)
+023D   AF           PHIDE:    XOR   A   ; /`  (A = 0: hide)
+023E   C3 12 FF               JP   CONCUR   
+0241                          ENDIF      
+0241                          IF   ANS   
                               PUSH   DE   
                               CALL   csi   ; ESC [ row+1 ; col+1 H (ANSI counts from 1)
                               INC   HL   
@@ -1438,8 +1443,8 @@
                     PSHOW:    LD   E,"h"   ; /|  ESC [ ? 2 5 h
                               DB   0DAh   ; (JP C,nn: with no carry it steps over two bytes)
                     PHIDE:    LD   E,"l"   ; /`  ESC [ ? 2 5 l
-0240                          ENDIF      
-0240                          IF   ANS*CHECKED   
+0241                          ENDIF      
+0241                          IF   ANS*CHECKED   
                                  ; (The checked build prints the fixed parts with pmsg, which it has for the
                                  ; report: shorter than a character at a time.)
                               CALL   pmsg   
@@ -1465,8 +1470,8 @@
                     CSI:      CALL   pmsg   
                               DB   27,"[",22h   
                               RET      
-0240                          ENDIF      
-0240                          IF   ANS*(1-CHECKED)   
+0241                          ENDIF      
+0241                          IF   ANS*(1-CHECKED)   
                               LD   A,"?"   
                               CALL   csia   
                               ;*Macro unroll:  PUTK    32h             ; '2'
@@ -1527,23 +1532,23 @@
                               DS   CPM,5Bh   
                               POP   AF   
                               RET      
-0240                          ENDIF      
-0240                             ; udiv: unsigned HL / DE (DE <= 8000h). Returns HL = quotient, DE = remainder.
-0240                             ; Uses A; keeps BC (the IP) itself. The dividend shifts up through A:C while
-0240                             ; the quotient bits arrive at the bottom of C.
-0240                             ; Dividing by 2 is one shift (the spec wants that fast).
-0240                          IF   1-QK   
-0240   7B           UDIV:     LD   A,E   
-0241   EE 02                  XOR   2   
-0243   B2                     OR   D   
-0244   20 07                  JR   NZ,udv0   
-0246   CB 3C                  SRL   H   
-0248   CB 1D                  RR   L   ; the quotient
-024A   8F                     ADC   A,A   
-024B   5F                     LD   E,A   ; the remainder: the bit that fell out (D is 0)
-024C   C9                     RET      
-024D                          ENDIF      
-024D                          IF   QK   
+0241                          ENDIF      
+0241                             ; udiv: unsigned HL / DE (DE <= 8000h). Returns HL = quotient, DE = remainder.
+0241                             ; Uses A; keeps BC (the IP) itself. The dividend shifts up through A:C while
+0241                             ; the quotient bits arrive at the bottom of C.
+0241                             ; Dividing by 2 is one shift (the spec wants that fast).
+0241                          IF   1-QK   
+0241   7B           UDIV:     LD   A,E   
+0242   EE 02                  XOR   2   
+0244   B2                     OR   D   
+0245   20 07                  JR   NZ,udv0   
+0247   CB 3C                  SRL   H   
+0249   CB 1D                  RR   L   ; the quotient
+024B   8F                     ADC   A,A   
+024C   5F                     LD   E,A   ; the remainder: the bit that fell out (D is 0)
+024D   C9                     RET      
+024E                          ENDIF      
+024E                          IF   QK   
                                  ; (The builds with room divide by any power of two with shifts: 2, and 32,
                                  ; 64, 256 and the like, which fixed point and byte work use all the time.)
                     UDIV:     LD   A,D   
@@ -1588,29 +1593,29 @@
                     UQ5:      LD   D,E   
                               LD   E,A   
                               RET      
-024D                          ENDIF      
-024D                          IF   1-FAST   
-024D   C5           UDV0:     PUSH   BC   
-024E   7C                     LD   A,H   
-024F   4D                     LD   C,L   
-0250   ED 62                  SBC   HL,HL   ; 0: every way in has the carry clear
-0252   06 10                  LD   B,16   
-0254   CB 21        UDV1:     SLA   C   
-0256   17                     RLA      
-0257   ED 6A                  ADC   HL,HL   
-0259   ED 52                  SBC   HL,DE   ; carry is clear here: the remainder
-025B   30 02                  JR   NC,udv2   ;   always fits in 16 bits
-025D   19                     ADD   HL,DE   ; too much: put it back, and cancel the
-025E   0D                     DEC   C   ;   INC below
-025F   0C           UDV2:     INC   C   ; a quotient bit
-0260   10 F2                  DJNZ   udv1   
-0262   EB                     EX   DE,HL   ; DE = remainder
-0263   67                     LD   H,A   
-0264   69                     LD   L,C   ; HL = quotient
-0265   C1                     POP   BC   
-0266   C9                     RET      
-0267                          ENDIF      
-0267                          IF   FAST   
+024E                          ENDIF      
+024E                          IF   1-FAST   
+024E   C5           UDV0:     PUSH   BC   
+024F   7C                     LD   A,H   
+0250   4D                     LD   C,L   
+0251   ED 62                  SBC   HL,HL   ; 0: every way in has the carry clear
+0253   06 10                  LD   B,16   
+0255   CB 21        UDV1:     SLA   C   
+0257   17                     RLA      
+0258   ED 6A                  ADC   HL,HL   
+025A   ED 52                  SBC   HL,DE   ; carry is clear here: the remainder
+025C   30 02                  JR   NC,udv2   ;   always fits in 16 bits
+025E   19                     ADD   HL,DE   ; too much: put it back, and cancel the
+025F   0D                     DEC   C   ;   INC below
+0260   0C           UDV2:     INC   C   ; a quotient bit
+0261   10 F2                  DJNZ   udv1   
+0263   EB                     EX   DE,HL   ; DE = remainder
+0264   67                     LD   H,A   
+0265   69                     LD   L,C   ; HL = quotient
+0266   C1                     POP   BC   
+0267   C9                     RET      
+0268                          ENDIF      
+0268                          IF   FAST   
                                  ; (the fast build: the same 16 rounds, unrolled)
                     UDV0:     PUSH   BC   
                               LD   A,H   
@@ -1749,81 +1754,85 @@
                               LD   L,C   ; HL = quotient
                               POP   BC   
                               RET      
-0267                          ENDIF      
-0267                             ; rdnum: read decimal digits at IP into HL; IP is left on the first
-0267                             ; non-digit. Values wrap at 16 bits, as the spec says.
-0267   21 00 00     RDNUM:    LD   HL,0   
-026A   0A           RDN1:     LD   A,(BC)   
-026B   D6 30                  SUB   "0"   
-026D   FE 0A                  CP   10   
-026F   D0                     RET   NC   
-0270   03                     INC   BC   
-0271   54                     LD   D,H   
-0272   5D                     LD   E,L   
-0273   29                     ADD   HL,HL   
+0268                          ENDIF      
+0268                             ; rdnum: read decimal digits at IP into HL; IP is left on the first
+0268                             ; non-digit. Values wrap at 16 bits, as the spec says.
+0268   21 00 00     RDNUM:    LD   HL,0   
+026B   0A           RDN1:     LD   A,(BC)   
+026C   D6 30                  SUB   "0"   
+026E   FE 0A                  CP   10   
+0270   D0                     RET   NC   
+0271   03                     INC   BC   
+0272   54                     LD   D,H   
+0273   5D                     LD   E,L   
 0274   29                     ADD   HL,HL   
-0275   19                     ADD   HL,DE   
-0276   29                     ADD   HL,HL   ; HL * 10
-0277   5F                     LD   E,A   
-0278   16 00                  LD   D,0   
-027A   19                     ADD   HL,DE   
-027B   18 ED                  JR   rdn1   
-027D                             ; ---- else: ")(" ---------------------------------------------------------
-027D                             ; A "(" written right after a ")" takes no flag: it is the else of the block
-027D                             ; that ")" ends. No state is kept: what happens depends only on how the IP
-027D                             ; got to the ")(".
-027D                             ; skipop: a false "(" (and "[": skipo) skips; then, if the skip ended at a
-027D                             ; ")" with a "(" right after it, that "(" is entered as a true "(" would be:
-027D                             ; the else runs. ("[" ends at "]", and so never finds an else.)
-027D                             ; rdrop2: a block is left (a false ")", or a true "\" at its ")"): pop its
-027D                             ; start; then a "(" right after the ")" is an else that is not run: skip it,
-027D                             ; and every block written right after that one too (only one of a chain of
-027D                             ; them can ever run: the first, or the second). Each skip starts past the
-027D                             ; "(", as a false "(""s would, so a checked build reports an N at that "('.
-027D                             ; The builds with ELIN have both where the handlers' pages meet (rdrop by
-027D                             ; h_break, skipop by h_def), which saves jumps; the others have them here.
-027D                          IF   1-ELIN   
-027D   CD A4 02     SKIPOP:   CALL   skip   
-0280   57                     LD   D,A   ; skip returns 0 for ")"
-0281   0A                     LD   A,(BC)   
-0282   D6 28                  SUB   "("   
-0284   B2                     OR   D   ; zero only for a ")" and then a "("
-0285   20 10                  JR   NZ,els9   
-0287   03                     INC   BC   ; the else's start
-0288   C3 29 01               JP   opn1   
-028B                          ENDIF      
-028B                          IF   (1-ELIN)*(1-CPM)   
-028B                          ;*Macro unroll: rdrop2: POPR
-028B   CF           RDROP2:   DS   1-CPM,0CFh   
-028C                          DS   CPM,0CDh   
-028C                          DS   CPM,AROP&0FFh   
-028C                          DS   CPM,AROP/256   
+0275   29                     ADD   HL,HL   
+0276   19                     ADD   HL,DE   
+0277   29                     ADD   HL,HL   ; HL * 10
+0278   5F                     LD   E,A   
+0279   16 00                  LD   D,0   
+027B   19                     ADD   HL,DE   
+027C   18 ED                  JR   rdn1   
+027E                             ; ---- else: ")(" ---------------------------------------------------------
+027E                             ; A "(" written right after a ")" takes no flag: it is the next block of the
+027E                             ; one that ")" ends. A block that completes (a false ")") skips every block
+027E                             ; written right after it; one that does not (a false "(", or a true "\" at
+027E                             ; its ")") hands over to the next one, which is entered. No state is kept:
+027E                             ; what happens depends only on how the IP got to the ")(".
+027E                             ; skipop: a false "(" (and "[": skipo) skips; then, if the skip ended at a
+027E                             ; ")" with a "(" right after it, that "(" is entered as a true "(" would be.
+027E                             ; ("[" ends at "]", and so never finds an else.) A true "\" that found ")"
+027E                             ; comes in at skipel, with A = 0, once rdrop has popped the block start.
+027E                             ; rdrop2: a block ends (a false ")", or a true "\" at its ")" with the
+027E                             ; carry): pop its start; then, with the carry, enter a "(" right after the
+027E                             ; ")" (skipel); without it, skip it, and every block written right after
+027E                             ; that one too. Each skip starts past the "(", as a false "("'s would, so a
+027E                             ; checked build reports an N at that "(".
+027E                             ; The builds with ELIN have both where the handlers' pages meet (rdrop by
+027E                             ; h_break, skipop by h_def), which saves jumps; the others have them here.
+027E                          IF   1-ELIN   
+027E   CD A7 02     SKIPOP:   CALL   skip   
+0281   57           SKIPEL:   LD   D,A   ; skip returns 0 for ")"
+0282   0A                     LD   A,(BC)   
+0283   D6 28                  SUB   "("   
+0285   B2                     OR   D   ; zero only for a ")" and then a "("
+0286   20 12                  JR   NZ,els9   
+0288   03                     INC   BC   ; the else's start
+0289   C3 2A 01               JP   opn1   
 028C                          ENDIF      
-028C                          IF   1-ELIN   
-028C   0A           ELS:      LD   A,(BC)   
-028D   FE 28                  CP   "("   
-028F   20 06                  JR   NZ,els9   
-0291   03                     INC   BC   ; past the "(", where its skip starts
-0292   CD A4 02               CALL   skip   
-0295   18 F5                  JR   els   
-0297                          ;*Macro unroll: els9:   NEXT
-0297   F7           ELS9:     DS   (1-CPM)*(1-FAST),0F7h   
-0298                          DS   CPM+FAST-CPM*FAST,0DDh   
-0298                          DS   CPM+FAST-CPM*FAST,0E9h   
-0298                          ENDIF      
-0298                             ; skipstr: IP is inside a string; step past its closing quote. "/" escapes
-0298                             ; the next character, so "/"" does not end it. Leaves A = 22h.
-0298                          IF   1-CHECKED   
-0298   03           SS0:      INC   BC   
-0299   0A           SKIPSTR:   LD   A,(BC)   
-029A   03                     INC   BC   
-029B   FE 2F                  CP   "/"   
-029D   28 F9                  JR   Z,ss0   
-029F   FE 22                  CP   22h   
-02A1   20 F6                  JR   NZ,skipstr   
-02A3   C9                     RET      
-02A4                          ENDIF      
-02A4                          IF   CHECKED   
+028C                          IF   (1-ELIN)*(1-CPM)   
+028C                          ;*Macro unroll: rdrop2: POPR
+028C   CF           RDROP2:   DS   1-CPM,0CFh   
+028D                          DS   CPM,0CDh   
+028D                          DS   CPM,AROP&0FFh   
+028D                          DS   CPM,AROP/256   
+028D                          ENDIF      
+028D                          IF   1-ELIN   
+028D   38 F2        ELSC:     JR   C,skipel   ; "\": the next block is entered
+028F   0A           ELS:      LD   A,(BC)   
+0290   FE 28                  CP   "("   
+0292   20 06                  JR   NZ,els9   
+0294   03                     INC   BC   ; past the "(", where its skip starts
+0295   CD A7 02               CALL   skip   
+0298   18 F5                  JR   els   
+029A                          ;*Macro unroll: els9:   NEXT
+029A   F7           ELS9:     DS   (1-CPM)*(1-FAST),0F7h   
+029B                          DS   CPM+FAST-CPM*FAST,0DDh   
+029B                          DS   CPM+FAST-CPM*FAST,0E9h   
+029B                          ENDIF      
+029B                             ; skipstr: IP is inside a string; step past its closing quote. "/" escapes
+029B                             ; the next character, so "/"" does not end it. Leaves A = 22h.
+029B                          IF   1-CHECKED   
+029B   03           SS0:      INC   BC   
+029C   0A           SKIPSTR:   LD   A,(BC)   
+029D   03                     INC   BC   
+029E   FE 2F                  CP   "/"   
+02A0   28 F9                  JR   Z,ss0   
+02A2   FE 22                  CP   22h   
+02A4   20 F6                  JR   NZ,skipstr   
+02A6   C9                     RET      
+02A7                          ENDIF      
+02A7                          IF   CHECKED   
                                  ; The checked build never steps over a NUL: if the text runs out first it
                                  ; returns A = 0 with the IP on the NUL.
                     SKIPSTR:   LD   A,(BC)   
@@ -1839,64 +1848,64 @@
                               RET   Z   
                               INC   BC   
                               JR   skipstr   
-02A4                          ENDIF      
-02A4                             ; skip: read past text to the closer at this level, and return A = 0 if it
-02A4                             ; was ")" and 2 if it was "]". Brackets of both kinds count together;
-02A4                             ; strings are stepped over whole. A NUL first ends the program (for "\" with
-02A4                             ; no closer; anything else that runs into the NUL had unbalanced brackets
-02A4                             ; anyway). D counts the open levels, starting at 1 for the one we are in:
-02A4                             ; skip sets it to 0 and falls through the INC that an opener comes back to.
-02A4                             ; 
-02A4                             ; The checked build also looks at the character the skip was started by,
-02A4                             ; which is always the one just before where it starts: "(" must end at ")",
-02A4                             ; "[" at "]", and neither may run into the NUL (N); a string with no closing
-02A4                             ; quote counts as running into it. "\" takes either closer. The place where
-02A4                             ; the skip started is kept for the report (on the stack here, and in SKPL
-02A4                             ; with the cache).
-02A4                          IF   1-QK   
-02A4                             ; (Without base: no skip cache.)
-02A4                SKIP:        
-02A4                          ENDIF      
-02A4                          IF   CHECKED*(1-QK)   
+02A7                          ENDIF      
+02A7                             ; skip: read past text to the closer at this level, and return A = 0 if it
+02A7                             ; was ")" and 2 if it was "]". Brackets of both kinds count together;
+02A7                             ; strings are stepped over whole. A NUL first ends the program (for "\" with
+02A7                             ; no closer; anything else that runs into the NUL had unbalanced brackets
+02A7                             ; anyway). D counts the open levels, starting at 1 for the one we are in:
+02A7                             ; skip sets it to 0 and falls through the INC that an opener comes back to.
+02A7                             ; 
+02A7                             ; The checked build also looks at the character the skip was started by,
+02A7                             ; which is always the one just before where it starts: "(" must end at ")",
+02A7                             ; "[" at "]", and neither may run into the NUL (N); a string with no closing
+02A7                             ; quote counts as running into it. "\" takes either closer. The place where
+02A7                             ; the skip started is kept for the report (on the stack here, and in SKPL
+02A7                             ; with the cache).
+02A7                          IF   1-QK   
+02A7                             ; (Without base: no skip cache.)
+02A7                SKIP:        
+02A7                          ENDIF      
+02A7                          IF   CHECKED*(1-QK)   
                               PUSH   BC   ; where it starts, for N's report
                               DEC   BC   
                               LD   A,(BC)   
                               INC   BC   
                               LD   E,A   ; E = the opener: ( [ or \
-02A4                          ENDIF      
-02A4                          IF   1-QK   
-02A4   16 00                  LD   D,0   
-02A6   14           SK3:      INC   D   ; an opener: one deeper
-02A7   0A           SK1:      LD   A,(BC)   
-02A8                          ENDIF      
-02A8                          IF   (1-CHECKED)*(1-QK)   
-02A8   03                     INC   BC   
-02A9   B7                     OR   A   
-02AA   CA 09 FF               JP   Z,SKEND   ; (the end of the program)
-02AD                          ENDIF      
-02AD                          IF   CHECKED*(1-QK)   
+02A7                          ENDIF      
+02A7                          IF   1-QK   
+02A7   16 00                  LD   D,0   
+02A9   14           SK3:      INC   D   ; an opener: one deeper
+02AA   0A           SK1:      LD   A,(BC)   
+02AB                          ENDIF      
+02AB                          IF   (1-CHECKED)*(1-QK)   
+02AB   03                     INC   BC   
+02AC   B7                     OR   A   
+02AD   CA 09 FF               JP   Z,SKEND   ; (the end of the program)
+02B0                          ENDIF      
+02B0                          IF   CHECKED*(1-QK)   
                               OR   A   
                               JR   Z,sk6   ; (the IP stays on the NUL)
                               INC   BC   
-02AD                          ENDIF      
-02AD                          IF   1-QK   
-02AD   FE 22                  CP   22h   
-02AF   CC 99 02               CALL   Z,skipstr   ; leaves A = 22h, which matches nothing below
-02B2   D6 28                  SUB   "("   ;   (or 0, and then the NUL is read next)
-02B4   28 F0                  JR   Z,sk3   
-02B6   3D                     DEC   A   ; ")"
-02B7   28 08                  JR   Z,sk4   
-02B9   D6 32                  SUB   "["-")"   
-02BB   28 E9                  JR   Z,sk3   
-02BD   FE 02                  CP   "]"-"["   
-02BF   20 E6                  JR   NZ,sk1   
-02C1   15           SK4:      DEC   D   
-02C2                          ENDIF      
-02C2                          IF   (1-CHECKED)*(1-QK)   
-02C2   C8                     RET   Z   ; the closer at this level
-02C3   18 E2                  JR   sk1   
+02B0                          ENDIF      
+02B0                          IF   1-QK   
+02B0   FE 22                  CP   22h   
+02B2   CC 9C 02               CALL   Z,skipstr   ; leaves A = 22h, which matches nothing below
+02B5   D6 28                  SUB   "("   ;   (or 0, and then the NUL is read next)
+02B7   28 F0                  JR   Z,sk3   
+02B9   3D                     DEC   A   ; ")"
+02BA   28 08                  JR   Z,sk4   
+02BC   D6 32                  SUB   "["-")"   
+02BE   28 E9                  JR   Z,sk3   
+02C0   FE 02                  CP   "]"-"["   
+02C2   20 E6                  JR   NZ,sk1   
+02C4   15           SK4:      DEC   D   
 02C5                          ENDIF      
-02C5                          IF   CHECKED*(1-QK)   
+02C5                          IF   (1-CHECKED)*(1-QK)   
+02C5   C8                     RET   Z   ; the closer at this level
+02C6   18 E2                  JR   sk1   
+02C8                          ENDIF      
+02C8                          IF   CHECKED*(1-QK)   
                               JR   NZ,sk1   
                               LD   D,A   ; the closer at this level: 0 or 2. Bit 1 of the
                               XOR   E   ;   opener is 0 for "(" and 1 for "[", and only
@@ -1912,8 +1921,8 @@
                               JP   NZ,SKEND   ;   "\" with no closer ends the program
                               LD   A,"N"   
                               JP   errp   ; (errp drops skip's return address)
-02C5                          ENDIF      
-02C5                          IF   QK   
+02C8                          ENDIF      
+02C8                          IF   QK   
                                  ; The skip cache. Nearly every skip is one that has happened before (a loop
                                  ; skips the same false block on every pass), so the first scan from each
                                  ; place is remembered: 64 entries of 00bbc3RhcnQsIGVuZA==, at CPAGE, found by the
@@ -1948,14 +1957,14 @@
                               SUB   ")"   ; 0 for ")", not 0 for "]"
                               RET      
                     SKS:         
-02C5                          ENDIF      
-02C5                          IF   QK*CHECKED   
+02C8                          ENDIF      
+02C8                          IF   QK*CHECKED   
                               DEC   BC   
                               LD   A,(BC)   
                               INC   BC   
                               LD   E,A   ; E = the opener: ( [ or \
-02C5                          ENDIF      
-02C5                          IF   QK   
+02C8                          ENDIF      
+02C8                          IF   QK   
                                  ; The scan. Most characters are nothing to it, and two range tests rule
                                  ; them out: * to Z, and ^ and up. Only NUL " ( ) [ ] count.
                               LD   D,0   
@@ -1975,19 +1984,19 @@
                               JR   Z,sqq   ; a string
                               OR   A   
                               JR   NZ,sq1   ; the rest below "(": nothing
-02C5                          ENDIF      
-02C5                          IF   QK*(1-CHECKED)   
+02C8                          ENDIF      
+02C8                          IF   QK*(1-CHECKED)   
                               JP   SKEND   ; NUL: the end of the program
-02C5                          ENDIF      
-02C5                          IF   QK*CHECKED   
+02C8                          ENDIF      
+02C8                          IF   QK*CHECKED   
                               DEC   BC   ; NUL: the IP stays on it
                               BIT   2,E   ; the text ran out:
                               JP   NZ,SKEND   ;   "\" with no closer ends the program
                     SQ7:      LD   BC,(SKPL)   ; N. The place is the opener
                               LD   A,"N"   
                               JP   errp   ; (errp drops skip's return address)
-02C5                          ENDIF      
-02C5                          IF   QK   
+02C8                          ENDIF      
+02C8                          IF   QK   
                     SQQ:      CALL   skipstr   ; step over the string
                               JR   sq1   
                     SQB:      SUB   5Ch   ; [ -1, \ 0, ] 1
@@ -1998,16 +2007,16 @@
                     SQC:      XOR   A   ; )
                     SQ4:      DEC   D   
                               JR   NZ,sq1   
-02C5                          ENDIF      
-02C5                          IF   QK*CHECKED   
+02C8                          ENDIF      
+02C8                          IF   QK*CHECKED   
                               LD   D,A   ; the closer at this level (as above): 2 here
                               XOR   E   ;   means the wrong closer
                               AND   6   
                               CP   2   
                               LD   A,D   
                               JR   Z,sq7   
-02C5                          ENDIF      
-02C5                          IF   QK   
+02C8                          ENDIF      
+02C8                          IF   QK   
                                  ; The closer at this level: remember the skip (if it started in the program
                                  ; text), and return A = 0 for ")" or 2 for "]".
                               PUSH   AF   
@@ -2043,11 +2052,11 @@
                               JR   NZ,skc1   
                               POP   HL   
                               RET      
-02C5                          ENDIF      
-02C5                             ;  ---- Speed-ups (base builds) -------------------------------------------
-02C5                             ;  The skip cache is above. These are the handlers' tails that the builds with
-02C5                             ;  room take, kept here, out of the handlers' first two pages.
-02C5                          IF   QK   
+02C8                          ENDIF      
+02C8                             ;  ---- Speed-ups (base builds) -------------------------------------------
+02C8                             ;  The skip cache is above. These are the handlers' tails that the builds with
+02C8                             ;  room take, kept here, out of the handlers' first two pages.
+02C8                          IF   QK   
                                  ; "*" with an operand below 256 takes 8 rounds, not 16: that one becomes the
                                  ; multiplier (most multiplications have one, a count or a small constant).
                     MULQ:     LD   A,H   
@@ -2057,8 +2066,8 @@
                               OR   A   
                               JR   NZ,mq16   
                               EX   DE,HL   ; the multiplicand is: it becomes the multiplier
-02C5                          ENDIF      
-02C5                          IF   QK*(1-FAST)   
+02C8                          ENDIF      
+02C8                          IF   QK*(1-FAST)   
                     MQ8:      LD   A,L   
                               LD   HL,0   
                               PUSH   BC   
@@ -2089,8 +2098,8 @@
                               DS   (1-CPM)*(1-FAST),0F7h   
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-02C5                          ENDIF      
-02C5                          IF   FAST   
+02C8                          ENDIF      
+02C8                          IF   FAST   
                                  ; (the fast build: the same rounds, unrolled)
                     MQ8:      LD   A,L   
                               LD   HL,0   
@@ -2243,8 +2252,8 @@
                               DS   (1-CPM)*(1-FAST),0F7h   
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-02C5                          ENDIF      
-02C5                          IF   QK   
+02C8                          ENDIF      
+02C8                          IF   QK   
                                  ; A true ")" reads the block start where it is, on top of the return stack,
                                  ; instead of popping it and pushing it back; the break key is looked at as
                                  ; rpushn would.
@@ -2259,8 +2268,8 @@
                               DS   (1-CPM)*(1-FAST),0F7h   
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-02C5                          ENDIF      
-02C5                          IF   SBASEU   
+02C8                          ENDIF      
+02C8                          IF   SBASEU   
                                  ; a-z, in the unchecked builds: a variable followed by "@", "!" or "^" is
                                  ; fetched, stored or added to in the same step (x@ is the commonest pair in most programs).
                                  ; (A checked build checks the stacks between the two, so it keeps them apart.)
@@ -2305,55 +2314,55 @@
                               DS   (1-CPM)*(1-FAST),0F7h   
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-02C5                          ENDIF      
-02C5                          IF   (1-CPM)*(1-EDITOR)*(1-CHECKED)*QK   
+02C8                          ENDIF      
+02C8                          IF   (1-CPM)*(1-EDITOR)*(1-CHECKED)*QK   
                     QSTART:   LD   BC,PROG   ; the generic reset goes on here: the IP,
                               CALL   skclr   ;   an empty skip cache, and the rest of the
-02C5                          ENDIF      ;   startup (st0, just below)
-02C5                          IF   (1-CPM)*(1-EDITOR)*CHECKED*QK   
+02C8                          ENDIF      ;   startup (st0, just below)
+02C8                          IF   (1-CPM)*(1-EDITOR)*CHECKED*QK   
                     QINIT:    CALL   skclr   ; (keeps A, which init wants 0; on into init)
-02C5                          ENDIF      
-02C5                             ; stlate: the rest of the generic startup (but the small unchecked build's,
-02C5                             ; which is in the first page), here and not in the handlers' first page,
-02C5                             ; which it would only crowd. st0: find the program's NUL; the heap starts
-02C5                             ; after it. A checked build first clears the lower half of the letter page
-02C5                             ; (A = 0): every variable starts at 0, every word cell holds 0000h, the
-02C5                             ; address an undefined word is caught at (see e_hi), and no key is held
-02C5                             ; back.
-02C5                          IF   STLATE*CHECKED   
+02C8                          ENDIF      
+02C8                             ; stlate: the rest of the generic startup (but the small unchecked build's,
+02C8                             ; which is in the first page), here and not in the handlers' first page,
+02C8                             ; which it would only crowd. st0: find the program's NUL; the heap starts
+02C8                             ; after it. A checked build first clears the lower half of the letter page
+02C8                             ; (A = 0): every variable starts at 0, every word cell holds 0000h, the
+02C8                             ; address an undefined word is caught at (see e_hi), and no key is held
+02C8                             ; back.
+02C8                          IF   STLATE*CHECKED   
                     INIT:     LD   HL,LET   
                     INI1:     LD   (HL),A   
                               INC   L   
                               JP   P,ini1   ; +00h to +7Fh
                               LD   BC,PROG   ; the IP
-02C5                          ENDIF      
-02C5                          IF   STLATE   
+02C8                          ENDIF      
+02C8                          IF   STLATE   
                     ST0:      LD   H,B   
                               LD   L,C   
-02C5                          ENDIF      
-02C5                          IF   STLATE*(1-CHECKED)   
+02C8                          ENDIF      
+02C8                          IF   STLATE*(1-CHECKED)   
                               XOR   A   ; (the checked build's A is still 0)
-02C5                          ENDIF      
-02C5                          IF   STLATE   
+02C8                          ENDIF      
+02C8                          IF   STLATE   
                     ST1:      CP   (HL)   
                               INC   HL   
                               JR   NZ,st1   
                               LD   (HEAP),HL   
-02C5                          ENDIF      
-02C5                          IF   STLATE*CHECKED   
+02C8                          ENDIF      
+02C8                          IF   STLATE*CHECKED   
                               ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
                               DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
                               DS   CPM,0CDh   
                               DS   CPM,ANEG&0FFh   
                               DS   CPM,ANEG/256   
                               LD   (NPEND),HL   ;   release below it
-02C5                          ENDIF      
-02C5                          IF   STLATE*(1-CHECKED)   
+02C8                          ENDIF      
+02C8                          IF   STLATE*(1-CHECKED)   
                               LD   H,A   ; (A = 0) no key is held, and the break key
                               LD   L,A   ;   is on (the checked build has cleared
                               LD   (KEYBUF),HL   ;   these)
-02C5                          ENDIF      
-02C5                          IF   STLATE   
+02C8                          ENDIF      
+02C8                          IF   STLATE   
                               ;*Macro unroll:  SETIX
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,21h   
@@ -2364,109 +2373,109 @@
                               DS   (1-CPM)*(1-FAST),0F7h   ; (its return address is thrown away)
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-02C5                          ENDIF      
-02C5                             ; =============================================================================
-02C5                             ;  Dispatch table: the low byte of each handler's address, in code order
-02C5                             ;  (the table itself is the macro PTABLE, defined above the dispatcher).
-02C5                             ;  It must not cross a page (the dispatcher only adds to its low byte).
-02C5                             ; =============================================================================
-02C5                             ; The handlers of the first NPG1 characters start in the image's second page.
-02C5                             ; ] \ [ @ sit where the two pages meet, and which side each lands on
-02C5                             ; differs between the builds, so the count is worked out here.
-02C5                             ; (One division to a line: asm80 only rounds down when it stores a value.)
-02C5                PGRET:    EQU   (h_ret-BASE)/256   ; 0 = first page, 1 = second
-02C5                PGBRK:    EQU   (h_break-BASE)/256   
-02C5                PGDEF:    EQU   (h_def-BASE)/256   
-02C5                PGFET:    EQU   (h_fetch-BASE)/256   
-02C5                NPG1:     EQU   21 + PGFET + PGDEF + PGBRK + PGRET   
-02C5                          IF   (1-TABP0)*(1-PTLATE)   
-02C5                PTAB:        
-02C5                          ;*Macro unroll:  PTABLE
-02C5   94                     DB   h_store & 0FFh   
-02C6   99                     DB   h_str & 0FFh   
-02C7   BC                     DB   h_num & 0FFh   
-02C8   A0                     DB   h_print & 0FFh   
-02C9   8F                     DB   h_swap & 0FFh   
-02CA   3B                     DB   h_and & 0FFh   
-02CB   B9                     DB   h_emit & 0FFh   
-02CC   24                     DB   h_open & 0FFh   
-02CD   2C                     DB   h_close & 0FFh   
-02CE   5B                     DB   h_mul & 0FFh   
-02CF   38                     DB   h_add & 0FFh   
-02D0   D8                     DB   h_cfetch & 0FFh   
-02D1   37                     DB   h_sub & 0FFh   
-02D2   91                     DB   h_cstore & 0FFh   
-02D3   6E                     DB   h_div & 0FFh   
-02D4   8D                     DB   h_dup & 0FFh   
-02D5   93                     DB   h_drop & 0FFh   
-02D6   43                     DB   h_lt & 0FFh   
-02D7   52                     DB   h_eq & 0FFh   
-02D8   44                     DB   h_gt & 0FFh   
-02D9   C0                     DB   h_key & 0FFh   
-02DA   1F                     DB   h_fetch & 0FFh   
-02DB   03                     DB   h_def & 0FFh   
-02DC   F5                     DB   h_break & 0FFh   
-02DD   F1                     DB   h_ret & 0FFh   
-02DE   80                     DB   h_upd & 0FFh   
-02DF   96                     DB   h_alloc & 0FFh   
-02E0   DB                     DB   h_grave & 0FFh   
-02E1   D8                     DB   h_tor & 0FFh   
-02E2   8C                     DB   h_or & 0FFh   
-02E3   1C                     DB   h_fromr & 0FFh   
-02E4   94                     DB   h_neg & 0FFh   
-02E5                PTABEND:      
-02E5                          ENDIF      
-02E5                             ; hexc: if the character at IP is a hex digit (0-9, A-F, a-f), step over it
-02E5                             ; and return its value in A with the carry set; otherwise leave the IP and
-02E5                             ; return with the carry clear.
-02E5   0A           HEXC:     LD   A,(BC)   
-02E6   D6 30                  SUB   "0"   
-02E8   FE 0A                  CP   10   
-02EA   38 09                  JR   C,hc1   
-02EC   E6 DF                  AND   0DFh   
-02EE   D6 11                  SUB   11h   
-02F0   FE 06                  CP   6   
-02F2   D0                     RET   NC   
-02F3   D6 F6                  SUB   0F6h   ; + 10, and sets the carry
-02F5   03           HC1:      INC   BC   
-02F6   C9                     RET      
-02F7                             ; psgn: print HL as a signed number. Keeps BC.
-02F7   CB 7C        PSGN:     BIT   7,H   
-02F9   28 04                  JR   Z,pdec   
-02FB                          ;*Macro unroll:  PUTK    2Dh             ; '-'
-02FB   3E                     DS   1-CPM,3Eh   ; "-"
-02FC   2D                     DS   1-CPM,2Dh   
-02FD   EF                     DS   1-CPM,0EFh   
-02FE                          DS   CPM,0CDh   
-02FE                          DS   CPM,APTK&0FFh   
-02FE                          DS   CPM,APTK/256   
-02FE                          DS   CPM,2Dh   
-02FE                          ;*Macro unroll:  NEGH
-02FE   E7                     DS   1-CPM,0E7h   
-02FF                          DS   CPM,0CDh   
-02FF                          DS   CPM,ANEG&0FFh   
-02FF                          DS   CPM,ANEG/256   
-02FF                             ; pdec: print HL unsigned, by recursion on HL / 10 (the stack holds digits).
-02FF                             ; Keeps BC.
-02FF   11 0A 00     PDEC:     LD   DE,10   
-0302   CD 40 02               CALL   udiv   ; HL = HL / 10, E = the last digit
-0305   7B                     LD   A,E   
-0306   F5                     PUSH   AF   
-0307   7C                     LD   A,H   
-0308   B5                     OR   L   
-0309   C4 FF 02               CALL   NZ,pdec   
-030C   F1                     POP   AF   
-030D   C6 30                  ADD   A,"0"   
-030F                          ;*Macro unroll:  PUTAR
-030F   EF                     DS   1-CPM,0EFh   
-0310   C9                     DS   1-CPM,0C9h   
-0311                          DS   CPM,0C3h   
-0311                          DS   CPM,APUT&0FFh   
-0311                          DS   CPM,APUT/256   
-0311                             ; (The table goes here instead in the builds where, before psgn, it would
-0311                             ; cross a page: PTLATE. If it would cross one here too, it starts on the next
-0311                             ; page: PTPAD is 0 unless it must.)
-0311                          IF   (1-TABP0)*PTLATE   
+02C8                          ENDIF      
+02C8                             ; =============================================================================
+02C8                             ;  Dispatch table: the low byte of each handler's address, in code order
+02C8                             ;  (the table itself is the macro PTABLE, defined above the dispatcher).
+02C8                             ;  It must not cross a page (the dispatcher only adds to its low byte).
+02C8                             ; =============================================================================
+02C8                             ; The handlers of the first NPG1 characters start in the image's second page.
+02C8                             ; ] \ [ @ sit where the two pages meet, and which side each lands on
+02C8                             ; differs between the builds, so the count is worked out here.
+02C8                             ; (One division to a line: asm80 only rounds down when it stores a value.)
+02C8                PGRET:    EQU   (h_ret-BASE)/256   ; 0 = first page, 1 = second
+02C8                PGBRK:    EQU   (h_break-BASE)/256   
+02C8                PGDEF:    EQU   (h_def-BASE)/256   
+02C8                PGFET:    EQU   (h_fetch-BASE)/256   
+02C8                NPG1:     EQU   21 + PGFET + PGDEF + PGBRK + PGRET   
+02C8                          IF   (1-TABP0)*(1-PTLATE)   
+02C8                PTAB:        
+02C8                          ;*Macro unroll:  PTABLE
+02C8   95                     DB   h_store & 0FFh   
+02C9   9A                     DB   h_str & 0FFh   
+02CA   BD                     DB   h_num & 0FFh   
+02CB   A1                     DB   h_print & 0FFh   
+02CC   90                     DB   h_swap & 0FFh   
+02CD   3C                     DB   h_and & 0FFh   
+02CE   BA                     DB   h_emit & 0FFh   
+02CF   25                     DB   h_open & 0FFh   
+02D0   2D                     DB   h_close & 0FFh   
+02D1   5C                     DB   h_mul & 0FFh   
+02D2   39                     DB   h_add & 0FFh   
+02D3   D9                     DB   h_cfetch & 0FFh   
+02D4   38                     DB   h_sub & 0FFh   
+02D5   92                     DB   h_cstore & 0FFh   
+02D6   6F                     DB   h_div & 0FFh   
+02D7   8E                     DB   h_dup & 0FFh   
+02D8   94                     DB   h_drop & 0FFh   
+02D9   44                     DB   h_lt & 0FFh   
+02DA   53                     DB   h_eq & 0FFh   
+02DB   45                     DB   h_gt & 0FFh   
+02DC   C1                     DB   h_key & 0FFh   
+02DD   20                     DB   h_fetch & 0FFh   
+02DE   04                     DB   h_def & 0FFh   
+02DF   F5                     DB   h_break & 0FFh   
+02E0   F1                     DB   h_ret & 0FFh   
+02E1   80                     DB   h_upd & 0FFh   
+02E2   96                     DB   h_alloc & 0FFh   
+02E3   DB                     DB   h_grave & 0FFh   
+02E4   D8                     DB   h_tor & 0FFh   
+02E5   8C                     DB   h_or & 0FFh   
+02E6   1C                     DB   h_fromr & 0FFh   
+02E7   94                     DB   h_neg & 0FFh   
+02E8                PTABEND:      
+02E8                          ENDIF      
+02E8                             ; hexc: if the character at IP is a hex digit (0-9, A-F, a-f), step over it
+02E8                             ; and return its value in A with the carry set; otherwise leave the IP and
+02E8                             ; return with the carry clear.
+02E8   0A           HEXC:     LD   A,(BC)   
+02E9   D6 30                  SUB   "0"   
+02EB   FE 0A                  CP   10   
+02ED   38 09                  JR   C,hc1   
+02EF   E6 DF                  AND   0DFh   
+02F1   D6 11                  SUB   11h   
+02F3   FE 06                  CP   6   
+02F5   D0                     RET   NC   
+02F6   D6 F6                  SUB   0F6h   ; + 10, and sets the carry
+02F8   03           HC1:      INC   BC   
+02F9   C9                     RET      
+02FA                             ; psgn: print HL as a signed number. Keeps BC.
+02FA   CB 7C        PSGN:     BIT   7,H   
+02FC   28 04                  JR   Z,pdec   
+02FE                          ;*Macro unroll:  PUTK    2Dh             ; '-'
+02FE   3E                     DS   1-CPM,3Eh   ; "-"
+02FF   2D                     DS   1-CPM,2Dh   
+0300   EF                     DS   1-CPM,0EFh   
+0301                          DS   CPM,0CDh   
+0301                          DS   CPM,APTK&0FFh   
+0301                          DS   CPM,APTK/256   
+0301                          DS   CPM,2Dh   
+0301                          ;*Macro unroll:  NEGH
+0301   E7                     DS   1-CPM,0E7h   
+0302                          DS   CPM,0CDh   
+0302                          DS   CPM,ANEG&0FFh   
+0302                          DS   CPM,ANEG/256   
+0302                             ; pdec: print HL unsigned, by recursion on HL / 10 (the stack holds digits).
+0302                             ; Keeps BC.
+0302   11 0A 00     PDEC:     LD   DE,10   
+0305   CD 41 02               CALL   udiv   ; HL = HL / 10, E = the last digit
+0308   7B                     LD   A,E   
+0309   F5                     PUSH   AF   
+030A   7C                     LD   A,H   
+030B   B5                     OR   L   
+030C   C4 02 03               CALL   NZ,pdec   
+030F   F1                     POP   AF   
+0310   C6 30                  ADD   A,"0"   
+0312                          ;*Macro unroll:  PUTAR
+0312   EF                     DS   1-CPM,0EFh   
+0313   C9                     DS   1-CPM,0C9h   
+0314                          DS   CPM,0C3h   
+0314                          DS   CPM,APUT&0FFh   
+0314                          DS   CPM,APUT/256   
+0314                             ; (The table goes here instead in the builds where, before psgn, it would
+0314                             ; cross a page: PTLATE. If it would cross one here too, it starts on the next
+0314                             ; page: PTPAD is 0 unless it must.)
+0314                          IF   (1-TABP0)*PTLATE   
                     PTPH:     EQU   $ & 0FFh   
                     PTPX:     EQU   (PTPH + 31) / 256   
                     PTPAD:    EQU   PTPX * (256 - PTPH)   
@@ -2506,87 +2515,87 @@
                               DB   h_fromr & 0FFh   
                               DB   h_neg & 0FFh   
                     PTABEND:      
-0311                          ENDIF      
-0311                             ; =============================================================================
-0311                             ;  Console layer. rawk is the host's key routine: a waiting key in A (zero
-0311                             ;  flag clear), or A = 0 with the zero flag set when none is waiting. putc
-0311                             ;  (RST 28h) prints A. Both keep BC, DE, HL and IY. In the generic build
-0311                             ;  they are the host's KEY and CONOUT routines themselves.
-0311                             ; 
-0311                             ;  A running program reads the keyboard only through getk and pollk, which
-0311                             ;  between them give the break key its rules:
-0311                             ;    - Ctrl-C stops the program;
-0311                             ;    - any other key that the break check reads is held in KEYBUF for the
-0311                             ;      next "?", and a newer one takes its place;
-0311                             ;    - "?" (getk) takes the held key first;
-0311                             ;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-0311                             ;      key like any other, but two of them within about 250 ms still stop it.
-0311                             ;  Both are called straight from a handler, never from a routine under one:
-0311                             ;  the checked build's report counts on finding one return address above the
-0311                             ;  data stack.
-0311                             ; =============================================================================
-0311                          IFN   CPM   
-0311                RAWK:     EQU   KEY   
-0311                          ENDIF      
-0311                             ; pollk: the break check (see rpushn).
-0311   CD 06 FF     POLLK:    CALL   rawk   
-0314   C8                     RET   Z   ; no key
-0315   32 7A 82               LD   (KEYBUF),A   ; held for the next "?"
-0318   FE 03        PK1:      CP   3   ; (getk joins here)
-031A   C0                     RET   NZ   
-031B                             ; ctlc: Ctrl-C has been read. If the break key is on, that is the end. If
-031B                             ; the program has turned it off, wait about 250 ms for one more key: a
-031B                             ; second Ctrl-C is the end too; any other key is held (the newest wins),
-031B                             ; and the Ctrl-C goes to the program: returns A = 3, zero flag clear.
-031B   3A 7B 82     CTLC:     LD   A,(BRKOFF)   
-031E   B7                     OR   A   
-031F   CA 14 00     CT0:      JP   Z,brk   
-0322                          IF   1-EDITOR   
-0322   D5                     PUSH   DE   
-0323   11 10 27               LD   DE,250*MSLOOP   
-0326   CD 06 FF     CT1:      CALL   rawk   
-0329   20 05                  JR   NZ,ct2   
-032B   1B                     DEC   DE   
-032C   7A                     LD   A,D   
-032D   B3                     OR   E   
-032E   20 F6                  JR   NZ,ct1   
-0330   D1           CT2:      POP   DE   ; A = the second key, or 0 if none came
-0331                          ENDIF      
-0331                          IF   EDITOR   
+0314                          ENDIF      
+0314                             ; =============================================================================
+0314                             ;  Console layer. rawk is the host's key routine: a waiting key in A (zero
+0314                             ;  flag clear), or A = 0 with the zero flag set when none is waiting. putc
+0314                             ;  (RST 28h) prints A. Both keep BC, DE, HL and IY. In the generic build
+0314                             ;  they are the host's KEY and CONOUT routines themselves.
+0314                             ; 
+0314                             ;  A running program reads the keyboard only through getk and pollk, which
+0314                             ;  between them give the break key its rules:
+0314                             ;    - Ctrl-C stops the program;
+0314                             ;    - any other key that the break check reads is held in KEYBUF for the
+0314                             ;      next "?", and a newer one takes its place;
+0314                             ;    - "?" (getk) takes the held key first;
+0314                             ;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
+0314                             ;      key like any other, but two of them within about 250 ms still stop it.
+0314                             ;  Both are called straight from a handler, never from a routine under one:
+0314                             ;  the checked build's report counts on finding one return address above the
+0314                             ;  data stack.
+0314                             ; =============================================================================
+0314                          IFN   CPM   
+0314                RAWK:     EQU   KEY   
+0314                          ENDIF      
+0314                             ; pollk: the break check (see rpushn).
+0314   CD 06 FF     POLLK:    CALL   rawk   
+0317   C8                     RET   Z   ; no key
+0318   32 7A 82               LD   (KEYBUF),A   ; held for the next "?"
+031B   FE 03        PK1:      CP   3   ; (getk joins here)
+031D   C0                     RET   NZ   
+031E                             ; ctlc: Ctrl-C has been read. If the break key is on, that is the end. If
+031E                             ; the program has turned it off, wait about 250 ms for one more key: a
+031E                             ; second Ctrl-C is the end too; any other key is held (the newest wins),
+031E                             ; and the Ctrl-C goes to the program: returns A = 3, zero flag clear.
+031E   3A 7B 82     CTLC:     LD   A,(BRKOFF)   
+0321   B7                     OR   A   
+0322   CA 14 00     CT0:      JP   Z,brk   
+0325                          IF   1-EDITOR   
+0325   D5                     PUSH   DE   
+0326   11 10 27               LD   DE,250*MSLOOP   
+0329   CD 06 FF     CT1:      CALL   rawk   
+032C   20 05                  JR   NZ,ct2   
+032E   1B                     DEC   DE   
+032F   7A                     LD   A,D   
+0330   B3                     OR   E   
+0331   20 F6                  JR   NZ,ct1   
+0333   D1           CT2:      POP   DE   ; A = the second key, or 0 if none came
+0334                          ENDIF      
+0334                          IF   EDITOR   
                               PUSH   BC   
                               LD   BC,250*MSLOOP   
                               CALL   wkey   ; (the editor's, for Esc too)
                               POP   BC   ; A = the second key, or 0 if none came
-0331                          ENDIF      
-0331   FE 03                  CP   3   
-0333   28 EA                  JR   Z,ct0   ; (the zero flag takes the JP there)
-0335   B7                     OR   A   
-0336   28 03                  JR   Z,ct3   
-0338   32 7A 82               LD   (KEYBUF),A   
-033B   3E 03        CT3:      LD   A,3   
-033D   B7                     OR   A   
-033E   C9                     RET      
-033F                             ; getk: a key for "?", or A = 0 and the zero flag if there is none.
-033F   E5           GETK:     PUSH   HL   ; a held key goes first, and is taken out of
-0340   21 7A 82               LD   HL,KEYBUF   ;   the buffer
-0343   7E                     LD   A,(HL)   
-0344   36 00                  LD   (HL),0   
-0346   E1                     POP   HL   
-0347   B7                     OR   A   
-0348   C0                     RET   NZ   
-0349   CD 06 FF               CALL   rawk   
-034C   C8                     RET   Z   
-034D   18 C9                  JR   pk1   ; Ctrl-C? If not, that is the key
-034F                          IF   (1-CHECKED)*(1-EDITOR)   
-034F                BRK:      EQU   endprog   ; the unchecked build stops without a word
-034F                          ENDIF      ;   (with the editor, both stacks are cleared);
-034F                          IF   (1-CHECKED)*EDITOR   
+0334                          ENDIF      
+0334   FE 03                  CP   3   
+0336   28 EA                  JR   Z,ct0   ; (the zero flag takes the JP there)
+0338   B7                     OR   A   
+0339   28 03                  JR   Z,ct3   
+033B   32 7A 82               LD   (KEYBUF),A   
+033E   3E 03        CT3:      LD   A,3   
+0340   B7                     OR   A   
+0341   C9                     RET      
+0342                             ; getk: a key for "?", or A = 0 and the zero flag if there is none.
+0342   E5           GETK:     PUSH   HL   ; a held key goes first, and is taken out of
+0343   21 7A 82               LD   HL,KEYBUF   ;   the buffer
+0346   7E                     LD   A,(HL)   
+0347   36 00                  LD   (HL),0   
+0349   E1                     POP   HL   
+034A   B7                     OR   A   
+034B   C0                     RET   NZ   
+034C   CD 06 FF               CALL   rawk   
+034F   C8                     RET   Z   
+0350   18 C9                  JR   pk1   ; Ctrl-C? If not, that is the key
+0352                          IF   (1-CHECKED)*(1-EDITOR)   
+0352                BRK:      EQU   endprog   ; the unchecked build stops without a word
+0352                          ENDIF      ;   (with the editor, both stacks are cleared);
+0352                          IF   (1-CHECKED)*EDITOR   
                     BRK:      EQU   edit0   
-034F                          ENDIF      
-034F                          IF   CHECKED   
+0352                          ENDIF      
+0352                          IF   CHECKED   
                     BRK:      EQU   e_break   ;   the checked build reports B
-034F                          ENDIF      
-034F                          IF   CPM   
+0352                          ENDIF      
+0352                          IF   CPM   
                                  ; The routines a generic build keeps in page zero (see there). Here they are
                                  ; out of the way of the handlers, which must fit in the image's first two
                                  ; pages.
@@ -2602,8 +2611,8 @@
                               SUB   H   
                               LD   H,A   
                               RET      
-034F                          ENDIF      
-034F                          IF   CPM*CHECKED   ; (the checked builds need the room)
+0352                          ENDIF      
+0352                          IF   CPM*CHECKED   ; (the checked builds need the room)
                     EXEC:     LD   (RSAVE),IY   ; machine code may change IX and IY
                               CALL   jphl   
                               LD   IY,(RSAVE)   
@@ -2617,8 +2626,8 @@
                               DS   (1-CPM)*(1-FAST),0F7h   
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-034F                          ENDIF      
-034F                          IF   CPM   
+0352                          ENDIF      
+0352                          IF   CPM   
                     RAWK:     LD   A,0FFh   ; BDOS 6 with E = FFh: a key, or 0
                               JR   putc   
                     PUTK:     EX   (SP),HL   ; print the byte after the CALL
@@ -2644,11 +2653,11 @@
                               POP   BC   
                               OR   A   ; (for getk)
                               RET      
-034F                          ENDIF      
-034F                             ; =============================================================================
-034F                             ;  Checked build: the checks and the error report
-034F                             ; =============================================================================
-034F                          IF   CHECKED   
+0352                          ENDIF      
+0352                             ; =============================================================================
+0352                             ;  Checked build: the checks and the error report
+0352                             ; =============================================================================
+0352                          IF   CHECKED   
                                  ; chkstk: both stacks are checked once per character, not in every handler.
                                  ; The data stack is right when SP lies in the 256 bytes below DSTOP: adding
                                  ; the constant carries if it is above (cells were popped that were never
@@ -2699,8 +2708,8 @@
                                  ; the count. Stop if the top is not below the limit page, or is below the
                                  ; program's end.
                     CHKHP:       
-034F                          ENDIF      
-034F                          IF   CHECKED*CPM   
+0352                          ENDIF      
+0352                          IF   CHECKED*CPM   
                                  ; With this much room a top that wrapped round can land back in
                                  ; range, so the add is tested too: growing (A, the count's high
                                  ; byte, is positive) must not carry, and releasing must.
@@ -2712,15 +2721,15 @@
                               DEC   A   
                               CP   H   
                               JR   C,e_heap   
-034F                          ENDIF      
-034F                          IF   CHECKED*(1-CPM)   
+0352                          ENDIF      
+0352                          IF   CHECKED*(1-CPM)   
                                  ; (Here the program's space is under 32K, so a top that wrapped
                                  ; round always falls outside it.)
                               LD   A,H   
                               CP   HEAPLIM   
                               JR   NC,e_heap   
-034F                          ENDIF      
-034F                          IF   CHECKED   
+0352                          ENDIF      
+0352                          IF   CHECKED   
                               PUSH   DE   
                               EX   DE,HL   
                               LD   HL,(NPEND)   
@@ -2744,19 +2753,19 @@
                               DEC   HL   
                               CP   LETPAGE   
                               JR   C,e_store   
-034F                          ENDIF      
-034F                          IF   CHECKED*(1-CPM)   
+0352                          ENDIF      
+0352                          IF   CHECKED*(1-CPM)   
                               CP   HEAPLIM   
                               RET   C   
-034F                          ENDIF      
-034F                          IF   CHECKED*CPM   
+0352                          ENDIF      
+0352                          IF   CHECKED*CPM   
                               LD   E,A   
                               LD   A,(0007h)   ; the BDOS page is the heap limit
                               DEC   A   
                               CP   E   
                               RET   NC   
-034F                          ENDIF      
-034F                          IF   CHECKED   
+0352                          ENDIF      
+0352                          IF   CHECKED   
                                  ; Error entries. Each loads its letter and then hides the next entry inside
                                  ; a 3-byte LD DE,nn (the 11h), so they all fall through to `error`.
                     E_STORE:   LD   A,"O"   ; a store outside the program's space
@@ -2903,14 +2912,14 @@
                               CALL   phalf   
                               CALL   pnl   
                               DB   22h   
-034F                          ENDIF      
-034F                          IF   CHECKED*(1-EDITOR)   
+0352                          ENDIF      
+0352                          IF   CHECKED*(1-EDITOR)   
                               JP   endprog   
-034F                          ENDIF      
-034F                          IF   CHECKED*EDITOR   
+0352                          ENDIF      
+0352                          IF   CHECKED*EDITOR   
                               JR   edit0   ; back to the editor, with both stacks cleared
-034F                          ENDIF      
-034F                          IF   CHECKED   
+0352                          ENDIF      
+0352                          IF   CHECKED   
                                  ; phalf: print half of HL, and leave it in C.
                     PHALF:    SRL   H   
                               RR   L   
@@ -2918,64 +2927,64 @@
                               CALL   pdec   
                               POP   BC   
                               RET      
-034F                          ENDIF      
-034F                             ; =============================================================================
-034F                             ;  The line editor (EDITOR = 1)
-034F                             ; 
-034F                             ;  The interpreter starts here, and a program that ends comes back here.
-034F                             ;  There is no prompt. It follows the spec's suggested standard for a line
-034F                             ;  editor (docs/b8script.md, Environments). Type a line and press Return:
-034F                             ; 
-034F                             ;    n text    put the text in as line n; the lines from n on move down. A
-034F                             ;              number past the end (or 0) adds the line at the end.
-034F                             ;    n         take line n out
-034F                             ;    anything else is run at once, as B8Script. (Start such a line with a
-034F                             ;    space if it would begin with a digit.)
-034F                             ; 
-034F                             ;  A command key ends the line too, and takes what was typed as its argument:
-034F                             ; 
-034F                             ;    ^G        run the program
-034F                             ;    n ^L      list from line n (no number: all of it). Any key holds the
-034F                             ;              list until another key is pressed; Ctrl-C ends it.
-034F                             ;    n ^E      put line n in the input line; Return puts it back, changed
-034F                             ;    name ^R   read. CP/M: the file of that name (no name: the same file as
-034F                             ;              last time). Generic: what is typed, or pasted, from now until
-034F                             ;              ^Z replaces the program; it is not echoed.
-034F                             ;    name ^W   write. CP/M: to that file (no name: the same file as last
-034F                             ;              time). Generic: the text is printed, as it is.
-034F                             ;    ^N        new: no program
-034F                             ;    ^X        leave (to LEAVE)
-034F                             ; 
-034F                             ;  In the line: the left and right arrow keys move the cursor;
-034F                             ;  a character goes in at the cursor; Backspace and DEL take out the one
-034F                             ;  before it; Esc drops the line. Only CR, LF, BS and printing characters are
-034F                             ;  sent to the terminal, so any terminal will do.
-034F                             ; 
-034F                             ;  Lines are counted, not numbered: the text holds no line numbers, and the
-034F                             ;  list shows each line's place. There can be 65535 lines. A typed line holds
-034F                             ;  125 characters; the one character after a line number separates it from
-034F                             ;  the text and is not stored. The text is kept as it is typed, each line
-034F                             ;  ending in CR LF, at PROG.
-034F                             ; 
-034F                             ;  What lasts from one line to the next: the program, the words, the
-034F                             ;  variables and the data stack. An error or a break clears both stacks. The
-034F                             ;  return stack starts empty for every line.
-034F                             ; 
-034F                             ;  Things to know:
-034F                             ;    - Reset empties the program (generic builds).
-034F                             ;    - A word's address points into the program, so run the program again
-034F                             ;      after editing it.
-034F                             ;    - Nothing is printed between a program's output and what is typed next.
-034F                             ;    - A line run at once sits in the line buffer, which n~? also reads into:
-034F                             ;      a line that calls n~? and carries on afterwards runs what was typed.
-034F                             ;      (The stored program never comes back to the line, so it may.)
-034F                             ;    - The editor"s own keys are not the program"s: n~? is the plain line
-034F                             ;      read of the other builds.
-034F                             ; 
-034F                             ;  The data stack is the CPU's stack, so the editor works on top of whatever
-034F                             ;  the last line left there, with TOS pushed like the rest.
-034F                             ; =============================================================================
-034F                          IF   EDITOR   
+0352                          ENDIF      
+0352                             ; =============================================================================
+0352                             ;  The line editor (EDITOR = 1)
+0352                             ; 
+0352                             ;  The interpreter starts here, and a program that ends comes back here.
+0352                             ;  There is no prompt. It follows the spec's suggested standard for a line
+0352                             ;  editor (docs/b8script.md, Environments). Type a line and press Return:
+0352                             ; 
+0352                             ;    n text    put the text in as line n; the lines from n on move down. A
+0352                             ;              number past the end (or 0) adds the line at the end.
+0352                             ;    n         take line n out
+0352                             ;    anything else is run at once, as B8Script. (Start such a line with a
+0352                             ;    space if it would begin with a digit.)
+0352                             ; 
+0352                             ;  A command key ends the line too, and takes what was typed as its argument:
+0352                             ; 
+0352                             ;    ^G        run the program
+0352                             ;    n ^L      list from line n (no number: all of it). Any key holds the
+0352                             ;              list until another key is pressed; Ctrl-C ends it.
+0352                             ;    n ^E      put line n in the input line; Return puts it back, changed
+0352                             ;    name ^R   read. CP/M: the file of that name (no name: the same file as
+0352                             ;              last time). Generic: what is typed, or pasted, from now until
+0352                             ;              ^Z replaces the program; it is not echoed.
+0352                             ;    name ^W   write. CP/M: to that file (no name: the same file as last
+0352                             ;              time). Generic: the text is printed, as it is.
+0352                             ;    ^N        new: no program
+0352                             ;    ^X        leave (to LEAVE)
+0352                             ; 
+0352                             ;  In the line: the left and right arrow keys move the cursor;
+0352                             ;  a character goes in at the cursor; Backspace and DEL take out the one
+0352                             ;  before it; Esc drops the line. Only CR, LF, BS and printing characters are
+0352                             ;  sent to the terminal, so any terminal will do.
+0352                             ; 
+0352                             ;  Lines are counted, not numbered: the text holds no line numbers, and the
+0352                             ;  list shows each line's place. There can be 65535 lines. A typed line holds
+0352                             ;  125 characters; the one character after a line number separates it from
+0352                             ;  the text and is not stored. The text is kept as it is typed, each line
+0352                             ;  ending in CR LF, at PROG.
+0352                             ; 
+0352                             ;  What lasts from one line to the next: the program, the words, the
+0352                             ;  variables and the data stack. An error or a break clears both stacks. The
+0352                             ;  return stack starts empty for every line.
+0352                             ; 
+0352                             ;  Things to know:
+0352                             ;    - Reset empties the program (generic builds).
+0352                             ;    - A word's address points into the program, so run the program again
+0352                             ;      after editing it.
+0352                             ;    - Nothing is printed between a program's output and what is typed next.
+0352                             ;    - A line run at once sits in the line buffer, which n~? also reads into:
+0352                             ;      a line that calls n~? and carries on afterwards runs what was typed.
+0352                             ;      (The stored program never comes back to the line, so it may.)
+0352                             ;    - The editor"s own keys are not the program"s: n~? is the plain line
+0352                             ;      read of the other builds.
+0352                             ; 
+0352                             ;  The data stack is the CPU's stack, so the editor works on top of whatever
+0352                             ;  the last line left there, with TOS pushed like the rest.
+0352                             ; =============================================================================
+0352                          IF   EDITOR   
                                  ; Right arrow: one to the right, by printing the character there
                     RIGHT:    LD   A,L   
                               CP   E   
@@ -3019,35 +3028,35 @@
                                  ; JP, C3h), and no key is held back. CP/M then loads the file named on the
                                  ; command line. On into edit0.
                     INIT:        
-034F                          ENDIF      
-034F                          IF   EDITOR*CPM*CHECKED   
+0352                          ENDIF      
+0352                          IF   EDITOR*CPM*CHECKED   
                               XOR   A   
-034F                          ENDIF      
-034F                          IF   EDITOR*CHECKED   
+0352                          ENDIF      
+0352                          IF   EDITOR*CHECKED   
                               LD   HL,LET   
                     INI1:     LD   (HL),A   
                               INC   L   
                               JP   P,ini1   ; +00h to +7Fh
-034F                          ENDIF      
-034F                          IF   CPED2   
+0352                          ENDIF      
+0352                          IF   CPED2   
                               CALL   load   ; the file named on the command line
-034F                          ENDIF      
-034F                          IF   EDITOR   
+0352                          ENDIF      
+0352                          IF   EDITOR   
                                  ; edit0: reset, an error or a break: both stacks are cleared, and the cursor
                                  ;   is shown, in case the program had hidden it and could not show it again.
                                  ; skend: a program that ended inside skip: its return address goes.
                                  ; edend: a program that ended: TOS joins the rest of the data stack.
                     EDIT0:    LD   SP,DSTOP-2   ; empty (the cell that stands for TOS is pushed)
-034F                          ENDIF      
-034F                          IF   EDITOR*ANS   
+0352                          ENDIF      
+0352                          IF   EDITOR*ANS   
                               XOR   A   ; (pshow wants the carry clear)
                               CALL   pshow   ; ESC [ ? 2 5 h
-034F                          ENDIF      
-034F                          IF   EDITOR*(1-ANS)   
+0352                          ENDIF      
+0352                          IF   EDITOR*(1-ANS)   
                               LD   A,1   
                               CALL   CONCUR   ; show the cursor
-034F                          ENDIF      
-034F                          IF   EDITOR   
+0352                          ENDIF      
+0352                          IF   EDITOR   
                               DB   21h   ; (LD HL,nn: steps over the next two bytes)
                     SKEND:    POP   DE   
                     EDEND:    PUSH   HL   
@@ -3313,19 +3322,19 @@
                               INC   HL   
                               JR   NZ,st1   
                               LD   (HEAP),HL   
-034F                          ENDIF      
-034F                          IF   EDITOR*QK   
+0352                          ENDIF      
+0352                          IF   EDITOR*QK   
                               CALL   skclr   ; every run starts with an empty skip cache
-034F                          ENDIF      
-034F                          IF   EDITOR*CHECKED   
+0352                          ENDIF      
+0352                          IF   EDITOR*CHECKED   
                               ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
                               DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
                               DS   CPM,0CDh   
                               DS   CPM,ANEG&0FFh   
                               DS   CPM,ANEG/256   
                               LD   (NPEND),HL   ;   release below it
-034F                          ENDIF      
-034F                          IF   EDITOR   
+0352                          ENDIF      
+0352                          IF   EDITOR   
                               POP   HL   ; TOS: the data stack is as the last line left it
                               ;*Macro unroll:  NEXT                    ; (its return address is thrown away)
                               DS   (1-CPM)*(1-FAST),0F7h   ; (its return address is thrown away)
@@ -3409,8 +3418,8 @@
                               CP   10   
                               JR   NZ,prl   
                               RET      
-034F                          ENDIF      
-034F                          IF   EDGEN   
+0352                          ENDIF      
+0352                          IF   EDGEN   
                     GED1:     JP   edit   
                                  ; ^R, generic: what comes in from now until ^Z is the program. A CR is
                                  ; stored as CR LF; a LF right after a line end is dropped (it is the CR's
@@ -3455,8 +3464,8 @@
                               DS   CPM,APUT/256   
                               INC   HL   
                               JR   cw1   
-034F                          ENDIF      
-034F                          IF   EDITOR*CPM   
+0352                          ENDIF      
+0352                          IF   EDITOR*CPM   
                     CFCB:     EQU   005Ch   ; the file's name is kept here, where the CCP
                                  ;   put the one from the command line
                                  ; ^W, CP/M: write the file: delete the old one, make it anew, write the
@@ -3579,13 +3588,13 @@
                               INC   HL   
                     TR2:      LD   (HL),0   
                               RET      
-034F                          ENDIF      
-034F                             ; =============================================================================
-034F                          IF   CPM   
+0352                          ENDIF      
+0352                             ; =============================================================================
+0352                          IF   CPM   
                                  ; The RAM pages follow the image; the heap may grow to the BDOS.
                     START:       
-034F                          ENDIF      
-034F                          IF   CPM*CHECKED*(1-EDITOR)   
+0352                          ENDIF      
+0352                          IF   CPM*CHECKED*(1-EDITOR)   
                                  ; Clear the lower half of the letter page (as the editor build does
                                  ; at its start).
                               LD   HL,LET   
@@ -3593,8 +3602,8 @@
                     INI1:     LD   (HL),A   
                               INC   L   
                               JP   P,ini1   ; +00h to +7Fh
-034F                          ENDIF      
-034F                          IF   CPM*(1-EDITOR)   
+0352                          ENDIF      
+0352                          IF   CPM*(1-EDITOR)   
                               LD   DE,005Ch   ; open the file named on the command line
                               LD   C,15   ; (no such file: the first read fails too,
                               CALL   BDOS   ;   and the program is empty)
@@ -3616,30 +3625,30 @@
                               LD   (HL),A   ; the end of the file counts as NUL
                               INC   HL   ; the heap starts after it
                               LD   BC,PROG   ; the IP
-034F                          ENDIF      
-034F                          IF   CPM*(1-EDITOR)*QK   
+0352                          ENDIF      
+0352                          IF   CPM*(1-EDITOR)*QK   
                               CALL   skclr   ; an empty skip cache (keeps A and HL)
-034F                          ENDIF      
-034F                          IF   CPM*(1-EDITOR)*(1-CPST2)   
+0352                          ENDIF      
+0352                          IF   CPM*(1-EDITOR)*(1-CPST2)   
                               JP   st2   ; (in the first page)
-034F                          ENDIF      
-034F                          IF   CPST2   
+0352                          ENDIF      
+0352                          IF   CPST2   
                               LD   (HEAP),HL   
-034F                          ENDIF      
-034F                          IF   CPST2*CHECKED   
+0352                          ENDIF      
+0352                          IF   CPST2*CHECKED   
                               ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
                               DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
                               DS   CPM,0CDh   
                               DS   CPM,ANEG&0FFh   
                               DS   CPM,ANEG/256   
                               LD   (NPEND),HL   ;   release below it
-034F                          ENDIF      
-034F                          IF   CPST2*(1-CHECKED)   
+0352                          ENDIF      
+0352                          IF   CPST2*(1-CHECKED)   
                               LD   H,A   ; (A = 0) no key is held, and the break key
                               LD   L,A   ;   is on (the checked build has cleared
                               LD   (KEYBUF),HL   ;   these)
-034F                          ENDIF      
-034F                          IF   CPST2   
+0352                          ENDIF      
+0352                          IF   CPST2   
                               ;*Macro unroll:  SETIX
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,21h   
@@ -3650,8 +3659,8 @@
                               DS   (1-CPM)*(1-FAST),0F7h   ; (its return address is thrown away)
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-034F                          ENDIF      
-034F                          IF   FAST   
+0352                          ENDIF      
+0352                          IF   FAST   
                                  ; =============================================================================
                                  ;  The fast build (SPEED = 2)
                                  ; 
@@ -5014,8 +5023,8 @@
                               DS   FAST,66h   
                               DS   FAST,6Fh   
                               DS   FAST,0E9h   
-034F                          ENDIF      
-034F                          IF   FAST*(1-CHECKED)   
+0352                          ENDIF      
+0352                          IF   FAST*(1-CHECKED)   
                                  ; a-z, unchecked: a variable followed by "@" or "!" is fetched or stored in
                                  ; the same step.
                     FVA:      LD   HL,LET+40h+0   ; a
@@ -5781,8 +5790,8 @@
                               DS   FAST,0E9h   
                     FSTORE:   EQU   fs_store   
                     FCSTORE:   EQU   fs_cstore   
-034F                          ENDIF      
-034F                          IF   FAST*CHECKED   
+0352                          ENDIF      
+0352                          IF   FAST*CHECKED   
                                  ; a-z, checked: push the cell's address (a checked build checks the stacks
                                  ; between the variable and what follows it, so it keeps them apart)
                     FVA:      LD   HL,LET+40h+0   ; a
@@ -6233,8 +6242,8 @@
                     FSTORE:   EQU   ftstore   
                     FCSTORE:   EQU   ftcstore   
                     FUPD:     EQU   ftupd   
-034F                          ENDIF      
-034F                          IF   FAST   
+0352                          ENDIF      
+0352                          IF   FAST   
                     FNUL:     EX   DE,HL   ; NUL: the end of the program
                               JP   EXIT   
                     FIGN:     EX   DE,HL   ; 01h-20h and DEL (and 80h-FFh unchecked): nothing
@@ -6320,16 +6329,16 @@
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; E8h
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; F0h
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; F8h
-034F                          ENDIF      
-034F                          IF   CPM   
+0352                          ENDIF      
+0352                          IF   CPM   
                                  ; RAM pages, after the image
                     CPAGE:    EQU   (imgend + 255) / 256   ; the skip cache (QK builds), first, so
                     RSPAGE:   EQU   CPAGE + QK   ;   that the letter page is still the one
                     DSPAGE:   EQU   RSPAGE + 1   ;   just below the program text
                     LETPAGE:   EQU   RSPAGE + 2   
                     PROG:     EQU   LETPAGE*256 + 256   
-034F                          ENDIF      
-034F                IMGEND:      
+0352                          ENDIF      
+0352                IMGEND:      
 
 
 CPM:                0000 DEFINED AT LINE 37
@@ -6751,17 +6760,17 @@ CPST2:              0000 DEFINED AT LINE 65
 CPED2:              0000 DEFINED AT LINE 69
 SBASEU:             0000 DEFINED AT LINE 71
 KEY:                FF06 DEFINED AT LINE 136
-                    > USED AT LINE 2206
+                    > USED AT LINE 2215
 CONOUT:             FF03 DEFINED AT LINE 139
                     > USED AT LINE 388
 CONCLS:             FF0C DEFINED AT LINE 145
-                    > USED AT LINE 1246
-CONEOL:             FF0F DEFINED AT LINE 146
-                    > USED AT LINE 1248
-CONCUR:             FF12 DEFINED AT LINE 147
                     > USED AT LINE 1251
+CONEOL:             FF0F DEFINED AT LINE 146
+                    > USED AT LINE 1253
+CONCUR:             FF12 DEFINED AT LINE 147
+                    > USED AT LINE 1256
 CONAT:              FF15 DEFINED AT LINE 149
-                    > USED AT LINE 1241
+                    > USED AT LINE 1246
 RSPAGE:             0080 DEFINED AT LINE 153
                     > USED AT LINE 204
 DSPAGE:             0081 DEFINED AT LINE 154
@@ -6770,8 +6779,8 @@ LETPAGE:            0082 DEFINED AT LINE 155
                     > USED AT LINE 188
                     > USED AT LINE 697
                     > USED AT LINE 710
-                    > USED AT LINE 818
-                    > USED AT LINE 1217
+                    > USED AT LINE 822
+                    > USED AT LINE 1222
 PROG:               8300 DEFINED AT LINE 156
                     > USED AT LINE 326
 HEAPLIM:            00F0 DEFINED AT LINE 157
@@ -6779,18 +6788,18 @@ HEAPLIM:            00F0 DEFINED AT LINE 157
 CPAGE:              00F0 DEFINED AT LINE 158
 BASE:               0000 DEFINED AT LINE 160
                     > USED AT LINE 318
-                    > USED AT LINE 2130
-                    > USED AT LINE 2131
-                    > USED AT LINE 2132
-                    > USED AT LINE 2133
+                    > USED AT LINE 2139
+                    > USED AT LINE 2140
+                    > USED AT LINE 2141
+                    > USED AT LINE 2142
 EXIT:               FF09 DEFINED AT LINE 163
                     > USED AT LINE 176
                     > USED AT LINE 365
 SKEND:              FF09 DEFINED AT LINE 176
-                    > USED AT LINE 1661
+                    > USED AT LINE 1670
 MSLOOP:             0028 DEFINED AT LINE 179
-                    > USED AT LINE 1107
-                    > USED AT LINE 2223
+                    > USED AT LINE 1112
+                    > USED AT LINE 2232
 LET:                8200 DEFINED AT LINE 188
                     > USED AT LINE 189
                     > USED AT LINE 190
@@ -6815,14 +6824,14 @@ NPEND:              8238 DEFINED AT LINE 195
 EDLN:               823A DEFINED AT LINE 197
 KEYBUF:             827A DEFINED AT LINE 199
                     > USED AT LINE 558
-                    > USED AT LINE 2211
-                    > USED AT LINE 2242
-                    > USED AT LINE 2248
+                    > USED AT LINE 2220
+                    > USED AT LINE 2251
+                    > USED AT LINE 2257
 BRKOFF:             827B DEFINED AT LINE 201
-                    > USED AT LINE 2218
+                    > USED AT LINE 2227
 LINEBUF:            8280 DEFINED AT LINE 203
-                    > USED AT LINE 1137
-                    > USED AT LINE 1157
+                    > USED AT LINE 1142
+                    > USED AT LINE 1162
 RSTOP:              80E0 DEFINED AT LINE 204
                     > USED AT LINE 559
 DSTOP:              81FC DEFINED AT LINE 206
@@ -6867,7 +6876,7 @@ RPOP:               0008 DEFINED AT LINE 359
 CTL:                0010 DEFINED AT LINE 363
                     > USED AT LINE 451
 ENDPROG:            0014 DEFINED AT LINE 365
-                    > USED AT LINE 2258
+                    > USED AT LINE 2267
 JPHL:               0017 DEFINED AT LINE 366
                     > USED AT LINE 675
 RST18:              0018 DEFINED AT LINE 368
@@ -6876,10 +6885,10 @@ H_FROMR:            001C DEFINED AT LINE 372
                     > USED AT LINE 512
 NEG16:              0020 DEFINED AT LINE 378
                     > USED AT LINE 221
-                    > USED AT LINE 994
-                    > USED AT LINE 997
-                    > USED AT LINE 1000
-                    > USED AT LINE 1004
+                    > USED AT LINE 999
+                    > USED AT LINE 1002
+                    > USED AT LINE 1005
+                    > USED AT LINE 1009
 RST28:              0028 DEFINED AT LINE 387
 PUTC:               0028 DEFINED AT LINE 388
                     > USED AT LINE 222
@@ -6920,8 +6929,8 @@ UPPER:              00B9 DEFINED AT LINE 706
                     > USED AT LINE 461
 RPUSHN:             00C3 DEFINED AT LINE 722
                     > USED AT LINE 735
-                    > USED AT LINE 881
-                    > USED AT LINE 897
+                    > USED AT LINE 886
+                    > USED AT LINE 902
 RPOLL:              00CE DEFINED AT LINE 727
 H_TOR:              00D8 DEFINED AT LINE 734
                     > USED AT LINE 510
@@ -6932,206 +6941,209 @@ HX1:                00E0 DEFINED AT LINE 751
 HX2:                00EE DEFINED AT LINE 758
                     > USED AT LINE 753
 H_RET:              00F1 DEFINED AT LINE 241
-                    > USED AT LINE 782
-                    > USED AT LINE 2130
+                    > USED AT LINE 783
+                    > USED AT LINE 2139
                     > USED AT LINE 506
 BRK1:               00F4 DEFINED AT LINE 281
-                    > USED AT LINE 779
-H_BREAK:            00F5 DEFINED AT LINE 776
-                    > USED AT LINE 2131
-                    > USED AT LINE 505
-RDROP:              0100 DEFINED AT LINE 798
-                    > USED AT LINE 888
-H_DEF:              0103 DEFINED AT LINE 810
-                    > USED AT LINE 2132
-                    > USED AT LINE 504
-DEF2:               0119 DEFINED AT LINE 825
-                    > USED AT LINE 816
-SKIPNX:             011C DEFINED AT LINE 834
-                    > USED AT LINE 824
-SKIPO:              011C DEFINED AT LINE 839
-                    > USED AT LINE 875
-H_FETCH:            011F DEFINED AT LINE 856
-                    > USED AT LINE 2133
-                    > USED AT LINE 503
-H_OPEN:             0124 DEFINED AT LINE 871
-                    > USED AT LINE 489
-OPN1:               0129 DEFINED AT LINE 880
-                    > USED AT LINE 1584
-H_CLOSE:            012C DEFINED AT LINE 885
-                    > USED AT LINE 490
-H_SUB:              0137 DEFINED AT LINE 253
-                    > USED AT LINE 494
-H_ADD:              0138 DEFINED AT LINE 908
-                    > USED AT LINE 492
-H_AND:              013B DEFINED AT LINE 912
-                    > USED AT LINE 487
-H_LT:               0143 DEFINED AT LINE 926
-                    > USED AT LINE 499
-H_GT:               0144 DEFINED AT LINE 927
-                    > USED AT LINE 501
-TF:                 014F DEFINED AT LINE 935
-                    > USED AT LINE 946
-H_EQ:               0152 DEFINED AT LINE 938
-                    > USED AT LINE 500
-H_MUL:              015B DEFINED AT LINE 951
-                    > USED AT LINE 491
-MUL1:               0163 DEFINED AT LINE 964
-                    > USED AT LINE 969
-MUL2:               016A DEFINED AT LINE 969
-                    > USED AT LINE 967
-H_DIV:              016E DEFINED AT LINE 982
-                    > USED AT LINE 496
-H_DUP:              018D DEFINED AT LINE 1010
-                    > USED AT LINE 497
-H_SWAP:             018F DEFINED AT LINE 1013
-                    > USED AT LINE 486
-H_CSTORE:           0191 DEFINED AT LINE 1018
-                    > USED AT LINE 495
-H_DROP:             0193 DEFINED AT LINE 247
-                    > USED AT LINE 498
-H_STORE:            0194 DEFINED AT LINE 1026
-                    > USED AT LINE 482
-H_STR:              0199 DEFINED AT LINE 1040
-                    > USED AT LINE 483
-H_PRINT:            01A0 DEFINED AT LINE 1055
-                    > USED AT LINE 1069
-                    > USED AT LINE 1070
-                    > USED AT LINE 1071
-                    > USED AT LINE 485
-PR0:                01B4 DEFINED AT LINE 1067
-                    > USED AT LINE 1064
-PR1:                01B6 DEFINED AT LINE 259
-                    > USED AT LINE 1060
-PRLOOP:             01A0 DEFINED AT LINE 1070
-                    > USED AT LINE 1207
-PRAGAIN:            01A0 DEFINED AT LINE 1071
-                    > USED AT LINE 1243
-H_EMIT:             01B9 DEFINED AT LINE 1087
-                    > USED AT LINE 488
-PR9:                01BB DEFINED AT LINE 247
-                    > USED AT LINE 1058
-H_NUM:              01BC DEFINED AT LINE 1092
-                    > USED AT LINE 484
-H_KEY:              01C0 DEFINED AT LINE 1105
-                    > USED AT LINE 502
-KT1:                01C4 DEFINED AT LINE 1107
-                    > USED AT LINE 1114
-                    > USED AT LINE 1118
-KT2:                01C6 DEFINED AT LINE 1108
-                    > USED AT LINE 1111
-H_CFETCH:           01D8 DEFINED AT LINE 1120
-                    > USED AT LINE 493
-KT3:                01D9 DEFINED AT LINE 1121
-                    > USED AT LINE 1109
-LINE:               01DD DEFINED AT LINE 1130
-                    > USED AT LINE 1106
-LN2:                01E8 DEFINED AT LINE 1138
-                    > USED AT LINE 1139
-                    > USED AT LINE 1147
-                    > USED AT LINE 1151
-                    > USED AT LINE 1155
-LN3:                01FC DEFINED AT LINE 259
-                    > USED AT LINE 1153
-LN4:                01FF DEFINED AT LINE 1152
-                    > USED AT LINE 1143
-LN5:                0206 DEFINED AT LINE 1156
-                    > USED AT LINE 1141
-PESC:               020A DEFINED AT LINE 1205
-                    > USED AT LINE 1066
-PAT:                022A DEFINED AT LINE 1230
-                    > USED AT LINE 1206
-PCON:               0233 DEFINED AT LINE 1246
-                    > USED AT LINE 1210
-PHIDE:              023C DEFINED AT LINE 1250
-                    > USED AT LINE 1212
-UDIV:               0240 DEFINED AT LINE 1325
-                    > USED AT LINE 998
-                    > USED AT LINE 2164
-UDV0:               024D DEFINED AT LINE 1382
-                    > USED AT LINE 1328
-UDV1:               0254 DEFINED AT LINE 1387
-                    > USED AT LINE 1395
-UDV2:               025F DEFINED AT LINE 1394
-                    > USED AT LINE 1391
-RDNUM:              0267 DEFINED AT LINE 1545
-                    > USED AT LINE 688
-RDN1:               026A DEFINED AT LINE 1546
-                    > USED AT LINE 1560
-SKIPOP:             027D DEFINED AT LINE 1577
-                    > USED AT LINE 839
-RDROP2:             028B DEFINED AT LINE 241
-                    > USED AT LINE 798
-ELS:                028C DEFINED AT LINE 1590
-                    > USED AT LINE 1595
-ELS9:               0297 DEFINED AT LINE 281
-                    > USED AT LINE 1582
-                    > USED AT LINE 1592
-SS0:                0298 DEFINED AT LINE 1602
-                    > USED AT LINE 1606
-SKIPSTR:            0299 DEFINED AT LINE 1603
-                    > USED AT LINE 1043
-                    > USED AT LINE 1608
-                    > USED AT LINE 1670
-SKIP:               02A4 DEFINED AT LINE 1644
                     > USED AT LINE 780
-                    > USED AT LINE 1577
-                    > USED AT LINE 1594
-SK3:                02A6 DEFINED AT LINE 1655
-                    > USED AT LINE 1672
-                    > USED AT LINE 1676
-SK1:                02A7 DEFINED AT LINE 1656
-                    > USED AT LINE 1678
+H_BREAK:            00F5 DEFINED AT LINE 777
+                    > USED AT LINE 2140
+                    > USED AT LINE 505
+RDROP:              0101 DEFINED AT LINE 802
+                    > USED AT LINE 893
+H_DEF:              0104 DEFINED AT LINE 814
+                    > USED AT LINE 2141
+                    > USED AT LINE 504
+DEF2:               011A DEFINED AT LINE 829
+                    > USED AT LINE 820
+SKIPNX:             011D DEFINED AT LINE 838
+                    > USED AT LINE 828
+SKIPO:              011D DEFINED AT LINE 843
+                    > USED AT LINE 880
+H_FETCH:            0120 DEFINED AT LINE 861
+                    > USED AT LINE 2142
+                    > USED AT LINE 503
+H_OPEN:             0125 DEFINED AT LINE 876
+                    > USED AT LINE 489
+OPN1:               012A DEFINED AT LINE 885
+                    > USED AT LINE 1592
+H_CLOSE:            012D DEFINED AT LINE 890
+                    > USED AT LINE 490
+H_SUB:              0138 DEFINED AT LINE 253
+                    > USED AT LINE 494
+H_ADD:              0139 DEFINED AT LINE 913
+                    > USED AT LINE 492
+H_AND:              013C DEFINED AT LINE 917
+                    > USED AT LINE 487
+H_LT:               0144 DEFINED AT LINE 931
+                    > USED AT LINE 499
+H_GT:               0145 DEFINED AT LINE 932
+                    > USED AT LINE 501
+TF:                 0150 DEFINED AT LINE 940
+                    > USED AT LINE 951
+H_EQ:               0153 DEFINED AT LINE 943
+                    > USED AT LINE 500
+H_MUL:              015C DEFINED AT LINE 956
+                    > USED AT LINE 491
+MUL1:               0164 DEFINED AT LINE 969
+                    > USED AT LINE 974
+MUL2:               016B DEFINED AT LINE 974
+                    > USED AT LINE 972
+H_DIV:              016F DEFINED AT LINE 987
+                    > USED AT LINE 496
+H_DUP:              018E DEFINED AT LINE 1015
+                    > USED AT LINE 497
+H_SWAP:             0190 DEFINED AT LINE 1018
+                    > USED AT LINE 486
+H_CSTORE:           0192 DEFINED AT LINE 1023
+                    > USED AT LINE 495
+H_DROP:             0194 DEFINED AT LINE 247
+                    > USED AT LINE 498
+H_STORE:            0195 DEFINED AT LINE 1031
+                    > USED AT LINE 482
+H_STR:              019A DEFINED AT LINE 1045
+                    > USED AT LINE 483
+H_PRINT:            01A1 DEFINED AT LINE 1060
+                    > USED AT LINE 1074
+                    > USED AT LINE 1075
+                    > USED AT LINE 1076
+                    > USED AT LINE 485
+PR0:                01B5 DEFINED AT LINE 1072
+                    > USED AT LINE 1069
+PR1:                01B7 DEFINED AT LINE 259
+                    > USED AT LINE 1065
+PRLOOP:             01A1 DEFINED AT LINE 1075
+                    > USED AT LINE 1212
+PRAGAIN:            01A1 DEFINED AT LINE 1076
+                    > USED AT LINE 1248
+H_EMIT:             01BA DEFINED AT LINE 1092
+                    > USED AT LINE 488
+PR9:                01BC DEFINED AT LINE 247
+                    > USED AT LINE 1063
+H_NUM:              01BD DEFINED AT LINE 1097
+                    > USED AT LINE 484
+H_KEY:              01C1 DEFINED AT LINE 1110
+                    > USED AT LINE 502
+KT1:                01C5 DEFINED AT LINE 1112
+                    > USED AT LINE 1119
+                    > USED AT LINE 1123
+KT2:                01C7 DEFINED AT LINE 1113
+                    > USED AT LINE 1116
+H_CFETCH:           01D9 DEFINED AT LINE 1125
+                    > USED AT LINE 493
+KT3:                01DA DEFINED AT LINE 1126
+                    > USED AT LINE 1114
+LINE:               01DE DEFINED AT LINE 1135
+                    > USED AT LINE 1111
+LN2:                01E9 DEFINED AT LINE 1143
+                    > USED AT LINE 1144
+                    > USED AT LINE 1152
+                    > USED AT LINE 1156
+                    > USED AT LINE 1160
+LN3:                01FD DEFINED AT LINE 259
+                    > USED AT LINE 1158
+LN4:                0200 DEFINED AT LINE 1157
+                    > USED AT LINE 1148
+LN5:                0207 DEFINED AT LINE 1161
+                    > USED AT LINE 1146
+PESC:               020B DEFINED AT LINE 1210
+                    > USED AT LINE 1071
+PAT:                022B DEFINED AT LINE 1235
+                    > USED AT LINE 1211
+PCON:               0234 DEFINED AT LINE 1251
+                    > USED AT LINE 1215
+PHIDE:              023D DEFINED AT LINE 1255
+                    > USED AT LINE 1217
+UDIV:               0241 DEFINED AT LINE 1330
+                    > USED AT LINE 1003
+                    > USED AT LINE 2173
+UDV0:               024E DEFINED AT LINE 1387
+                    > USED AT LINE 1333
+UDV1:               0255 DEFINED AT LINE 1392
+                    > USED AT LINE 1400
+UDV2:               0260 DEFINED AT LINE 1399
+                    > USED AT LINE 1396
+RDNUM:              0268 DEFINED AT LINE 1550
+                    > USED AT LINE 688
+RDN1:               026B DEFINED AT LINE 1551
+                    > USED AT LINE 1565
+SKIPOP:             027E DEFINED AT LINE 1585
+                    > USED AT LINE 843
+SKIPEL:             0281 DEFINED AT LINE 1586
+                    > USED AT LINE 1598
+RDROP2:             028C DEFINED AT LINE 241
+                    > USED AT LINE 802
+ELSC:               028D DEFINED AT LINE 1598
+ELS:                028F DEFINED AT LINE 1599
+                    > USED AT LINE 1604
+ELS9:               029A DEFINED AT LINE 281
+                    > USED AT LINE 1590
+                    > USED AT LINE 1601
+SS0:                029B DEFINED AT LINE 1611
+                    > USED AT LINE 1615
+SKIPSTR:            029C DEFINED AT LINE 1612
+                    > USED AT LINE 1048
+                    > USED AT LINE 1617
+                    > USED AT LINE 1679
+SKIP:               02A7 DEFINED AT LINE 1653
+                    > USED AT LINE 781
+                    > USED AT LINE 1585
+                    > USED AT LINE 1603
+SK3:                02A9 DEFINED AT LINE 1664
+                    > USED AT LINE 1681
+                    > USED AT LINE 1685
+SK1:                02AA DEFINED AT LINE 1665
+                    > USED AT LINE 1687
+                    > USED AT LINE 1692
+SK4:                02C4 DEFINED AT LINE 1688
                     > USED AT LINE 1683
-SK4:                02C1 DEFINED AT LINE 1679
-                    > USED AT LINE 1674
-PGRET:              0000 DEFINED AT LINE 2130
-                    > USED AT LINE 2134
-PGBRK:              0000 DEFINED AT LINE 2131
-                    > USED AT LINE 2134
-PGDEF:              0001 DEFINED AT LINE 2132
-                    > USED AT LINE 2134
-PGFET:              0001 DEFINED AT LINE 2133
-                    > USED AT LINE 2134
-NPG1:               0017 DEFINED AT LINE 2134
+PGRET:              0000 DEFINED AT LINE 2139
+                    > USED AT LINE 2143
+PGBRK:              0000 DEFINED AT LINE 2140
+                    > USED AT LINE 2143
+PGDEF:              0001 DEFINED AT LINE 2141
+                    > USED AT LINE 2143
+PGFET:              0001 DEFINED AT LINE 2142
+                    > USED AT LINE 2143
+NPG1:               0017 DEFINED AT LINE 2143
                     > USED AT LINE 522
-PTAB:               02C5 DEFINED AT LINE 2136
+PTAB:               02C8 DEFINED AT LINE 2145
                     > USED AT LINE 519
                     > USED AT LINE 521
                     > USED AT LINE 522
-PTABEND:            02E5 DEFINED AT LINE 2138
-HEXC:               02E5 DEFINED AT LINE 2144
+PTABEND:            02E8 DEFINED AT LINE 2147
+HEXC:               02E8 DEFINED AT LINE 2153
                     > USED AT LINE 742
                     > USED AT LINE 752
                     > USED AT LINE 756
-HC1:                02F5 DEFINED AT LINE 2153
-                    > USED AT LINE 2147
-PSGN:               02F7 DEFINED AT LINE 2157
-                    > USED AT LINE 1092
-                    > USED AT LINE 1222
-PDEC:               02FF DEFINED AT LINE 2163
-                    > USED AT LINE 2158
-                    > USED AT LINE 2169
-RAWK:               FF06 DEFINED AT LINE 2206
-                    > USED AT LINE 2209
-                    > USED AT LINE 2224
-                    > USED AT LINE 2254
-POLLK:              0311 DEFINED AT LINE 2209
+HC1:                02F8 DEFINED AT LINE 2162
+                    > USED AT LINE 2156
+PSGN:               02FA DEFINED AT LINE 2166
+                    > USED AT LINE 1097
+                    > USED AT LINE 1227
+PDEC:               0302 DEFINED AT LINE 2172
+                    > USED AT LINE 2167
+                    > USED AT LINE 2178
+RAWK:               FF06 DEFINED AT LINE 2215
+                    > USED AT LINE 2218
+                    > USED AT LINE 2233
+                    > USED AT LINE 2263
+POLLK:              0314 DEFINED AT LINE 2218
                     > USED AT LINE 731
-PK1:                0318 DEFINED AT LINE 2212
-                    > USED AT LINE 2256
-CTLC:               031B DEFINED AT LINE 2218
-CT0:                031F DEFINED AT LINE 2220
-                    > USED AT LINE 2239
-CT1:                0326 DEFINED AT LINE 2224
+PK1:                031B DEFINED AT LINE 2221
+                    > USED AT LINE 2265
+CTLC:               031E DEFINED AT LINE 2227
+CT0:                0322 DEFINED AT LINE 2229
+                    > USED AT LINE 2248
+CT1:                0329 DEFINED AT LINE 2233
+                    > USED AT LINE 2238
+CT2:                0333 DEFINED AT LINE 2239
+                    > USED AT LINE 2234
+CT3:                033E DEFINED AT LINE 2252
+                    > USED AT LINE 2250
+GETK:               0342 DEFINED AT LINE 2256
+                    > USED AT LINE 1113
+                    > USED AT LINE 1143
+BRK:                0014 DEFINED AT LINE 2267
                     > USED AT LINE 2229
-CT2:                0330 DEFINED AT LINE 2230
-                    > USED AT LINE 2225
-CT3:                033B DEFINED AT LINE 2243
-                    > USED AT LINE 2241
-GETK:               033F DEFINED AT LINE 2247
-                    > USED AT LINE 1108
-                    > USED AT LINE 1138
-BRK:                0014 DEFINED AT LINE 2258
-                    > USED AT LINE 2220
-IMGEND:             034F DEFINED AT LINE 4373
+IMGEND:             0352 DEFINED AT LINE 4382

@@ -32,7 +32,13 @@ SUITE = [
     ('divmod', b'17 5/;# " "$ 17 5/%;# " "$ -17 5/;# " "$ -17 5/%;#', b''),
     ('mul', b'7 6*# " "$ -7 6*# " "$ 300 300*# " "$ -1 -1*#', b''),
     ('cmp', b'[P#" "$] 1 2<P 2 1<P -1 1<P 1 -1<P -32768 32767<P 5 5=P 5 6=P 2 1>P -5 3>P 3 3>P', b''),
-    ('logic', b'[P#" "$] 12 10&P 12 10|P 12 10^P 0~P 5~P', b''),
+    ('logic', b'[P#" "$] 12 10&P 12 10|P 0~P 5~P', b''),
+    # ^ ( n addr -- new ): add to a cell, store the sum and leave it; it wraps
+    ('upd', b'[P#" "$] 5x! 3x^P x@P 1x^; x@P -1x^P -10x^P 32767y! 1y^P y@P -1z! 1z^P z@P 9 0a! 1a^; P a@P', b''),
+    # ... on a cell that is not a variable, and with a variable's address on the stack
+    ('upd2', b'[P#" "$] 4_:h! 100h@! 7h@^P h@@P -200h@^P h@@P 5m! m :{ 2%^P }@P', b''),
+    # ... as a counter, and after every letter (the builds that join a variable to what follows it)
+    ('upd3', b'0i! 1( 1i^ 5<) i@# " "$ 0t! 1( 3t^; t@ 30<) t@# " "$ ' + b''.join(b'0%c!1%c^;2%c^#' % (c, c, c) for c in range(97, 123)) + b' 0q! 5q^ 6q^+#', b''),
     ('nums', b'40000# " "$ -5# " "$ 5-3+# " "$ 8 5- # " "$ 65535# " "$ 0#', b''),
     ('stack', b'1 2 3 %#" "$#" "$#" "$ 4:+# " "$ 7 8;# " "$ 9{1}+#', b''),
     ('bytes', b'4_x! 258x@! x@,# " "$ x@1+,# " "$ 65x@. x@@#', b''),
@@ -119,6 +125,11 @@ ERRS = [
     ('e_store2', b'"ok"$ 7 0. "no"$', b'', None),
     ('e_store3', b'1 2 3 -1! "no"$', b'', None),
     ('e_store4', b'5x! [A 9 -1.] 1( A "no"$ 0)', b'', None),
+    # ... and with ^, which stores as ! does; with no n under the address it is s
+    ('e_upd', b'1 0^ "no"$', b'', None),
+    ('e_upd2', b'5x! [A 9 -1^] 1( A "no"$ 0)', b'', None),
+    ('e_upd3', b'7 8 3x! 2x^ 1x^ 0^ "no"$', b'', None),
+    ('e_updu', b'x^; "no"$', b'', PLACE % b's' + rb'D:0:\r\nR:0\r\n'),
     # H: the heap past its limit, or released below the program's end
     ('e_heap', b'-1_ "no"$', b'', None),
     ('e_heap2', b'10_; 4 -11_ "no"$', b'', None),

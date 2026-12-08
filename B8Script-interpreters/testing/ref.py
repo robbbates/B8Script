@@ -308,7 +308,12 @@ class Ref:
         elif C == '|':
             b = p(); a = p(); P(a | b)
         elif C == '^':
-            b = p(); a = p(); P(a ^ b)
+            # ( n addr -- new ): add n to the cell, store the sum, leave it.
+            # The store is range-checked as '!' is.
+            if len(self.ds) > 1 and not self.store_ok(self.ds[-1], 2):
+                raise Err('O', self.at)
+            a = p(); n = p(); v = (self.r(a) + n) & 0xFFFF
+            self.w(a, v); P(v)
         elif C == '~':
             P(~p())
         elif C in '<=>':

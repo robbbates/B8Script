@@ -398,7 +398,7 @@ E073   A9 53                  LDA   #"S"
 E075   B0 04                  BCS   ejmp   ; X wrapped from 00h to FFh: an overflow
 E077   A2 FC                  LDX   #DSE   ; an underflow: D:0
 E079   A9 73                  LDA   #"s"   
-E07B   4C 13 E7     EJMP:     JMP   error   
+E07B   4C 29 E7     EJMP:     JMP   error   
 E07E                          ENDIF      
 E07E                             ; The handlers that work on the return stack sit here, where short branches
 E07E                             ; reach next and pnext.
@@ -538,7 +538,7 @@ E118                          IF   CHECKED
 E118   A9 42        E_BREAK:   LDA   #"B"   ; Ctrl-C (the stacks as they stand)
 E11A   2C                     DB   2Ch   
 E11B   A9 58        E_RESV:   LDA   #"X"   ; a reserved byte, 80h-FFh
-E11D   4C 13 E7     EJMP3:    JMP   error   
+E11D   4C 29 E7     EJMP3:    JMP   error   
 E120                          ENDIF      
 E120                          IF   CHECKED   
 E120                             ; e_undef: the word cells of undefined words hold 0000h. A call there reads
@@ -625,7 +625,12 @@ E17B                             ; the return stack, and the IP becomes the addr
 E17B   0A           UPPER:    ASL      
 E17C   A8                     TAY      
 E17D   38                     SEC      
+E17E                          IF   1-SBASEU   
 E17E   B0 39                  BCS   pushn   ; always
+E180                          ENDIF      
+E180                          IF   SBASEU   
+                              JMP   pushn   ; (lowq is in between: as fast as BCS)
+E180                          ENDIF      
 E180                             ; Digits: the first one is in A; read the rest of the number.
 E180   A0 00        DIGIT:    LDY   #0   
 E182   20 91 E1               JSR   pushay   
@@ -650,8 +655,8 @@ E1A1   A5 03                  LDA   TH
 E1A3   9D 00 03               STA   DSH,X   
 E1A6   60           OPR:      RTS      ; (and h_open's)
 E1A7                          IF   SBASEU   
-                                 ; a-z, in the unchecked QK builds: a variable followed by "@" or "!" is
-                                 ; fetched or stored in the same step (x@ is the commonest pair in most
+                                 ; a-z, in the unchecked QK builds: a variable followed by "@", "!" or "^"
+                                 ; is fetched, stored or added to in the same step (x@ is the commonest pair in most
                                  ; programs). A checked build checks the stacks between the two, so it keeps
                                  ; them apart. (pvar calls lower, which only pushes.)
                     LOWQ:     ASL      
@@ -662,9 +667,17 @@ E1A7                          IF   SBASEU
                               BEQ   lwf   
                               CMP   #"!"   
                               BEQ   lws   
+                              CMP   #"^"   
+                              BEQ   lwu   
                               LDA   T0   
                               LDY   #>LET   
                               BNE   pushay   ; always: the address
+                    LWU:      JSR   incip   ; x^: push the address, and on into "^"
+                              LDA   T0   
+                              LDY   #>LET   
+                              JSR   pushay   
+                              CLC      
+                              JMP   h_upd   
                     LWF:      JSR   incip   ; x@: TOS = the cell's value
                               JSR   push   
                               LDY   T0   
@@ -755,7 +768,7 @@ E1F4                          IF   CHECKED*(1-QK)
                               BNE   ejmp2   ; always
 E1F4                          ENDIF      
 E1F4                          IF   CHECKED*QK   
-E1F4   4C 13 E7               JMP   error   ; (the skip cache moved ejmp2 out of reach)
+E1F4   4C 29 E7               JMP   error   ; (the skip cache moved ejmp2 out of reach)
 E1F7                          ENDIF      
 E1F7                          IF   CHECKED   
 E1F7                             ; A false ( skips: the wrong closer for it is ].
@@ -974,7 +987,7 @@ E2DC   B0 05                  BCS   ejmp2
 E2DE   A9 51        E_QUOTE:   LDA   #"Q"   ; a string runs into the end
 E2E0   2C                     DB   2Ch   ; (BIT abs: hides the next instruction)
 E2E1   A9 4E        E_NEST:   LDA   #"N"   ; a skip from ( or [ found the wrong closer
-E2E3   4C 13 E7     EJMP2:    JMP   error   ;   or the end: the place is the opener
+E2E3   4C 29 E7     EJMP2:    JMP   error   ;   or the end: the place is the opener
 E2E6                          ENDIF      
 E2E6                             ; 22h pushes the address of the text after it and skips the string.
 E2E6   20 8D E1     H_STR:    JSR   puship   
@@ -1124,20 +1137,20 @@ E36D                             ; lower: that pushes the variable"s address, "@
 E36D                             ; prints it and drops it: TOS is the string's address again.
 E36D   69 39        PVAR:     ADC   #39h   
 E36F   20 88 E1               JSR   lower   
-E372   20 71 E6               JSR   h_fetch   
+E372   20 87 E6               JSR   h_fetch   
 E375                             ; "#" prints TOS as a signed decimal number, with no space after it. The
 E375                             ; digits are divided off and held on the hardware stack, ended by a 0.
 E375   A5 03        H_NUM:    LDA   TH   
 E377   10 08                  BPL   pn1   
 E379   A9 2D                  LDA   #"-"   
 E37B   20 03 FF               JSR   CONOUT   
-E37E   20 EC E4               JSR   neg   
+E37E   20 02 E5               JSR   neg   
 E381   A9 0A        PN1:      LDA   #10   
 E383   85 08                  STA   D0   
 E385   A9 00                  LDA   #0   
 E387   85 09                  STA   D1   
 E389   48                     PHA      ; the end marker
-E38A   20 07 E6     PN2:      JSR   udiv   
+E38A   20 1D E6     PN2:      JSR   udiv   
 E38D   A5 04                  LDA   T0   ; the remainder
 E38F   09 30                  ORA   #"0"   
 E391   48                     PHA      
@@ -1203,34 +1216,34 @@ E3C8   70 E4        PTAB:     DW   h_store-1   ; !
 E3CA   E5 E2                  DW   h_str-1   ; "
 E3CC   74 E3                  DW   h_num-1   ; #
 E3CE   03 E3                  DW   h_print-1   ; $
-E3D0   78 E5                  DW   h_swap-1   ; %
+E3D0   8E E5                  DW   h_swap-1   ; %
 E3D2   9B E4                  DW   h_and-1   ; &
 E3D4   2F E3                  DW   h_emit-1   ; '
 E3D6   A6 E1                  DW   h_open-1   ; (
 E3D8   97 E0                  DW   h_close-1   ; )
-E3DA   1E E5                  DW   h_mul-1   ; *
-E3DC   CD E4                  DW   h_add-1   ; +
-E3DE   7C E6                  DW   h_cfetch-1   ; ,
-E3E0   C5 E4                  DW   h_sub-1   ; -
+E3DA   34 E5                  DW   h_mul-1   ; *
+E3DC   E3 E4                  DW   h_add-1   ; +
+E3DE   92 E6                  DW   h_cfetch-1   ; ,
+E3E0   DB E4                  DW   h_sub-1   ; -
 E3E2   82 E4                  DW   h_cstore-1   ; .
-E3E4   8D E5                  DW   h_div-1   ; /
+E3E4   A3 E5                  DW   h_div-1   ; /
 E3E6   9A E1                  DW   push-1   ; :
 E3E8   8F E4                  DW   drop-1   ; ;
-E3EA   FC E4                  DW   h_lt-1   ; <
-E3EC   0E E5                  DW   h_eq-1   ; =
-E3EE   F9 E4                  DW   h_gt-1   ; >
-E3F0   85 E6                  DW   h_key-1   ; ?
-E3F2   70 E6                  DW   h_fetch-1   ; @
+E3EA   12 E5                  DW   h_lt-1   ; <
+E3EC   24 E5                  DW   h_eq-1   ; =
+E3EE   0F E5                  DW   h_gt-1   ; >
+E3F0   9B E6                  DW   h_key-1   ; ?
+E3F2   86 E6                  DW   h_fetch-1   ; @
 E3F4   FA E1                  DW   h_def-1   ; [
 E3F6   B0 E0                  DW   h_break-1   ; \
 E3F8   9F E0                  DW   h_ret-1   ; ]
-E3FA   B7 E4                  DW   h_xor-1   ; ^
-E3FC   BD E5                  DW   h_alloc-1   ; _
-E3FE   E3 E6                  DW   h_grave-1   ; `
+E3FA   B7 E4                  DW   h_upd-1   ; ^
+E3FC   D3 E5                  DW   h_alloc-1   ; _
+E3FE   F9 E6                  DW   h_grave-1   ; `
 E400   7D E0                  DW   h_tor-1   ; {
 E402   A9 E4                  DW   h_or-1   ; |
 E404   8A E0                  DW   h_fromr-1   ; }
-E406   E5 E4                  DW   h_not-1   ; ~
+E406   FB E4                  DW   h_not-1   ; ~
 E408                             ; rdnum: TOS = TOS*10 + digit for each digit at IP. Wraps at 16 bits. The
 E408                             ; test is at the bottom so the loop closes with a branch. Returns with the
 E408                             ; carry set.
@@ -1313,7 +1326,7 @@ E471   A5 02                  LDA   TL   ; both bytes must be in the program's s
 E473   69 01                  ADC   #1   ; check the page of addr+1 (the carry is
 E475   A5 03                  LDA   TH   ; clear on the way in)
 E477   69 00                  ADC   #0   
-E479   20 FE E5               JSR   chkst   
+E479   20 14 E6               JSR   chkst   
 E47C                          ENDIF      
 E47C   BD 00 03               LDA   DSH,X   
 E47F   A0 01                  LDY   #1   
@@ -1321,7 +1334,7 @@ E481   91 02                  STA   (TL),Y
 E483                H_CSTORE:      ; "." ( c addr -- )
 E483                          IF   CHECKED   
 E483   A5 03                  LDA   TH   
-E485   20 FE E5               JSR   chkst   
+E485   20 14 E6               JSR   chkst   
 E488                          ENDIF      
 E488   BD 00 02               LDA   DSL,X   
 E48B   A0 00                  LDY   #0   
@@ -1345,74 +1358,93 @@ E49F   25 02                  AND   TL
 E4A1   85 02                  STA   TL   
 E4A3   BD 00 03               LDA   DSH,X   
 E4A6   25 03                  AND   TH   
-E4A8   90 31                  BCC   fin   ; always
+E4A8   90 47                  BCC   fin   ; always
 E4AA   BD 00 02     H_OR:     LDA   DSL,X   
 E4AD   05 02                  ORA   TL   
 E4AF   85 02                  STA   TL   
 E4B1   BD 00 03               LDA   DSH,X   
 E4B4   05 03                  ORA   TH   
-E4B6   90 23                  BCC   fin   ; always
-E4B8   BD 00 02     H_XOR:    LDA   DSL,X   
-E4BB   45 02                  EOR   TL   
-E4BD   85 02                  STA   TL   
-E4BF   BD 00 03               LDA   DSH,X   
-E4C2   45 03                  EOR   TH   
-E4C4   90 15                  BCC   fin   ; always
-E4C6                             ; "-" has two jobs: directly before a digit it starts a negative number.
-E4C6   20 33 E4     H_SUB:    JSR   isdig   
-E4C9   90 14                  BCC   negnum   
-E4CB   20 EC E4     SUB1:     JSR   neg   ; a - b = a + (-b)
-E4CE   18           H_ADD:    CLC      
-E4CF   BD 00 02               LDA   DSL,X   
-E4D2   65 02                  ADC   TL   
-E4D4   85 02                  STA   TL   
-E4D6   BD 00 03               LDA   DSH,X   
-E4D9   65 03                  ADC   TH   ; falls into fin
-E4DB                             ; fin: finish a two-operand op: A = the high byte of the result
-E4DB   85 03        FIN:      STA   TH   
-E4DD   E8                     INX      
-E4DE   60                     RTS      
-E4DF   A9 00        NEGNUM:   LDA   #0   ; a number from 0 (the digit routine's start)
-E4E1   20 80 E1               JSR   digit   ; (comes back with the carry set)
-E4E4   B0 06                  BCS   neg   ; always: the number, negated
-E4E6                             ; "~": -x - 1, which is neg with the carry clear, as it is here
-E4E6   90 05        H_NOT:    BCC   neg1   ; always
-E4E8                             ; absv: TOS = |TOS|.  negm: TOS = -TOS if the N flag is set.
-E4E8   A5 03        ABSV:     LDA   TH   
-E4EA   10 0D        NEGM:     BPL   ab9   
-E4EC                             ; neg: TOS = -TOS
-E4EC   38           NEG:      SEC      
-E4ED   A9 00        NEG1:     LDA   #0   
-E4EF   E5 02                  SBC   TL   
-E4F1   85 02                  STA   TL   
-E4F3   A9 00                  LDA   #0   
-E4F5   E5 03                  SBC   TH   
-E4F7   85 03                  STA   TH   
-E4F9   60           AB9:      RTS      
-E4FA                             ; Signed compares: a - b sets N and V; N xor V is "a < b". The carry ends up
-E4FA                             ; clear for true, and bool turns it into -1 (true) or 0 (both pop NOS first).
-E4FA   20 79 E5     H_GT:     JSR   h_swap   ; a > b is b < a
-E4FD   BD 00 02     H_LT:     LDA   DSL,X   
-E500   C5 02                  CMP   TL   
-E502   BD 00 03               LDA   DSH,X   
-E505   E5 03                  SBC   TH   
-E507   70 02                  BVS   lt1   
-E509   49 80                  EOR   #80h   
-E50B   0A           LT1:      ASL      
-E50C   E8                     INX      ; (keeps the carry; never leaves X at 0)
-E50D   D0 07                  BNE   bool   ; always
-E50F   20 CB E4     H_EQ:     JSR   sub1   ; a - b: zero if equal; A = its high byte
-E512   05 02                  ORA   TL   
-E514   C9 01                  CMP   #1   ; carry clear if A = 0
-E516   A9 00        BOOL:     LDA   #0   
-E518   69 FF                  ADC   #0FFh   ; carry clear: FF, set: 00
-E51A   85 02                  STA   TL   
-E51C   85 03                  STA   TH   
-E51E   60                     RTS      
-E51F                             ; "*": the classic shift-right multiply. The multiplier leaves TH:TL from the
-E51F                             ; bottom while the product comes in at the top, through A:T0 above it; after
-E51F                             ; 16 rounds TH:TL hold the low 16 bits, which are all that is kept.
-E51F                          IF   FAST   
+E4B6   90 39                  BCC   fin   ; always
+E4B8                             ; "^" ( n addr -- new ): add n to the cell at addr, store the sum there and
+E4B8                             ; leave it. It wraps at 16 bits, as "+" does. The checked build tests the
+E4B8                             ; address as "!" does, before anything comes off the stack.
+E4B8                H_UPD:       
+E4B8                          IF   CHECKED   
+E4B8   A5 02                  LDA   TL   ; both bytes must be in the program's space:
+E4BA   69 01                  ADC   #1   ; check the page of addr+1 (the carry is
+E4BC   A5 03                  LDA   TH   ; clear on the way in, and chkst leaves it
+E4BE   69 00                  ADC   #0   ; clear)
+E4C0   20 14 E6               JSR   chkst   
+E4C3                          ENDIF      
+E4C3   A0 00                  LDY   #0   
+E4C5   B1 02                  LDA   (TL),Y   
+E4C7   7D 00 02               ADC   DSL,X   ; (the carry is clear)
+E4CA   91 02                  STA   (TL),Y   
+E4CC   48                     PHA      
+E4CD   C8                     INY      
+E4CE   B1 02                  LDA   (TL),Y   
+E4D0   7D 00 03               ADC   DSH,X   
+E4D3   91 02                  STA   (TL),Y   
+E4D5   85 03                  STA   TH   
+E4D7   68                     PLA      
+E4D8   85 02                  STA   TL   
+E4DA   E8                     INX      
+E4DB   60                     RTS      
+E4DC                             ; "-" has two jobs: directly before a digit it starts a negative number.
+E4DC   20 33 E4     H_SUB:    JSR   isdig   
+E4DF   90 14                  BCC   negnum   
+E4E1   20 02 E5     SUB1:     JSR   neg   ; a - b = a + (-b)
+E4E4   18           H_ADD:    CLC      
+E4E5   BD 00 02               LDA   DSL,X   
+E4E8   65 02                  ADC   TL   
+E4EA   85 02                  STA   TL   
+E4EC   BD 00 03               LDA   DSH,X   
+E4EF   65 03                  ADC   TH   ; falls into fin
+E4F1                             ; fin: finish a two-operand op: A = the high byte of the result
+E4F1   85 03        FIN:      STA   TH   
+E4F3   E8                     INX      
+E4F4   60                     RTS      
+E4F5   A9 00        NEGNUM:   LDA   #0   ; a number from 0 (the digit routine's start)
+E4F7   20 80 E1               JSR   digit   ; (comes back with the carry set)
+E4FA   B0 06                  BCS   neg   ; always: the number, negated
+E4FC                             ; "~": -x - 1, which is neg with the carry clear, as it is here
+E4FC   90 05        H_NOT:    BCC   neg1   ; always
+E4FE                             ; absv: TOS = |TOS|.  negm: TOS = -TOS if the N flag is set.
+E4FE   A5 03        ABSV:     LDA   TH   
+E500   10 0D        NEGM:     BPL   ab9   
+E502                             ; neg: TOS = -TOS
+E502   38           NEG:      SEC      
+E503   A9 00        NEG1:     LDA   #0   
+E505   E5 02                  SBC   TL   
+E507   85 02                  STA   TL   
+E509   A9 00                  LDA   #0   
+E50B   E5 03                  SBC   TH   
+E50D   85 03                  STA   TH   
+E50F   60           AB9:      RTS      
+E510                             ; Signed compares: a - b sets N and V; N xor V is "a < b". The carry ends up
+E510                             ; clear for true, and bool turns it into -1 (true) or 0 (both pop NOS first).
+E510   20 8F E5     H_GT:     JSR   h_swap   ; a > b is b < a
+E513   BD 00 02     H_LT:     LDA   DSL,X   
+E516   C5 02                  CMP   TL   
+E518   BD 00 03               LDA   DSH,X   
+E51B   E5 03                  SBC   TH   
+E51D   70 02                  BVS   lt1   
+E51F   49 80                  EOR   #80h   
+E521   0A           LT1:      ASL      
+E522   E8                     INX      ; (keeps the carry; never leaves X at 0)
+E523   D0 07                  BNE   bool   ; always
+E525   20 E1 E4     H_EQ:     JSR   sub1   ; a - b: zero if equal; A = its high byte
+E528   05 02                  ORA   TL   
+E52A   C9 01                  CMP   #1   ; carry clear if A = 0
+E52C   A9 00        BOOL:     LDA   #0   
+E52E   69 FF                  ADC   #0FFh   ; carry clear: FF, set: 00
+E530   85 02                  STA   TL   
+E532   85 03                  STA   TH   
+E534   60                     RTS      
+E535                             ; "*": the classic shift-right multiply. The multiplier leaves TH:TL from the
+E535                             ; bottom while the product comes in at the top, through A:T0 above it; after
+E535                             ; 16 rounds TH:TL hold the low 16 bits, which are all that is kept.
+E535                          IF   FAST   
                                  ; (the fast build: as QK below, the rounds unrolled, with Y for the upper
                                  ; half's high byte while the low one is added)
                     H_MUL:    LDA   TH   
@@ -1714,109 +1746,109 @@ E51F                          IF   FAST
                               ROR   TL   
                               INX      
                               RTS      
-E51F                          ENDIF      
-E51F                          IF   QK*(1-FAST)   
-E51F                             ; (QK: with an operand below 256, 8 rounds, not 16: that one becomes the
-E51F                             ; multiplier, so the product's low byte comes out of TL and its high byte is
-E51F                             ; left in T0. Most multiplications have one: a count or a small constant.)
-E51F   A5 03        H_MUL:    LDA   TH   
-E521   F0 08                  BEQ   mq8   ; the multiplier is below 256
-E523   BD 00 03               LDA   DSH,X   
-E526   D0 2A                  BNE   mq16   
-E528   20 79 E5               JSR   h_swap   ; the multiplicand is: it becomes the multiplier
-E52B   A0 08        MQ8:      LDY   #8   
-E52D   A9 00                  LDA   #0   
-E52F   85 04                  STA   T0   
-E531   46 02                  LSR   TL   
-E533   90 0F        MQ1:      BCC   mq2   
-E535   85 05                  STA   T1   
-E537   18                     CLC      
-E538   A5 04                  LDA   T0   
-E53A   7D 00 02               ADC   DSL,X   
-E53D   85 04                  STA   T0   
-E53F   A5 05                  LDA   T1   
-E541   7D 00 03               ADC   DSH,X   
-E544   6A           MQ2:      ROR      
-E545   66 04                  ROR   T0   
-E547   66 02                  ROR   TL   
-E549   88                     DEY      
-E54A   D0 E7                  BNE   mq1   
-E54C   A5 04                  LDA   T0   
-E54E   85 03                  STA   TH   
-E550   E8                     INX      
-E551   60                     RTS      
-E552                MQ16:        
-E552                          ENDIF      
-E552                          IF   1-QK   
+E535                          ENDIF      
+E535                          IF   QK*(1-FAST)   
+E535                             ; (QK: with an operand below 256, 8 rounds, not 16: that one becomes the
+E535                             ; multiplier, so the product's low byte comes out of TL and its high byte is
+E535                             ; left in T0. Most multiplications have one: a count or a small constant.)
+E535   A5 03        H_MUL:    LDA   TH   
+E537   F0 08                  BEQ   mq8   ; the multiplier is below 256
+E539   BD 00 03               LDA   DSH,X   
+E53C   D0 2A                  BNE   mq16   
+E53E   20 8F E5               JSR   h_swap   ; the multiplicand is: it becomes the multiplier
+E541   A0 08        MQ8:      LDY   #8   
+E543   A9 00                  LDA   #0   
+E545   85 04                  STA   T0   
+E547   46 02                  LSR   TL   
+E549   90 0F        MQ1:      BCC   mq2   
+E54B   85 05                  STA   T1   
+E54D   18                     CLC      
+E54E   A5 04                  LDA   T0   
+E550   7D 00 02               ADC   DSL,X   
+E553   85 04                  STA   T0   
+E555   A5 05                  LDA   T1   
+E557   7D 00 03               ADC   DSH,X   
+E55A   6A           MQ2:      ROR      
+E55B   66 04                  ROR   T0   
+E55D   66 02                  ROR   TL   
+E55F   88                     DEY      
+E560   D0 E7                  BNE   mq1   
+E562   A5 04                  LDA   T0   
+E564   85 03                  STA   TH   
+E566   E8                     INX      
+E567   60                     RTS      
+E568                MQ16:        
+E568                          ENDIF      
+E568                          IF   1-QK   
                     H_MUL:       
-E552                          ENDIF      
-E552                          IF   1-FAST   
-E552   A0 10                  LDY   #16   ; the round count
-E554   A9 00                  LDA   #0   
-E556   85 04                  STA   T0   ; A:T0 = the upper half
-E558   46 03                  LSR   TH   
-E55A   66 02                  ROR   TL   ; the first multiplier bit
-E55C   90 0F        ML1:      BCC   ml2   
-E55E   85 05                  STA   T1   
-E560   18                     CLC      
-E561   A5 04                  LDA   T0   
-E563   7D 00 02               ADC   DSL,X   
-E566   85 04                  STA   T0   
-E568   A5 05                  LDA   T1   
-E56A   7D 00 03               ADC   DSH,X   ; upper half += the multiplicand
-E56D   6A           ML2:      ROR      
-E56E   66 04                  ROR   T0   
-E570   66 03                  ROR   TH   
-E572   66 02                  ROR   TL   ; everything one place right; next bit out
-E574   88                     DEY      
-E575   D0 E5                  BNE   ml1   
-E577   E8                     INX      ; drop the multiplicand
-E578   60                     RTS      
-E579                          ENDIF      
-E579   BC 00 02     H_SWAP:   LDY   DSL,X   ; "%"
-E57C   A5 02                  LDA   TL   
-E57E   9D 00 02               STA   DSL,X   
-E581   84 02                  STY   TL   
-E583   BC 00 03               LDY   DSH,X   
-E586   A5 03                  LDA   TH   
-E588   9D 00 03               STA   DSH,X   
-E58B   84 03                  STY   TH   
-E58D   60                     RTS      
-E58E                             ; "/" ( a b -- q r ): the remainder is on top. Truncates toward zero; r takes
-E58E                             ; a's sign. Divide |a| by |b|, then q gets the sign of a XOR b, r is pushed
-E58E                             ; and gets the sign of a. Unchecked, dividing by zero returns two cells of no
-E58E                             ; meaning; checked, it stops with Z.
-E58E                H_DIV:       
-E58E                          IF   CHECKED   
-E58E   A5 02                  LDA   TL   
-E590   05 03                  ORA   TH   
-E592   F0 5F                  BEQ   e_zero   
-E594                          ENDIF      
-E594   BD 00 03               LDA   DSH,X   
-E597   48                     PHA      ; a's sign: for r
-E598   45 03                  EOR   TH   
-E59A   48                     PHA      ; a xor b: for q
-E59B   20 E8 E4               JSR   absv   
-E59E   A5 02                  LDA   TL   
-E5A0   85 08                  STA   D0   
-E5A2   A5 03                  LDA   TH   
-E5A4   85 09                  STA   D1   ; D = |b|
-E5A6   20 90 E4               JSR   drop   ; TOS = a
-E5A9   20 E8 E4               JSR   absv   ; TOS = |a|
-E5AC   20 07 E6               JSR   udiv   ; TOS = q, T0/T1 = r
-E5AF   68                     PLA      
-E5B0   20 EA E4               JSR   negm   ; q's sign
-E5B3   A5 04                  LDA   T0   
-E5B5   A4 05                  LDY   T1   
-E5B7   20 91 E1               JSR   pushay   ; r on top
-E5BA   68                     PLA      
-E5BB   4C EA E4               JMP   negm   ; r's sign
-E5BE                             ; =============================================================================
-E5BE                             ;  Storage
-E5BE                             ; =============================================================================
-E5BE                             ; "_" ( n -- addr ): the heap top moves by n, which is signed: a negative
-E5BE                             ; count releases. TOS becomes the old top. (The carry is clear on the way in.)
-E5BE                          IF   1-CHECKED   
+E568                          ENDIF      
+E568                          IF   1-FAST   
+E568   A0 10                  LDY   #16   ; the round count
+E56A   A9 00                  LDA   #0   
+E56C   85 04                  STA   T0   ; A:T0 = the upper half
+E56E   46 03                  LSR   TH   
+E570   66 02                  ROR   TL   ; the first multiplier bit
+E572   90 0F        ML1:      BCC   ml2   
+E574   85 05                  STA   T1   
+E576   18                     CLC      
+E577   A5 04                  LDA   T0   
+E579   7D 00 02               ADC   DSL,X   
+E57C   85 04                  STA   T0   
+E57E   A5 05                  LDA   T1   
+E580   7D 00 03               ADC   DSH,X   ; upper half += the multiplicand
+E583   6A           ML2:      ROR      
+E584   66 04                  ROR   T0   
+E586   66 03                  ROR   TH   
+E588   66 02                  ROR   TL   ; everything one place right; next bit out
+E58A   88                     DEY      
+E58B   D0 E5                  BNE   ml1   
+E58D   E8                     INX      ; drop the multiplicand
+E58E   60                     RTS      
+E58F                          ENDIF      
+E58F   BC 00 02     H_SWAP:   LDY   DSL,X   ; "%"
+E592   A5 02                  LDA   TL   
+E594   9D 00 02               STA   DSL,X   
+E597   84 02                  STY   TL   
+E599   BC 00 03               LDY   DSH,X   
+E59C   A5 03                  LDA   TH   
+E59E   9D 00 03               STA   DSH,X   
+E5A1   84 03                  STY   TH   
+E5A3   60                     RTS      
+E5A4                             ; "/" ( a b -- q r ): the remainder is on top. Truncates toward zero; r takes
+E5A4                             ; a's sign. Divide |a| by |b|, then q gets the sign of a XOR b, r is pushed
+E5A4                             ; and gets the sign of a. Unchecked, dividing by zero returns two cells of no
+E5A4                             ; meaning; checked, it stops with Z.
+E5A4                H_DIV:       
+E5A4                          IF   CHECKED   
+E5A4   A5 02                  LDA   TL   
+E5A6   05 03                  ORA   TH   
+E5A8   F0 5F                  BEQ   e_zero   
+E5AA                          ENDIF      
+E5AA   BD 00 03               LDA   DSH,X   
+E5AD   48                     PHA      ; a's sign: for r
+E5AE   45 03                  EOR   TH   
+E5B0   48                     PHA      ; a xor b: for q
+E5B1   20 FE E4               JSR   absv   
+E5B4   A5 02                  LDA   TL   
+E5B6   85 08                  STA   D0   
+E5B8   A5 03                  LDA   TH   
+E5BA   85 09                  STA   D1   ; D = |b|
+E5BC   20 90 E4               JSR   drop   ; TOS = a
+E5BF   20 FE E4               JSR   absv   ; TOS = |a|
+E5C2   20 1D E6               JSR   udiv   ; TOS = q, T0/T1 = r
+E5C5   68                     PLA      
+E5C6   20 00 E5               JSR   negm   ; q's sign
+E5C9   A5 04                  LDA   T0   
+E5CB   A4 05                  LDY   T1   
+E5CD   20 91 E1               JSR   pushay   ; r on top
+E5D0   68                     PLA      
+E5D1   4C 00 E5               JMP   negm   ; r's sign
+E5D4                             ; =============================================================================
+E5D4                             ;  Storage
+E5D4                             ; =============================================================================
+E5D4                             ; "_" ( n -- addr ): the heap top moves by n, which is signed: a negative
+E5D4                             ; count releases. TOS becomes the old top. (The carry is clear on the way in.)
+E5D4                          IF   1-CHECKED   
                     H_ALLOC:   LDA   HEAP   
                               TAY      
                               ADC   TL   
@@ -1828,61 +1860,61 @@ E5BE                          IF   1-CHECKED
                               STA   HEAP+1   
                               STY   TH   
                               RTS      
-E5BE                          ENDIF      
-E5BE                             ; The checked build works the new top out first, in T0 and Y, and stops with
-E5BE                             ; H, the count still on the stack, if it is at or past the limit, below the
-E5BE                             ; program's end, or if the 16-bit add wrapped. A wrap is the V flag of the
-E5BE                             ; high bytes" add with the old top"s sign bit flipped: that makes the old top
-E5BE                             ; a signed number from -8000h, so the add overflows exactly when the true
-E5BE                             ; sum leaves 0000h-FFFFh.
-E5BE                          IF   CHECKED   
-E5BE   AD 7C 04     H_ALLOC:   LDA   HEAP   
-E5C1   65 02                  ADC   TL   
-E5C3   85 04                  STA   T0   
-E5C5   AD 7D 04               LDA   HEAP+1   
-E5C8   49 80                  EOR   #80h   
-E5CA   65 03                  ADC   TH   
-E5CC   70 28                  BVS   e_heap   ; wrapped
-E5CE   49 80                  EOR   #80h   ; the new top's high byte
-E5D0   C9 DF                  CMP   #HEAPLIM   
-E5D2   B0 22                  BCS   e_heap   ; at or past the limit
-E5D4   A8                     TAY      
-E5D5   A5 04                  LDA   T0   
-E5D7   CD 38 04               CMP   PEND   
-E5DA   98                     TYA      
-E5DB   ED 39 04               SBC   PEND+1   
-E5DE   90 16                  BCC   e_heap   ; below the program's end
-E5E0   AD 7C 04               LDA   HEAP   
-E5E3   85 02                  STA   TL   
-E5E5   A5 04                  LDA   T0   
-E5E7   8D 7C 04               STA   HEAP   
-E5EA   AD 7D 04               LDA   HEAP+1   
-E5ED   85 03                  STA   TH   
-E5EF   8C 7D 04               STY   HEAP+1   
-E5F2   60                     RTS      
-E5F3                             ; Errors found by handlers. The stacks are as they were before the handler.
-E5F3   A9 5A        E_ZERO:   LDA   #"Z"   ; divide by zero
-E5F5   2C                     DB   2Ch   ; (BIT abs: hides the next instruction)
-E5F6   A9 48        E_HEAP:   LDA   #"H"   ; heap past the limit or below the program
-E5F8   2C                     DB   2Ch   
-E5F9   A9 4F        E_STORE:   LDA   #"O"   ; a store outside the program's space
-E5FB   4C 13 E7               JMP   error   
-E5FE                             ; chkst: stop unless the page in A is in the program's own space, from the
-E5FE                             ; letter page up to the heap limit. Keeps Y.
-E5FE   C9 04        CHKST:    CMP   #LETPAGE   
-E600   90 F7                  BCC   e_store   
-E602   C9 DF                  CMP   #HEAPLIM   
-E604   B0 F3                  BCS   e_store   
-E606   60                     RTS      
-E607                          ENDIF      
-E607                             ; udiv: unsigned TOS / D (D <= 8000h). TOS becomes the quotient and T0/T1
-E607                             ; the remainder. The low byte of each trial subtraction waits on the
-E607                             ; hardware stack.
-E607                             ; Dividing by 2 is one shift (the spec wants that fast).
-E607   A9 00        UDIV:     LDA   #0   
-E609   85 04                  STA   T0   
-E60B   85 05                  STA   T1   
-E60D                          IF   1-QK   
+E5D4                          ENDIF      
+E5D4                             ; The checked build works the new top out first, in T0 and Y, and stops with
+E5D4                             ; H, the count still on the stack, if it is at or past the limit, below the
+E5D4                             ; program's end, or if the 16-bit add wrapped. A wrap is the V flag of the
+E5D4                             ; high bytes" add with the old top"s sign bit flipped: that makes the old top
+E5D4                             ; a signed number from -8000h, so the add overflows exactly when the true
+E5D4                             ; sum leaves 0000h-FFFFh.
+E5D4                          IF   CHECKED   
+E5D4   AD 7C 04     H_ALLOC:   LDA   HEAP   
+E5D7   65 02                  ADC   TL   
+E5D9   85 04                  STA   T0   
+E5DB   AD 7D 04               LDA   HEAP+1   
+E5DE   49 80                  EOR   #80h   
+E5E0   65 03                  ADC   TH   
+E5E2   70 28                  BVS   e_heap   ; wrapped
+E5E4   49 80                  EOR   #80h   ; the new top's high byte
+E5E6   C9 DF                  CMP   #HEAPLIM   
+E5E8   B0 22                  BCS   e_heap   ; at or past the limit
+E5EA   A8                     TAY      
+E5EB   A5 04                  LDA   T0   
+E5ED   CD 38 04               CMP   PEND   
+E5F0   98                     TYA      
+E5F1   ED 39 04               SBC   PEND+1   
+E5F4   90 16                  BCC   e_heap   ; below the program's end
+E5F6   AD 7C 04               LDA   HEAP   
+E5F9   85 02                  STA   TL   
+E5FB   A5 04                  LDA   T0   
+E5FD   8D 7C 04               STA   HEAP   
+E600   AD 7D 04               LDA   HEAP+1   
+E603   85 03                  STA   TH   
+E605   8C 7D 04               STY   HEAP+1   
+E608   60                     RTS      
+E609                             ; Errors found by handlers. The stacks are as they were before the handler.
+E609   A9 5A        E_ZERO:   LDA   #"Z"   ; divide by zero
+E60B   2C                     DB   2Ch   ; (BIT abs: hides the next instruction)
+E60C   A9 48        E_HEAP:   LDA   #"H"   ; heap past the limit or below the program
+E60E   2C                     DB   2Ch   
+E60F   A9 4F        E_STORE:   LDA   #"O"   ; a store outside the program's space
+E611   4C 29 E7               JMP   error   
+E614                             ; chkst: stop unless the page in A is in the program's own space, from the
+E614                             ; letter page up to the heap limit. Keeps Y.
+E614   C9 04        CHKST:    CMP   #LETPAGE   
+E616   90 F7                  BCC   e_store   
+E618   C9 DF                  CMP   #HEAPLIM   
+E61A   B0 F3                  BCS   e_store   
+E61C   60                     RTS      
+E61D                          ENDIF      
+E61D                             ; udiv: unsigned TOS / D (D <= 8000h). TOS becomes the quotient and T0/T1
+E61D                             ; the remainder. The low byte of each trial subtraction waits on the
+E61D                             ; hardware stack.
+E61D                             ; Dividing by 2 is one shift (the spec wants that fast).
+E61D   A9 00        UDIV:     LDA   #0   
+E61F   85 04                  STA   T0   
+E621   85 05                  STA   T1   
+E623                          IF   1-QK   
                               LDA   D0   
                               EOR   #2   
                               ORA   D1   
@@ -1891,50 +1923,50 @@ E60D                          IF   1-QK
                               ROR   TL   ; the quotient
                               ROL   T0   ; the remainder: the bit that fell out
                               RTS      
-E60D                          ENDIF      
-E60D                          IF   QK   
-E60D                             ; (QK: any power of two is shifts: 2, and 32, 64, 256 and the like, which
-E60D                             ; fixed point and byte work use all the time.)
-E60D   A4 08                  LDY   D0   
-E60F   A5 09                  LDA   D1   
-E611   D0 12                  BNE   uq1   ; 256 and up
-E613   98                     TYA      
-E614   F0 38                  BEQ   ud0   ; by 0: the long way (it means nothing anyway)
-E616   88                     DEY      
-E617   98                     TYA      
-E618   25 08                  AND   D0   
-E61A   D0 32                  BNE   ud0   ; not a power of two
-E61C   98                     TYA      ; by 2^k below 256: r = a & (2^k - 1),
-E61D   25 02                  AND   TL   
-E61F   85 04                  STA   T0   
-E621   A5 08                  LDA   D0   ;   and q = a >> k
-E623   D0 1E                  BNE   uq2   ; always
-E625   98           UQ1:      TYA      
-E626   D0 26                  BNE   ud0   ; not a power of two
-E628   A4 09                  LDY   D1   
-E62A   88                     DEY      
-E62B   98                     TYA      
-E62C   25 09                  AND   D1   
-E62E   D0 1E                  BNE   ud0   ; not a power of two
-E630   98                     TYA      ; by 2^k, 256 and up: r = a & (2^k - 1),
-E631   25 03                  AND   TH   
-E633   85 05                  STA   T1   
-E635   A5 02                  LDA   TL   
-E637   85 04                  STA   T0   
-E639   A5 03                  LDA   TH   ;   and q = (a >> 8) >> (k - 8)
-E63B   85 02                  STA   TL   
-E63D   A9 00                  LDA   #0   
-E63F   85 03                  STA   TH   
-E641   A5 09                  LDA   D1   
-E643   4A           UQ2:      LSR      ; a bit of 2^k: one shift for each 0 below
-E644   B0 07                  BCS   uq9   ;   the 1
-E646   46 03        UQ3:      LSR   TH   
-E648   66 02                  ROR   TL   
-E64A   4A                     LSR      
-E64B   90 F9                  BCC   uq3   
-E64D   60           UQ9:      RTS      
-E64E                          ENDIF      
-E64E                          IF   FAST   
+E623                          ENDIF      
+E623                          IF   QK   
+E623                             ; (QK: any power of two is shifts: 2, and 32, 64, 256 and the like, which
+E623                             ; fixed point and byte work use all the time.)
+E623   A4 08                  LDY   D0   
+E625   A5 09                  LDA   D1   
+E627   D0 12                  BNE   uq1   ; 256 and up
+E629   98                     TYA      
+E62A   F0 38                  BEQ   ud0   ; by 0: the long way (it means nothing anyway)
+E62C   88                     DEY      
+E62D   98                     TYA      
+E62E   25 08                  AND   D0   
+E630   D0 32                  BNE   ud0   ; not a power of two
+E632   98                     TYA      ; by 2^k below 256: r = a & (2^k - 1),
+E633   25 02                  AND   TL   
+E635   85 04                  STA   T0   
+E637   A5 08                  LDA   D0   ;   and q = a >> k
+E639   D0 1E                  BNE   uq2   ; always
+E63B   98           UQ1:      TYA      
+E63C   D0 26                  BNE   ud0   ; not a power of two
+E63E   A4 09                  LDY   D1   
+E640   88                     DEY      
+E641   98                     TYA      
+E642   25 09                  AND   D1   
+E644   D0 1E                  BNE   ud0   ; not a power of two
+E646   98                     TYA      ; by 2^k, 256 and up: r = a & (2^k - 1),
+E647   25 03                  AND   TH   
+E649   85 05                  STA   T1   
+E64B   A5 02                  LDA   TL   
+E64D   85 04                  STA   T0   
+E64F   A5 03                  LDA   TH   ;   and q = (a >> 8) >> (k - 8)
+E651   85 02                  STA   TL   
+E653   A9 00                  LDA   #0   
+E655   85 03                  STA   TH   
+E657   A5 09                  LDA   D1   
+E659   4A           UQ2:      LSR      ; a bit of 2^k: one shift for each 0 below
+E65A   B0 07                  BCS   uq9   ;   the 1
+E65C   46 03        UQ3:      LSR   TH   
+E65E   66 02                  ROR   TL   
+E660   4A                     LSR      
+E661   90 F9                  BCC   uq3   
+E663   60           UQ9:      RTS      
+E664                          ENDIF      
+E664                          IF   FAST   
                     UD0:         ; (the fast build: the 16 rounds unrolled)
                               ASL   TL   
                               ROL   TH   
@@ -2177,273 +2209,273 @@ E64E                          IF   FAST
                               INC   TL   
                     UV15:        
                               RTS      
-E64E                          ENDIF      
-E64E                          IF   1-FAST   
-E64E   A0 10        UD0:      LDY   #16   
-E650   06 02        UD1:      ASL   TL   
-E652   26 03                  ROL   TH   
-E654   26 04                  ROL   T0   
-E656   26 05                  ROL   T1   
-E658   38                     SEC      
-E659   A5 04                  LDA   T0   
-E65B   E5 08                  SBC   D0   
-E65D   48                     PHA      
-E65E   A5 05                  LDA   T1   
-E660   E5 09                  SBC   D1   
-E662   90 08                  BCC   ud2   
-E664   85 05                  STA   T1   
-E666   68                     PLA      
-E667   85 04                  STA   T0   
-E669   E6 02                  INC   TL   ; the quotient bit (TL's bit 0 is free)
-E66B   24                     DB   24h   ; (BIT zp: steps over the PLA)
-E66C   68           UD2:      PLA      
-E66D   88                     DEY      
-E66E   D0 E0                  BNE   ud1   
-E670   60                     RTS      
-E671                          ENDIF      
-E671                             ; =============================================================================
-E671                             ;  Fetches, and the keyboard
-E671                             ; =============================================================================
-E671   A0 01        H_FETCH:   LDY   #1   ; "@"
-E673   B1 02                  LDA   (TL),Y   
-E675   48                     PHA      ; the high byte, while "," gets the low one
-E676   20 7D E6               JSR   h_cfetch   
-E679   68                     PLA      
-E67A   85 03                  STA   TH   
-E67C   60                     RTS      
-E67D                H_CFETCH:      ; ","
-E67D   A0 00                  LDY   #0   
-E67F   B1 02                  LDA   (TL),Y   
-E681   85 02        CF2:      STA   TL   ; TOS = A (low), Y (high)
-E683   84 03                  STY   TH   
-E685   60                     RTS      
-E686                             ; "?" ( n -- c ) or ( -n -- addr )
-E686                             ;   n > 0: wait about n ms for a key; 0 if none came
-E686                             ;   n = 0: wait for a key
-E686                             ;   n < 0: read a line of at most -n characters, with echo. The buffer
-E686                             ;          holds 127 characters and the CR: a bigger count is taken as 127.
-E686   A5 03        H_KEY:    LDA   TH   
-E688   30 20                  BMI   line   
-E68A   A0 28        KT1:      LDY   #MSLOOP   ; one millisecond, roughly
-E68C   20 DF E0     KT2:      JSR   getk   
-E68F   D0 15                  BNE   kt3   
-E691   88                     DEY      
-E692   D0 F8                  BNE   kt2   
-E694   A5 02                  LDA   TL   ; count the millisecond off:
-E696   D0 06                  BNE   kt4   
-E698   A5 03                  LDA   TH   
-E69A   F0 EE                  BEQ   kt1   ; 0? never counts down: it waits
-E69C   C6 03                  DEC   TH   
-E69E   C6 02        KT4:      DEC   TL   
-E6A0   D0 E8                  BNE   kt1   
-E6A2   A5 03                  LDA   TH   
-E6A4   D0 E4                  BNE   kt1   ; A = 0 if the time ran out
-E6A6   A0 00        KT3:      LDY   #0   
-E6A8   F0 D7                  BEQ   cf2   ; always: TOS = A
-E6AA                             ; Backspace takes the last character back (and is echoed as it is), CR ends
-E6AA                             ; (stored, not echoed), every other key is stored and echoed until the line
-E6AA                             ; is full. Y = the length so far; TL = the most allowed.
-E6AA   20 EC E4     LINE:     JSR   neg   ; TOS = the count, and A = its high byte
-E6AD   D0 04                  BNE   ln0   
-E6AF   A5 02                  LDA   TL   
-E6B1   10 04                  BPL   ln1   
-E6B3   A9 7F        LN0:      LDA   #127   ; more than 127 is taken as 127
-E6B5   85 02                  STA   TL   
-E6B7   A0 00        LN1:      LDY   #0   
-E6B9   F0 03                  BEQ   ln2   ; always
-E6BB   20 03 FF     LN3:      JSR   CONOUT   
-E6BE   20 DF E0     LN2:      JSR   getk   
-E6C1   F0 FB                  BEQ   ln2   
-E6C3   C9 0D                  CMP   #13   
-E6C5   F0 14                  BEQ   ln5   
-E6C7   C9 08                  CMP   #8   
-E6C9   F0 0A                  BEQ   ln4   
-E6CB   C4 02                  CPY   TL   
-E6CD   B0 EF                  BCS   ln2   ; full
-E6CF   99 80 04               STA   LINEBUF,Y   
-E6D2   C8                     INY      
-E6D3   D0 E6                  BNE   ln3   ; always: echo it
-E6D5   88           LN4:      DEY      ; Backspace: one back, and echo it,
-E6D6   10 E3                  BPL   ln3   
-E6D8   C8                     INY      ;   unless the line was empty
-E6D9   F0 E3                  BEQ   ln2   ; always
-E6DB   99 80 04     LN5:      STA   LINEBUF,Y   ; A = CR
-E6DE   A9 80                  LDA   #<LINEBUF   
-E6E0   A0 04                  LDY   #>LINEBUF   
-E6E2   D0 9D                  BNE   cf2   ; always: TOS = the line's address
-E6E4                             ; =============================================================================
-E6E4                             ;  Machine code: the grave
-E6E4                             ; =============================================================================
-E6E4                             ; "`" plus a hex digit loads bytes: ( addr -- addr' ). Pairs of hex digits
-E6E4                             ; are stored from addr until a non-hex character; then a RET (60h) is
-E6E4                             ; written and its address is left. An odd last digit is consumed and dropped.
-E6E4                             ; "`" plus anything else calls the machine code at TOS: ( addr -- ); see the
-E6E4                             ; contract in the header.
-E6E4   20 3C E4     H_GRAVE:   JSR   rdhex   
-E6E7   B0 1C                  BCS   exec   
-E6E9   0A           HX1:      ASL      
-E6EA   0A                     ASL      
-E6EB   0A                     ASL      
-E6EC   0A                     ASL      
-E6ED   85 04                  STA   T0   
-E6EF   20 3C E4               JSR   rdhex   
-E6F2   B0 0C                  BCS   hx2   ; odd digit: already consumed, dropped
-E6F4   05 04                  ORA   T0   
-E6F6   91 02                  STA   (TL),Y   ; Y is 0 after rdhex (never checked)
-E6F8   20 3C E3               JSR   inctos   
-E6FB   20 3C E4               JSR   rdhex   
-E6FE   90 E9                  BCC   hx1   
-E700   A9 60        HX2:      LDA   #60h   
-E702   91 02                  STA   (TL),Y   
-E704   60                     RTS      
-E705   A5 02        EXEC:     LDA   TL   
-E707   85 04                  STA   T0   
-E709   A5 03                  LDA   TH   
-E70B   85 05                  STA   T1   
-E70D   20 90 E4               JSR   drop   ; the address is consumed
-E710   6C 04 00               JMP   (T0)   
-E713                          IF   CHECKED   
-E713                             ; =============================================================================
-E713                             ;  Checked build: the error report
-E713                             ; =============================================================================
-E713                             ; error: the report, then EXIT. A = the letter, PLACE = the place, X = the
-E713                             ; data stack to show, RSV = S for the R: line. Nothing here relies on S: an
-E713                             ; overflowed or underflowed hardware stack wraps inside its page, and only
-E713                             ; its depth is shown.
-E713                             ;   CR LF
-E713                             ;   Err X @ line,col CR LF
-E713                             ;   D:n: [...] and the top 8 cells at most, bottom to top  CR LF
-E713                             ;   R:n CR LF
-E713                             ; The numbers go through "#" (h_num), each pushed over the data stack first
-E713                             ; and popped again by "#", so the stack is shown as it was.
-E713   48           ERROR:    PHA      ; the letter
-E714   A0 00                  LDY   #M_ERR-MSG   
-E716   20 A1 E3               JSR   prs   ; CR LF "Err "
-E719   68                     PLA      
-E71A   20 03 FF               JSR   CONOUT   
-E71D   20 A1 E3               JSR   prs   ; " @ " (it follows M_ERR)
-E720                             ; The line and the column of the place, both from 1. The line is counted in
-E720                             ; a cell pushed over the data stack (TOS). A place below the program is in
-E720                             ; the -n? line buffer: line 0, and the column is the place in the buffer.
-E720                             ; Otherwise IP (free now: the program has stopped) runs from PROG to the
-E720                             ; place, counting LFs; CL keeps where the last line started, and the column
-E720                             ; is the place minus that, plus 1.
-E720   A9 80                  LDA   #<LINEBUF   
-E722   85 0A                  STA   CL   
-E724   A9 04                  LDA   #>LINEBUF   
-E726   85 0B                  STA   CL+1   
-E728   A9 00                  LDA   #0   
-E72A   A8                     TAY      
-E72B   20 91 E1               JSR   pushay   ; TOS = the line, 0 so far
-E72E   A5 07                  LDA   PLACE+1   ; (PROG starts a page: the place's page
-E730   C9 05                  CMP   #>PROG   ;   alone tells)
-E732   90 23                  BCC   lc9   ; below the program: line 0
-E734   E6 02                  INC   TL   
-E736   20 5F E4               JSR   rstip   
-E739   A5 00        LC3:      LDA   IP   ; a line starts here
-E73B   85 0A                  STA   CL   
-E73D   A5 01                  LDA   IP+1   
-E73F   85 0B                  STA   CL+1   
-E741   A5 00        LC1:      LDA   IP   
-E743   C5 06                  CMP   PLACE   
-E745   A5 01                  LDA   IP+1   
-E747   E5 07                  SBC   PLACE+1   
-E749   B0 0C                  BCS   lc9   ; at the place
-E74B   20 53 E4               JSR   getc   
-E74E   C9 0A                  CMP   #10   
-E750   D0 EF                  BNE   lc1   
-E752   20 3C E3               JSR   inctos   ; an LF: a new line starts after it
-E755   D0 E2                  BNE   lc3   ; always (Z clear: fewer than 65536 lines)
-E757   20 75 E3     LC9:      JSR   h_num   ; the line (and it is dropped)
-E75A   A9 2C                  LDA   #","   
-E75C   20 03 FF               JSR   CONOUT   
-E75F   38                     SEC      
-E760   A5 06                  LDA   PLACE   
-E762   E5 0A                  SBC   CL   
-E764   48                     PHA      
-E765   A5 07                  LDA   PLACE+1   
-E767   E5 0B                  SBC   CL+1   
-E769   A8                     TAY      
-E76A   68                     PLA      
-E76B   20 91 E1               JSR   pushay   
-E76E   20 3C E3               JSR   inctos   ; + 1
-E771   20 75 E3               JSR   h_num   ; the column
-E774   A0 0B                  LDY   #M_STK-MSG   
-E776   20 A1 E3               JSR   prs   ; CR LF "D:"
-E779   8A                     TXA      
-E77A   49 FF                  EOR   #0FFh   
-E77C   38                     SEC      
-E77D   E9 03                  SBC   #0FFh-DSE   ; the depth, DSE - X (FFh, an overflow: 253)
-E77F   48                     PHA      
-E780   20 CB E7               JSR   prnum8   
-E783   68                     PLA      
-E784   A0 14                  LDY   #M_C-MSG   ; ":"
-E786   C9 09                  CMP   #9   
-E788   90 04                  BCC   er3   
-E78A   A9 08                  LDA   #8   ; more than 8: ": ..." and the top 8
-E78C   A0 0F                  LDY   #M_CD-MSG   
-E78E   85 06        ER3:      STA   T2   ; T2 = how many cells to show (the place
-E790                             ;   is no longer needed)
-E790   20 A1 E3               JSR   prs   
-E793   20 9B E1               JSR   push   ; TOS into memory with the rest: cell i from
-E796                             ;   the top is at DSL+X+i now
-E796   A5 06        ER4:      LDA   T2   ; cells T2-1 down to 0, the top last
-E798   F0 1B                  BEQ   er5   
-E79A   C6 06                  DEC   T2   
-E79C   A9 20                  LDA   #" "   
-E79E   20 03 FF               JSR   CONOUT   
-E7A1   8A                     TXA      
-E7A2   18                     CLC      
-E7A3   65 06                  ADC   T2   
-E7A5   A8                     TAY      
-E7A6   B9 00 02               LDA   DSL,Y   
-E7A9   48                     PHA      
-E7AA   B9 00 03               LDA   DSH,Y   
-E7AD   A8                     TAY      
-E7AE   68                     PLA      
-E7AF   20 CD E7               JSR   prnum   
-E7B2   4C 96 E7               JMP   er4   
-E7B5   A0 15        ER5:      LDY   #M_RTN-MSG   
-E7B7   20 A1 E3               JSR   prs   ; CR LF "R:"
-E7BA   AD 35 04               LDA   RSV   
-E7BD   49 FF                  EOR   #0FFh   
-E7BF   4A                     LSR      ; (FFh - S) / 2 entries
-E7C0   20 CB E7               JSR   prnum8   
-E7C3   A0 09                  LDY   #M_NL-MSG   
-E7C5   20 A1 E3               JSR   prs   
-E7C8   4C 09 FF               JMP   EXIT   
-E7CB                             ; prnum: print the number A (low), Y (high), signed, keeping the data stack.
-E7CB                             ; prnum8: the same for A alone, 0-255.
-E7CB   A0 00        PRNUM8:   LDY   #0   
-E7CD   20 91 E1     PRNUM:    JSR   pushay   
-E7D0   4C 75 E3               JMP   h_num   
-E7D3                          ENDIF      
-E7D3                             ; =============================================================================
-E7D3                             ;  The fast build (SPEED = 2)
-E7D3                             ; 
-E7D3                             ;  The inner loop is a table: 256 entries, the low bytes of the handlers'
-E7D3                             ;  addresses in one page (DTL) and the high bytes in the next (DTH). The
-E7D3                             ;  dispatcher, NEXTF, is inline at the end of the fast build's own entries,
-E7D3                             ;  so there is no JSR and no RTS per character:
-E7D3                             ;      LDY #0 / LDA (IP),Y / INC IP / BNE $+4 / INC IP+1 / TAY /
-E7D3                             ;      LDA DTL,Y / STA V / LDA DTH,Y / STA V+1 / JMP (V)
-E7D3                             ;  The letters and digits have one entry each, which knows its cell or its
-E7D3                             ;  value already; the commonest punctuation is written for the table; the
-E7D3                             ;  rest reach the ordinary handlers through a thunk (CLC / JSR handler /
-E7D3                             ;  NEXTF, or JMP fnext for the rare ones), which gives them the step frame
-E7D3                             ;  and the clear carry they expect.
-E7D3                             ;  The ordinary handlers that end at next or pnext go to fnext, the same
-E7D3                             ;  dispatcher. In the checked build NEXTF is JMP fnext, which checks the
-E7D3                             ;  stacks first, as next does in the other builds.
-E7D3                             ;  Everything here is read-only: the image can be ROM, as the others are.
-E7D3                             ;  The table takes the image's first two pages (E000h-E1FFh); the code
-E7D3                             ;  starts after it.
-E7D3                             ; =============================================================================
-E7D3                          IF   FAST   
+E664                          ENDIF      
+E664                          IF   1-FAST   
+E664   A0 10        UD0:      LDY   #16   
+E666   06 02        UD1:      ASL   TL   
+E668   26 03                  ROL   TH   
+E66A   26 04                  ROL   T0   
+E66C   26 05                  ROL   T1   
+E66E   38                     SEC      
+E66F   A5 04                  LDA   T0   
+E671   E5 08                  SBC   D0   
+E673   48                     PHA      
+E674   A5 05                  LDA   T1   
+E676   E5 09                  SBC   D1   
+E678   90 08                  BCC   ud2   
+E67A   85 05                  STA   T1   
+E67C   68                     PLA      
+E67D   85 04                  STA   T0   
+E67F   E6 02                  INC   TL   ; the quotient bit (TL's bit 0 is free)
+E681   24                     DB   24h   ; (BIT zp: steps over the PLA)
+E682   68           UD2:      PLA      
+E683   88                     DEY      
+E684   D0 E0                  BNE   ud1   
+E686   60                     RTS      
+E687                          ENDIF      
+E687                             ; =============================================================================
+E687                             ;  Fetches, and the keyboard
+E687                             ; =============================================================================
+E687   A0 01        H_FETCH:   LDY   #1   ; "@"
+E689   B1 02                  LDA   (TL),Y   
+E68B   48                     PHA      ; the high byte, while "," gets the low one
+E68C   20 93 E6               JSR   h_cfetch   
+E68F   68                     PLA      
+E690   85 03                  STA   TH   
+E692   60                     RTS      
+E693                H_CFETCH:      ; ","
+E693   A0 00                  LDY   #0   
+E695   B1 02                  LDA   (TL),Y   
+E697   85 02        CF2:      STA   TL   ; TOS = A (low), Y (high)
+E699   84 03                  STY   TH   
+E69B   60                     RTS      
+E69C                             ; "?" ( n -- c ) or ( -n -- addr )
+E69C                             ;   n > 0: wait about n ms for a key; 0 if none came
+E69C                             ;   n = 0: wait for a key
+E69C                             ;   n < 0: read a line of at most -n characters, with echo. The buffer
+E69C                             ;          holds 127 characters and the CR: a bigger count is taken as 127.
+E69C   A5 03        H_KEY:    LDA   TH   
+E69E   30 20                  BMI   line   
+E6A0   A0 28        KT1:      LDY   #MSLOOP   ; one millisecond, roughly
+E6A2   20 DF E0     KT2:      JSR   getk   
+E6A5   D0 15                  BNE   kt3   
+E6A7   88                     DEY      
+E6A8   D0 F8                  BNE   kt2   
+E6AA   A5 02                  LDA   TL   ; count the millisecond off:
+E6AC   D0 06                  BNE   kt4   
+E6AE   A5 03                  LDA   TH   
+E6B0   F0 EE                  BEQ   kt1   ; 0? never counts down: it waits
+E6B2   C6 03                  DEC   TH   
+E6B4   C6 02        KT4:      DEC   TL   
+E6B6   D0 E8                  BNE   kt1   
+E6B8   A5 03                  LDA   TH   
+E6BA   D0 E4                  BNE   kt1   ; A = 0 if the time ran out
+E6BC   A0 00        KT3:      LDY   #0   
+E6BE   F0 D7                  BEQ   cf2   ; always: TOS = A
+E6C0                             ; Backspace takes the last character back (and is echoed as it is), CR ends
+E6C0                             ; (stored, not echoed), every other key is stored and echoed until the line
+E6C0                             ; is full. Y = the length so far; TL = the most allowed.
+E6C0   20 02 E5     LINE:     JSR   neg   ; TOS = the count, and A = its high byte
+E6C3   D0 04                  BNE   ln0   
+E6C5   A5 02                  LDA   TL   
+E6C7   10 04                  BPL   ln1   
+E6C9   A9 7F        LN0:      LDA   #127   ; more than 127 is taken as 127
+E6CB   85 02                  STA   TL   
+E6CD   A0 00        LN1:      LDY   #0   
+E6CF   F0 03                  BEQ   ln2   ; always
+E6D1   20 03 FF     LN3:      JSR   CONOUT   
+E6D4   20 DF E0     LN2:      JSR   getk   
+E6D7   F0 FB                  BEQ   ln2   
+E6D9   C9 0D                  CMP   #13   
+E6DB   F0 14                  BEQ   ln5   
+E6DD   C9 08                  CMP   #8   
+E6DF   F0 0A                  BEQ   ln4   
+E6E1   C4 02                  CPY   TL   
+E6E3   B0 EF                  BCS   ln2   ; full
+E6E5   99 80 04               STA   LINEBUF,Y   
+E6E8   C8                     INY      
+E6E9   D0 E6                  BNE   ln3   ; always: echo it
+E6EB   88           LN4:      DEY      ; Backspace: one back, and echo it,
+E6EC   10 E3                  BPL   ln3   
+E6EE   C8                     INY      ;   unless the line was empty
+E6EF   F0 E3                  BEQ   ln2   ; always
+E6F1   99 80 04     LN5:      STA   LINEBUF,Y   ; A = CR
+E6F4   A9 80                  LDA   #<LINEBUF   
+E6F6   A0 04                  LDY   #>LINEBUF   
+E6F8   D0 9D                  BNE   cf2   ; always: TOS = the line's address
+E6FA                             ; =============================================================================
+E6FA                             ;  Machine code: the grave
+E6FA                             ; =============================================================================
+E6FA                             ; "`" plus a hex digit loads bytes: ( addr -- addr' ). Pairs of hex digits
+E6FA                             ; are stored from addr until a non-hex character; then a RET (60h) is
+E6FA                             ; written and its address is left. An odd last digit is consumed and dropped.
+E6FA                             ; "`" plus anything else calls the machine code at TOS: ( addr -- ); see the
+E6FA                             ; contract in the header.
+E6FA   20 3C E4     H_GRAVE:   JSR   rdhex   
+E6FD   B0 1C                  BCS   exec   
+E6FF   0A           HX1:      ASL      
+E700   0A                     ASL      
+E701   0A                     ASL      
+E702   0A                     ASL      
+E703   85 04                  STA   T0   
+E705   20 3C E4               JSR   rdhex   
+E708   B0 0C                  BCS   hx2   ; odd digit: already consumed, dropped
+E70A   05 04                  ORA   T0   
+E70C   91 02                  STA   (TL),Y   ; Y is 0 after rdhex (never checked)
+E70E   20 3C E3               JSR   inctos   
+E711   20 3C E4               JSR   rdhex   
+E714   90 E9                  BCC   hx1   
+E716   A9 60        HX2:      LDA   #60h   
+E718   91 02                  STA   (TL),Y   
+E71A   60                     RTS      
+E71B   A5 02        EXEC:     LDA   TL   
+E71D   85 04                  STA   T0   
+E71F   A5 03                  LDA   TH   
+E721   85 05                  STA   T1   
+E723   20 90 E4               JSR   drop   ; the address is consumed
+E726   6C 04 00               JMP   (T0)   
+E729                          IF   CHECKED   
+E729                             ; =============================================================================
+E729                             ;  Checked build: the error report
+E729                             ; =============================================================================
+E729                             ; error: the report, then EXIT. A = the letter, PLACE = the place, X = the
+E729                             ; data stack to show, RSV = S for the R: line. Nothing here relies on S: an
+E729                             ; overflowed or underflowed hardware stack wraps inside its page, and only
+E729                             ; its depth is shown.
+E729                             ;   CR LF
+E729                             ;   Err X @ line,col CR LF
+E729                             ;   D:n: [...] and the top 8 cells at most, bottom to top  CR LF
+E729                             ;   R:n CR LF
+E729                             ; The numbers go through "#" (h_num), each pushed over the data stack first
+E729                             ; and popped again by "#", so the stack is shown as it was.
+E729   48           ERROR:    PHA      ; the letter
+E72A   A0 00                  LDY   #M_ERR-MSG   
+E72C   20 A1 E3               JSR   prs   ; CR LF "Err "
+E72F   68                     PLA      
+E730   20 03 FF               JSR   CONOUT   
+E733   20 A1 E3               JSR   prs   ; " @ " (it follows M_ERR)
+E736                             ; The line and the column of the place, both from 1. The line is counted in
+E736                             ; a cell pushed over the data stack (TOS). A place below the program is in
+E736                             ; the -n? line buffer: line 0, and the column is the place in the buffer.
+E736                             ; Otherwise IP (free now: the program has stopped) runs from PROG to the
+E736                             ; place, counting LFs; CL keeps where the last line started, and the column
+E736                             ; is the place minus that, plus 1.
+E736   A9 80                  LDA   #<LINEBUF   
+E738   85 0A                  STA   CL   
+E73A   A9 04                  LDA   #>LINEBUF   
+E73C   85 0B                  STA   CL+1   
+E73E   A9 00                  LDA   #0   
+E740   A8                     TAY      
+E741   20 91 E1               JSR   pushay   ; TOS = the line, 0 so far
+E744   A5 07                  LDA   PLACE+1   ; (PROG starts a page: the place's page
+E746   C9 05                  CMP   #>PROG   ;   alone tells)
+E748   90 23                  BCC   lc9   ; below the program: line 0
+E74A   E6 02                  INC   TL   
+E74C   20 5F E4               JSR   rstip   
+E74F   A5 00        LC3:      LDA   IP   ; a line starts here
+E751   85 0A                  STA   CL   
+E753   A5 01                  LDA   IP+1   
+E755   85 0B                  STA   CL+1   
+E757   A5 00        LC1:      LDA   IP   
+E759   C5 06                  CMP   PLACE   
+E75B   A5 01                  LDA   IP+1   
+E75D   E5 07                  SBC   PLACE+1   
+E75F   B0 0C                  BCS   lc9   ; at the place
+E761   20 53 E4               JSR   getc   
+E764   C9 0A                  CMP   #10   
+E766   D0 EF                  BNE   lc1   
+E768   20 3C E3               JSR   inctos   ; an LF: a new line starts after it
+E76B   D0 E2                  BNE   lc3   ; always (Z clear: fewer than 65536 lines)
+E76D   20 75 E3     LC9:      JSR   h_num   ; the line (and it is dropped)
+E770   A9 2C                  LDA   #","   
+E772   20 03 FF               JSR   CONOUT   
+E775   38                     SEC      
+E776   A5 06                  LDA   PLACE   
+E778   E5 0A                  SBC   CL   
+E77A   48                     PHA      
+E77B   A5 07                  LDA   PLACE+1   
+E77D   E5 0B                  SBC   CL+1   
+E77F   A8                     TAY      
+E780   68                     PLA      
+E781   20 91 E1               JSR   pushay   
+E784   20 3C E3               JSR   inctos   ; + 1
+E787   20 75 E3               JSR   h_num   ; the column
+E78A   A0 0B                  LDY   #M_STK-MSG   
+E78C   20 A1 E3               JSR   prs   ; CR LF "D:"
+E78F   8A                     TXA      
+E790   49 FF                  EOR   #0FFh   
+E792   38                     SEC      
+E793   E9 03                  SBC   #0FFh-DSE   ; the depth, DSE - X (FFh, an overflow: 253)
+E795   48                     PHA      
+E796   20 E1 E7               JSR   prnum8   
+E799   68                     PLA      
+E79A   A0 14                  LDY   #M_C-MSG   ; ":"
+E79C   C9 09                  CMP   #9   
+E79E   90 04                  BCC   er3   
+E7A0   A9 08                  LDA   #8   ; more than 8: ": ..." and the top 8
+E7A2   A0 0F                  LDY   #M_CD-MSG   
+E7A4   85 06        ER3:      STA   T2   ; T2 = how many cells to show (the place
+E7A6                             ;   is no longer needed)
+E7A6   20 A1 E3               JSR   prs   
+E7A9   20 9B E1               JSR   push   ; TOS into memory with the rest: cell i from
+E7AC                             ;   the top is at DSL+X+i now
+E7AC   A5 06        ER4:      LDA   T2   ; cells T2-1 down to 0, the top last
+E7AE   F0 1B                  BEQ   er5   
+E7B0   C6 06                  DEC   T2   
+E7B2   A9 20                  LDA   #" "   
+E7B4   20 03 FF               JSR   CONOUT   
+E7B7   8A                     TXA      
+E7B8   18                     CLC      
+E7B9   65 06                  ADC   T2   
+E7BB   A8                     TAY      
+E7BC   B9 00 02               LDA   DSL,Y   
+E7BF   48                     PHA      
+E7C0   B9 00 03               LDA   DSH,Y   
+E7C3   A8                     TAY      
+E7C4   68                     PLA      
+E7C5   20 E3 E7               JSR   prnum   
+E7C8   4C AC E7               JMP   er4   
+E7CB   A0 15        ER5:      LDY   #M_RTN-MSG   
+E7CD   20 A1 E3               JSR   prs   ; CR LF "R:"
+E7D0   AD 35 04               LDA   RSV   
+E7D3   49 FF                  EOR   #0FFh   
+E7D5   4A                     LSR      ; (FFh - S) / 2 entries
+E7D6   20 E1 E7               JSR   prnum8   
+E7D9   A0 09                  LDY   #M_NL-MSG   
+E7DB   20 A1 E3               JSR   prs   
+E7DE   4C 09 FF               JMP   EXIT   
+E7E1                             ; prnum: print the number A (low), Y (high), signed, keeping the data stack.
+E7E1                             ; prnum8: the same for A alone, 0-255.
+E7E1   A0 00        PRNUM8:   LDY   #0   
+E7E3   20 91 E1     PRNUM:    JSR   pushay   
+E7E6   4C 75 E3               JMP   h_num   
+E7E9                          ENDIF      
+E7E9                             ; =============================================================================
+E7E9                             ;  The fast build (SPEED = 2)
+E7E9                             ; 
+E7E9                             ;  The inner loop is a table: 256 entries, the low bytes of the handlers'
+E7E9                             ;  addresses in one page (DTL) and the high bytes in the next (DTH). The
+E7E9                             ;  dispatcher, NEXTF, is inline at the end of the fast build's own entries,
+E7E9                             ;  so there is no JSR and no RTS per character:
+E7E9                             ;      LDY #0 / LDA (IP),Y / INC IP / BNE $+4 / INC IP+1 / TAY /
+E7E9                             ;      LDA DTL,Y / STA V / LDA DTH,Y / STA V+1 / JMP (V)
+E7E9                             ;  The letters and digits have one entry each, which knows its cell or its
+E7E9                             ;  value already; the commonest punctuation is written for the table; the
+E7E9                             ;  rest reach the ordinary handlers through a thunk (CLC / JSR handler /
+E7E9                             ;  NEXTF, or JMP fnext for the rare ones), which gives them the step frame
+E7E9                             ;  and the clear carry they expect.
+E7E9                             ;  The ordinary handlers that end at next or pnext go to fnext, the same
+E7E9                             ;  dispatcher. In the checked build NEXTF is JMP fnext, which checks the
+E7E9                             ;  stacks first, as next does in the other builds.
+E7E9                             ;  Everything here is read-only: the image can be ROM, as the others are.
+E7E9                             ;  The table takes the image's first two pages (E000h-E1FFh); the code
+E7E9                             ;  starts after it.
+E7E9                             ; =============================================================================
+E7E9                          IF   FAST   
                                  ; fnext: the dispatcher, after the checks of the checked build
                     FNEXT:       
-E7D3                          ENDIF      
-E7D3                          IF   FAST*CHECKED   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*CHECKED   
                                  ; (the same checks as next in the other checked builds)
                               TXA      ; TSX trashes X: keep it in A
                               TSX      
@@ -2459,8 +2491,8 @@ E7D3                          IF   FAST*CHECKED
                               STA   PLACE   
                               LDA   IP+1   
                               STA   PLACE+1   
-E7D3                          ENDIF      
-E7D3                          IF   FAST   
+E7E9                          ENDIF      
+E7E9                          IF   FAST   
                               LDY   #0   
                               LDA   (IP),Y   
                               INC   IP   
@@ -2597,16 +2629,20 @@ E7D3                          IF   FAST
                     FT_FRR:   CLC      ; }
                               JSR   h_fromr   
                               JMP   fnext   ; (rare enough: the shared dispatcher)
-E7D3                          ENDIF      
-E7D3                          IF   FAST*CHECKED   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*CHECKED   
                     FT_STO:   CLC      ; ! (checked: it checks the address)
                               JSR   h_store   
                               JMP   fnext   
                     FT_CST:   CLC      ; . (the same)
                               JSR   h_cstore   
                               JMP   fnext   
-E7D3                          ENDIF      
-E7D3                          IF   FAST   
+                    FT_UPD:   CLC      ; ^ (the same)
+                              JSR   h_upd   
+                              JMP   fnext   
+                    FS_UPD:   EQU   ft_upd   
+E7E9                          ENDIF      
+E7E9                          IF   FAST   
                                  ; The commonest punctuation, written for the table
                     FS_ADD:   CLC      ; +
                               LDA   DSL,X   
@@ -3074,41 +3110,6 @@ E7D3                          IF   FAST
                               DS   CHECKED,4Ch   
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
-                    FS_XOR:   LDA   DSL,X   ; ^
-                              EOR   TL   
-                              STA   TL   
-                              LDA   DSH,X   
-                              EOR   TH   
-                              STA   TH   
-                              INX      
-                              ;*Macro unroll:  NEXTF
-                              DS   1-CHECKED,0A0h   
-                              DS   1-CHECKED,0   
-                              DS   1-CHECKED,0B1h   
-                              DS   1-CHECKED,IP   
-                              DS   1-CHECKED,0E6h   
-                              DS   1-CHECKED,IP   
-                              DS   1-CHECKED,0D0h   
-                              DS   1-CHECKED,2   
-                              DS   1-CHECKED,0E6h   
-                              DS   1-CHECKED,IP+1   
-                              DS   1-CHECKED,0A8h   
-                              DS   1-CHECKED,0B9h   
-                              DS   1-CHECKED,ADTL&0FFh   
-                              DS   1-CHECKED,ADTL/256   
-                              DS   1-CHECKED,85h   
-                              DS   1-CHECKED,V   
-                              DS   1-CHECKED,0B9h   
-                              DS   1-CHECKED,ADTH&0FFh   
-                              DS   1-CHECKED,ADTH/256   
-                              DS   1-CHECKED,85h   
-                              DS   1-CHECKED,V+1   
-                              DS   1-CHECKED,6Ch   
-                              DS   1-CHECKED,V   
-                              DS   1-CHECKED,0   
-                              DS   CHECKED,4Ch   
-                              DS   CHECKED,AFNX&0FFh   
-                              DS   CHECKED,AFNX/256   
                     FS_NOT:   LDA   TL   ; ~
                               EOR   #0FFh   
                               STA   TL   
@@ -3216,8 +3217,8 @@ E7D3                          IF   FAST
                               DS   CHECKED,4Ch   
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
-E7D3                          ENDIF      
-E7D3                          IF   FAST*(1-CHECKED)   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*(1-CHECKED)   
                     FOP1:     JSR   skip   ; false: skip to the matching )
                               LDA   (IP),Y   ; (Y = 0) a "(" right after it: the else
                               CMP   #"("   ;   block, ")(", which is entered as a
@@ -3248,8 +3249,8 @@ E7D3                          IF   FAST*(1-CHECKED)
                               DS   CHECKED,4Ch   
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
-E7D3                          ENDIF      
-E7D3                          IF   FAST*CHECKED   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*CHECKED   
                     FOP1:     JSR   opf   ; false: h_open's, from its skip on (opf
                               ;*Macro unroll:  NEXTF                   ;   pops this call to enter an else)
                               DS   1-CHECKED,0A0h   ;   pops this call to enter an else)
@@ -3279,8 +3280,8 @@ E7D3                          IF   FAST*CHECKED
                               DS   CHECKED,4Ch   
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
-E7D3                          ENDIF      
-E7D3                          IF   FAST   
+E7E9                          ENDIF      
+E7E9                          IF   FAST   
                     FS_CLS:   LDA   TL   ; )
                               ORA   TH   
                               LDY   DSL,X   
@@ -3330,8 +3331,8 @@ E7D3                          IF   FAST
                               DS   CHECKED,AFNX/256   
                     FCL1:     PLA      ; false: drop it
                               PLA      
-E7D3                          ENDIF      
-E7D3                          IF   FAST*(1-CHECKED)   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*(1-CHECKED)   
                               LDA   (IP),Y   ; (Y = 0: the flag) a "(" next: an else,
                               CMP   #"("   ;   ")(", to skip
                               BEQ   fcl3   
@@ -3360,11 +3361,11 @@ E7D3                          IF   FAST*(1-CHECKED)
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
                     FCL3:     JMP   rels   
-E7D3                          ENDIF      
-E7D3                          IF   FAST*CHECKED   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*CHECKED   
                               JMP   relse   ; (an else may follow; Y = 0: the flag)
-E7D3                          ENDIF      
-E7D3                          IF   FAST   
+E7E9                          ENDIF      
+E7E9                          IF   FAST   
                     FS_RET:   PLA      ; ]
                               STA   IP   
                               PLA      
@@ -3397,8 +3398,8 @@ E7D3                          IF   FAST
                               DS   CHECKED,4Ch   
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
-E7D3                          ENDIF      
-E7D3                          IF   FAST*(1-CHECKED)   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*(1-CHECKED)   
                                  ; ! and . (unchecked)
                     FT_STO:   LDY   #0   ; !
                               LDA   DSL,X   
@@ -3477,8 +3478,8 @@ E7D3                          IF   FAST*(1-CHECKED)
                               DS   CHECKED,4Ch   
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
-E7D3                          ENDIF      
-E7D3                          IF   FAST   
+E7E9                          ENDIF      
+E7E9                          IF   FAST   
                                  ; 0-9: push the digit; more digits go on through rdnum. A character that
                                  ; is not a digit is dispatched from A, as it has been read already.
                     FD0:      DEX      ; 0
@@ -4926,8 +4927,8 @@ E7D3                          IF   FAST
                               DS   CHECKED,4Ch   
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
-E7D3                          ENDIF      
-E7D3                          IF   FAST*(1-CHECKED)   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*(1-CHECKED)   
                                  ; a-z, unchecked: a variable followed by @ or ! is fetched or stored in the
                                  ; same step; otherwise its address is pushed, and the character after it,
                                  ; read already, is dispatched from A or Y.
@@ -4937,6 +4938,8 @@ E7D3                          IF   FAST*(1-CHECKED)
                               BEQ   fvaf   
                               CMP   #"!"   
                               BEQ   fvas   
+                              CMP   #"^"   
+                              BEQ   fvau   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -4974,12 +4977,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVAS:     LDY   #40h   
                               JMP   fvst   
+                    FVAU:     LDY   #40h   
+                              JMP   fvup   
                     FVB:      LDY   #0   ; b
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvbf   
                               CMP   #"!"   
                               BEQ   fvbs   
+                              CMP   #"^"   
+                              BEQ   fvbu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5017,12 +5024,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVBS:     LDY   #42h   
                               JMP   fvst   
+                    FVBU:     LDY   #42h   
+                              JMP   fvup   
                     FVC:      LDY   #0   ; c
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvcf   
                               CMP   #"!"   
                               BEQ   fvcs   
+                              CMP   #"^"   
+                              BEQ   fvcu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5060,12 +5071,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVCS:     LDY   #44h   
                               JMP   fvst   
+                    FVCU:     LDY   #44h   
+                              JMP   fvup   
                     FVD:      LDY   #0   ; d
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvdf   
                               CMP   #"!"   
                               BEQ   fvds   
+                              CMP   #"^"   
+                              BEQ   fvdu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5103,12 +5118,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVDS:     LDY   #46h   
                               JMP   fvst   
+                    FVDU:     LDY   #46h   
+                              JMP   fvup   
                     FVE:      LDY   #0   ; e
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvef   
                               CMP   #"!"   
                               BEQ   fves   
+                              CMP   #"^"   
+                              BEQ   fveu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5146,12 +5165,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVES:     LDY   #48h   
                               JMP   fvst   
+                    FVEU:     LDY   #48h   
+                              JMP   fvup   
                     FVF:      LDY   #0   ; f
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvff   
                               CMP   #"!"   
                               BEQ   fvfs   
+                              CMP   #"^"   
+                              BEQ   fvfu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5189,12 +5212,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVFS:     LDY   #4Ah   
                               JMP   fvst   
+                    FVFU:     LDY   #4Ah   
+                              JMP   fvup   
                     FVG:      LDY   #0   ; g
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvgf   
                               CMP   #"!"   
                               BEQ   fvgs   
+                              CMP   #"^"   
+                              BEQ   fvgu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5232,12 +5259,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVGS:     LDY   #4Ch   
                               JMP   fvst   
+                    FVGU:     LDY   #4Ch   
+                              JMP   fvup   
                     FVH:      LDY   #0   ; h
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvhf   
                               CMP   #"!"   
                               BEQ   fvhs   
+                              CMP   #"^"   
+                              BEQ   fvhu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5275,12 +5306,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVHS:     LDY   #4Eh   
                               JMP   fvst   
+                    FVHU:     LDY   #4Eh   
+                              JMP   fvup   
                     FVI:      LDY   #0   ; i
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvif   
                               CMP   #"!"   
                               BEQ   fvis   
+                              CMP   #"^"   
+                              BEQ   fviu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5318,12 +5353,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVIS:     LDY   #50h   
                               JMP   fvst   
+                    FVIU:     LDY   #50h   
+                              JMP   fvup   
                     FVJ:      LDY   #0   ; j
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvjf   
                               CMP   #"!"   
                               BEQ   fvjs   
+                              CMP   #"^"   
+                              BEQ   fvju   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5361,12 +5400,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVJS:     LDY   #52h   
                               JMP   fvst   
+                    FVJU:     LDY   #52h   
+                              JMP   fvup   
                     FVK:      LDY   #0   ; k
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvkf   
                               CMP   #"!"   
                               BEQ   fvks   
+                              CMP   #"^"   
+                              BEQ   fvku   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5404,12 +5447,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVKS:     LDY   #54h   
                               JMP   fvst   
+                    FVKU:     LDY   #54h   
+                              JMP   fvup   
                     FVL:      LDY   #0   ; l
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvlf   
                               CMP   #"!"   
                               BEQ   fvls   
+                              CMP   #"^"   
+                              BEQ   fvlu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5447,12 +5494,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVLS:     LDY   #56h   
                               JMP   fvst   
+                    FVLU:     LDY   #56h   
+                              JMP   fvup   
                     FVM:      LDY   #0   ; m
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvmf   
                               CMP   #"!"   
                               BEQ   fvms   
+                              CMP   #"^"   
+                              BEQ   fvmu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5490,12 +5541,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVMS:     LDY   #58h   
                               JMP   fvst   
+                    FVMU:     LDY   #58h   
+                              JMP   fvup   
                     FVN:      LDY   #0   ; n
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvnf   
                               CMP   #"!"   
                               BEQ   fvns   
+                              CMP   #"^"   
+                              BEQ   fvnu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5533,12 +5588,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVNS:     LDY   #5Ah   
                               JMP   fvst   
+                    FVNU:     LDY   #5Ah   
+                              JMP   fvup   
                     FVO:      LDY   #0   ; o
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvof   
                               CMP   #"!"   
                               BEQ   fvos   
+                              CMP   #"^"   
+                              BEQ   fvou   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5576,12 +5635,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVOS:     LDY   #5Ch   
                               JMP   fvst   
+                    FVOU:     LDY   #5Ch   
+                              JMP   fvup   
                     FVP:      LDY   #0   ; p
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvpf   
                               CMP   #"!"   
                               BEQ   fvps   
+                              CMP   #"^"   
+                              BEQ   fvpu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5619,12 +5682,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVPS:     LDY   #5Eh   
                               JMP   fvst   
+                    FVPU:     LDY   #5Eh   
+                              JMP   fvup   
                     FVQ:      LDY   #0   ; q
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvqf   
                               CMP   #"!"   
                               BEQ   fvqs   
+                              CMP   #"^"   
+                              BEQ   fvqu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5662,12 +5729,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVQS:     LDY   #60h   
                               JMP   fvst   
+                    FVQU:     LDY   #60h   
+                              JMP   fvup   
                     FVR:      LDY   #0   ; r
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvrf   
                               CMP   #"!"   
                               BEQ   fvrs   
+                              CMP   #"^"   
+                              BEQ   fvru   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5705,12 +5776,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVRS:     LDY   #62h   
                               JMP   fvst   
+                    FVRU:     LDY   #62h   
+                              JMP   fvup   
                     FVS:      LDY   #0   ; s
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvsf   
                               CMP   #"!"   
                               BEQ   fvss   
+                              CMP   #"^"   
+                              BEQ   fvsu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5748,12 +5823,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVSS:     LDY   #64h   
                               JMP   fvst   
+                    FVSU:     LDY   #64h   
+                              JMP   fvup   
                     FVT:      LDY   #0   ; t
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvtf   
                               CMP   #"!"   
                               BEQ   fvts   
+                              CMP   #"^"   
+                              BEQ   fvtu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5791,12 +5870,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVTS:     LDY   #66h   
                               JMP   fvst   
+                    FVTU:     LDY   #66h   
+                              JMP   fvup   
                     FVU:      LDY   #0   ; u
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvuf   
                               CMP   #"!"   
                               BEQ   fvus   
+                              CMP   #"^"   
+                              BEQ   fvuu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5834,12 +5917,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVUS:     LDY   #68h   
                               JMP   fvst   
+                    FVUU:     LDY   #68h   
+                              JMP   fvup   
                     FVV:      LDY   #0   ; v
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvvf   
                               CMP   #"!"   
                               BEQ   fvvs   
+                              CMP   #"^"   
+                              BEQ   fvvu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5877,12 +5964,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVVS:     LDY   #6Ah   
                               JMP   fvst   
+                    FVVU:     LDY   #6Ah   
+                              JMP   fvup   
                     FVW:      LDY   #0   ; w
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvwf   
                               CMP   #"!"   
                               BEQ   fvws   
+                              CMP   #"^"   
+                              BEQ   fvwu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5920,12 +6011,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVWS:     LDY   #6Ch   
                               JMP   fvst   
+                    FVWU:     LDY   #6Ch   
+                              JMP   fvup   
                     FVX:      LDY   #0   ; x
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvxf   
                               CMP   #"!"   
                               BEQ   fvxs   
+                              CMP   #"^"   
+                              BEQ   fvxu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -5963,12 +6058,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVXS:     LDY   #6Eh   
                               JMP   fvst   
+                    FVXU:     LDY   #6Eh   
+                              JMP   fvup   
                     FVY:      LDY   #0   ; y
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvyf   
                               CMP   #"!"   
                               BEQ   fvys   
+                              CMP   #"^"   
+                              BEQ   fvyu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -6006,12 +6105,16 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVYS:     LDY   #70h   
                               JMP   fvst   
+                    FVYU:     LDY   #70h   
+                              JMP   fvup   
                     FVZ:      LDY   #0   ; z
                               LDA   (IP),Y   
                               CMP   #"@"   
                               BEQ   fvzf   
                               CMP   #"!"   
                               BEQ   fvzs   
+                              CMP   #"^"   
+                              BEQ   fvzu   
                               TAY      ; not @ or !: push the address
                               DEX      
                               LDA   TL   
@@ -6049,6 +6152,8 @@ E7D3                          IF   FAST*(1-CHECKED)
                               JMP   fvat   
                     FVZS:     LDY   #72h   
                               JMP   fvst   
+                    FVZU:     LDY   #72h   
+                              JMP   fvup   
                                  ; fvat: x@, and fvst: x!, for the cell at LET+Y. The IP is at the @ or !.
                     FVAT:     INC   IP   
                               BNE   fva1   
@@ -6130,10 +6235,92 @@ E7D3                          IF   FAST*(1-CHECKED)
                               DS   CHECKED,4Ch   
                               DS   CHECKED,AFNX&0FFh   
                               DS   CHECKED,AFNX/256   
+                    FVUP:     INC   IP   ; x^: add TOS to the cell, and leave the sum
+                              BNE   fvu1   
+                              INC   IP+1   
+                    FVU1:     CLC      
+                              LDA   LET,Y   
+                              ADC   TL   
+                              STA   LET,Y   
+                              STA   TL   
+                              LDA   LET+1,Y   
+                              ADC   TH   
+                              STA   LET+1,Y   
+                              STA   TH   
+                              ;*Macro unroll:  NEXTF
+                              DS   1-CHECKED,0A0h   
+                              DS   1-CHECKED,0   
+                              DS   1-CHECKED,0B1h   
+                              DS   1-CHECKED,IP   
+                              DS   1-CHECKED,0E6h   
+                              DS   1-CHECKED,IP   
+                              DS   1-CHECKED,0D0h   
+                              DS   1-CHECKED,2   
+                              DS   1-CHECKED,0E6h   
+                              DS   1-CHECKED,IP+1   
+                              DS   1-CHECKED,0A8h   
+                              DS   1-CHECKED,0B9h   
+                              DS   1-CHECKED,ADTL&0FFh   
+                              DS   1-CHECKED,ADTL/256   
+                              DS   1-CHECKED,85h   
+                              DS   1-CHECKED,V   
+                              DS   1-CHECKED,0B9h   
+                              DS   1-CHECKED,ADTH&0FFh   
+                              DS   1-CHECKED,ADTH/256   
+                              DS   1-CHECKED,85h   
+                              DS   1-CHECKED,V+1   
+                              DS   1-CHECKED,6Ch   
+                              DS   1-CHECKED,V   
+                              DS   1-CHECKED,0   
+                              DS   CHECKED,4Ch   
+                              DS   CHECKED,AFNX&0FFh   
+                              DS   CHECKED,AFNX/256   
+                    FS_UPD:   LDY   #0   ; ^ (unchecked)
+                              CLC      
+                              LDA   (TL),Y   
+                              ADC   DSL,X   
+                              STA   (TL),Y   
+                              PHA      
+                              INY      
+                              LDA   (TL),Y   
+                              ADC   DSH,X   
+                              STA   (TL),Y   
+                              STA   TH   
+                              PLA      
+                              STA   TL   
+                              INX      
+                              ;*Macro unroll:  NEXTF
+                              DS   1-CHECKED,0A0h   
+                              DS   1-CHECKED,0   
+                              DS   1-CHECKED,0B1h   
+                              DS   1-CHECKED,IP   
+                              DS   1-CHECKED,0E6h   
+                              DS   1-CHECKED,IP   
+                              DS   1-CHECKED,0D0h   
+                              DS   1-CHECKED,2   
+                              DS   1-CHECKED,0E6h   
+                              DS   1-CHECKED,IP+1   
+                              DS   1-CHECKED,0A8h   
+                              DS   1-CHECKED,0B9h   
+                              DS   1-CHECKED,ADTL&0FFh   
+                              DS   1-CHECKED,ADTL/256   
+                              DS   1-CHECKED,85h   
+                              DS   1-CHECKED,V   
+                              DS   1-CHECKED,0B9h   
+                              DS   1-CHECKED,ADTH&0FFh   
+                              DS   1-CHECKED,ADTH/256   
+                              DS   1-CHECKED,85h   
+                              DS   1-CHECKED,V+1   
+                              DS   1-CHECKED,6Ch   
+                              DS   1-CHECKED,V   
+                              DS   1-CHECKED,0   
+                              DS   CHECKED,4Ch   
+                              DS   CHECKED,AFNX&0FFh   
+                              DS   CHECKED,AFNX/256   
                     FNUL:     EQU   EXIT   ; NUL: the end of the program
                     FHI:      EQU   fign   ; 80h-FFh: nothing
-E7D3                          ENDIF      
-E7D3                          IF   FAST*CHECKED   
+E7E9                          ENDIF      
+E7E9                          IF   FAST*CHECKED   
                                  ; a-z, checked: push the cell's address (a checked build checks the stacks
                                  ; between the variable and what follows it, so it keeps them apart)
                     FVA:      DEX      ; a
@@ -7104,8 +7291,8 @@ E7D3                          IF   FAST*CHECKED
                               PHA      
                               JMP   endprog   
                     FHI:      EQU   e_resv   ; 80h-FFh: reserved (X)
-E7D3                          ENDIF      
-E7D3                          IF   FAST   
+E7E9                          ENDIF      
+E7E9                          IF   FAST   
                               ;*Macro unroll: fign:   NEXTF                   ; 01h-20h and DEL: nothing
                     FIGN:     DS   1-CHECKED,0A0h   ; 01h-20h and DEL: nothing
                               DS   1-CHECKED,0   
@@ -7149,7 +7336,7 @@ E7D3                          IF   FAST
                               DB   fs_fet&0FFh,fuA&0FFh,fuB&0FFh,fuC&0FFh,fuD&0FFh,fuE&0FFh,fuF&0FFh,fuG&0FFh   ; 40h
                               DB   fuH&0FFh,fuI&0FFh,fuJ&0FFh,fuK&0FFh,fuL&0FFh,fuM&0FFh,fuN&0FFh,fuO&0FFh   ; 48h
                               DB   fuP&0FFh,fuQ&0FFh,fuR&0FFh,fuS&0FFh,fuT&0FFh,fuU&0FFh,fuV&0FFh,fuW&0FFh   ; 50h
-                              DB   fuX&0FFh,fuY&0FFh,fuZ&0FFh,ft_def&0FFh,ft_brk&0FFh,fs_ret&0FFh,fs_xor&0FFh,ft_alc&0FFh   ; 58h
+                              DB   fuX&0FFh,fuY&0FFh,fuZ&0FFh,ft_def&0FFh,ft_brk&0FFh,fs_ret&0FFh,fs_upd&0FFh,ft_alc&0FFh   ; 58h
                               DB   ft_grv&0FFh,fva&0FFh,fvb&0FFh,fvc&0FFh,fvd&0FFh,fve&0FFh,fvf&0FFh,fvg&0FFh   ; 60h
                               DB   fvh&0FFh,fvi&0FFh,fvj&0FFh,fvk&0FFh,fvl&0FFh,fvm&0FFh,fvn&0FFh,fvo&0FFh   ; 68h
                               DB   fvp&0FFh,fvq&0FFh,fvr&0FFh,fvs&0FFh,fvt&0FFh,fvu&0FFh,fvv&0FFh,fvw&0FFh   ; 70h
@@ -7182,7 +7369,7 @@ E7D3                          IF   FAST
                               DB   fs_fet/256,fuA/256,fuB/256,fuC/256,fuD/256,fuE/256,fuF/256,fuG/256   ; 40h
                               DB   fuH/256,fuI/256,fuJ/256,fuK/256,fuL/256,fuM/256,fuN/256,fuO/256   ; 48h
                               DB   fuP/256,fuQ/256,fuR/256,fuS/256,fuT/256,fuU/256,fuV/256,fuW/256   ; 50h
-                              DB   fuX/256,fuY/256,fuZ/256,ft_def/256,ft_brk/256,fs_ret/256,fs_xor/256,ft_alc/256   ; 58h
+                              DB   fuX/256,fuY/256,fuZ/256,ft_def/256,ft_brk/256,fs_ret/256,fs_upd/256,ft_alc/256   ; 58h
                               DB   ft_grv/256,fva/256,fvb/256,fvc/256,fvd/256,fve/256,fvf/256,fvg/256   ; 60h
                               DB   fvh/256,fvi/256,fvj/256,fvk/256,fvl/256,fvm/256,fvn/256,fvo/256   ; 68h
                               DB   fvp/256,fvq/256,fvr/256,fvs/256,fvt/256,fvu/256,fvv/256,fvw/256   ; 70h
@@ -7203,8 +7390,8 @@ E7D3                          IF   FAST
                               DB   fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256   ; E8h
                               DB   fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256   ; F0h
                               DB   fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256   ; F8h
-E7D3                          ENDIF      
-E7D3                             ; ==== end of the fast build
+E7E9                          ENDIF      
+E7E9                             ; ==== end of the fast build
 
 
 CHECKED:            0001 DEFINED AT LINE 46
@@ -7238,231 +7425,236 @@ IP:                 0000 DEFINED AT LINE 92
                     > USED AT LINE 486
                     > USED AT LINE 488
                     > USED AT LINE 629
-                    > USED AT LINE 652
-                    > USED AT LINE 653
-                    > USED AT LINE 723
-                    > USED AT LINE 733
-                    > USED AT LINE 735
-                    > USED AT LINE 739
-                    > USED AT LINE 741
-                    > USED AT LINE 751
-                    > USED AT LINE 753
-                    > USED AT LINE 805
-                    > USED AT LINE 807
-                    > USED AT LINE 883
-                    > USED AT LINE 886
-                    > USED AT LINE 890
-                    > USED AT LINE 893
-                    > USED AT LINE 897
+                    > USED AT LINE 657
+                    > USED AT LINE 658
+                    > USED AT LINE 736
+                    > USED AT LINE 746
+                    > USED AT LINE 748
+                    > USED AT LINE 752
+                    > USED AT LINE 754
+                    > USED AT LINE 764
+                    > USED AT LINE 766
+                    > USED AT LINE 818
+                    > USED AT LINE 820
+                    > USED AT LINE 896
                     > USED AT LINE 899
-                    > USED AT LINE 901
                     > USED AT LINE 903
-                    > USED AT LINE 905
+                    > USED AT LINE 906
+                    > USED AT LINE 910
                     > USED AT LINE 912
-                    > USED AT LINE 936
-                    > USED AT LINE 965
-                    > USED AT LINE 969
-                    > USED AT LINE 979
-                    > USED AT LINE 980
+                    > USED AT LINE 914
+                    > USED AT LINE 916
+                    > USED AT LINE 918
+                    > USED AT LINE 925
+                    > USED AT LINE 949
+                    > USED AT LINE 978
                     > USED AT LINE 982
-                    > USED AT LINE 1329
-                    > USED AT LINE 1332
-                    > USED AT LINE 1334
-                    > USED AT LINE 1340
+                    > USED AT LINE 992
+                    > USED AT LINE 993
+                    > USED AT LINE 995
                     > USED AT LINE 1342
-                    > USED AT LINE 2421
-                    > USED AT LINE 2423
-                    > USED AT LINE 2425
-                    > USED AT LINE 2427
+                    > USED AT LINE 1345
+                    > USED AT LINE 1347
+                    > USED AT LINE 1353
+                    > USED AT LINE 1355
+                    > USED AT LINE 2453
+                    > USED AT LINE 2455
+                    > USED AT LINE 2457
+                    > USED AT LINE 2459
 TL:                 0002 DEFINED AT LINE 93
                     > USED AT LINE 413
                     > USED AT LINE 422
-                    > USED AT LINE 658
                     > USED AT LINE 663
-                    > USED AT LINE 993
-                    > USED AT LINE 1055
-                    > USED AT LINE 1084
-                    > USED AT LINE 1090
-                    > USED AT LINE 1091
-                    > USED AT LINE 1177
-                    > USED AT LINE 1278
-                    > USED AT LINE 1281
-                    > USED AT LINE 1286
-                    > USED AT LINE 1288
+                    > USED AT LINE 668
+                    > USED AT LINE 1006
+                    > USED AT LINE 1068
+                    > USED AT LINE 1097
+                    > USED AT LINE 1103
+                    > USED AT LINE 1104
+                    > USED AT LINE 1190
                     > USED AT LINE 1291
-                    > USED AT LINE 1293
-                    > USED AT LINE 1350
-                    > USED AT LINE 1359
-                    > USED AT LINE 1367
-                    > USED AT LINE 1375
-                    > USED AT LINE 1381
+                    > USED AT LINE 1294
+                    > USED AT LINE 1299
+                    > USED AT LINE 1301
+                    > USED AT LINE 1304
+                    > USED AT LINE 1306
+                    > USED AT LINE 1363
+                    > USED AT LINE 1372
+                    > USED AT LINE 1380
+                    > USED AT LINE 1388
                     > USED AT LINE 1394
-                    > USED AT LINE 1395
-                    > USED AT LINE 1401
-                    > USED AT LINE 1402
+                    > USED AT LINE 1407
                     > USED AT LINE 1408
-                    > USED AT LINE 1409
-                    > USED AT LINE 1420
-                    > USED AT LINE 1421
-                    > USED AT LINE 1443
-                    > USED AT LINE 1444
-                    > USED AT LINE 1454
-                    > USED AT LINE 1464
-                    > USED AT LINE 1468
-                    > USED AT LINE 1790
-                    > USED AT LINE 1801
-                    > USED AT LINE 1818
-                    > USED AT LINE 1830
-                    > USED AT LINE 1838
-                    > USED AT LINE 1840
-                    > USED AT LINE 1853
+                    > USED AT LINE 1414
+                    > USED AT LINE 1415
+                    > USED AT LINE 1425
+                    > USED AT LINE 1432
+                    > USED AT LINE 1434
+                    > USED AT LINE 1437
+                    > USED AT LINE 1439
+                    > USED AT LINE 1442
+                    > USED AT LINE 1452
+                    > USED AT LINE 1453
+                    > USED AT LINE 1475
+                    > USED AT LINE 1476
+                    > USED AT LINE 1486
+                    > USED AT LINE 1496
+                    > USED AT LINE 1500
+                    > USED AT LINE 1822
+                    > USED AT LINE 1833
+                    > USED AT LINE 1850
                     > USED AT LINE 1862
-                    > USED AT LINE 1904
-                    > USED AT LINE 1920
-                    > USED AT LINE 1974
-                    > USED AT LINE 1988
-                    > USED AT LINE 1991
-                    > USED AT LINE 1998
-                    > USED AT LINE 2249
-                    > USED AT LINE 2263
-                    > USED AT LINE 2276
-                    > USED AT LINE 2285
-                    > USED AT LINE 2286
-                    > USED AT LINE 2302
-                    > USED AT LINE 2307
-                    > USED AT LINE 2319
-                    > USED AT LINE 2322
-                    > USED AT LINE 2332
+                    > USED AT LINE 1870
+                    > USED AT LINE 1872
+                    > USED AT LINE 1885
+                    > USED AT LINE 1894
+                    > USED AT LINE 1936
+                    > USED AT LINE 1952
+                    > USED AT LINE 2006
+                    > USED AT LINE 2020
+                    > USED AT LINE 2023
+                    > USED AT LINE 2030
+                    > USED AT LINE 2281
+                    > USED AT LINE 2295
+                    > USED AT LINE 2308
+                    > USED AT LINE 2317
+                    > USED AT LINE 2318
+                    > USED AT LINE 2334
+                    > USED AT LINE 2339
+                    > USED AT LINE 2351
+                    > USED AT LINE 2354
                     > USED AT LINE 2364
-                    > USED AT LINE 2369
-                    > USED AT LINE 2372
-                    > USED AT LINE 2419
+                    > USED AT LINE 2396
+                    > USED AT LINE 2401
+                    > USED AT LINE 2404
+                    > USED AT LINE 2451
 TH:                 0003 DEFINED AT LINE 94
                     > USED AT LINE 411
                     > USED AT LINE 424
-                    > USED AT LINE 659
-                    > USED AT LINE 665
-                    > USED AT LINE 995
-                    > USED AT LINE 1053
-                    > USED AT LINE 1093
-                    > USED AT LINE 1163
-                    > USED AT LINE 1178
-                    > USED AT LINE 1279
-                    > USED AT LINE 1283
-                    > USED AT LINE 1287
-                    > USED AT LINE 1289
-                    > USED AT LINE 1295
+                    > USED AT LINE 664
+                    > USED AT LINE 670
+                    > USED AT LINE 1008
+                    > USED AT LINE 1066
+                    > USED AT LINE 1106
+                    > USED AT LINE 1176
+                    > USED AT LINE 1191
+                    > USED AT LINE 1292
                     > USED AT LINE 1296
-                    > USED AT LINE 1351
-                    > USED AT LINE 1361
-                    > USED AT LINE 1370
+                    > USED AT LINE 1300
+                    > USED AT LINE 1302
+                    > USED AT LINE 1308
+                    > USED AT LINE 1309
+                    > USED AT LINE 1364
+                    > USED AT LINE 1374
                     > USED AT LINE 1383
-                    > USED AT LINE 1397
-                    > USED AT LINE 1404
-                    > USED AT LINE 1411
-                    > USED AT LINE 1423
-                    > USED AT LINE 1426
-                    > USED AT LINE 1438
-                    > USED AT LINE 1446
-                    > USED AT LINE 1447
-                    > USED AT LINE 1456
-                    > USED AT LINE 1469
-                    > USED AT LINE 1782
-                    > USED AT LINE 1805
-                    > USED AT LINE 1817
-                    > USED AT LINE 1829
-                    > USED AT LINE 1842
-                    > USED AT LINE 1844
-                    > USED AT LINE 1854
-                    > USED AT LINE 1859
-                    > USED AT LINE 1864
-                    > USED AT LINE 1908
-                    > USED AT LINE 1924
-                    > USED AT LINE 1986
-                    > USED AT LINE 1990
-                    > USED AT LINE 1993
-                    > USED AT LINE 1997
-                    > USED AT LINE 2250
-                    > USED AT LINE 2280
-                    > USED AT LINE 2287
-                    > USED AT LINE 2295
-                    > USED AT LINE 2304
-                    > USED AT LINE 2306
-                    > USED AT LINE 2309
-                    > USED AT LINE 2374
+                    > USED AT LINE 1396
+                    > USED AT LINE 1410
+                    > USED AT LINE 1417
+                    > USED AT LINE 1427
+                    > USED AT LINE 1440
+                    > USED AT LINE 1455
+                    > USED AT LINE 1458
+                    > USED AT LINE 1470
+                    > USED AT LINE 1478
+                    > USED AT LINE 1479
+                    > USED AT LINE 1488
+                    > USED AT LINE 1501
+                    > USED AT LINE 1814
+                    > USED AT LINE 1837
+                    > USED AT LINE 1849
+                    > USED AT LINE 1861
+                    > USED AT LINE 1874
+                    > USED AT LINE 1876
+                    > USED AT LINE 1886
+                    > USED AT LINE 1891
+                    > USED AT LINE 1896
+                    > USED AT LINE 1940
+                    > USED AT LINE 1956
+                    > USED AT LINE 2018
+                    > USED AT LINE 2022
+                    > USED AT LINE 2025
+                    > USED AT LINE 2029
+                    > USED AT LINE 2282
+                    > USED AT LINE 2312
+                    > USED AT LINE 2319
+                    > USED AT LINE 2327
+                    > USED AT LINE 2336
+                    > USED AT LINE 2338
+                    > USED AT LINE 2341
+                    > USED AT LINE 2406
 T0:                 0004 DEFINED AT LINE 95
                     > USED AT LINE 101
-                    > USED AT LINE 827
-                    > USED AT LINE 957
-                    > USED AT LINE 987
-                    > USED AT LINE 1174
-                    > USED AT LINE 1282
-                    > USED AT LINE 1292
-                    > USED AT LINE 1789
-                    > USED AT LINE 1794
-                    > USED AT LINE 1796
-                    > USED AT LINE 1800
-                    > USED AT LINE 1804
-                    > USED AT LINE 1816
-                    > USED AT LINE 1822
-                    > USED AT LINE 1824
+                    > USED AT LINE 840
+                    > USED AT LINE 970
+                    > USED AT LINE 1000
+                    > USED AT LINE 1187
+                    > USED AT LINE 1295
+                    > USED AT LINE 1305
+                    > USED AT LINE 1821
+                    > USED AT LINE 1826
                     > USED AT LINE 1828
-                    > USED AT LINE 1871
-                    > USED AT LINE 1905
-                    > USED AT LINE 1914
-                    > USED AT LINE 1921
-                    > USED AT LINE 1949
-                    > USED AT LINE 1975
-                    > USED AT LINE 1989
-                    > USED AT LINE 2251
-                    > USED AT LINE 2254
-                    > USED AT LINE 2262
-                    > USED AT LINE 2360
-                    > USED AT LINE 2363
-                    > USED AT LINE 2373
-                    > USED AT LINE 2377
+                    > USED AT LINE 1832
+                    > USED AT LINE 1836
+                    > USED AT LINE 1848
+                    > USED AT LINE 1854
+                    > USED AT LINE 1856
+                    > USED AT LINE 1860
+                    > USED AT LINE 1903
+                    > USED AT LINE 1937
+                    > USED AT LINE 1946
+                    > USED AT LINE 1953
+                    > USED AT LINE 1981
+                    > USED AT LINE 2007
+                    > USED AT LINE 2021
+                    > USED AT LINE 2283
+                    > USED AT LINE 2286
+                    > USED AT LINE 2294
+                    > USED AT LINE 2392
+                    > USED AT LINE 2395
+                    > USED AT LINE 2405
+                    > USED AT LINE 2409
 T1:                 0005 DEFINED AT LINE 96
                     > USED AT LINE 100
-                    > USED AT LINE 1792
-                    > USED AT LINE 1797
-                    > USED AT LINE 1820
-                    > USED AT LINE 1825
-                    > USED AT LINE 1872
-                    > USED AT LINE 1950
-                    > USED AT LINE 1987
-                    > USED AT LINE 2252
-                    > USED AT LINE 2257
-                    > USED AT LINE 2260
-                    > USED AT LINE 2375
+                    > USED AT LINE 1824
+                    > USED AT LINE 1829
+                    > USED AT LINE 1852
+                    > USED AT LINE 1857
+                    > USED AT LINE 1904
+                    > USED AT LINE 1982
+                    > USED AT LINE 2019
+                    > USED AT LINE 2284
+                    > USED AT LINE 2289
+                    > USED AT LINE 2292
+                    > USED AT LINE 2407
 T2:                 0006 DEFINED AT LINE 97
-                    > USED AT LINE 2463
-                    > USED AT LINE 2468
-                    > USED AT LINE 2470
-                    > USED AT LINE 2475
+                    > USED AT LINE 2495
+                    > USED AT LINE 2500
+                    > USED AT LINE 2502
+                    > USED AT LINE 2507
 D0:                 0008 DEFINED AT LINE 98
                     > USED AT LINE 526
                     > USED AT LINE 531
-                    > USED AT LINE 1169
-                    > USED AT LINE 1863
-                    > USED AT LINE 1964
-                    > USED AT LINE 1971
-                    > USED AT LINE 1976
-                    > USED AT LINE 2255
+                    > USED AT LINE 1182
+                    > USED AT LINE 1895
+                    > USED AT LINE 1996
+                    > USED AT LINE 2003
+                    > USED AT LINE 2008
+                    > USED AT LINE 2287
 D1:                 0009 DEFINED AT LINE 99
                     > USED AT LINE 529
-                    > USED AT LINE 909
-                    > USED AT LINE 947
-                    > USED AT LINE 952
-                    > USED AT LINE 1171
-                    > USED AT LINE 1865
-                    > USED AT LINE 1965
-                    > USED AT LINE 1980
-                    > USED AT LINE 1983
-                    > USED AT LINE 1994
-                    > USED AT LINE 2258
+                    > USED AT LINE 922
+                    > USED AT LINE 960
+                    > USED AT LINE 965
+                    > USED AT LINE 1184
+                    > USED AT LINE 1897
+                    > USED AT LINE 1997
+                    > USED AT LINE 2012
+                    > USED AT LINE 2015
+                    > USED AT LINE 2026
+                    > USED AT LINE 2290
 SKE:                0005 DEFINED AT LINE 100
-                    > USED AT LINE 907
-                    > USED AT LINE 962
+                    > USED AT LINE 920
+                    > USED AT LINE 975
 V:                  0004 DEFINED AT LINE 101
 PLACE:              0006 DEFINED AT LINE 106
                     > USED AT LINE 378
@@ -7471,13 +7663,13 @@ PLACE:              0006 DEFINED AT LINE 106
                     > USED AT LINE 489
                     > USED AT LINE 563
                     > USED AT LINE 566
-                    > USED AT LINE 774
-                    > USED AT LINE 776
-                    > USED AT LINE 2416
-                    > USED AT LINE 2426
-                    > USED AT LINE 2428
-                    > USED AT LINE 2439
-                    > USED AT LINE 2442
+                    > USED AT LINE 787
+                    > USED AT LINE 789
+                    > USED AT LINE 2448
+                    > USED AT LINE 2458
+                    > USED AT LINE 2460
+                    > USED AT LINE 2471
+                    > USED AT LINE 2474
 RSV:                0435 DEFINED AT LINE 112
                     > USED AT LINE 371
                     > USED AT LINE 389
@@ -7485,77 +7677,77 @@ RSV:                0435 DEFINED AT LINE 112
                     > USED AT LINE 484
                     > USED AT LINE 567
                     > USED AT LINE 568
-                    > USED AT LINE 2486
+                    > USED AT LINE 2518
 KEYBUF:             047A DEFINED AT LINE 113
                     > USED AT LINE 352
                     > USED AT LINE 503
                     > USED AT LINE 507
                     > USED AT LINE 536
 CL:                 000A DEFINED AT LINE 116
-                    > USED AT LINE 2410
-                    > USED AT LINE 2412
-                    > USED AT LINE 2422
-                    > USED AT LINE 2424
-                    > USED AT LINE 2440
-                    > USED AT LINE 2443
+                    > USED AT LINE 2442
+                    > USED AT LINE 2444
+                    > USED AT LINE 2454
+                    > USED AT LINE 2456
+                    > USED AT LINE 2472
+                    > USED AT LINE 2475
 KEY:                FF06 DEFINED AT LINE 140
                     > USED AT LINE 350
                     > USED AT LINE 510
                     > USED AT LINE 527
 CONOUT:             FF03 DEFINED AT LINE 143
-                    > USED AT LINE 1081
-                    > USED AT LINE 1085
-                    > USED AT LINE 1166
-                    > USED AT LINE 1182
-                    > USED AT LINE 1209
-                    > USED AT LINE 2325
-                    > USED AT LINE 2401
-                    > USED AT LINE 2437
-                    > USED AT LINE 2472
+                    > USED AT LINE 1094
+                    > USED AT LINE 1098
+                    > USED AT LINE 1179
+                    > USED AT LINE 1195
+                    > USED AT LINE 1222
+                    > USED AT LINE 2357
+                    > USED AT LINE 2433
+                    > USED AT LINE 2469
+                    > USED AT LINE 2504
 EXIT:               FF09 DEFINED AT LINE 144
                     > USED AT LINE 632
-                    > USED AT LINE 989
-                    > USED AT LINE 2492
+                    > USED AT LINE 1002
+                    > USED AT LINE 2524
 CONCLS:             FF0C DEFINED AT LINE 149
-                    > USED AT LINE 1115
-CONEOL:             FF0F DEFINED AT LINE 150
-                    > USED AT LINE 1114
-CONCUR:             FF12 DEFINED AT LINE 151
-                    > USED AT LINE 1118
-CONAT:              FF15 DEFINED AT LINE 153
-                    > USED AT LINE 1131
-DSL:                0200 DEFINED AT LINE 156
-                    > USED AT LINE 664
-                    > USED AT LINE 1127
                     > USED AT LINE 1128
-                    > USED AT LINE 1373
-                    > USED AT LINE 1380
+CONEOL:             FF0F DEFINED AT LINE 150
+                    > USED AT LINE 1127
+CONCUR:             FF12 DEFINED AT LINE 151
+                    > USED AT LINE 1131
+CONAT:              FF15 DEFINED AT LINE 153
+                    > USED AT LINE 1144
+DSL:                0200 DEFINED AT LINE 156
+                    > USED AT LINE 669
+                    > USED AT LINE 1140
+                    > USED AT LINE 1141
+                    > USED AT LINE 1386
                     > USED AT LINE 1393
-                    > USED AT LINE 1400
-                    > USED AT LINE 1407
-                    > USED AT LINE 1419
-                    > USED AT LINE 1453
-                    > USED AT LINE 1795
-                    > USED AT LINE 1823
-                    > USED AT LINE 1837
-                    > USED AT LINE 1839
-                    > USED AT LINE 2477
+                    > USED AT LINE 1406
+                    > USED AT LINE 1413
+                    > USED AT LINE 1433
+                    > USED AT LINE 1451
+                    > USED AT LINE 1485
+                    > USED AT LINE 1827
+                    > USED AT LINE 1855
+                    > USED AT LINE 1869
+                    > USED AT LINE 1871
+                    > USED AT LINE 2509
 DSH:                0300 DEFINED AT LINE 157
-                    > USED AT LINE 666
-                    > USED AT LINE 1365
-                    > USED AT LINE 1382
-                    > USED AT LINE 1396
-                    > USED AT LINE 1403
-                    > USED AT LINE 1410
-                    > USED AT LINE 1422
-                    > USED AT LINE 1455
-                    > USED AT LINE 1784
-                    > USED AT LINE 1798
-                    > USED AT LINE 1826
-                    > USED AT LINE 1841
-                    > USED AT LINE 1843
-                    > USED AT LINE 1857
-                    > USED AT LINE 2479
+                    > USED AT LINE 671
+                    > USED AT LINE 1378
+                    > USED AT LINE 1395
+                    > USED AT LINE 1409
+                    > USED AT LINE 1416
+                    > USED AT LINE 1438
+                    > USED AT LINE 1454
+                    > USED AT LINE 1487
+                    > USED AT LINE 1816
+                    > USED AT LINE 1830
+                    > USED AT LINE 1858
+                    > USED AT LINE 1873
+                    > USED AT LINE 1875
+                    > USED AT LINE 1889
+                    > USED AT LINE 2511
 DSE:                00FC DEFINED AT LINE 158
 LETPAGE:            0004 DEFINED AT LINE 159
                     > USED AT LINE 160
@@ -7568,10 +7760,10 @@ LET:                0400 DEFINED AT LINE 160
                     > USED AT LINE 172
                     > USED AT LINE 174
                     > USED AT LINE 297
-                    > USED AT LINE 738
-                    > USED AT LINE 740
-                    > USED AT LINE 806
-                    > USED AT LINE 808
+                    > USED AT LINE 751
+                    > USED AT LINE 753
+                    > USED AT LINE 819
+                    > USED AT LINE 821
 PROG:               0500 DEFINED AT LINE 161
                     > USED AT LINE 163
 PROG1:              0501 DEFINED AT LINE 163
@@ -7579,36 +7771,36 @@ HEAPLIM:            00DF DEFINED AT LINE 164
                     > USED AT LINE 166
 CPAGE:              00DF DEFINED AT LINE 166
                     > USED AT LINE 304
-                    > USED AT LINE 891
-                    > USED AT LINE 894
-                    > USED AT LINE 896
-                    > USED AT LINE 898
                     > USED AT LINE 904
-                    > USED AT LINE 906
-                    > USED AT LINE 968
-                    > USED AT LINE 971
+                    > USED AT LINE 907
+                    > USED AT LINE 909
+                    > USED AT LINE 911
+                    > USED AT LINE 917
+                    > USED AT LINE 919
+                    > USED AT LINE 981
+                    > USED AT LINE 984
 HEAP:               047C DEFINED AT LINE 168
                     > USED AT LINE 316
                     > USED AT LINE 321
-                    > USED AT LINE 1903
-                    > USED AT LINE 1906
-                    > USED AT LINE 1919
-                    > USED AT LINE 1922
-                    > USED AT LINE 1923
-                    > USED AT LINE 1925
+                    > USED AT LINE 1935
+                    > USED AT LINE 1938
+                    > USED AT LINE 1951
+                    > USED AT LINE 1954
+                    > USED AT LINE 1955
+                    > USED AT LINE 1957
 CDOWN:              0479 DEFINED AT LINE 169
                     > USED AT LINE 348
-                    > USED AT LINE 755
+                    > USED AT LINE 768
 BRKOFF:             047B DEFINED AT LINE 170
                     > USED AT LINE 523
 PEND:               0438 DEFINED AT LINE 172
                     > USED AT LINE 318
                     > USED AT LINE 323
-                    > USED AT LINE 1915
-                    > USED AT LINE 1917
+                    > USED AT LINE 1947
+                    > USED AT LINE 1949
 LINEBUF:            0480 DEFINED AT LINE 174
-                    > USED AT LINE 2334
-                    > USED AT LINE 2341
+                    > USED AT LINE 2366
+                    > USED AT LINE 2373
 RSLIM:              0020 DEFINED AT LINE 175
 MSLOOP:             0028 DEFINED AT LINE 176
                     > USED AT LINE 179
@@ -7627,9 +7819,9 @@ ST1:                E019 DEFINED AT LINE 309
                     > USED AT LINE 310
 PNEXT:              E033 DEFINED AT LINE 348
                     > USED AT LINE 450
-                    > USED AT LINE 742
+                    > USED AT LINE 755
 PKEY:               E038 DEFINED AT LINE 350
-                    > USED AT LINE 760
+                    > USED AT LINE 773
 NEXT:               E043 DEFINED AT LINE 354
                     > USED AT LINE 349
                     > USED AT LINE 351
@@ -7641,32 +7833,32 @@ E_RSTACK:           E05F DEFINED AT LINE 389
                     > USED AT LINE 374
 E_STACK:            E071 DEFINED AT LINE 397
                     > USED AT LINE 376
-                    > USED AT LINE 1152
+                    > USED AT LINE 1165
 EJMP:               E07B DEFINED AT LINE 402
                     > USED AT LINE 392
                     > USED AT LINE 396
                     > USED AT LINE 399
 H_TOR:              E07E DEFINED AT LINE 409
-                    > USED AT LINE 1266
+                    > USED AT LINE 1279
 TOR9:               E089 DEFINED AT LINE 416
                     > USED AT LINE 476
 H_FROMR:            E08B DEFINED AT LINE 418
-                    > USED AT LINE 1268
+                    > USED AT LINE 1281
 H_CLOSE:            E098 DEFINED AT LINE 430
-                    > USED AT LINE 1246
+                    > USED AT LINE 1259
 H_RET:              E0A0 DEFINED AT LINE 439
                     > USED AT LINE 461
-                    > USED AT LINE 1262
+                    > USED AT LINE 1275
 H_BREAK:            E0B1 DEFINED AT LINE 454
-                    > USED AT LINE 1261
+                    > USED AT LINE 1274
 RDROP:              E0BF DEFINED AT LINE 462
                     > USED AT LINE 431
 RELSE:              E0C3 DEFINED AT LINE 470
                     > USED AT LINE 498
 RELS:               E0C9 DEFINED AT LINE 478
 GETK:               E0DF DEFINED AT LINE 503
-                    > USED AT LINE 2298
-                    > USED AT LINE 2326
+                    > USED AT LINE 2330
+                    > USED AT LINE 2358
 GK1:                E0EC DEFINED AT LINE 510
                     > USED AT LINE 504
 CHK3:               E0F1 DEFINED AT LINE 514
@@ -7709,403 +7901,403 @@ ENDPROG:            E174 DEFINED AT LINE 627
                     > USED AT LINE 583
 UPPER:              E17B DEFINED AT LINE 636
                     > USED AT LINE 596
-DIGIT:              E180 DEFINED AT LINE 643
+DIGIT:              E180 DEFINED AT LINE 648
                     > USED AT LINE 591
-                    > USED AT LINE 1431
-LOWER:              E188 DEFINED AT LINE 648
+                    > USED AT LINE 1463
+LOWER:              E188 DEFINED AT LINE 653
                     > USED AT LINE 601
-                    > USED AT LINE 1158
-PUSHIP:             E18D DEFINED AT LINE 652
-                    > USED AT LINE 810
-                    > USED AT LINE 1007
-PUSHAY:             E191 DEFINED AT LINE 655
-                    > USED AT LINE 644
-                    > USED AT LINE 650
-                    > USED AT LINE 1873
-                    > USED AT LINE 2415
-                    > USED AT LINE 2446
-                    > USED AT LINE 2497
-PUSH:               E19B DEFINED AT LINE 662
-                    > USED AT LINE 420
-                    > USED AT LINE 656
-                    > USED AT LINE 1253
-                    > USED AT LINE 2466
-OPR:                E1A6 DEFINED AT LINE 667
-                    > USED AT LINE 725
-H_OPEN:             E1A7 DEFINED AT LINE 714
-                    > USED AT LINE 1245
-OPF:                E1AC DEFINED AT LINE 716
-PUSHN:              E1B9 DEFINED AT LINE 731
-                    > USED AT LINE 639
-                    > USED AT LINE 715
-NXT:                E1CD DEFINED AT LINE 742
-                    > USED AT LINE 737
-CLOSEQ:             E1D0 DEFINED AT LINE 748
-                    > USED AT LINE 436
-CQ1:                E1E3 DEFINED AT LINE 758
-                    > USED AT LINE 756
-DEF1:               E1E8 DEFINED AT LINE 770
-                    > USED AT LINE 800
-EB1:                E1F2 DEFINED AT LINE 777
-                    > USED AT LINE 775
-SKPAR:              E1F7 DEFINED AT LINE 787
-                    > USED AT LINE 496
-                    > USED AT LINE 721
-H_DEF:              E1FB DEFINED AT LINE 790
-                    > USED AT LINE 1260
-DEF2:               E217 DEFINED AT LINE 810
-                    > USED AT LINE 771
-SKDEF:              E21A DEFINED AT LINE 811
-                    > USED AT LINE 809
-SKIP:               E21C DEFINED AT LINE 825
-                    > USED AT LINE 459
-                    > USED AT LINE 788
-SKM:                E24A DEFINED AT LINE 903
-                    > USED AT LINE 892
-                    > USED AT LINE 895
-SKS:                E254 DEFINED AT LINE 907
-                    > USED AT LINE 885
-SQ1:                E25A DEFINED AT LINE 912
-                    > USED AT LINE 916
-                    > USED AT LINE 920
-                    > USED AT LINE 927
-                    > USED AT LINE 946
-                    > USED AT LINE 948
-                    > USED AT LINE 950
-                    > USED AT LINE 953
-SQ2:                E25F DEFINED AT LINE 915
-                    > USED AT LINE 937
-SQW:                E27C DEFINED AT LINE 936
-                    > USED AT LINE 914
-SQQ:                E280 DEFINED AT LINE 938
-                    > USED AT LINE 925
-SQO:                E28C DEFINED AT LINE 947
-                    > USED AT LINE 922
-                    > USED AT LINE 951
-SQB:                E291 DEFINED AT LINE 949
-                    > USED AT LINE 918
-SQC:                E297 DEFINED AT LINE 952
-                    > USED AT LINE 923
-SQ9:                E2B8 DEFINED AT LINE 972
-                    > USED AT LINE 964
-SQIP:               E2BC DEFINED AT LINE 976
-                    > USED AT LINE 938
-                    > USED AT LINE 954
-SP1:                E2C7 DEFINED AT LINE 983
-                    > USED AT LINE 981
-SKNUL:              E2C9 DEFINED AT LINE 987
-                    > USED AT LINE 933
-                    > USED AT LINE 942
-PQ:                 E2D0 DEFINED AT LINE 992
-                    > USED AT LINE 1069
-                    > USED AT LINE 1071
-E_QUOTE:            E2DE DEFINED AT LINE 1000
-                    > USED AT LINE 1010
-E_NEST:             E2E1 DEFINED AT LINE 1002
-                    > USED AT LINE 958
-                    > USED AT LINE 988
-EJMP2:              E2E3 DEFINED AT LINE 1003
-                    > USED AT LINE 999
-H_STR:              E2E6 DEFINED AT LINE 1007
-                    > USED AT LINE 1239
-SKIPSTR:            E2EF DEFINED AT LINE 1029
-                    > USED AT LINE 939
-                    > USED AT LINE 1009
-                    > USED AT LINE 1034
-                    > USED AT LINE 1037
-SS9:                E2FD DEFINED AT LINE 1035
-                    > USED AT LINE 1030
-SS1:                E2FE DEFINED AT LINE 1036
-                    > USED AT LINE 1032
-H_PRINT:            E304 DEFINED AT LINE 1053
-                    > USED AT LINE 1241
-PESC0:              E30C DEFINED AT LINE 1062
-                    > USED AT LINE 1079
-PR0:                E30F DEFINED AT LINE 1063
-                    > USED AT LINE 1057
-                    > USED AT LINE 1082
-PR2:                E328 DEFINED AT LINE 1080
-                    > USED AT LINE 1077
-PR1:                E32A DEFINED AT LINE 1081
-                    > USED AT LINE 1074
-H_EMIT:             E330 DEFINED AT LINE 1084
-                    > USED AT LINE 1244
-PDROP:              E335 DEFINED AT LINE 1086
-                    > USED AT LINE 996
-                    > USED AT LINE 1181
-TOSGET:             E338 DEFINED AT LINE 1089
-                    > USED AT LINE 1063
-                    > USED AT LINE 1075
-INCTOS:             E33C DEFINED AT LINE 1091
-                    > USED AT LINE 2365
-                    > USED AT LINE 2433
+                    > USED AT LINE 1171
+PUSHIP:             E18D DEFINED AT LINE 657
+                    > USED AT LINE 823
+                    > USED AT LINE 1020
+PUSHAY:             E191 DEFINED AT LINE 660
+                    > USED AT LINE 649
+                    > USED AT LINE 655
+                    > USED AT LINE 1905
                     > USED AT LINE 2447
-TG1:                E342 DEFINED AT LINE 1094
-                    > USED AT LINE 1092
-PESC:               E343 DEFINED AT LINE 1108
-                    > USED AT LINE 1062
-PCLS:               E351 DEFINED AT LINE 1115
-                    > USED AT LINE 1110
-PE1:                E354 DEFINED AT LINE 1116
-                    > USED AT LINE 1109
-PCUR:               E358 DEFINED AT LINE 1118
-                    > USED AT LINE 1112
-PAT:                E35B DEFINED AT LINE 1121
-                    > USED AT LINE 1113
-E_ATU:              E36A DEFINED AT LINE 1152
-                    > USED AT LINE 1124
-PVAR:               E36D DEFINED AT LINE 1157
-                    > USED AT LINE 1117
-H_NUM:              E375 DEFINED AT LINE 1163
-                    > USED AT LINE 1240
-                    > USED AT LINE 2435
-                    > USED AT LINE 2448
+                    > USED AT LINE 2478
+                    > USED AT LINE 2529
+PUSH:               E19B DEFINED AT LINE 667
+                    > USED AT LINE 420
+                    > USED AT LINE 661
+                    > USED AT LINE 1266
                     > USED AT LINE 2498
-PN1:                E381 DEFINED AT LINE 1168
-                    > USED AT LINE 1164
-PN2:                E38A DEFINED AT LINE 1173
-                    > USED AT LINE 1179
-PN3:                E398 DEFINED AT LINE 1180
-                    > USED AT LINE 1183
-PRS:                E3A1 DEFINED AT LINE 1206
-                    > USED AT LINE 1212
-                    > USED AT LINE 2399
-                    > USED AT LINE 2402
-                    > USED AT LINE 2450
+OPR:                E1A6 DEFINED AT LINE 672
+                    > USED AT LINE 738
+H_OPEN:             E1A7 DEFINED AT LINE 727
+                    > USED AT LINE 1258
+OPF:                E1AC DEFINED AT LINE 729
+PUSHN:              E1B9 DEFINED AT LINE 744
+                    > USED AT LINE 640
+                    > USED AT LINE 728
+NXT:                E1CD DEFINED AT LINE 755
+                    > USED AT LINE 750
+CLOSEQ:             E1D0 DEFINED AT LINE 761
+                    > USED AT LINE 436
+CQ1:                E1E3 DEFINED AT LINE 771
+                    > USED AT LINE 769
+DEF1:               E1E8 DEFINED AT LINE 783
+                    > USED AT LINE 813
+EB1:                E1F2 DEFINED AT LINE 790
+                    > USED AT LINE 788
+SKPAR:              E1F7 DEFINED AT LINE 800
+                    > USED AT LINE 496
+                    > USED AT LINE 734
+H_DEF:              E1FB DEFINED AT LINE 803
+                    > USED AT LINE 1273
+DEF2:               E217 DEFINED AT LINE 823
+                    > USED AT LINE 784
+SKDEF:              E21A DEFINED AT LINE 824
+                    > USED AT LINE 822
+SKIP:               E21C DEFINED AT LINE 838
+                    > USED AT LINE 459
+                    > USED AT LINE 801
+SKM:                E24A DEFINED AT LINE 916
+                    > USED AT LINE 905
+                    > USED AT LINE 908
+SKS:                E254 DEFINED AT LINE 920
+                    > USED AT LINE 898
+SQ1:                E25A DEFINED AT LINE 925
+                    > USED AT LINE 929
+                    > USED AT LINE 933
+                    > USED AT LINE 940
+                    > USED AT LINE 959
+                    > USED AT LINE 961
+                    > USED AT LINE 963
+                    > USED AT LINE 966
+SQ2:                E25F DEFINED AT LINE 928
+                    > USED AT LINE 950
+SQW:                E27C DEFINED AT LINE 949
+                    > USED AT LINE 927
+SQQ:                E280 DEFINED AT LINE 951
+                    > USED AT LINE 938
+SQO:                E28C DEFINED AT LINE 960
+                    > USED AT LINE 935
+                    > USED AT LINE 964
+SQB:                E291 DEFINED AT LINE 962
+                    > USED AT LINE 931
+SQC:                E297 DEFINED AT LINE 965
+                    > USED AT LINE 936
+SQ9:                E2B8 DEFINED AT LINE 985
+                    > USED AT LINE 977
+SQIP:               E2BC DEFINED AT LINE 989
+                    > USED AT LINE 951
+                    > USED AT LINE 967
+SP1:                E2C7 DEFINED AT LINE 996
+                    > USED AT LINE 994
+SKNUL:              E2C9 DEFINED AT LINE 1000
+                    > USED AT LINE 946
+                    > USED AT LINE 955
+PQ:                 E2D0 DEFINED AT LINE 1005
+                    > USED AT LINE 1082
+                    > USED AT LINE 1084
+E_QUOTE:            E2DE DEFINED AT LINE 1013
+                    > USED AT LINE 1023
+E_NEST:             E2E1 DEFINED AT LINE 1015
+                    > USED AT LINE 971
+                    > USED AT LINE 1001
+EJMP2:              E2E3 DEFINED AT LINE 1016
+                    > USED AT LINE 1012
+H_STR:              E2E6 DEFINED AT LINE 1020
+                    > USED AT LINE 1252
+SKIPSTR:            E2EF DEFINED AT LINE 1042
+                    > USED AT LINE 952
+                    > USED AT LINE 1022
+                    > USED AT LINE 1047
+                    > USED AT LINE 1050
+SS9:                E2FD DEFINED AT LINE 1048
+                    > USED AT LINE 1043
+SS1:                E2FE DEFINED AT LINE 1049
+                    > USED AT LINE 1045
+H_PRINT:            E304 DEFINED AT LINE 1066
+                    > USED AT LINE 1254
+PESC0:              E30C DEFINED AT LINE 1075
+                    > USED AT LINE 1092
+PR0:                E30F DEFINED AT LINE 1076
+                    > USED AT LINE 1070
+                    > USED AT LINE 1095
+PR2:                E328 DEFINED AT LINE 1093
+                    > USED AT LINE 1090
+PR1:                E32A DEFINED AT LINE 1094
+                    > USED AT LINE 1087
+H_EMIT:             E330 DEFINED AT LINE 1097
+                    > USED AT LINE 1257
+PDROP:              E335 DEFINED AT LINE 1099
+                    > USED AT LINE 1009
+                    > USED AT LINE 1194
+TOSGET:             E338 DEFINED AT LINE 1102
+                    > USED AT LINE 1076
+                    > USED AT LINE 1088
+INCTOS:             E33C DEFINED AT LINE 1104
+                    > USED AT LINE 2397
                     > USED AT LINE 2465
-                    > USED AT LINE 2485
-                    > USED AT LINE 2491
-MSG:                E3AF DEFINED AT LINE 1215
-                    > USED AT LINE 1206
-M_ERR:              E3AF DEFINED AT LINE 1225
-M_NL:               E3B8 DEFINED AT LINE 1227
-M_STK:              E3BA DEFINED AT LINE 1228
-M_CD:               E3BE DEFINED AT LINE 1229
-M_C:                E3C3 DEFINED AT LINE 1230
-M_RTN:              E3C4 DEFINED AT LINE 1231
-PTAB:               E3C8 DEFINED AT LINE 1238
+                    > USED AT LINE 2479
+TG1:                E342 DEFINED AT LINE 1107
+                    > USED AT LINE 1105
+PESC:               E343 DEFINED AT LINE 1121
+                    > USED AT LINE 1075
+PCLS:               E351 DEFINED AT LINE 1128
+                    > USED AT LINE 1123
+PE1:                E354 DEFINED AT LINE 1129
+                    > USED AT LINE 1122
+PCUR:               E358 DEFINED AT LINE 1131
+                    > USED AT LINE 1125
+PAT:                E35B DEFINED AT LINE 1134
+                    > USED AT LINE 1126
+E_ATU:              E36A DEFINED AT LINE 1165
+                    > USED AT LINE 1137
+PVAR:               E36D DEFINED AT LINE 1170
+                    > USED AT LINE 1130
+H_NUM:              E375 DEFINED AT LINE 1176
+                    > USED AT LINE 1253
+                    > USED AT LINE 2467
+                    > USED AT LINE 2480
+                    > USED AT LINE 2530
+PN1:                E381 DEFINED AT LINE 1181
+                    > USED AT LINE 1177
+PN2:                E38A DEFINED AT LINE 1186
+                    > USED AT LINE 1192
+PN3:                E398 DEFINED AT LINE 1193
+                    > USED AT LINE 1196
+PRS:                E3A1 DEFINED AT LINE 1219
+                    > USED AT LINE 1225
+                    > USED AT LINE 2431
+                    > USED AT LINE 2434
+                    > USED AT LINE 2482
+                    > USED AT LINE 2497
+                    > USED AT LINE 2517
+                    > USED AT LINE 2523
+MSG:                E3AF DEFINED AT LINE 1228
+                    > USED AT LINE 1219
+M_ERR:              E3AF DEFINED AT LINE 1238
+M_NL:               E3B8 DEFINED AT LINE 1240
+M_STK:              E3BA DEFINED AT LINE 1241
+M_CD:               E3BE DEFINED AT LINE 1242
+M_C:                E3C3 DEFINED AT LINE 1243
+M_RTN:              E3C4 DEFINED AT LINE 1244
+PTAB:               E3C8 DEFINED AT LINE 1251
                     > USED AT LINE 621
                     > USED AT LINE 623
-RD1:                E408 DEFINED AT LINE 1277
-                    > USED AT LINE 1298
-RDNUM:              E42D DEFINED AT LINE 1297
-                    > USED AT LINE 645
-ISDIG:              E433 DEFINED AT LINE 1303
-                    > USED AT LINE 1297
-                    > USED AT LINE 1318
-                    > USED AT LINE 1415
-RDHEX:              E43C DEFINED AT LINE 1318
-                    > USED AT LINE 2354
-                    > USED AT LINE 2361
-                    > USED AT LINE 2366
-RH1:                E44B DEFINED AT LINE 1325
-                    > USED AT LINE 1319
-RH9:                E44D DEFINED AT LINE 1326
-                    > USED AT LINE 1323
-PEEK:               E44E DEFINED AT LINE 1328
-                    > USED AT LINE 1303
+RD1:                E408 DEFINED AT LINE 1290
+                    > USED AT LINE 1311
+RDNUM:              E42D DEFINED AT LINE 1310
+                    > USED AT LINE 650
+ISDIG:              E433 DEFINED AT LINE 1316
+                    > USED AT LINE 1310
                     > USED AT LINE 1331
-GETC:               E453 DEFINED AT LINE 1331
+                    > USED AT LINE 1447
+RDHEX:              E43C DEFINED AT LINE 1331
+                    > USED AT LINE 2386
+                    > USED AT LINE 2393
+                    > USED AT LINE 2398
+RH1:                E44B DEFINED AT LINE 1338
+                    > USED AT LINE 1332
+RH9:                E44D DEFINED AT LINE 1339
+                    > USED AT LINE 1336
+PEEK:               E44E DEFINED AT LINE 1341
+                    > USED AT LINE 1316
+                    > USED AT LINE 1344
+GETC:               E453 DEFINED AT LINE 1344
                     > USED AT LINE 309
                     > USED AT LINE 582
-                    > USED AT LINE 790
-                    > USED AT LINE 1029
-                    > USED AT LINE 1033
-                    > USED AT LINE 2430
-INCIP:              E456 DEFINED AT LINE 1332
+                    > USED AT LINE 803
+                    > USED AT LINE 1042
+                    > USED AT LINE 1046
+                    > USED AT LINE 2462
+INCIP:              E456 DEFINED AT LINE 1345
                     > USED AT LINE 491
-                    > USED AT LINE 726
-                    > USED AT LINE 902
-                    > USED AT LINE 1277
-                    > USED AT LINE 1325
-IC1:                E45C DEFINED AT LINE 1335
-                    > USED AT LINE 1333
-RSTIP:              E45F DEFINED AT LINE 1339
+                    > USED AT LINE 739
+                    > USED AT LINE 915
+                    > USED AT LINE 1290
+                    > USED AT LINE 1338
+IC1:                E45C DEFINED AT LINE 1348
+                    > USED AT LINE 1346
+RSTIP:              E45F DEFINED AT LINE 1352
                     > USED AT LINE 308
                     > USED AT LINE 325
-                    > USED AT LINE 2420
-FLAG:               E468 DEFINED AT LINE 1350
+                    > USED AT LINE 2452
+FLAG:               E468 DEFINED AT LINE 1363
                     > USED AT LINE 430
                     > USED AT LINE 454
-                    > USED AT LINE 714
-H_STORE:            E471 DEFINED AT LINE 1357
-                    > USED AT LINE 1238
-H_CSTORE:           E483 DEFINED AT LINE 1368
+                    > USED AT LINE 727
+H_STORE:            E471 DEFINED AT LINE 1370
                     > USED AT LINE 1251
-DROP:               E490 DEFINED AT LINE 1380
-                    > USED AT LINE 415
-                    > USED AT LINE 1086
-                    > USED AT LINE 1254
-                    > USED AT LINE 1352
-                    > USED AT LINE 1866
-                    > USED AT LINE 2376
-H_AND:              E49C DEFINED AT LINE 1393
-                    > USED AT LINE 1243
-H_OR:               E4AA DEFINED AT LINE 1400
-                    > USED AT LINE 1267
-H_XOR:              E4B8 DEFINED AT LINE 1407
-                    > USED AT LINE 1263
-H_SUB:              E4C6 DEFINED AT LINE 1415
-                    > USED AT LINE 1250
-SUB1:               E4CB DEFINED AT LINE 1417
-                    > USED AT LINE 1463
-H_ADD:              E4CE DEFINED AT LINE 1418
-                    > USED AT LINE 1248
-FIN:                E4DB DEFINED AT LINE 1426
-                    > USED AT LINE 1398
-                    > USED AT LINE 1405
-                    > USED AT LINE 1412
-NEGNUM:             E4DF DEFINED AT LINE 1430
-                    > USED AT LINE 1416
-H_NOT:              E4E6 DEFINED AT LINE 1435
-                    > USED AT LINE 1269
-ABSV:               E4E8 DEFINED AT LINE 1438
-                    > USED AT LINE 1861
-                    > USED AT LINE 1867
-NEGM:               E4EA DEFINED AT LINE 1439
-                    > USED AT LINE 1870
-                    > USED AT LINE 1875
-NEG:                E4EC DEFINED AT LINE 1441
-                    > USED AT LINE 1167
-                    > USED AT LINE 1417
-                    > USED AT LINE 1432
-                    > USED AT LINE 2317
-NEG1:               E4ED DEFINED AT LINE 1442
-                    > USED AT LINE 1435
-AB9:                E4F9 DEFINED AT LINE 1448
-                    > USED AT LINE 1439
-H_GT:               E4FA DEFINED AT LINE 1452
-                    > USED AT LINE 1257
-H_LT:               E4FD DEFINED AT LINE 1453
-                    > USED AT LINE 1255
-LT1:                E50B DEFINED AT LINE 1459
-                    > USED AT LINE 1457
-H_EQ:               E50F DEFINED AT LINE 1463
-                    > USED AT LINE 1256
-BOOL:               E516 DEFINED AT LINE 1466
-                    > USED AT LINE 1461
-H_MUL:              E51F DEFINED AT LINE 1782
-                    > USED AT LINE 1247
-MQ8:                E52B DEFINED AT LINE 1787
-                    > USED AT LINE 1783
-MQ1:                E533 DEFINED AT LINE 1791
-                    > USED AT LINE 1803
-MQ2:                E544 DEFINED AT LINE 1799
-                    > USED AT LINE 1791
-MQ16:               E552 DEFINED AT LINE 1808
-                    > USED AT LINE 1785
-ML1:                E55C DEFINED AT LINE 1819
-                    > USED AT LINE 1832
-ML2:                E56D DEFINED AT LINE 1827
-                    > USED AT LINE 1819
-H_SWAP:             E579 DEFINED AT LINE 1837
-                    > USED AT LINE 1242
-                    > USED AT LINE 1452
-                    > USED AT LINE 1786
-H_DIV:              E58E DEFINED AT LINE 1851
-                    > USED AT LINE 1252
-H_ALLOC:            E5BE DEFINED AT LINE 1903
+H_CSTORE:           E483 DEFINED AT LINE 1381
                     > USED AT LINE 1264
-E_ZERO:             E5F3 DEFINED AT LINE 1928
-                    > USED AT LINE 1855
-E_HEAP:             E5F6 DEFINED AT LINE 1930
-                    > USED AT LINE 1909
-                    > USED AT LINE 1912
-                    > USED AT LINE 1918
-E_STORE:            E5F9 DEFINED AT LINE 1932
-                    > USED AT LINE 1938
-                    > USED AT LINE 1940
-CHKST:              E5FE DEFINED AT LINE 1937
-                    > USED AT LINE 1363
-                    > USED AT LINE 1371
-UDIV:               E607 DEFINED AT LINE 1948
-                    > USED AT LINE 1173
-                    > USED AT LINE 1868
-UQ1:                E625 DEFINED AT LINE 1978
-                    > USED AT LINE 1966
-UQ2:                E643 DEFINED AT LINE 1995
-                    > USED AT LINE 1977
-UQ3:                E646 DEFINED AT LINE 1997
-                    > USED AT LINE 2000
-UQ9:                E64D DEFINED AT LINE 2001
-                    > USED AT LINE 1996
-UD0:                E64E DEFINED AT LINE 2248
-                    > USED AT LINE 1968
-                    > USED AT LINE 1972
-                    > USED AT LINE 1979
-                    > USED AT LINE 1984
-UD1:                E650 DEFINED AT LINE 2249
-                    > USED AT LINE 2267
-UD2:                E66C DEFINED AT LINE 2265
-                    > USED AT LINE 2259
-H_FETCH:            E671 DEFINED AT LINE 2275
-                    > USED AT LINE 1159
-                    > USED AT LINE 1259
-H_CFETCH:           E67D DEFINED AT LINE 2283
-                    > USED AT LINE 1249
-                    > USED AT LINE 2278
-CF2:                E681 DEFINED AT LINE 2286
-                    > USED AT LINE 2312
-                    > USED AT LINE 2344
-H_KEY:              E686 DEFINED AT LINE 2295
-                    > USED AT LINE 1258
-KT1:                E68A DEFINED AT LINE 2297
-                    > USED AT LINE 2305
-                    > USED AT LINE 2308
-                    > USED AT LINE 2310
-KT2:                E68C DEFINED AT LINE 2298
-                    > USED AT LINE 2301
-KT4:                E69E DEFINED AT LINE 2307
-                    > USED AT LINE 2303
-KT3:                E6A6 DEFINED AT LINE 2311
-                    > USED AT LINE 2299
-LINE:               E6AA DEFINED AT LINE 2317
-                    > USED AT LINE 2296
-LN0:                E6B3 DEFINED AT LINE 2321
-                    > USED AT LINE 2318
-LN1:                E6B7 DEFINED AT LINE 2323
-                    > USED AT LINE 2320
-LN3:                E6BB DEFINED AT LINE 2325
-                    > USED AT LINE 2336
-                    > USED AT LINE 2338
-LN2:                E6BE DEFINED AT LINE 2326
-                    > USED AT LINE 2324
-                    > USED AT LINE 2327
-                    > USED AT LINE 2333
-                    > USED AT LINE 2340
-LN4:                E6D5 DEFINED AT LINE 2337
-                    > USED AT LINE 2331
-LN5:                E6DB DEFINED AT LINE 2341
-                    > USED AT LINE 2329
-H_GRAVE:            E6E4 DEFINED AT LINE 2354
+DROP:               E490 DEFINED AT LINE 1393
+                    > USED AT LINE 415
+                    > USED AT LINE 1099
+                    > USED AT LINE 1267
+                    > USED AT LINE 1365
+                    > USED AT LINE 1898
+                    > USED AT LINE 2408
+H_AND:              E49C DEFINED AT LINE 1406
+                    > USED AT LINE 1256
+H_OR:               E4AA DEFINED AT LINE 1413
+                    > USED AT LINE 1280
+H_UPD:              E4B8 DEFINED AT LINE 1423
+                    > USED AT LINE 1276
+H_SUB:              E4DC DEFINED AT LINE 1447
+                    > USED AT LINE 1263
+SUB1:               E4E1 DEFINED AT LINE 1449
+                    > USED AT LINE 1495
+H_ADD:              E4E4 DEFINED AT LINE 1450
+                    > USED AT LINE 1261
+FIN:                E4F1 DEFINED AT LINE 1458
+                    > USED AT LINE 1411
+                    > USED AT LINE 1418
+NEGNUM:             E4F5 DEFINED AT LINE 1462
+                    > USED AT LINE 1448
+H_NOT:              E4FC DEFINED AT LINE 1467
+                    > USED AT LINE 1282
+ABSV:               E4FE DEFINED AT LINE 1470
+                    > USED AT LINE 1893
+                    > USED AT LINE 1899
+NEGM:               E500 DEFINED AT LINE 1471
+                    > USED AT LINE 1902
+                    > USED AT LINE 1907
+NEG:                E502 DEFINED AT LINE 1473
+                    > USED AT LINE 1180
+                    > USED AT LINE 1449
+                    > USED AT LINE 1464
+                    > USED AT LINE 2349
+NEG1:               E503 DEFINED AT LINE 1474
+                    > USED AT LINE 1467
+AB9:                E50F DEFINED AT LINE 1480
+                    > USED AT LINE 1471
+H_GT:               E510 DEFINED AT LINE 1484
+                    > USED AT LINE 1270
+H_LT:               E513 DEFINED AT LINE 1485
+                    > USED AT LINE 1268
+LT1:                E521 DEFINED AT LINE 1491
+                    > USED AT LINE 1489
+H_EQ:               E525 DEFINED AT LINE 1495
+                    > USED AT LINE 1269
+BOOL:               E52C DEFINED AT LINE 1498
+                    > USED AT LINE 1493
+H_MUL:              E535 DEFINED AT LINE 1814
+                    > USED AT LINE 1260
+MQ8:                E541 DEFINED AT LINE 1819
+                    > USED AT LINE 1815
+MQ1:                E549 DEFINED AT LINE 1823
+                    > USED AT LINE 1835
+MQ2:                E55A DEFINED AT LINE 1831
+                    > USED AT LINE 1823
+MQ16:               E568 DEFINED AT LINE 1840
+                    > USED AT LINE 1817
+ML1:                E572 DEFINED AT LINE 1851
+                    > USED AT LINE 1864
+ML2:                E583 DEFINED AT LINE 1859
+                    > USED AT LINE 1851
+H_SWAP:             E58F DEFINED AT LINE 1869
+                    > USED AT LINE 1255
+                    > USED AT LINE 1484
+                    > USED AT LINE 1818
+H_DIV:              E5A4 DEFINED AT LINE 1883
                     > USED AT LINE 1265
-HX1:                E6E9 DEFINED AT LINE 2356
-                    > USED AT LINE 2367
-HX2:                E700 DEFINED AT LINE 2368
-                    > USED AT LINE 2362
-EXEC:               E705 DEFINED AT LINE 2372
-                    > USED AT LINE 2355
-ERROR:              E713 DEFINED AT LINE 2397
+H_ALLOC:            E5D4 DEFINED AT LINE 1935
+                    > USED AT LINE 1277
+E_ZERO:             E609 DEFINED AT LINE 1960
+                    > USED AT LINE 1887
+E_HEAP:             E60C DEFINED AT LINE 1962
+                    > USED AT LINE 1941
+                    > USED AT LINE 1944
+                    > USED AT LINE 1950
+E_STORE:            E60F DEFINED AT LINE 1964
+                    > USED AT LINE 1970
+                    > USED AT LINE 1972
+CHKST:              E614 DEFINED AT LINE 1969
+                    > USED AT LINE 1376
+                    > USED AT LINE 1384
+                    > USED AT LINE 1429
+UDIV:               E61D DEFINED AT LINE 1980
+                    > USED AT LINE 1186
+                    > USED AT LINE 1900
+UQ1:                E63B DEFINED AT LINE 2010
+                    > USED AT LINE 1998
+UQ2:                E659 DEFINED AT LINE 2027
+                    > USED AT LINE 2009
+UQ3:                E65C DEFINED AT LINE 2029
+                    > USED AT LINE 2032
+UQ9:                E663 DEFINED AT LINE 2033
+                    > USED AT LINE 2028
+UD0:                E664 DEFINED AT LINE 2280
+                    > USED AT LINE 2000
+                    > USED AT LINE 2004
+                    > USED AT LINE 2011
+                    > USED AT LINE 2016
+UD1:                E666 DEFINED AT LINE 2281
+                    > USED AT LINE 2299
+UD2:                E682 DEFINED AT LINE 2297
+                    > USED AT LINE 2291
+H_FETCH:            E687 DEFINED AT LINE 2307
+                    > USED AT LINE 1172
+                    > USED AT LINE 1272
+H_CFETCH:           E693 DEFINED AT LINE 2315
+                    > USED AT LINE 1262
+                    > USED AT LINE 2310
+CF2:                E697 DEFINED AT LINE 2318
+                    > USED AT LINE 2344
+                    > USED AT LINE 2376
+H_KEY:              E69C DEFINED AT LINE 2327
+                    > USED AT LINE 1271
+KT1:                E6A0 DEFINED AT LINE 2329
+                    > USED AT LINE 2337
+                    > USED AT LINE 2340
+                    > USED AT LINE 2342
+KT2:                E6A2 DEFINED AT LINE 2330
+                    > USED AT LINE 2333
+KT4:                E6B4 DEFINED AT LINE 2339
+                    > USED AT LINE 2335
+KT3:                E6BC DEFINED AT LINE 2343
+                    > USED AT LINE 2331
+LINE:               E6C0 DEFINED AT LINE 2349
+                    > USED AT LINE 2328
+LN0:                E6C9 DEFINED AT LINE 2353
+                    > USED AT LINE 2350
+LN1:                E6CD DEFINED AT LINE 2355
+                    > USED AT LINE 2352
+LN3:                E6D1 DEFINED AT LINE 2357
+                    > USED AT LINE 2368
+                    > USED AT LINE 2370
+LN2:                E6D4 DEFINED AT LINE 2358
+                    > USED AT LINE 2356
+                    > USED AT LINE 2359
+                    > USED AT LINE 2365
+                    > USED AT LINE 2372
+LN4:                E6EB DEFINED AT LINE 2369
+                    > USED AT LINE 2363
+LN5:                E6F1 DEFINED AT LINE 2373
+                    > USED AT LINE 2361
+H_GRAVE:            E6FA DEFINED AT LINE 2386
+                    > USED AT LINE 1278
+HX1:                E6FF DEFINED AT LINE 2388
+                    > USED AT LINE 2399
+HX2:                E716 DEFINED AT LINE 2400
+                    > USED AT LINE 2394
+EXEC:               E71B DEFINED AT LINE 2404
+                    > USED AT LINE 2387
+ERROR:              E729 DEFINED AT LINE 2429
                     > USED AT LINE 402
                     > USED AT LINE 550
-                    > USED AT LINE 783
-                    > USED AT LINE 1003
-                    > USED AT LINE 1933
-LC3:                E739 DEFINED AT LINE 2421
-                    > USED AT LINE 2434
-LC1:                E741 DEFINED AT LINE 2425
-                    > USED AT LINE 2432
-LC9:                E757 DEFINED AT LINE 2435
-                    > USED AT LINE 2418
-                    > USED AT LINE 2429
-ER3:                E78E DEFINED AT LINE 2463
-                    > USED AT LINE 2460
-ER4:                E796 DEFINED AT LINE 2468
-                    > USED AT LINE 2483
-ER5:                E7B5 DEFINED AT LINE 2484
-                    > USED AT LINE 2469
-PRNUM8:             E7CB DEFINED AT LINE 2496
-                    > USED AT LINE 2456
-                    > USED AT LINE 2489
-PRNUM:              E7CD DEFINED AT LINE 2497
-                    > USED AT LINE 2482
+                    > USED AT LINE 796
+                    > USED AT LINE 1016
+                    > USED AT LINE 1965
+LC3:                E74F DEFINED AT LINE 2453
+                    > USED AT LINE 2466
+LC1:                E757 DEFINED AT LINE 2457
+                    > USED AT LINE 2464
+LC9:                E76D DEFINED AT LINE 2467
+                    > USED AT LINE 2450
+                    > USED AT LINE 2461
+ER3:                E7A4 DEFINED AT LINE 2495
+                    > USED AT LINE 2492
+ER4:                E7AC DEFINED AT LINE 2500
+                    > USED AT LINE 2515
+ER5:                E7CB DEFINED AT LINE 2516
+                    > USED AT LINE 2501
+PRNUM8:             E7E1 DEFINED AT LINE 2528
+                    > USED AT LINE 2488
+                    > USED AT LINE 2521
+PRNUM:              E7E3 DEFINED AT LINE 2529
+                    > USED AT LINE 2514

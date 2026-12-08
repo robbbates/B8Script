@@ -60,7 +60,7 @@ import re
 import sys
 
 BIN = {'+': ('+', 4), '-': ('-', 4), '*': ('*', 5), '&': ('&', 2), '|': ('|', 1),
-       '^': ('^', 1), '<': ('<', 3), '=': ('=', 3), '>': ('>', 3)}
+       '<': ('<', 3), '=': ('=', 3), '>': ('>', 3)}
 HEX = set('0123456789ABCDEFabcdef')
 
 
@@ -228,7 +228,7 @@ def count(items, eff):
             move(1, 1 if t.val else 0)
         else:
             c = t.val
-            if c in BIN:
+            if c in BIN or c == '^':
                 move(2, 1)
             elif c in '~@,_?':
                 move(1, 1)
@@ -461,6 +461,14 @@ class Printer:
                     self.settle(st, ind)
                     self.emit(ind, f'{v} = {val.text}')
                     i += 1
+                elif nop == '^':
+                    self.src += '^'
+                    val = pop()
+                    self.protect(st, ind, v)
+                    self.settle(st, ind)
+                    self.emit(ind, f'{v} {self.addto(val)}')
+                    st.append(E(v))
+                    i += 1
                 else:
                     st.append(E('&' + v))
             elif k == 'call':
@@ -493,6 +501,11 @@ class Printer:
                 if dupstore:
                     i += 2           # handled inside op()
             i += 1
+
+    @staticmethod
+    def addto(v):
+        """'^' as an assignment: += n, or -= n for a negative constant."""
+        return f'-= {-v.lit}' if v.lit is not None and v.lit < 0 else f'+= {v.text}'
 
     def op(self, c, st, ind, ctx, pop, nxt):
         if c in BIN:
@@ -554,6 +567,12 @@ class Printer:
         elif c == ',':
             a = pop()
             st.append(E(f'byte[{a.text}]', side=a.side))
+        elif c == '^':
+            a, v = pop(), pop()
+            self.protect(st, ind, '*mem*')
+            self.settle(st, ind)
+            self.emit(ind, f'cell[{a.text}] {self.addto(v)}')
+            st.append(E(f'cell[{a.text}]', side=a.side))
         elif c in '!.':
             a, v = pop(), pop()
             self.protect(st, ind, '*mem*')

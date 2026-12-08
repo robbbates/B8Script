@@ -636,7 +636,12 @@ endprog:
 upper:  ASL
         TAY
         SEC
+        IF      1-SBASEU
         BCS     pushn           ; always
+        ENDIF
+        IF      SBASEU
+        JMP     pushn           ; (lowq is in between: as fast as BCS)
+        ENDIF
 
 
 ; Digits: the first one is in A; read the rest of the number.
@@ -667,8 +672,8 @@ push:   DEX                     ; ':' and every push (keeps Y)
 opr:    RTS                     ; (and h_open's)
 
         IF      SBASEU
-; a-z, in the unchecked QK builds: a variable followed by '@' or '!' is
-; fetched or stored in the same step (x@ is the commonest pair in most
+; a-z, in the unchecked QK builds: a variable followed by '@', '!' or '^'
+; is fetched, stored or added to in the same step (x@ is the commonest pair in most
 ; programs). A checked build checks the stacks between the two, so it keeps
 ; them apart. (pvar calls lower, which only pushes.)
 lowq:   ASL
@@ -679,9 +684,17 @@ lowq:   ASL
         BEQ     lwf
         CMP     #'!'
         BEQ     lws
+        CMP     #'^'
+        BEQ     lwu
         LDA     T0
         LDY     #>LET
         BNE     pushay          ; always: the address
+lwu:    JSR     incip           ; x^: push the address, and on into '^'
+        LDA     T0
+        LDY     #>LET
+        JSR     pushay
+        CLC
+        JMP     h_upd
 lwf:    JSR     incip           ; x@: TOS = the cell's value
         JSR     push
         LDY     T0
@@ -1260,7 +1273,7 @@ PTAB:   DW      h_store-1       ; !
         DW      h_def-1         ; [
         DW      h_break-1       ; \
         DW      h_ret-1         ; ]
-        DW      h_xor-1         ; ^
+        DW      h_upd-1         ; ^
         DW      h_alloc-1       ; _
         DW      h_grave-1       ; `
         DW      h_tor-1         ; {
@@ -1404,12 +1417,31 @@ h_or:   LDA     DSL,X
         ORA     TH
         BCC     fin             ; always
 
-h_xor:  LDA     DSL,X
-        EOR     TL
+; '^' ( n addr -- new ): add n to the cell at addr, store the sum there and
+; leave it. It wraps at 16 bits, as '+' does. The checked build tests the
+; address as '!' does, before anything comes off the stack.
+h_upd:
+        IF      CHECKED
+        LDA     TL              ; both bytes must be in the program's space:
+        ADC     #1              ; check the page of addr+1 (the carry is
+        LDA     TH              ; clear on the way in, and chkst leaves it
+        ADC     #0              ; clear)
+        JSR     chkst
+        ENDIF
+        LDY     #0
+        LDA     (TL),Y
+        ADC     DSL,X           ; (the carry is clear)
+        STA     (TL),Y
+        PHA
+        INY
+        LDA     (TL),Y
+        ADC     DSH,X
+        STA     (TL),Y
+        STA     TH
+        PLA
         STA     TL
-        LDA     DSH,X
-        EOR     TH
-        BCC     fin             ; always
+        INX
+        RTS
 
 ; '-' has two jobs: directly before a digit it starts a negative number.
 h_sub:  JSR     isdig
@@ -2607,6 +2639,10 @@ ft_sto: CLC                     ; ! (checked: it checks the address)
 ft_cst: CLC                     ; . (the same)
         JSR     h_cstore
         JMP     fnext
+ft_upd: CLC                     ; ^ (the same)
+        JSR     h_upd
+        JMP     fnext
+fs_upd  EQU     ft_upd
         ENDIF
         IF      FAST
 
@@ -2723,14 +2759,6 @@ fs_or:  LDA     DSL,X           ; |
         STA     TL
         LDA     DSH,X
         ORA     TH
-        STA     TH
-        INX
-        NEXTF
-fs_xor: LDA     DSL,X           ; ^
-        EOR     TL
-        STA     TL
-        LDA     DSH,X
-        EOR     TH
         STA     TH
         INX
         NEXTF
@@ -3343,6 +3371,8 @@ fva:    LDY     #0              ; a
         BEQ     fvaf
         CMP     #'!'
         BEQ     fvas
+        CMP     #'^'
+        BEQ     fvau
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3358,12 +3388,16 @@ fvaf:   LDY     #40h
         JMP     fvat
 fvas:   LDY     #40h
         JMP     fvst
+fvau:   LDY     #40h
+        JMP     fvup
 fvb:    LDY     #0              ; b
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvbf
         CMP     #'!'
         BEQ     fvbs
+        CMP     #'^'
+        BEQ     fvbu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3379,12 +3413,16 @@ fvbf:   LDY     #42h
         JMP     fvat
 fvbs:   LDY     #42h
         JMP     fvst
+fvbu:   LDY     #42h
+        JMP     fvup
 fvc:    LDY     #0              ; c
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvcf
         CMP     #'!'
         BEQ     fvcs
+        CMP     #'^'
+        BEQ     fvcu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3400,12 +3438,16 @@ fvcf:   LDY     #44h
         JMP     fvat
 fvcs:   LDY     #44h
         JMP     fvst
+fvcu:   LDY     #44h
+        JMP     fvup
 fvd:    LDY     #0              ; d
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvdf
         CMP     #'!'
         BEQ     fvds
+        CMP     #'^'
+        BEQ     fvdu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3421,12 +3463,16 @@ fvdf:   LDY     #46h
         JMP     fvat
 fvds:   LDY     #46h
         JMP     fvst
+fvdu:   LDY     #46h
+        JMP     fvup
 fve:    LDY     #0              ; e
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvef
         CMP     #'!'
         BEQ     fves
+        CMP     #'^'
+        BEQ     fveu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3442,12 +3488,16 @@ fvef:   LDY     #48h
         JMP     fvat
 fves:   LDY     #48h
         JMP     fvst
+fveu:   LDY     #48h
+        JMP     fvup
 fvf:    LDY     #0              ; f
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvff
         CMP     #'!'
         BEQ     fvfs
+        CMP     #'^'
+        BEQ     fvfu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3463,12 +3513,16 @@ fvff:   LDY     #4Ah
         JMP     fvat
 fvfs:   LDY     #4Ah
         JMP     fvst
+fvfu:   LDY     #4Ah
+        JMP     fvup
 fvg:    LDY     #0              ; g
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvgf
         CMP     #'!'
         BEQ     fvgs
+        CMP     #'^'
+        BEQ     fvgu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3484,12 +3538,16 @@ fvgf:   LDY     #4Ch
         JMP     fvat
 fvgs:   LDY     #4Ch
         JMP     fvst
+fvgu:   LDY     #4Ch
+        JMP     fvup
 fvh:    LDY     #0              ; h
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvhf
         CMP     #'!'
         BEQ     fvhs
+        CMP     #'^'
+        BEQ     fvhu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3505,12 +3563,16 @@ fvhf:   LDY     #4Eh
         JMP     fvat
 fvhs:   LDY     #4Eh
         JMP     fvst
+fvhu:   LDY     #4Eh
+        JMP     fvup
 fvi:    LDY     #0              ; i
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvif
         CMP     #'!'
         BEQ     fvis
+        CMP     #'^'
+        BEQ     fviu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3526,12 +3588,16 @@ fvif:   LDY     #50h
         JMP     fvat
 fvis:   LDY     #50h
         JMP     fvst
+fviu:   LDY     #50h
+        JMP     fvup
 fvj:    LDY     #0              ; j
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvjf
         CMP     #'!'
         BEQ     fvjs
+        CMP     #'^'
+        BEQ     fvju
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3547,12 +3613,16 @@ fvjf:   LDY     #52h
         JMP     fvat
 fvjs:   LDY     #52h
         JMP     fvst
+fvju:   LDY     #52h
+        JMP     fvup
 fvk:    LDY     #0              ; k
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvkf
         CMP     #'!'
         BEQ     fvks
+        CMP     #'^'
+        BEQ     fvku
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3568,12 +3638,16 @@ fvkf:   LDY     #54h
         JMP     fvat
 fvks:   LDY     #54h
         JMP     fvst
+fvku:   LDY     #54h
+        JMP     fvup
 fvl:    LDY     #0              ; l
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvlf
         CMP     #'!'
         BEQ     fvls
+        CMP     #'^'
+        BEQ     fvlu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3589,12 +3663,16 @@ fvlf:   LDY     #56h
         JMP     fvat
 fvls:   LDY     #56h
         JMP     fvst
+fvlu:   LDY     #56h
+        JMP     fvup
 fvm:    LDY     #0              ; m
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvmf
         CMP     #'!'
         BEQ     fvms
+        CMP     #'^'
+        BEQ     fvmu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3610,12 +3688,16 @@ fvmf:   LDY     #58h
         JMP     fvat
 fvms:   LDY     #58h
         JMP     fvst
+fvmu:   LDY     #58h
+        JMP     fvup
 fvn:    LDY     #0              ; n
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvnf
         CMP     #'!'
         BEQ     fvns
+        CMP     #'^'
+        BEQ     fvnu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3631,12 +3713,16 @@ fvnf:   LDY     #5Ah
         JMP     fvat
 fvns:   LDY     #5Ah
         JMP     fvst
+fvnu:   LDY     #5Ah
+        JMP     fvup
 fvo:    LDY     #0              ; o
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvof
         CMP     #'!'
         BEQ     fvos
+        CMP     #'^'
+        BEQ     fvou
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3652,12 +3738,16 @@ fvof:   LDY     #5Ch
         JMP     fvat
 fvos:   LDY     #5Ch
         JMP     fvst
+fvou:   LDY     #5Ch
+        JMP     fvup
 fvp:    LDY     #0              ; p
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvpf
         CMP     #'!'
         BEQ     fvps
+        CMP     #'^'
+        BEQ     fvpu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3673,12 +3763,16 @@ fvpf:   LDY     #5Eh
         JMP     fvat
 fvps:   LDY     #5Eh
         JMP     fvst
+fvpu:   LDY     #5Eh
+        JMP     fvup
 fvq:    LDY     #0              ; q
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvqf
         CMP     #'!'
         BEQ     fvqs
+        CMP     #'^'
+        BEQ     fvqu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3694,12 +3788,16 @@ fvqf:   LDY     #60h
         JMP     fvat
 fvqs:   LDY     #60h
         JMP     fvst
+fvqu:   LDY     #60h
+        JMP     fvup
 fvr:    LDY     #0              ; r
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvrf
         CMP     #'!'
         BEQ     fvrs
+        CMP     #'^'
+        BEQ     fvru
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3715,12 +3813,16 @@ fvrf:   LDY     #62h
         JMP     fvat
 fvrs:   LDY     #62h
         JMP     fvst
+fvru:   LDY     #62h
+        JMP     fvup
 fvs:    LDY     #0              ; s
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvsf
         CMP     #'!'
         BEQ     fvss
+        CMP     #'^'
+        BEQ     fvsu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3736,12 +3838,16 @@ fvsf:   LDY     #64h
         JMP     fvat
 fvss:   LDY     #64h
         JMP     fvst
+fvsu:   LDY     #64h
+        JMP     fvup
 fvt:    LDY     #0              ; t
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvtf
         CMP     #'!'
         BEQ     fvts
+        CMP     #'^'
+        BEQ     fvtu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3757,12 +3863,16 @@ fvtf:   LDY     #66h
         JMP     fvat
 fvts:   LDY     #66h
         JMP     fvst
+fvtu:   LDY     #66h
+        JMP     fvup
 fvu:    LDY     #0              ; u
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvuf
         CMP     #'!'
         BEQ     fvus
+        CMP     #'^'
+        BEQ     fvuu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3778,12 +3888,16 @@ fvuf:   LDY     #68h
         JMP     fvat
 fvus:   LDY     #68h
         JMP     fvst
+fvuu:   LDY     #68h
+        JMP     fvup
 fvv:    LDY     #0              ; v
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvvf
         CMP     #'!'
         BEQ     fvvs
+        CMP     #'^'
+        BEQ     fvvu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3799,12 +3913,16 @@ fvvf:   LDY     #6Ah
         JMP     fvat
 fvvs:   LDY     #6Ah
         JMP     fvst
+fvvu:   LDY     #6Ah
+        JMP     fvup
 fvw:    LDY     #0              ; w
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvwf
         CMP     #'!'
         BEQ     fvws
+        CMP     #'^'
+        BEQ     fvwu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3820,12 +3938,16 @@ fvwf:   LDY     #6Ch
         JMP     fvat
 fvws:   LDY     #6Ch
         JMP     fvst
+fvwu:   LDY     #6Ch
+        JMP     fvup
 fvx:    LDY     #0              ; x
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvxf
         CMP     #'!'
         BEQ     fvxs
+        CMP     #'^'
+        BEQ     fvxu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3841,12 +3963,16 @@ fvxf:   LDY     #6Eh
         JMP     fvat
 fvxs:   LDY     #6Eh
         JMP     fvst
+fvxu:   LDY     #6Eh
+        JMP     fvup
 fvy:    LDY     #0              ; y
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvyf
         CMP     #'!'
         BEQ     fvys
+        CMP     #'^'
+        BEQ     fvyu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3862,12 +3988,16 @@ fvyf:   LDY     #70h
         JMP     fvat
 fvys:   LDY     #70h
         JMP     fvst
+fvyu:   LDY     #70h
+        JMP     fvup
 fvz:    LDY     #0              ; z
         LDA     (IP),Y
         CMP     #'@'
         BEQ     fvzf
         CMP     #'!'
         BEQ     fvzs
+        CMP     #'^'
+        BEQ     fvzu
         TAY                     ; not @ or !: push the address
         DEX
         LDA     TL
@@ -3883,6 +4013,8 @@ fvzf:   LDY     #72h
         JMP     fvat
 fvzs:   LDY     #72h
         JMP     fvst
+fvzu:   LDY     #72h
+        JMP     fvup
 ; fvat: x@, and fvst: x!, for the cell at LET+Y. The IP is at the @ or !.
 fvat:   INC     IP
         BNE     fva1
@@ -3908,6 +4040,34 @@ fvs1:   LDA     TL
         STA     TL
         LDA     DSH,X
         STA     TH
+        INX
+        NEXTF
+fvup:   INC     IP              ; x^: add TOS to the cell, and leave the sum
+        BNE     fvu1
+        INC     IP+1
+fvu1:   CLC
+        LDA     LET,Y
+        ADC     TL
+        STA     LET,Y
+        STA     TL
+        LDA     LET+1,Y
+        ADC     TH
+        STA     LET+1,Y
+        STA     TH
+        NEXTF
+fs_upd: LDY     #0              ; ^ (unchecked)
+        CLC
+        LDA     (TL),Y
+        ADC     DSL,X
+        STA     (TL),Y
+        PHA
+        INY
+        LDA     (TL),Y
+        ADC     DSH,X
+        STA     (TL),Y
+        STA     TH
+        PLA
+        STA     TL
         INX
         NEXTF
 fnul    EQU     EXIT            ; NUL: the end of the program
@@ -4200,7 +4360,7 @@ DTL:
         DB      fs_fet&0FFh,fuA&0FFh,fuB&0FFh,fuC&0FFh,fuD&0FFh,fuE&0FFh,fuF&0FFh,fuG&0FFh          ; 40h
         DB      fuH&0FFh,fuI&0FFh,fuJ&0FFh,fuK&0FFh,fuL&0FFh,fuM&0FFh,fuN&0FFh,fuO&0FFh             ; 48h
         DB      fuP&0FFh,fuQ&0FFh,fuR&0FFh,fuS&0FFh,fuT&0FFh,fuU&0FFh,fuV&0FFh,fuW&0FFh             ; 50h
-        DB      fuX&0FFh,fuY&0FFh,fuZ&0FFh,ft_def&0FFh,ft_brk&0FFh,fs_ret&0FFh,fs_xor&0FFh,ft_alc&0FFh; 58h
+        DB      fuX&0FFh,fuY&0FFh,fuZ&0FFh,ft_def&0FFh,ft_brk&0FFh,fs_ret&0FFh,fs_upd&0FFh,ft_alc&0FFh; 58h
         DB      ft_grv&0FFh,fva&0FFh,fvb&0FFh,fvc&0FFh,fvd&0FFh,fve&0FFh,fvf&0FFh,fvg&0FFh          ; 60h
         DB      fvh&0FFh,fvi&0FFh,fvj&0FFh,fvk&0FFh,fvl&0FFh,fvm&0FFh,fvn&0FFh,fvo&0FFh             ; 68h
         DB      fvp&0FFh,fvq&0FFh,fvr&0FFh,fvs&0FFh,fvt&0FFh,fvu&0FFh,fvv&0FFh,fvw&0FFh             ; 70h
@@ -4233,7 +4393,7 @@ DTH:
         DB      fs_fet/256,fuA/256,fuB/256,fuC/256,fuD/256,fuE/256,fuF/256,fuG/256                  ; 40h
         DB      fuH/256,fuI/256,fuJ/256,fuK/256,fuL/256,fuM/256,fuN/256,fuO/256                     ; 48h
         DB      fuP/256,fuQ/256,fuR/256,fuS/256,fuT/256,fuU/256,fuV/256,fuW/256                     ; 50h
-        DB      fuX/256,fuY/256,fuZ/256,ft_def/256,ft_brk/256,fs_ret/256,fs_xor/256,ft_alc/256      ; 58h
+        DB      fuX/256,fuY/256,fuZ/256,ft_def/256,ft_brk/256,fs_ret/256,fs_upd/256,ft_alc/256      ; 58h
         DB      ft_grv/256,fva/256,fvb/256,fvc/256,fvd/256,fve/256,fvf/256,fvg/256                  ; 60h
         DB      fvh/256,fvi/256,fvj/256,fvk/256,fvl/256,fvm/256,fvn/256,fvo/256                     ; 68h
         DB      fvp/256,fvq/256,fvr/256,fvs/256,fvt/256,fvu/256,fvv/256,fvw/256                     ; 70h

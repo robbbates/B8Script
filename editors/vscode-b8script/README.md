@@ -15,7 +15,7 @@ Syntax highlighting for B8Script, plus bracket matching and comment toggling.
 | Numbers, negative ones too | `42`, `-1` | `constant.numeric` |
 | Flow control | `( ) [ ] \` | `keyword.control` |
 | Console | `$ # ' ?` | `keyword.other.io` |
-| Stack, memory, arithmetic | `: ; % { }`, `@ ! , . _`, `+ - * / & \| ^ ~ < = >` | `keyword.operator` |
+| Stack, memory, arithmetic | `: ; % { }`, `@ ! , . _ ^`, `+ - * / & \| ~ < = >` | `keyword.operator` |
 | Machine code | `` `21AB09 ``, `` ` `` | `keyword.other.machine-code`, `constant.numeric.hex` |
 | Bytes 80h-FFh outside strings (reserved) | | `invalid.illegal` |
 

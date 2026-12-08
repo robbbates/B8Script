@@ -32,8 +32,9 @@ The numbers come from `notes/corpus_stats.py` (run from the repository root) and
 | Case ladder (`\` hands over to the next adjacent block) | Stage running; second thoughts, since a switch idiom already exists |
 | Counted loop that keeps the outside stack clear, `n 1( { body } 1-: );` | Add to idioms.md when everything rolls in |
 | The small build under VTL-2's 768 bytes | **Given up.** Builds stay as small as they can be |
-| `^` becomes "add to a cell and fetch" | Leaning heavily towards it |
-| Over, `\` leaving the word, `~` as negate, `` ` `` and `_`, hex literals and printing, arrays, unsigned compare and printing, character literals | Being rethought |
+| `^` becomes "add to a cell and fetch"; XOR becomes a word | **Done** (see below) |
+| `~` negates, and `-` always subtracts | **Done** (see below) |
+| Over, `\` leaving the word, `` ` `` and `_`, hex literals and printing, arrays, unsigned compare and printing, character literals | Being rethought |
 | Clearer idioms, a style guide, the documents split | Wanted |
 
 ## The corpus at a glance
@@ -73,6 +74,8 @@ Either is about 3% of all code, and a speed gain where it matters most: `x@1+:x!
 
 **Leaning:** form B on `^`, read as "x up by 1": `1x^`.
 
+**Done.** `^` is ( n addr -- new ), form B, on any cell. The corpus has 467 `^` sites: `1x^` or `1x^;` 347, `1~x^` 48, another constant 43, `y@x^` 21, `:x^;` 8. Code went from 47,683 to 46,321 characters (−1,362, 2.9%), and the `.B8S` files from 67,853 to 66,459 bytes. Interpreters: +4 to +15 bytes in the small and base builds of the Z80 and 8080, +7 to +32 on the 6502 and 6809. The fast builds fuse `^` after a variable as they fuse `@` and `!`, which costs most where each variable has its own handlers: about +310 on the 6502 and +727 on the 6809; the Z80 and 8080 fast images grew one 256-byte step, and two of the Windows fast files one or two 512-byte steps.
+
 ### XOR without `^`
 
 Taking `^` means XOR goes. Its 58 uses, sorted by what they are doing:
@@ -88,7 +91,9 @@ Taking `^` means XOR goes. Its 58 uses, sorted by what they are doing:
 | Colour test, `8^8>` (piece 1–7) | 20 | CHESS | A word, or a different board encoding | See below |
 | Genuine XOR: light patterns, nim-sum, the rest of CHESS's colour arithmetic | 14 | LIGHTS 4, NIM357 2, CHESS 8 | The XOR word below | About 15 bytes per program, and slower |
 
-So **24 of the 58 go with no XOR at all**, and 34 need the word or a rework. CHESS holds 28 of those 34 and was written for speed, so it wants a different board encoding rather than a slower XOR word. NIM357 is 273 of 280 characters; the word would push it over unless its other changes (`y@+y!` to `y^;`, and so on) win the room back.
+So **24 of the 58 go with no XOR at all**, and 34 need the word or a rework. CHESS holds 28 of those 34 and was written for speed, so it wants a different board encoding rather than a slower XOR word.
+
+**Done.** CHESS needed no rework after all: its colour test `8^8>(` is `:8<&(` (nonzero for white pieces 1–6 only), and every other XOR there flips bit 3 of a value whose bit 3 is known, so it is a subtract (`c@8^` is `8c@-`). FIFTEEN's opposite direction is `2+3&`, IDOL's save-code scramble is `64R%- 63&` (r − v mod 64, which undoes itself; old save codes no longer load), and only LIGHTS (4 sites) and NIM357 (2) use the XOR word. NIM357 was golfed back to 278 of 280 characters. NIM357 is 273 of 280 characters; the word would push it over unless its other changes (`y@+y!` to `y^;`, and so on) win the room back.
 
 **The XOR word:** `[X{:}%{:}%&{|}-]`, called as `X`, the same one character `^` costs today. Walking through 12 XOR 10:
 
@@ -128,6 +133,21 @@ Every bit of a AND b is also in a OR b, so the subtraction never borrows: it onl
 | The 30 `~(` else-by-NOT become `)(` | 0 or less |
 
 About even in bytes; it removes the worst trap and the `-` look-ahead from every interpreter. A negative literal costs one more dispatch when it runs.
+
+**Done.** All 107 forced spaces are gone, and the 26 `-1*` and `0%-` are `~`. The NOT sites were 87 in all (the 80 counted above, plus 7 inside TINYBAS's keyword handlers, which are code kept in strings), and far fewer were NOT of a value than counted above:
+
+| What the NOT did | Sites | Now |
+|---|---|---|
+| Not equal, `=~(` `=~)` `=~\` | 27 | `-(` `-)` `-\` |
+| Else by NOT, `:( a 0)~( b 0)` | 16 | `( a 0)( b 0)`; 6 of them across a line or a comment, by hand |
+| NOT of a flag that is only tested | 18 | `0=` |
+| None of several, `a=~ b=~&` | 14 | `a= b=\| 0=` (De Morgan) |
+| Not equal ANDed with a −1/0 flag, `=~&` | 6 | `-&`: −1 AND d is d |
+| `0=~`, nonzero as a flag, where only nonzero matters | 3 | Dropped |
+| `0>~` | 1 | `1<` |
+| NOT of a value | 2 | `~1-` (IDOL) |
+
+Code went from 46,321 to 46,215 characters (−106) and the `.B8S` files from 66,459 to 66,225 bytes (−234). Across both changes: 47,683 to 46,215 characters of code (−1,468, 3.1%), 67,853 to 66,225 bytes. The interpreters lost the look-ahead: −12 to −19 bytes in the small and base builds (−7 in the 6809's unchecked ones; the Z80's base editor build, checked, stays at 1,944), and −25 to −52 in the 6502 and 6809 fast builds; the 8080's checked fast image and `B8SFE.EXE` each dropped back one step. Every program prints what it printed before, except IDOL's save codes and MON's "free memory starts at" line, which moves with the program's length.
 
 ### Free string escapes, hex and character literals
 

@@ -142,21 +142,16 @@ Sometimes the numbers on the stack are in the wrong order, or you need one twice
 
 `5:*` squares a number: copy it, then multiply it by itself. `10 3%-` swaps to `3 10` before subtracting, so it works out 3 − 10.
 
-### The minus trap
+### Negative numbers
 
-This is the one thing that catches everybody. The minus sign has two jobs:
-
-- **directly before a digit**, it makes a negative number: `-5` is minus five;
-- **anywhere else**, it subtracts.
-
-So watch what happens when you leave out a space:
+The minus sign always subtracts. To write a negative number, write the number and then `~`, which negates whatever is on top (turns 5 into −5, or −5 into 5): `5~` is minus five.
 
 | You write | B8Script sees | Result |
 | --- | --- | --- |
-| `20 5- 3*#` | 20, 5, subtract (15), 3, multiply | prints 45 |
-| `20 5-3*#` | 20, 5, **−3**, multiply (5 × −3) | prints −15, and the 20 is left lying around |
+| `20 5-3*#` | 20, 5, subtract (15), 3, multiply | prints 45 |
+| `5~ 3*#` | 5, negate (−5), 3, multiply | prints −15 |
 
-The rule: **if a number comes straight after a minus you mean to subtract, put a space after the minus.** Writing `5- 3` is safe; `5-3` is two numbers, 5 and −3.
+One thing needs care: two numbers in a row need a space between them. `5 3~` is 5 and −3, but `53~` is −53.
 
 ### Division gives you two answers
 
@@ -209,17 +204,17 @@ This starts with 100 coins, spends 25, and prints `Coins: 75`. The `m@25-m!` par
 Adding to a variable is so common that it has a character of its own. `^` (add to) takes a number and a variable, adds the number to the variable, and leaves the new total on the stack. Spending 25 coins is adding −25:
 
 ```text
-100m! -25m^ "Coins: "$ #
+100m! 25~m^ "Coins: "$ #
 ```
 
-This prints `Coins: 75` too: `-25m^` reads as "−25, box m, add to", and it leaves 75 on the stack, ready for `#`. When you don't need the total, drop it with `;`: `-25m^;`.
+This prints `Coins: 75` too: `25~m^` reads as "25, negate, box m, add to", and it leaves 75 on the stack, ready for `#`. When you don't need the total, drop it with `;`: `25~m^;`.
 
 ### Variables inside strings
 
 Printing a variable between two pieces of text is so common that strings have a shortcut for it: a slash and the variable's letter, inside the string, prints that variable's number right there.
 
 ```text
-100m! -25m^; "You have /m coins left./M/J"$
+100m! 25~m^; "You have /m coins left./M/J"$
 ```
 
 This prints `You have 75 coins left.` It is the same as `"You have "$ m@# " coins left./M/J"$`, just shorter. The value is read when `$` prints the string, so if m changes and you print the same string again, you see the new number.
@@ -286,7 +281,7 @@ The space matters. `0) (` with a space is a new, ordinary block, and its `(` wou
 
 `:` copies the answer and `{` tucks the copy away on a second, hidden stack; after the first block `}` brings it back, and `0=` flips it for the second block. The hidden stack is called the **return stack**. B8Script uses it to remember where blocks start, so always pair `{` with `}` in the same block, and don't jump out of the block between them. You'll meet this form in older games: it does the same job, five bytes longer.
 
-**Challenge 5.** Store a temperature in `t`. Print `Freezing!` if it's below 0, and `Not freezing` otherwise. Test it with 10 and with −5 (that's `-5t!`).
+**Challenge 5.** Store a temperature in `t`. Print `Freezing!` if it's below 0, and `Not freezing` otherwise. Test it with 10 and with −5 (that's `5~t!`).
 
 [↑ Back to top](#b8script-for-beginners-a-stack-of-fun)
 
@@ -396,7 +391,7 @@ The question mark `?` reads the keyboard. The number you give it says how long t
 | --- | --- |
 | `0?` | Wait for a key, then push its code |
 | `20?` | Wait up to about 20 milliseconds; push the key's code, or 0 if nothing was pressed. Great for games that keep moving |
-| `-72?` | Read a whole typed line, up to 72 characters, and push its address |
+| `72~?` | Read a whole typed line, up to 72 characters, and push its address |
 
 `?` doesn't show the key on the screen, so print it yourself if you want it seen:
 
@@ -487,7 +482,8 @@ Every character this tutorial used. In the *Stack* column, the left side is what
 
 | Char | Does | Stack |
 | --- | --- | --- |
-| `0`–`9` | A number (`-` straight before a digit makes it negative) | → n |
+| `0`–`9` | A number | → n |
+| `~` | Negate: `5~` is −5 | a → −a |
 | `+` `-` `*` | Add, subtract, multiply | a b → result |
 | `/` | Divide: answer, then remainder on top | a b → answer remainder |
 | `<` `>` `=` | Compare: −1 for true, 0 for false | a b → flag |
@@ -502,7 +498,7 @@ Every character this tutorial used. In the *Stack* column, the left side is what
 | `$` | Print a string (`/M/J` is a new line, `//` a slash, `/x` the variable x, `/{` clears the screen) | addr → |
 | `#` | Print a number | n → |
 | `'` | Print a character from its code | code → |
-| `?` | Read the keyboard: `0?` waits for a key, `20?` waits briefly, `-72?` reads a line | n → key |
+| `?` | Read the keyboard: `0?` waits for a key, `20?` waits briefly, `72~?` reads a line | n → key |
 | `(` | Enter the block if true, skip it if false | flag → |
 | `)` | Go back to the `(` if true, carry on if false | flag → |
 | `\` | Leave the block or word now, if true | flag → |
@@ -543,7 +539,7 @@ No peeking until you've tried! There's usually more than one right answer; if yo
 10t! t@0<( "Freezing!"$ 0)( "Not freezing"$ 0)
 ```
 
-Change the start to `-5t!` for the freezing test.
+Change the start to `5~t!` for the freezing test.
 
 **6.** The five times table: `1i! 1( i@5*# " "$ 1i^ 11<)`
 

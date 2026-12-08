@@ -11,30 +11,30 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 
 | Game | 140 | Kind | You press |
 |---|---|---|---|
-| [Hi-Lo](#hi-lo) | 139 | Guessing | Digits, Return |
-| [Lander](#lander) | 135 | Physics, turn by turn | 0–9 |
-| [Nim](#nim) | 137 | Strategy against a perfect opponent | 1–3 |
+| [Hi-Lo](#hi-lo) | 138 | Guessing | Digits, Return |
+| [Lander](#lander) | 134 | Physics, turn by turn | 0–9 |
+| [Nim](#nim) | 136 | Strategy against a perfect opponent | 1–3 |
 | [Reflex](#reflex) | 136 | Reaction time | Any key |
-| [Ski](#ski) | 129 | Real-time scroller | j, l |
-| [Rock Paper Scissors](#rock-paper-scissors) | 137 | Against an AI that learns | 1–3 |
+| [Ski](#ski) | 128 | Real-time scroller | j, l |
+| [Rock Paper Scissors](#rock-paper-scissors) | 135 | Against an AI that learns | 1–3 |
 | [Simon](#simon) | 136 | Memory | Digits |
 | [Pig](#pig) | 136 | Push your luck | h, any key |
-| [Tron](#tron) | 132 | Real-time, 2D | `,` and `.` |
-| [Lights Out](#lights-out) | 137 | Puzzle | a–y |
-| [Lights Out, a random start](#lights-out-a-random-start) | 139 | Puzzle | Any key, then a–y |
-| [Lights Out, the key's start](#lights-out-the-keys-start) | 139 | Puzzle | Any key, then a–y |
+| [Tron](#tron) | 131 | Real-time, 2D | `,` and `.` |
+| [Lights Out](#lights-out) | 135 | Puzzle | a–y |
+| [Lights Out, a random start](#lights-out-a-random-start) | 137 | Puzzle | Any key, then a–y |
+| [Lights Out, the key's start](#lights-out-the-keys-start) | 137 | Puzzle | Any key, then a–y |
 
 | Game | 280 | Kind | You press |
 |---|---|---|---|
-| [Snake](#snake) | 275 | Real-time, 2D | `,` and `.` |
+| [Snake](#snake) | 274 | Real-time, 2D | `,` and `.` |
 | [Mastermind](#mastermind) | 271 | Deduction | Four digits, Return |
 | [Nim 3-5-7](#nim-3-5-7) | 278 | Strategy against a perfect opponent | Heap, then count |
-| [Duel](#duel) | 275 | Real-time, against the computer | `,` and `.` |
+| [Duel](#duel) | 274 | Real-time, against the computer | `,` and `.` |
 | [Kingdom](#kingdom) | 263 | Economic strategy | A number, Return |
 | [Tic-tac-toe](#tic-tac-toe) | 277 | Against an unbeatable opponent | 1–9 |
-| [Blackjack](#blackjack) | 272 | Cards | h, any key |
-| [Copter](#copter) | 240 | Real-time, one key | Any key |
-| [Breakout](#breakout) | 267 | Real-time arcade | j, l |
+| [Blackjack](#blackjack) | 268 | Cards | h, any key |
+| [Copter](#copter) | 237 | Real-time, one key | Any key |
+| [Breakout](#breakout) | 264 | Real-time arcade | j, l |
 | [Hangman](#hangman) | 267 | Words | Letters |
 | [Maze](#maze) | 274 | A new maze every game | i j k l |
 
@@ -46,7 +46,7 @@ These come up again and again.
 
 - **Randomness from the player.** No machine has a clock B8Script can read, but a person can't time a key to the millisecond. `0 1(1+1?0=)` counts while it waits for a key, and the count is the seed. Pig rolls its die this way on every key (the count runs 0–5 and wraps), so every roll is fresh.
 - **A generator you can replay.** `r@75*74+:r!256/;` is a linear congruential generator; its high byte is usable, but its low bit never changes, so the code always takes the high byte. Set `r` to the same seed and you get the same numbers again. Simon uses this to store nothing: it replays the sequence to show it, and again to check your answer.
-- **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`-1t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's and Tron's scores, Pig's turns and Lights Out's presses all live there, and so do Maze's keys.
+- **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's and Tron's scores, Pig's turns and Lights Out's presses all live there, and so do Maze's keys.
 - **Flags are −1.** A true flag is all ones, so it is arithmetic. `:106=%108=-` turns the keys j and l into −1 and +1 with no branch, and Hi-Lo's `:0<%0>-` turns a difference into its sign the same way. `flag 32&` is 32 or nothing; Lights Out gets the same from a cell that holds 0 or 1 with `32*`.
 - **Numbers inside the string.** `/h` in a string prints the variable h as `#` would, so Lander's status line is one string, `"/M/Jh/h v/v f/f ?"$`, with no `#` at all. It prints the value the variable has when the string is printed; a number worked out on the stack still needs `#`.
 - **The cursor place comes off the stack.** `/~` takes a row and a column, both from 0, from under the string's address, and a map index divided by the map's width leaves just those two, quotient then remainder. So `:64/"/~O"$` draws Tron's bike at its place in a 64-wide map. Snake and Duel do the same, Breakout divides by 32, Maze by 41, and Lights Out by 5, to put each of its 25 cells in a 5 × 5 square.
@@ -57,7 +57,7 @@ These come up again and again.
 - **Allocate and clear in one go.** `0_g!` notes the heap top, then `1024 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Tron, Snake, Duel and Breakout use it, and Lights Out fills its grid with 1s the same way, `1 1_.`, so every light starts on.
 - **An unsigned bounds test.** `32767&30<` is true only for 0–29: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
 - **Hide the cursor while drawing.** Tron, Snake and Duel hide it with ``/` `` in their first string, so it doesn't sit beside the bike, and show it again with `/|` at the end.
-- **Watch the minus sign.** `1-3&` is 1 and then −3. It is the easiest slip to make in code this dense, and easy to miss on review: `0>-10*` looks like "negate, times ten" and is really "push −10". The fix is a space, `1- 3&`. A search of the code outside strings for a minus before a digit finds every case, and each one is either meant or a bug. The stripper (`b8strip.py`) keeps exactly the spaces B8Script needs, and every game here is already in its stripped form. Beside each one is a `NAME.TXT`: the same code laid out with comments, which strips back to it.
+- **A negative number costs a character.** `-` always subtracts, and a negative number is the number and `~`: `1~` is −1. Subtracting beats adding a negative (`3-`, not `3~+`), and a flag that is only tested can be stored as 1 rather than `1~`. Two numbers in a row still need a space, `5 3~`. The stripper (`b8strip.py`) keeps exactly the spaces B8Script needs, and every game here is already in its stripped form. Beside each one is a `NAME.TXT`: the same code laid out with comments, which strips back to it.
 
 [↑ Back to top](#tweet-games)
 
@@ -68,7 +68,7 @@ Ten games of at most 140 characters. Each title is just a name and the keys; the
 ### Hi-Lo
 
 ```text
-[N0 1(0?:13=\:'48-%10*+1);]"0-127, 7 tries. Key"$0 1(1+127&1?0=)s!7 1(13'10'N:g!s@-:0<%0>- 61+'1-:0>g@s@-&);g@s@-:(" was /s"$0)0=(" WIN"$0)
+[N0 1(0?:13=\:'48-%10*+1);]"0-127, 7 tries. Key"$0 1(1+127&1?0=)s!7 1(13'10'N:g!s@-:0<%0>-61+'1-:0>g@s@-&);g@s@-:(" was /s"$0)0=(" WIN"$0)
 ```
 
 Press a key to start, then type guesses and press Return. The number is 0–127 and you get 7 tries, and 2⁷ = 128, so a perfect binary search always wins and one wasted guess can lose. That makes it a game rather than a quiz. Each guess is answered with a symbol: `<` is too low, `>` too high and `=` right, so `64>` means 64 is more than the number. If you lose, it shows the number.
@@ -81,7 +81,7 @@ Press a key to start, then type guesses and press Return. The number is 0–127 
 ### Lander
 
 ```text
-"LANDER burn 0-9, v<5"$1000h!0v!99f!1("/M/Jh/h v/v f/f ?"$0?:'15&:f@>(;f@0):f@%-f!v@%- 3+v!h@v@-:h!0>)" v/v"$" CRASH"v@5<(;" LANDED"0)$
+"LANDER burn 0-9, v<5"$1000h!0v!99f!1("/M/Jh/h v/v f/f ?"$0?:'15&:f@>(;f@0):f@%-f!v@%-3+v!h@v@-:h!0>)" v/v"$" CRASH"v@5<(;" LANDED"0)$
 ```
 
 You start at height 1000 with no speed and 99 fuel. Each turn press 0–9 to burn that much fuel. Gravity adds 3 to your downward speed and a burn takes it off. Touch down at under 5 to land. The last line shows your speed at touchdown and whether you landed or crashed.
@@ -95,7 +95,7 @@ The numbers are tuned so the classic trick, a **suicide burn**, is needed: the l
 ### Nim
 
 ```text
-"NIM 1-3, last loses. Key"$0 1(1+1?0=)7&20+1("/M/J"$:#" take "$0?:'3&:0=--:1<:(" you lose"$0)\", I "$:1- 4/%;:0=-:#-:1<:(" I lose"$0)0=);
+"NIM 1-3, last loses. Key"$0 1(1+1?0=)7&20+1("/M/J"$:#" take "$0?:'3&:0=--:1<:(" you lose"$0)\", I "$:1-4/%;:0=-:#-:1<:(" I lose"$0)0=);
 ```
 
 Press a key to start: there are 20 to 27 sticks. You and the computer take 1–3 in turn, and whoever takes the last stick loses. Each line shows the sticks left, the key you pressed, and what the computer took. The computer plays perfectly. It always tries to leave a number that is 1 more than a multiple of 4, so it takes (n − 1) mod 4, or 1 when that is 0. You can beat it only by finding that rule and getting there first, and on 2 starts in 8 (21 and 25) the position is already lost.
@@ -119,7 +119,7 @@ Five rounds. After a random pause it says GO!, and you hit a key as fast as you 
 ### Ski
 
 ```text
-[S1(:1<\32'1- 1);]5q!9p!0r!0 1(r@75*74+:r!:0<%256/;31&p@<%-:p^;99?:r^;:106=%108=-%-q^:0>%9<&0=\p@S"|"$q@1-S"V"$8q@-S"|/M/J"$1+1)#
+[S1(:1<\32'1-1);]5q!9p!0r!0 1(r@75*74+:r!:0<%256/;31&p@<%-:p^;99?:r^;:106=%108=-%-q^:0>%9<&0=\p@S"|"$q@1-S"V"$8q@-S"|/M/J"$1+1)#
 ```
 
 A slalom course scrolls up past your skier, `V`. Steer with j and l to stay between the poles. There is no title: the course starts at once. The score, printed when you crash, is the number of lines you survive.
@@ -133,7 +133,7 @@ A slalom course scrolls up past your skier, `V`. Steer with j and l to stay betw
 ### Rock Paper Scissors
 
 ```text
-"RPS 1 2 3, to +-5"$9_t!0i!0s!1("/M/J? "$t@i@+:,1+3/%;c!0?1- 3&:p!%."RPS":p@+,'c@+,'32'i@3*p@+9/%;i!p@c@- 3+3/%;:1=%2=-s@%-:s!:#:5<%-5>&)
+"RPS 1 2 3, to +-5"$9_t!0i!0s!1("/M/J? "$t@i@+:,1+3/%;c!0?1-3&:p!%."RPS":p@+,'c@+,'32'i@3*p@+9/%;i!p@c@-3+3/%;:1=%2=-s@%-:s!:#:5<%5~>&)
 ```
 
 Press 1, 2 or 3 for rock, paper or scissors. Each line shows your move, the computer's, and the score. First to +5 or −5.
@@ -147,7 +147,7 @@ The computer learns. It keeps a 9-entry table indexed by your last two moves, ho
 ### Simon
 
 ```text
-[Dr@75*74+:r!256/;7&49+]"SIMON key"$0 1(1+1?0=)s!1n!1("/M/J"$s@r!n@1(D'1-:);999?;"/M/}"$s@r!-1n@1(%0?:'D=&%1-:);:(1n^;0))" score "$n@1-#
+[Dr@75*74+:r!256/;7&49+]"SIMON key"$0 1(1+1?0=)s!1n!1("/M/J"$s@r!n@1(D'1-:);999?;"/M/}"$s@r!1~n@1(%0?:'D=&%1-:);:(1n^;0))" score "$n@1-#
 ```
 
 A string of digits flashes for a second and is wiped. Type it back. Each round adds a digit. One mistake and the game is over.
@@ -172,7 +172,7 @@ The dice game Pig, solo: reach 100 in as few turns as you can. Each line shows y
 ### Tron
 
 ```text
-"/{/`"$0_g!1024 1(0 1_.1-:);520i!0d!0 1(99?:46=%44=-d@%- 3&:d!:1&63*1+%2&1%-*i@+1023&:i!:64/"/~O"$g@+:,%1%.%1+%0=)17 0"/~/|score "$#
+"/{/`"$0_g!1024 1(0 1_.1-:);520i!0d!0 1(99?:46=%44=-d@%-3&:d!:1&63*1+%2&1%-*i@+1023&:i!:64/"/~O"$g@+:,%1%.%1+%0=)17 0"/~/|score "$#
 ```
 
 A light cycle that never stops, leaving a wall behind it. `,` turns left and `.` turns right. Run into the wall, anywhere along it, and you're done. The arena is 64 × 16 and wraps at the edges, so the danger is only ever the trail. Survive as long as you can: the score is the number of steps.
@@ -185,7 +185,7 @@ A light cycle that never stops, leaving a wall behind it. `,` turns left and `.`
 ### Lights Out
 
 ```text
-[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+g@+6+]"/{"$0_g!50 1(1 1_.1-:);0 1(0s!0 1(:5/"/~"$::Q,:s^;32*- 97+'1+:25<);32':#s@0=\0?1- 31&QT1+1);
+[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+g@+6+]"/{"$0_g!50 1(1 1_.1-:);0 1(0s!0 1(:5/"/~"$::Q,:s^;32*-97+'1+:25<);32':#s@0=\0?1-31&QT1+1);
 ```
 
 The classic 5 × 5 puzzle. Each cell is labelled with its key, a to y: an upper-case letter is a light that's on, lower case is off. Pressing a cell toggles it and its four neighbours. Turn every light off. It starts with all 25 on, the famous hard start, whose best solution takes 15 presses. Upper-case keys work too. The board is redrawn in place after every press, with the number of presses so far beside its bottom row.
@@ -198,14 +198,14 @@ This is the deepest game here. The puzzle is linear algebra over GF(2): the orde
 - **Each cell is drawn at its place.** `:5/"/~"$` divides the cell number by 5, and `/~` takes the row and column that leaves. The screen is cleared once at the start, and every press draws the 25 letters over the last ones, so the board stays in one place.
 - The case of each letter is `32*-`: the cell's 0 or 1 times 32, taken off the lower-case letter.
 - A count of lit cells, made while drawing, is the win test. The press count lives on the stack and is printed after each drawing.
-- `1- 31&` keeps every key inside the grid's 50 bytes, so a stray key can never write over the program. Each key lands on one of 32 places. Most keys, digits and punctuation among them, land on a cell. z to `~`, Z to `^` and `:` to `>` land on the dead row below and toggle one bottom-row cell alone: a cheat, left in rather than spending characters to block it. Space, `@`, `` ` ``, `?`, `_` and DEL toggle nothing that shows, but count as presses.
+- `1-31&` keeps every key inside the grid's 50 bytes, so a stray key can never write over the program. Each key lands on one of 32 places. Most keys, digits and punctuation among them, land on a cell. z to `~`, Z to `^` and `:` to `>` land on the dead row below and toggle one bottom-row cell alone: a cheat, left in rather than spending characters to block it. Space, `@`, `` ` ``, `?`, `_` and DEL toggle nothing that shows, but count as presses.
 
 [↑ Back to top](#tweet-games)
 
 ### Lights Out, a random start
 
 ```text
-[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+a+6+]"/{"$50 1(1-:1%a+.:)1(8+25/%;:QT1?0=);1(0:z!1(:5/"/~"$::Q,:z^;32*- 97+'1+:25<);z@0=\0?1- 31&QT1)
+[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+a+6+]"/{"$50 1(1-:1%a+.:)1(8+25/%;:QT1?0=);1(0:z!1(:5/"/~"$::Q,:z^;32*-97+'1+:25<);z@0=\0?1-31&QT1)
 ```
 
 Lights Out as above, but from a board stirred until you press a key, so each game starts differently (`LIGHTR14.B8S`). To make room it drops the press count.
@@ -219,7 +219,7 @@ Lights Out as above, but from a board stirred until you press a key, so each gam
 ### Lights Out, the key's start
 
 ```text
-[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+a+6+]"/{"$50 1(1-:1%a+.:);0?1(:25/%;QT1-:);1(0:z!1(:5/"/~"$::Q,:z^;32*- 97+'1+:25<);z@0=\0?1- 31&QT1)
+[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+a+6+]"/{"$50 1(1-:1%a+.:);0?1(:25/%;QT1-:);1(0:z!1(:5/"/~"$::Q,:z^;32*-97+'1+:25<);z@0=\0?1-31&QT1)
 ```
 
 Lights Out again, with the board picked by the key you press to start (`LIGHTK.B8S`), so the same key always gives the same puzzle: "try board q".
@@ -236,7 +236,7 @@ Eleven games that need more than 140 characters.
 ### Snake
 
 ```text
-"/{/`"$0_g!1024 1(0 1_.1-:);1023m![P64/"/~"$][Rr@75*74+:r!64/;m@&][F0 1(;R:g@+,):g@+128%.P"*"$17 0"/~score /l"$][D:1&63*1+%2&1%-*]0r!0i!0j!0d!0l!F1(99?R;:46=%44=-d@%- 3&:d!1+i@g@+.d@Di@+m@&:i!g@+,:7&\:(1l^;F0)0=(j@:P32':g@+:,1-D%0%.+m@&j!0)i@:g@+1%.P79'1);17 0"/~/|score /l"$
+"/{/`"$0_g!1024 1(0 1_.1-:);1023m![P64/"/~"$][Rr@75*74+:r!64/;m@&][F0 1(;R:g@+,):g@+128%.P"*"$17 0"/~score /l"$][D:1&63*1+%2&1%-*]0r!0i!0j!0d!0l!F1(99?R;:46=%44=-d@%-3&:d!1+i@g@+.d@Di@+m@&:i!g@+,:7&\:(1l^;F0)0=(j@:P32':g@+:,1-D%0%.+m@&j!0)i@:g@+1%.P79'1);17 0"/~/|score /l"$
 ```
 
 Steer with `,` and `.`, eat the `*`, and don't bite yourself. The board is 64 × 16 and wraps at the edges, like Tron's. The score, shown below the board, is how many you have eaten.
@@ -249,7 +249,7 @@ Steer with `,` and `.`, eat the `*`, and don't bite yourself. The board is 64 ×
 ### Mastermind
 
 ```text
-[Rr@75*74+:r!256/;255&]"MASTERMIND: 4 digits 1-6, 10 tries. Key"$0 1(1+1?0=)r!5_s!4_c!4 1(1-:s@+R6/%;49+%.:);34s@4+.10 1("/M/J"$-4?a!s@@c@!s@2+@c@2+!0b!4 1(1-:s@+,{:}%a@+,=b@%-b!:);0w!4 1(1-:a@+,v!4 1(1-:c@+:,:v@=:w@%-w!:{0=&%.}\:);:);" /bB"$w@b@-#"W"$1-:0>b@4<&);" "$s@$
+[Rr@75*74+:r!256/;255&]"MASTERMIND: 4 digits 1-6, 10 tries. Key"$0 1(1+1?0=)r!5_s!4_c!4 1(1-:s@+R6/%;49+%.:);34s@4+.10 1("/M/J"$4~?a!s@@c@!s@2+@c@2+!0b!4 1(1-:s@+,{:}%a@+,=b@%-b!:);0w!4 1(1-:a@+,v!4 1(1-:c@+:,:v@=:w@%-w!:{0=&%.}\:);:);" /bB"$w@b@-#"W"$1-:0>b@4<&);" "$s@$
 ```
 
 Type four digits from 1 to 6 and press Return. B is the number in the right place, W the number of right digits in the wrong place. Repeats are allowed in the code and in guesses. The code is shown at the end.
@@ -273,7 +273,7 @@ Three heaps of 3, 5 and 7. Press a heap (1–3), then how many to take. Whoever 
 ### Duel
 
 ```text
-17 0"/{/`/~O you, X me: , left . right"$0_g!1024 1(0 1_.1-:);[D:1&63*1+%2&1%-*][S{D+1023&:64/"/~"$}':g@+:,%1%.][ADj@+1023&g@+,]520i!0d!556j!2e!1(99?:46=%44=-d@%- 3&:d!i@%79S%i!p!e@A(e@1+3&e!0)e@A(e@2+3&e!0)j@e@88S%j!q!p@q@|0=)17 0"/~/}/|"$" WIN"p@(;" LOSE"0)q@p@&(;" DRAW"0)$
+17 0"/{/`/~O you, X me: , left . right"$0_g!1024 1(0 1_.1-:);[D:1&63*1+%2&1%-*][S{D+1023&:64/"/~"$}':g@+:,%1%.][ADj@+1023&g@+,]520i!0d!556j!2e!1(99?:46=%44=-d@%-3&:d!i@%79S%i!p!e@A(e@1+3&e!0)e@A(e@2+3&e!0)j@e@88S%j!q!p@q@|0=)17 0"/~/}/|"$" WIN"p@(;" LOSE"0)q@p@&(;" DRAW"0)$
 ```
 
 Tron for two: you are `O`, the computer is `X`, and you start facing each other. Last one moving wins. The line below the arena says who is who and which keys turn, and at the end it shows the result.
@@ -298,7 +298,7 @@ The tension: people are labour, but the land caps the harvest at 999 acres, so m
 ### Tic-tac-toe
 
 ```text
-[V:w@&=|][Ww!0 7V56V448V73V146V292V273V84V][Tm@e@m!e!][N2v!1::(:m@e@|&0=(:m@|:m!W:0=(;v@{TN;0v@-T}v!0)%:m@%-m!%:v@<(:v!{%;:}0);0):+:512<v@-1>&);v@:2<&v!][D1:(:73&(13'10'0)::m@&0>33&%e@&0>42&+46+':+:512<);]0e!16m!4:(D1 0?48-:(%:+%1-:);2/;e@|e!Nm@|:m!W\1-:)D" draw"%(;" I win"0)$
+[V:w@&=|][Ww!0 7V56V448V73V146V292V273V84V][Tm@e@m!e!][N2v!1::(:m@e@|&0=(:m@|:m!W:0=(;v@{TN;0v@-T}v!0)%:m@%-m!%:v@<(:v!{%;:}0);0):+:512<v@1~>&);v@:2<&v!][D1:(:73&(13'10'0)::m@&0>33&%e@&0>42&+46+':+:512<);]0e!16m!4:(D1 0?48-:(%:+%1-:);2/;e@|e!Nm@|:m!W\1-:)D" draw"%(;" I win"0)$
 ```
 
 The computer can't be beaten. It is `O` and opens in the centre. You are `X`: press 1–9 for the cells, row by row from the top left. The best you can do is draw. Playing all 201 legal games against it gives 194 losses and 7 draws, and `test_tweets.py --all` checks that again.
@@ -312,7 +312,7 @@ The computer can't be beaten. It is `O` and opens in the centre. You are `X`: pr
 ### Blackjack
 
 ```text
-[Rr@75*74+:r!256/;255&13/%;][CR:"A23456789TJQK"+,'1+:10>(;10 0)][HC%{:1=}|{+}][V{:12<}&10&+][S{:}%{:}%V][D0 0HH]"BLACKJACK. Key"$0 1(1+1?0=)r!100b!1("/M/J$/b You "$D1(S:32'#21<:(;" h?"$0?104=0):(;H-1 0))V:21>(;-1 0)" Me "$D1(S17<:(;H-1 0))V:32'#:21>(;0 0)-:0<%0>- 10*b^0>)
+[Rr@75*74+:r!256/;255&13/%;][CR:"A23456789TJQK"+,'1+:10>(;10 0)][HC%{:1=}|{+}][V{:12<}&10&+][S{:}%{:}%V][D0 0HH]"BLACKJACK. Key"$0 1(1+1?0=)r!100b!1("/M/J$/b You "$D1(S:32'#21<:(;" h?"$0?104=0):(;H1~0))V:21>(;1~0)" Me "$D1(S17<:(;H1~0))V:32'#:21>(;0 0)-:0<%0>-10*b^0>)
 ```
 
 You start with $100 and bet $10 a hand. Press h to hit, any other key to stand. The dealer draws to 17. Ties push, and the game runs until you're broke.
@@ -323,7 +323,7 @@ You start with $100 and bet $10 a hand. Press h to hit, any other key to stand. 
 ### Copter
 
 ```text
-"COPTER: any key pushes left/M/J"$[S1(:1<\32'1- 1);]9p!56x!0v!0t!0r!1(r@75*74+:r!:0<%256/;31&p@<%-p^;12t@50/;-:5<(;5 0)w!99?:r^;(-4v!0)v@1+:3>(;3 0):v!x^4/;p@-:0>%w@<&0=\p@S"|"$x@4/;p@- 1-S"H"$p@w@+x@4/;- 1-S"|/M/J"$1t^;1)"CRASH! score /t"$
+"COPTER: any key pushes left/M/J"$[S1(:1<\32'1-1);]9p!56x!0v!0t!0r!1(r@75*74+:r!:0<%256/;31&p@<%-p^;12t@50/;-:5<(;5 0)w!99?:r^;(4~v!0)v@1+:3>(;3 0):v!x^4/;p@-:0>%w@<&0=\p@S"|"$x@4/;p@-1-S"H"$p@w@+x@4/;-1-S"|/M/J"$1t^;1)"CRASH! score /t"$
 ```
 
 The one-key game. A cave scrolls past, and gravity pulls your craft, `H`, to the right. Any key gives a push left. It has inertia, so you feather it rather than steer it. The cave narrows from 12 to 5 as you go. When you hit a wall it says CRASH! and gives the number of lines you flew.
@@ -334,7 +334,7 @@ The one-key game. A cave scrolls past, and gravity pulls your craft, `H`, to the
 ### Breakout
 
 ```text
-[Z:@0%-%!]"/{"$0_g!736 1(0 1_.1-:);96 1(1-:32+:g@+1%.32/1+"/~#"$:);11:y!x!1d!-1e!0s!0p!1(250?:106=%108=-:+p@+:32767&30<(:p!0);19p@"/~  ====  "$y@x@"/~ "$x@1=x@32=|(dZ0)y@0=(eZ0)d@x^;e@y^32*x@+1-g@+:,(:0%.eZ1s^;0);x@p@- 2+4/;1=y@19=&(eZ0)21 0y@x@"/~o/~score /s"$y@20<)
+[Z:@~%!]"/{"$0_g!736 1(0 1_.1-:);96 1(1-:32+:g@+1%.32/1+"/~#"$:);11:y!x!1d!1~e!0s!0p!1(250?:106=%108=-:+p@+:32767&30<(:p!0);19p@"/~  ====  "$y@x@"/~ "$x@1=x@32=|(dZ0)y@0=(eZ0)d@x^;e@y^32*x@+1-g@+:,(:0%.eZ1s^;0);x@p@-2+4/;1=y@19=&(eZ0)21 0y@x@"/~o/~score /s"$y@20<)
 ```
 
 Three rows of 32 bricks; j and l move the paddle. Keep the ball in play. The score, below the paddle, is the number of bricks broken.
@@ -349,7 +349,7 @@ Three rows of 32 bricks; j and l move the paddle. Keep the ball in play. The sco
 ### Hangman
 
 ```text
-"HANGMAN, 6 misses. Key"$0 1(1+1?0=)7&6*"STACKSBINARYMEMORYCURSORSYNTAXPARSERBUFFERKERNEL"+w!7_b!6 1(1-:b@+95%.:);34b@6+.0m!6u!1("/M/J"$b@$" /m//6 ?"$0?95&c!0f!6 1(1-:w@+,c@=(:b@+:,95=u^;c@%.-1f!0):);f@0=(1m^;0)u@0>m@6<&)"/M/J"$w@6 1(%:,'1+%1-:);;" won"u@(;" lost"0)$
+"HANGMAN, 6 misses. Key"$0 1(1+1?0=)7&6*"STACKSBINARYMEMORYCURSORSYNTAXPARSERBUFFERKERNEL"+w!7_b!6 1(1-:b@+95%.:);34b@6+.0m!6u!1("/M/J"$b@$" /m//6 ?"$0?95&c!0f!6 1(1-:w@+,c@=(:b@+:,95=u^;c@%.1~f!0):);f@0=(1m^;0)u@0>m@6<&)"/M/J"$w@6 1(%:,'1+%1-:);;" won"u@(;" lost"0)$
 ```
 
 Guess the word a letter at a time; six misses and you lose. Each line shows the word so far and the misses out of 6. Eight six-letter words, all from the machine room: STACKS, BINARY, MEMORY, CURSOR, SYNTAX, PARSER, BUFFER, KERNEL.

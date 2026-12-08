@@ -54,7 +54,7 @@ Operands follow written order: `a b -` is a − b. Effects are written `( before
 
 **Numbers** are decimal. A digit starts a number, and the interpreter reads digits until a non-digit, then pushes the value: `12 34` is two numbers, `12+` adds 12. Values beyond 16 bits wrap: 40000 reads as −25536, and 61440 is the same cell as −4096 (F000h).
 
-**Negative numbers.** `-` followed directly by a digit is a negative literal: `-5`. Any other `-` subtracts. So `5-3` pushes 5 and −3, while `5- 3` subtracts then pushes 3.
+**Negative numbers** have no literal of their own: write the number and negate it with `~`, so −5 is `5~` and −1 is `1~`. `-` always subtracts: `5-3` is 2.
 
 **Characters** have no literal; push the code (`65` for A).
 
@@ -92,11 +92,10 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 | Char | Meaning | Effect |
 |---|---|---|
 | `0`–`9` | Decimal number | `( -- n )` |
-| `-` + digit **†** | Negative number | `( -- n )` |
-| `+` `-` **†** `*` | Add, subtract, multiply | `( a b -- n )` |
+| `+` `-` `*` | Add, subtract, multiply | `( a b -- n )` |
 | `/` **†** | Divide, truncating toward zero, and leave the remainder on top (it takes a's sign). Dividing by 2 or −2 must be fast | `( a b -- q r )` |
 | `&` `\|` | Bitwise AND, OR | `( a b -- n )` |
-| `~` | Bitwise NOT | `( a -- ~a )` |
+| `~` | Negate (two's complement) | `( n -- -n )` |
 | `<` `=` `>` | Signed compare | `( a b -- flag )` |
 
 **Stack**
@@ -149,28 +148,27 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 
 **Marked characters**
 
-- `-` **Two jobs.** Directly before a digit it starts a negative number; anywhere else it subtracts. To subtract a number, put a space after the `-`: `5- 3`, not `5-3`.
-- `/` **Truncates toward zero and leaves the remainder.** `-7 2/` leaves −3 and −1: the quotient (not −4), then the remainder on top with the dividend's sign. Use `/;` for the quotient alone and `/%;` for the remainder alone. Dividing by 0 is unsafe: an unchecked build leaves two cells of no meaning (the stack stays balanced), a checked build stops with `Z`. Dividing by 2 or −2 is a shift inside the interpreter, so `2/` is fast halving; it is still division, not a shift right (see *Bits, bytes and hex* in [idioms.md](idioms.md#bits-bytes-and-hex)).
+- `/` **Truncates toward zero and leaves the remainder.** `7~ 2/` leaves −3 and −1: the quotient (not −4), then the remainder on top with the dividend's sign. Use `/;` for the quotient alone and `/%;` for the remainder alone. Dividing by 0 is unsafe: an unchecked build leaves two cells of no meaning (the stack stays balanced), a checked build stops with `Z`. Dividing by 2 or −2 is a shift inside the interpreter, so `2/` is fast halving; it is still division, not a shift right (see *Bits, bytes and hex* in [idioms.md](idioms.md#bits-bytes-and-hex)).
 - `{` `}` **Share the return stack with blocks.** Inside a block, the top entry is the block's start, so keep them paired unless you mean a trick.
 - `a`–`z` **Start undefined.** Store before you read.
-- `_` **Signed, and it does not negate.** A positive count allocates, a negative count releases, and `0_` just reads the heap top. One call moves the top by at most 32767 bytes; allocate more with two calls. Negate with `-1*`. See *Heap* below.
+- `_` **Signed, and it does not negate.** A positive count allocates, a negative count releases, and `0_` just reads the heap top. One call moves the top by at most 32767 bytes; allocate more with two calls. Negate with `~`. See *Heap* below.
 - `)(` **Takes no flag.** A `(` with nothing between it and the `)` before it is that block's else: it runs only when the block was skipped. With a space, `) (`, the `(` is an ordinary block start that takes a flag. See *Else* under [Control flow](#control-flow).
 - `\` **Exits the innermost block or word.** At `)` it continues after the block (passing over an else written after it); at `]` it returns. Outside any block or word, it ends the program.
 - `[` **Looks at the next character.** An uppercase letter defines that word; a lowercase letter stores the body's address in that variable; a space pushes the body's address (an anonymous block). Either way it then skips to the matching `]`. Any other character is unsafe: a checked build stops with `W`. Executing `]` jumps to whatever address is on top of the return stack.
 - `A`–`Z` **Start undefined.** Calling a word that was never defined is unsafe: a checked build stops with `U`.
 - `"` **The address points into the program text.** An unclosed string runs on into memory (a checked build stops with `Q`).
 - `$` **Can take more than the address.** Each `/~` in the string takes a row and a column from under it: `r c"/~text"$` is `( row col addr -- )`. With too few cells that is a data stack underflow (a checked build stops with `s`). The `/a` to `/z` escapes read their variables as the string is printed, not when it was written.
-- `?` **Takes a count.** n? (n > 0) waits up to about n ms and returns 0 if no key came, so 1? is a quick check for real-time programs and 0? waits for a key. The timing need only be approximate. -n? reads a line of at most n characters with echo and returns its address. Every implementation guarantees:
+- `?` **Takes a count.** n? (n > 0) waits up to about n ms and returns 0 if no key came, so 1? is a quick check for real-time programs and 0? waits for a key. The timing need only be approximate. `n~?` (a negative count) reads a line of at most n characters with echo and returns its address. Every implementation guarantees:
   - the text ends with CR (13), which is stored;
   - at most n characters are stored before the CR; an implementation may cap n, but at no less than 127;
   - Backspace removes the last character;
   - CR ends the line;
-  - the line lasts until the next -n?.
+  - the line lasts until the next `n~?`.
 
-  The rest is implementation-defined, so that a platform's own line reader (a monitor's routine, say) can be used, as long as a key held by the break check comes first in the line (see [The break key](#the-break-key)): how Backspace is echoed, what Delete and other control keys do, whether a full line ends by itself, and whether the CR is echoed. -1? reads one character confirmed with CR. A key that arrives while no ? is running may be lost on machines without a UART; a one-byte UART keeps only the newest.
+  The rest is implementation-defined, so that a platform's own line reader (a monitor's routine, say) can be used, as long as a key held by the break check comes first in the line (see [The break key](#the-break-key)): how Backspace is echoed, what Delete and other control keys do, whether a full line ends by itself, and whether the CR is echoed. `1~?` reads one character confirmed with CR. A key that arrives while no ? is running may be lost on machines without a UART; a one-byte UART keeps only the newest.
 - `` ` `` **Two jobs, chosen by the next character.** A hex digit (`0`–`9`, `A`–`F` or `a`–`f`) loads bytes; anything else executes. Words `A`–`F` and variables `a`–`f` right after a grave count as hex, so to execute when one follows, put a space after the grave: `` x@` b@ ``.
 
-Besides digits, four characters look at the text after them: `"`, `-`, `[` and `` ` ``. And a false `(`, a false `)` and a true `\` look at the character after the `)` they end at, for an else.
+Besides digits, three characters look at the text after them: `"`, `[` and `` ` ``. And a false `(`, a false `)` and a true `\` look at the character after the `)` they end at, for an else.
 
 [↑ Back to top](#b8script-spec)
 
@@ -200,7 +198,7 @@ One pair of round brackets gives every structure. The closing flag decides wheth
 - A false `(` skips its block to the `)` and finds the `(` after it: that block is entered, as a true `(` enters one (its start is pushed). The else runs.
 - A block that is left, by a false `)` or by a true `\` that finds the `)`, finds the `(` after it: that block is skipped, and so is every block written directly after it. The else is not run.
 - A true `)` jumps back as always and never looks past itself.
-- The space matters, as in `5-3` and `5- 3`: in `) (` the `(` is an ordinary block start and takes a flag.
+- The space matters, as in `12 34` and `1234`: in `) (` the `(` is an ordinary block start and takes a flag.
 
 What follows from that:
 
@@ -325,7 +323,7 @@ B8Script comes in two kinds of build. An **unchecked** build checks nothing, for
 | Category | Includes |
 |---|---|
 | Required | Everything in this spec, for programs that stay inside it |
-| Implementation-defined | Stack sizes beyond the 64 data cells and 64 return-stack entries every build has, heap start and limit, memory layout, starting values of variables and words, how often the break key is polled, the -n? details listed under `?`, system addresses, the machine-code contract, and which environments a build offers |
+| Implementation-defined | Stack sizes beyond the 64 data cells and 64 return-stack entries every build has, heap start and limit, memory layout, starting values of variables and words, how often the break key is polled, the `n~?` details listed under `?`, system addresses, the machine-code contract, and which environments a build offers |
 | Unsafe (anything may happen in an unchecked build) | Data or return stack underflow or overflow, heap collision, stores outside the program's space, changing the program's own text while it runs, calling an undefined word, unclosed strings, printing an address with no closing quote, `[` not followed by a letter or space, reserved bytes outside strings, dividing by zero, unbalanced or mismatched brackets, and anything machine code does |
 
 ### What a checked build adds
@@ -478,7 +476,7 @@ v :1=( one   0)
 | Name | Code | Effect |
 |---|---|---|
 | Hex digit (0–15) | `[D:9>7&+48+']` | Prints one digit |
-| Print a cell in hex | `[H:-4096&4096/;15&D:3840&256/;D:240&16/;D15&D]` | Uses D; always four digits |
+| Print a cell in hex | `[H:4096~&4096/;15&D:3840&256/;D:240&16/;D15&D]` | Uses D; always four digits |
 
 In D the flag `9>` is all ones, so `7&` adds 7 for A–F with no branch. H masks each nibble in place and divides it down.
 
@@ -488,8 +486,7 @@ Also in [idioms.md](idioms.md): [arithmetic and flags](idioms.md#arithmetic-comp
 
 ## Tips and gotchas
 
-- **Subtract before a number needs a space.** `5- 3` subtracts; `5-3` pushes −3. It applies after any operator: `7*- 48` multiplies, subtracts, then pushes 48, but `7*-48` multiplies, then pushes −48.
-- **Watch `-` before `0)`.** `39-0)` is 39, then −0, then a close: write `39- 0)`.
+- **A negative number is a number and a negate.** `5~` pushes 5 and negates it, one more dispatch every time it runs than `5`. Where it runs hot, subtract instead of adding a negative (`5-`, not `5~+`), or keep the value in a variable. Two numbers in a row still need a space between them: `5 3~`.
 - **`)(` is an else; `) (` is not.** Write the else's `(` hard against the `)`. A space or a line break between them makes an ordinary block start, which takes a flag. Strippers must keep that space (the repository's `b8strip.py` does).
 - **Store before you read.** Variables start with garbage. Seed a random counter with `0r!`.
 - **Prefer the stack to variables inside reusable words.** A word that stores into `n` or `d` clobbers any caller using them. The stack-only modulo `M` avoids this.
@@ -499,14 +496,14 @@ Also in [idioms.md](idioms.md): [arithmetic and flags](idioms.md#arithmetic-comp
 - **Break with a value.** `cond:q!\` stores the flag and breaks in one step; test `q@\` after the closer to leave several levels.
 - **Build machine code in pieces.** Save the start with `:` or `{` before the first load, and drop the final address with `;`.
 - **Take both results of `/` when you need both.** `i@40/ x! y!` splits a cell index into column and row with one division.
-- **Count with `^`.** `1i^` adds 1 to i and leaves the new value, ready for the loop's test: `1( ... 1i^ 11<)`. Add `;` when nothing needs the value: `5s^;` adds 5 to s. `-1i^` counts down, and `y@x^` adds y to x.
+- **Count with `^`.** `1i^` adds 1 to i and leaves the new value, ready for the loop's test: `1( ... 1i^ 11<)`. Add `;` when nothing needs the value: `5s^;` adds 5 to s. `1~i^` counts down, and `y@x^` adds y to x.
 - **Double with `:+`, halve with `2/;`.** Both are fast on every implementation; a multiply or divide by any other number runs the full routine.
-- **Spaces and line breaks cost time where they run.** Each one is read and dispatched like a command, every time that spot runs, so keep hot loops tight and comments (a string dropped with `;`) out of them. A stripper can remove comments and whitespace from a finished program, keeping only the spaces that separate (`12 34`, `5- 3`, a grave before a hex letter). The repository's `b8strip.py` keeps a comment whose text starts with `!`, for a note the stripped program should keep: `"! K tests Break key.";`.
+- **Spaces and line breaks cost time where they run.** Each one is read and dispatched like a command, every time that spot runs, so keep hot loops tight and comments (a string dropped with `;`) out of them. A stripper can remove comments and whitespace from a finished program, keeping only the spaces that separate (`12 34`, `5 3~`, a grave before a hex letter). The repository's `b8strip.py` keeps a comment whose text starts with `!`, for a note the stripped program should keep: `"! K tests Break key.";`.
 - **Keep constants that run hot in variables.** A long number literal is read digit by digit every time it runs; `m@` is one fetch.
-- **Use `0?` to wait for a key and `-n?` for typed text,** which it echoes and edits for you.
+- **Use `0?` to wait for a key and `n~?` for typed text,** which it echoes and edits for you.
 - **Time real-time programs with the wait, not with a count of tiny waits.** Make each frame one `n?` with n about the frame you want (`20?` for 50 frames a second), act on the key if one came, and count frames for slower events such as gravity. A frame then lasts about n ms on every machine. A loop of `1?` with a large count to make a second runs at a different speed on every machine: each pass also costs the time its own code takes to run, which differs from machine to machine, and on some hosts the shortest wait is far longer than 1 ms (15.6 ms on Windows without a high-resolution timer). Keep each frame's work short, and remember that a key ends the wait early, so a frame with a key in it is shorter.
 - **`1?` is a quick look for a key**, for checking a break key in a long computation, not a clock. Look every few hundred steps rather than every step, as each look costs up to a millisecond.
-- **Reading addresses.** `#` prints signed, so an address above 7FFFh prints as a negative number: F000h prints as −4096. A decimal literal wraps, so `61440` and `-4096` are the same address. Every appendix lists its addresses in hex, unsigned and signed.
+- **Reading addresses.** `#` prints signed, so an address above 7FFFh prints as a negative number: F000h prints as −4096. A decimal literal wraps, so `61440` and `4096~` are the same address. Every appendix lists its addresses in hex, unsigned and signed.
 - **Slashes in strings.** Write `//` for a slash. A slash before a lowercase letter prints a variable, so `"Again (y/n)? "` prints `y` and then variable n's value: write `"Again (y//n)? "`, and `"n//s//e//w"` for `n/s/e/w`.
 - **The variable escape is for plain variables.** `/x` prints the cell of variable x, read at the moment the string is printed, the same as `x@#`. It can't print an expression, a cell of an array or a value on the stack: print those with `#` between two strings. A string that is printed later than it is built, or copied elsewhere and printed from there, prints the variable's value at that later time.
 - **Several `/~` in one string.** Each `/~` takes a row and a column, under the string's address and in that order. Several in one string take them pair by pair, the first pair nearest the address.
@@ -520,7 +517,7 @@ These differ between builds or environments, so a portable program must not depe
 - the starting values of variables and words (a checked build zeros variables and makes undefined words stop; an unchecked build leaves whatever was in memory);
 - the data stack carrying over from one prompt line to the next;
 - keys typed while a program runs, other than through the held key;
-- how -n? echoes and treats keys other than Backspace and CR;
+- how `n~?` echoes and treats keys other than Backspace and CR;
 - the result of dividing by 0;
 - what happens after the last column, what control codes other than CR, LF, BS and BEL do, the screen's size, where the cursor goes for a row or column off the screen, and what a terminal's own sequences (sent with `/[` or `27'`) do;
 - memory layout, the heap limit, and either stack holding more than 64 (data cells, or return-stack entries: a word call, a block entered and a value parked with `{` take one each).
@@ -577,15 +574,15 @@ This chapter is for anyone writing an interpreter. The first part lists what the
 
 ### Fixed requirements
 
-- **Characters.** Every character in the Character reference, with exactly the effects given, including the look-ahead of `"`, `-`, `[` and `` ` ``.
+- **Characters.** Every character in the Character reference, with exactly the effects given, including the look-ahead of `"`, `[` and `` ` ``.
 - **Else.** A `(` directly after `)`, as under *Else* in [Control flow](#control-flow): a false `(` that skips to `)(` enters the else; a false `)`, or a true `\` that finds `)`, passes over every block written directly after it; a true `)` never looks ahead. Nothing is stored: the way the IP reached the `)(` decides.
 - **Cells.** 16-bit, little-endian in memory, unaligned; arithmetic wraps.
-- **Numbers.** Decimal only, wrapping at 16 bits; `-` before a digit negates.
+- **Numbers.** Decimal only, wrapping at 16 bits. There is no negative literal: `5~` is a number and a negate.
 - **Strings.** The `/` escape is decoded only by `$`. A character from 60h to 7Eh after the `/` is one of the escapes in the table under [Literals](#literals): `/a` to `/z` print the variable as `#` does, reading it then, and the five console escapes do as [The console](#the-console) says, `/~` taking its two cells. Any other character after the `/` (below 60h, DEL, or 80h–FFh) is printed with bit 6 cleared (AND BFh), with no further tests, so `//` and `/"` give themselves because they have no bit 6. Skips step over `/` and the next character, whatever it is.
 - **Skipping.** The skipper as described under [How skipping works](#how-skipping-works): both bracket kinds counted together, strings stepped over whole.
 - **`/`.** Truncates toward zero, remainder on top with the dividend's sign; fast for 2 and −2.
 - **`_`.** Signed count; `0_` reads the top.
-- **`?`.** The guarantees listed under `?`, and a -n? cap of at least 127.
+- **`?`.** The guarantees listed under `?`, and an `n~?` cap of at least 127.
 - **The hex loader.** Mixed case, an odd last digit dropped, the platform's RET byte written, its address left.
 - **The break key.** Ctrl-C stops every build, polled as described under The break key.
 - **Reserved bytes.** Ignored by unchecked builds, `X` in checked builds.
@@ -620,7 +617,7 @@ These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are col
 
 - **One byte per handler.** Instead of a 64-byte table of addresses, keep only each handler's low byte (32 bytes) and work out the high byte from the character's place in the table. On the Z80 and 8080 the handlers of the first NPG1 characters (in table order) start in the image's second 256 bytes and the rest in its first; the assembler works NPG1 out from where four handlers landed, so the split moves by itself as code grows. The 6809 uses two 256-byte ranges after the table, and the zero-page 6502 three pages, with a fixed split. A checker script on the listing must enforce the layout, because the assembler can't.
 - **Order handlers by size and reach.** Put handlers in table order so that each page boundary falls where it should, and so that short handlers fall into one another or reach a shared routine with a short relative jump.
-- **Packed letter cells.** One page holds both: A–Z at +00h, a–z at +40h, so a word's cell is always 64 bytes below its variable's, and folding case is one AND. The gaps between hold interpreter variables, and the top half of the page holds the -n? line buffer, so a byte offset in L alone is the place in the line.
+- **Packed letter cells.** One page holds both: A–Z at +00h, a–z at +40h, so a word's cell is always 64 bytes below its variable's, and folding case is one AND. The gaps between hold interpreter variables, and the top half of the page holds the n~? line buffer, so a byte offset in L alone is the place in the line.
 - **Put the cells over startup code.** A one-shot build (CP/M, or anything that loads one program and runs it) can place the word and variable cells on top of its own loader and startup code, which is finished before any B8Script runs. That saves up to 104 bytes; the cells then start holding leftover bytes, which the spec allows. A checked one-shot build can still do it, by putting its cell-filling loop outside that area, so that the loop overwrites the loader after the loader has run. Builds that run more than once (a prompt, an editor) can't.
 
 **Handlers**
@@ -716,12 +713,12 @@ Against the small build of the same CPU, on the same eight runs (in clock cycles
 
 | CPU | Base costs | Base | Fast | Fast size |
 |---|---|---|---|---|
-| Z80 | 185–227 bytes | 1.13–1.47× | 1.69–2.56× | 4,352–4,864 bytes |
-| 8080 | 160–199 bytes | 1.12–1.49× | 1.76–2.69× | 4,352–4,864 bytes |
-| 6502, stack in pages 2–3 | 261–318 bytes | 1.16–1.49× | 1.78–2.71× | 5,528–7,474 bytes |
-| 6502, stack in zero page | 261–313 bytes | 1.16–1.51× | 1.76–2.74× | 5,098–6,982 bytes |
-| 6809 | 123–151 bytes | 1.14–1.52× | 1.94–2.95× | 4,286–4,683 bytes |
-| Windows (x86) | 148–194 bytes of code | 1.10–1.57× | 2.68–4.61× | 7,680–8,704-byte files |
+| Z80 | 185–237 bytes | 1.13–1.47× | 1.69–2.56× | 4,608–4,864 bytes |
+| 8080 | 160–210 bytes | 1.12–1.49× | 1.76–2.69× | 4,608–4,864 bytes |
+| 6502, stack in pages 2–3 | 261–337 bytes | 1.16–1.49× | 1.78–2.71× | 5,508–7,728 bytes |
+| 6502, stack in zero page | 261–331 bytes | 1.16–1.51× | 1.76–2.74× | 5,081–7,242 bytes |
+| 6809 | 123–165 bytes | 1.14–1.52× | 1.94–2.95× | 4,262–5,385 bytes |
+| Windows (x86) | 148–206 bytes of code | 1.10–1.57× | 2.68–4.61× | 7,680–9,728-byte files |
 
 The interpreters README has every run on every CPU.
 
@@ -883,7 +880,7 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
 [L13'10']
 
 "B: absolute value";
-[B:0<(-1*0)]
+[B:0<(~0)]
 
 "C: x y -- address of that grid cell";
 [C8*+g@+]
@@ -893,13 +890,13 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
 
 "D: key -- set direction u,o from n s e w";
 [D 0u!0o!
-   :110=( -1o! 0)
+   :110=( 1~o! 0)
    :115=(  1o! 0)
    :101=(  1u! 0)
-    119=( -1u! 0)]
+    119=( 1~u! 0)]
 
 "I: -- flag, is a,b inside the quadrant";
-[I a@8<a@-1>& b@8<& b@-1>&]
+[I a@8<a@1~>& b@8<& b@1~>&]
 
 "S: short-range scan";
 [S L 0j! 1( 0i! 1( 32' i@j@C, ".*KBE"+,' 1i^ 8<) L 1j^ 8<)]
@@ -910,23 +907,23 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
    a@b@C,c!
    c@3=:( 3000e! 5t! "Docked: energy and torpedoes restored."$ L 0)\
    c@:( "Blocked."$ L 0)\
-   0x@y@C. a@x! b@y! 4x@y@C. -10e^;]
+   0x@y@C. a@x! b@y! 4x@y@C. 10~e^;]
 
 "H: phasers. Each Klingon is hit if a roll of 0-11 beats its distance";
-[H -150e^; "Phasers fire!"$ L
+[H 150~e^; "Phasers fire!"$ L
    0i! 1( g@i@+,2=(
             i@8M x@-B i@8/; y@-B+ 12R%>(
-              "Klingon destroyed!"$ L 0g@i@+. -1k^; 0)
+              "Klingon destroyed!"$ L 0g@i@+. 1~k^; 0)
           0)
    1i^ 64<)]
 
 "T: photon torpedo, flies in a straight line until it hits something";
-[T t@1<:( "No torpedoes left."$ L 0)\ -1t^;
+[T t@1<:( "No torpedoes left."$ L 0)\ 1~t^;
    "Direction (n//s//e//w)? "$ K:' L D x@a! y@b!
    1( u@a^; o@b^; 0c! I f!
       f@( a@b@C,c! 0)
       f@0=( "Torpedo missed."$ L 0)
-      c@2=( "Klingon destroyed!"$ L 0a@b@C. -1k^; 0)
+      c@2=( "Klingon destroyed!"$ L 0a@b@C. 1~k^; 0)
       c@1=( "A star absorbs the torpedo."$ L 0)
       c@3=( "You hit the starbase!"$ L 0)
    f@c@0=&)]
@@ -971,7 +968,7 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
    m@113=( 1q! 0)
    m@110= m@115=| m@101=| m@119=|( m@D V 0)
    k@( F 0)
-   -1d^;
+   1~d^;
    k@0=( L "All Klingons destroyed. The Federation is saved!"$ L 1q! 0)
    e@1<( L "The Enterprise has been destroyed."$ L 1q! 0)
    d@1<( L "Out of time. The Klingons have won."$ L 1q! 0)
@@ -990,14 +987,14 @@ Each build comes in the three tiers, in `B8Script-interpreters/z80/small/`, `bas
 
 | Build | File | Bytes: small, base, fast | Notes |
 |---|---|---|---|
-| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,227, 1,413, 4,608 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,274, 1,460, 4,608 |
-| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 857, 1,066, 4,352 | With `ANSI = 1`, 908, 1,118, 4,352 |
-| CP/M runner, checked | `B8S.COM` | 1,416, 1,601, 4,864 | `B8S PROG.B8S` |
-| CP/M runner, unchecked | `B8SU.COM` | 1,024, 1,251, 4,608 |  |
-| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 1,744, 1,944, none | The suggested standard under [Environments](#environments); see the interpreters README |
-| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,370, 1,584, none |  |
-| CP/M with the line editor, checked | `B8SE.COM` | 2,047, 2,232, none | `B8SE PROG.B8S`, or with no file |
-| The same, unchecked | `B8SUE.COM` | 1,651, 1,866, none |  |
+| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,220, 1,406, 4,608 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,267, 1,453, 4,608 |
+| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 847, 1,066, 4,608 | With `ANSI = 1`, 898, 1,118, 4,608 |
+| CP/M runner, checked | `B8S.COM` | 1,406, 1,591, 4,864 | `B8S PROG.B8S` |
+| CP/M runner, unchecked | `B8SU.COM` | 1,011, 1,248, 4,608 |  |
+| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 1,737, 1,944, none | The suggested standard under [Environments](#environments); see the interpreters README |
+| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,360, 1,584, none |  |
+| CP/M with the line editor, checked | `B8SE.COM` | 2,037, 2,222, none | `B8SE PROG.B8S`, or with no file |
+| The same, unchecked | `B8SUE.COM` | 1,638, 1,863, none |  |
 
 A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 180 to 230 bytes bigger than small and 1.1 to 1.6 times as fast; fast is about twice as fast as small, and has no editor (one can be added if there's enough interest). See [Speed](#speed) and the interpreters README.
 
@@ -1010,7 +1007,7 @@ A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an
 | Return stack page (112 entries) | 8000h | 32768 | −32768 |
 | Data stack page (127 cells) | 8100h | 33024 | −32512 |
 | Letter page: A–Z at +00h, a–z at +40h | 8200h | 33280 | −32256 |
-| -n? line buffer (127 characters and CR) | 8280h | 33408 | −32128 |
+| `n~?` line buffer (127 characters and CR) | 8280h | 33408 | −32128 |
 | Program text (`PROG`) | 8300h | 33536 | −32000 |
 | Heap limit (default `HEAPLIM`) | F000h | 61440 | −4096 |
 | Skip cache (base and fast builds): the page at the heap limit | F000h | 61440 | −4096 |
@@ -1043,7 +1040,7 @@ All four must keep BC and IY, and all but `CONAT` also HL. The flags may change.
 
 ## Appendix B: 8080
 
-Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (948, 1,147 and 4,352; with `ANSI = 1`, 1,002, 1,201 and 4,352), and checked, `b8s-8080-base-rom-0000.bin` (1,365, 1,531 and 4,864; 1,419, 1,585 and 4,864), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,151, 1,348 and 4,608), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,605, 1,765 and 4,864).
+Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (937, 1,147 and 4,608; with `ANSI = 1`, 991, 1,201 and 4,608), and checked, `b8s-8080-base-rom-0000.bin` (1,357, 1,523 and 4,608; 1,411, 1,577 and 4,864), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,136, 1,344 and 4,608), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,593, 1,753 and 4,864).
 
 The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY) and the contract are the Z80's (the break-off cell is 827Bh in the generic builds, 0A7Bh in `B8SU.COM` and 0B7Bh in `B8S.COM`; 087Bh and 0A7Bh in `B8SUS.COM` and `B8SS.COM`; 167Bh and 177Bh in `B8SUF.COM` and `B8SF.COM`; the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
 
@@ -1055,10 +1052,10 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 | | `b8s-6502.asm` | `b8s-6502-zp.asm` |
 |---|---|---|
-| Bytes, small (unchecked, checked), `ANSI = 0` | 1,233 and 1,742 | 1,192 and 1,719 |
-| The same, `ANSI = 1` | 1,290 and 1,785 | 1,254 and 1,767 |
-| Base, `ANSI = 0` | 1,551 and 2,003 | 1,505 and 1,980 |
-| Fast, `ANSI = 0` | 7,474 and 5,528 | 6,982 and 5,098 |
+| Bytes, small (unchecked, checked), `ANSI = 0` | 1,230 and 1,750 | 1,194 and 1,729 |
+| The same, `ANSI = 1` | 1,287 and 1,793 | 1,256 and 1,777 |
+| Base, `ANSI = 0` | 1,567 and 2,011 | 1,525 and 1,990 |
+| Fast, `ANSI = 0` | 7,728 and 5,508 | 7,242 and 5,081 |
 | Data stack | Pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS at $02/$03 | Zero page $10–$EF, 112 cells, each cell two bytes side by side |
 | Return stack | Page 1 (the hardware stack), about 110 entries | Same |
 | Letter page | $0400 | $0400 |
@@ -1091,7 +1088,7 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 ## Appendix D: 6809
 
-Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,413; 1,462) and `b8s-6809-base-rom-unchecked-F000.bin` (1,053; 1,114); small, `b8s-6809-small-rom-F000.bin` (checked, 1,290; 1,339) and `b8s-6809-small-rom-unchecked-F000.bin` (902; 963); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,286; 4,335) and `b8s-6809-fast-rom-unchecked-E000.bin` (4,683; 4,744). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it.
+Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,415; 1,464) and `b8s-6809-base-rom-unchecked-F000.bin` (1,067; 1,128); small, `b8s-6809-small-rom-F000.bin` (checked, 1,292; 1,341) and `b8s-6809-small-rom-unchecked-F000.bin` (902; 963); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,262; 4,311) and `b8s-6809-fast-rom-unchecked-E000.bin` (5,385; 5,446). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it.
 
 | Item | Hex | Unsigned | Signed |
 |---|---|---|---|
@@ -1136,9 +1133,9 @@ Each comes in the three tiers. The table names the base files, in `B8Script-inte
 | Build | File | Bytes: small, base, fast | Notes |
 |---|---|---|---|
 | Runner, checked | `B8S.EXE` | 3,072, 3,072, 7,680 | `B8S PROG.B8S` |
-| Runner, unchecked | `B8SU.EXE` | 2,560, 2,560, 8,192 |  |
+| Runner, unchecked | `B8SU.EXE` | 2,560, 2,560, 8,704 |  |
 | With the line editor, checked | `B8SE.EXE` | 3,584, 4,096, 8,192 | `B8SE PROG.B8S`, or with no file. The suggested standard under [Environments](#environments) |
-| The same, unchecked | `B8SUE.EXE` | 3,072, 3,584, 8,704 |  |
+| The same, unchecked | `B8SUE.EXE` | 3,072, 3,584, 9,728 |  |
 
 The small ones, in `win32/small/`, have an S after `B8S` (`B8SS.EXE`, `B8SUS.EXE`, `B8SSE.EXE`, `B8SUSE.EXE`), and the fast ones, in `win32/fast/`, an F (`B8SF.EXE`, `B8SUF.EXE`, `B8SFE.EXE`, `B8SUFE.EXE`). The skip cache of base and fast is outside the 64 KB, so the memory map is the same in every tier.
 
@@ -1151,13 +1148,13 @@ The small ones, in `win32/small/`, have an S after `B8S` (`B8SS.EXE`, `B8SUS.EXE
 | Held key | 017Ah | 378 | 378 |
 | Break-off cell | 017Bh | 379 | 379 |
 | Heap pointer cell | 017Ch | 380 | 380 |
-| -n? line buffer (127 characters and CR) | 0180h | 384 | 384 |
+| `n~?` line buffer (127 characters and CR) | 0180h | 384 | 384 |
 | Program text | 0200h | 512 | 512 |
 | Heap limit | FF00h | 65280 | −256 |
 
 The stacks are outside the 64 KB. The data stack is the program's own Windows stack, one 32-bit slot per cell: 127 cells in a checked build, as much as Windows gives (1 MB) in an unchecked one. The return stack holds 112 entries in a checked build. Memory starts as zeros in every build.
 
-**Console.** Output goes to standard output, and a checked build's report to standard error. Keys come from the console unechoed, Ctrl-C among them; when input is redirected, bytes are read from it instead, by `?`, `-n?` and the editor only. `-n?` is the plain line read of the generic builds. At startup the output's console mode is set to 7 (processed output, wrap at the end of a line, and virtual terminal processing), so the ANSI sequences that the console escapes send (and any others a program sends) work in the Windows 10 and later console as on a terminal. On older Windows, or when the output is redirected, the call fails and the bytes go out unchanged. The screen size is the console window's. The mode is left on at the end, which does no harm.
+**Console.** Output goes to standard output, and a checked build's report to standard error. Keys come from the console unechoed, Ctrl-C among them; when input is redirected, bytes are read from it instead, by `?`, `n~?` and the editor only. `n~?` is the plain line read of the generic builds. At startup the output's console mode is set to 7 (processed output, wrap at the end of a line, and virtual terminal processing), so the ANSI sequences that the console escapes send (and any others a program sends) work in the Windows 10 and later console as on a terminal. On older Windows, or when the output is redirected, the call fails and the bytes go out unchanged. The screen size is the console window's. The mode is left on at the end, which does no harm.
 
 **The break key.** The keyboard is looked at on every word call, block entry, true `)` and `{`, one time in 256. The break-off cell works as on the Z80. An unchecked build prints nothing when it is stopped.
 
@@ -1219,6 +1216,8 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Shifts | `:+` and `/` by a power of two | MINT has shift left and right |
 | I/O ports | Machine code only | MINT reads and writes ports directly |
 | Bitwise XOR | None: XOR is the word `[X{:}%{:}%&{\|}-]`, or, where the bits are known, a cheaper add or subtract (see *Bits, bytes and hex* in [idioms.md](idioms.md#bits-bytes-and-hex)) | MINT (`^`) |
+| Bitwise NOT | None: `~` negates. NOT of a value is `~1-`, of a flag `0=` (see *NOT and negate* in [idioms.md](idioms.md#arithmetic-comparisons-and-flags)) | FALSE (`~`) |
+| Negative literals | None: a negative number is a number and a negate, `5~`, one more dispatch when it runs | Forth, outside the family (`-5`) |
 | Stack shuffles | Dup, drop and swap; over and rot go through the return stack | FALSE has rot and pick; STABLE and MINT have over |
 | Parameters and locals | None: words share the 26 variables, and clobbering is the programmer's to avoid | Mouse passes parameters to macros |
 | Code as values | Anonymous blocks exist, but control flow doesn't use them | FALSE builds all its control flow on lambdas |

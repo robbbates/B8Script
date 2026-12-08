@@ -62,7 +62,7 @@ B8Script has only dup, drop and swap, so every other shuffle is built from those
 | Fold results under a loop | `0 0i! 1( ... \| 1i^ 16<)` | Start at 0 and OR each test in; start at −1 and AND for "all hold" (G2048, BATTLE, LIGHTS) |
 | Dummy value for a retry loop | `0 1( ; try test)` | Each pass drops the last try; the accepted one is left (ROBOTS, the K word) |
 | Park a copy across a call | `:{ ... S }` | One copy is used now, the parked one after S (G2048) |
-| Fill a table from the stack | `27i! 1( i@2*t@+! -1i^ -1>)` | Push all the constants, then store them counting down (TETRIS) |
+| Fill a table from the stack | `27i! 1( i@2*t@+! 1~i^ 1~>)` | Push all the constants, then store them counting down (TETRIS) |
 | Accumulate under an index | `6 1(:G@{%}%+%1+:14<);` | The sum rides under the index; `{%}%` (rot) brings it up to add (IDOL) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -73,8 +73,8 @@ True is all ones (−1), so a flag can be used as a mask, added, or multiplied w
 
 | Name | Code | Effect |
 | --- | --- | --- |
-| Negate | `-1*` |  |
-| Absolute value | `:0<(-1*0)` |  |
+| Negate | `~` | Two's complement; a negative number is written this way: `5~` is −5 |
+| Absolute value | `:0<(~0)` |  |
 | Sign | `:0<%0>-` | −1, 0 or 1 |
 | Min | `{:}%{:}%>(%0);` | `( a b -- min )` |
 | Max | `{:}%{:}%<(%0);` | `( a b -- max )` |
@@ -87,10 +87,25 @@ True is all ones (−1), so a flag can be used as a mask, added, or multiplied w
 | Flag to 1 or 0 | `0=1+` |  |
 | Branchless select | `flag n&` | n if true, else 0 |
 | Logical not | `0=` | Right for a flag or any value |
-| Not equal, in a test | `-(` | a−b is nonzero exactly when a ≠ b; use `=0=` when you need a real flag |
+| Not equal, in a test | `-(`, `-)`, `-\` | a−b is nonzero exactly when a ≠ b; use `=0=` when you need a real flag |
 | Both results of a divide | `i@40/ x! y!` | One division gives column and row |
 
 Min and max work by copying both values, comparing, swapping when needed, and dropping the top one.
+
+**NOT and negate.** `~` negates. There is no NOT command: what to write depends on what the NOT was for.
+
+| Job | Code | Why |
+| --- | --- | --- |
+| Logical NOT of a flag | `0=` | True for 0, false for anything else, so it also works on a value |
+| Bitwise NOT of a value | `~1-` | NOT x is −x − 1 (IDOL) |
+| Not equal, in a test | `-(`, `-)`, `-\` | Not `=0=(`: the difference is already nonzero exactly when the two differ (most games) |
+| Not equal, ANDed with a −1/0 flag | `h@0> c@113-&` | −1 AND d is d, so the result is nonzero exactly when both hold (DUNGEON, TINYBAS) |
+| None of several | `a@32=a@58=\|0=` | NOT a AND NOT b is NOT (a OR b): one `0=` for all of them (TINYBAS, DUNGEON, WUMPUS) |
+| Not above | `1<` for NOT `0>` | On whole numbers, x ≤ 0 is x < 1 (TINYBAS) |
+| Else | `flag( then 0)( else 0)` | Not `:( then 0)0=( else 0)`: `)(` needs no second flag (DUNGEON, SUPERTRK, TETRIS, TINYBAS, HEXDUMP) |
+| Clear bits | `:m&-` | x − (x AND m) can't borrow; `m~1-&` does the same with NOT |
+
+**Store true as 1 when it is only tested.** `(`, `)`, `\` and `0=` take any nonzero value as true, so a flag that is only ever tested can be stored as 1: `1o!` is a byte shorter than `1~o!`, and `1f@-f!` toggles it. Keep −1 where the flag is masked (`flag n&`), compared with `=`, added, or used as a number, and wherever a sign is tested: a −1 that means "none" or a direction of −1 is a number, not a flag.
 
 **Adding to a cell with `^`.** `^` ( n addr -- new ) adds n to the cell at addr, stores the sum and leaves it. It replaces the fetch, add and store of the long forms, and the new value it leaves is often just what comes next: a loop's test, or a print. When nothing needs it, drop it with `;`.
 
@@ -98,8 +113,8 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | --- | --- | --- |
 | `x@1+:x!` | `1x^` | Count x up and keep the new count (a loop's `1x^ 11<)`) |
 | `x@1+x!` | `1x^;` | Count x up |
-| `x@1-:x!` | `-1x^` | Count down |
-| `x@N+:x!` | `Nx^` | Add any constant, such as `10s^` or `-16f^` |
+| `x@1-:x!` | `1~x^` | Count down |
+| `x@N+:x!` | `Nx^` | Add any constant, such as `10s^` or `16~f^` |
 | `x@y@+:x!` | `y@x^` | Add another variable |
 | `:x@+x!` | `:x^;` | Add a value and keep it on the stack |
 | `x@+:x!` | `x^` | Add the value on the stack and keep the sum |
@@ -112,22 +127,22 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | Name | Code | What it does |
 | --- | --- | --- |
 | Cap or floor in place | `:120>(;120 0)`, `:0<(;0 0)`, `:1<(;1 0)` | If past the limit, drop the value and push the limit; the second number closes the block (IDOL, KLONDIKE, LANDER) |
-| Default, then override | `-1 z@48> z@56<&( ; z@49- 0) z@119=( ; 7 0)` | Push the default; each matching test drops it and pushes its own value (KLONDIKE, SUPERTRK) |
+| Default, then override | `1~ z@48> z@56<&( ; z@49-0) z@119=( ; 7 0)` | Push the default; each matching test drops it and pushes its own value (KLONDIKE, SUPERTRK) |
 | Count digits with flags | `1 z@9>- z@99>- z@999>- z@9999>-` | Each true flag is −1, so subtracting it adds one (G2048) |
-| Count matches | `0 0i! 1( ... a@= - 1i^ 64<)` | The same subtract-the-flag trick tallies a loop (REVERSI) |
+| Count matches | `0 0i! 1( ... a@= -1i^ 64<)` | The same subtract-the-flag trick tallies a loop (REVERSI) |
 | Weighted score, no branches | `c@H 100&+ c@Q 3000&+ c@X 2000&-` | `flag n&` gives n or 0 to add or subtract (REVERSI, QUBIC) |
 | Random tie-break | `8* 8R+` | Equal scores are ordered by chance; unequal ones never swap (REVERSI, QUBIC) |
 | Keys to −1, 0, +1 | `:106=%108=-` | j gives −1, l gives +1, anything else 0 (SKI, BRKOUT28); `:46=%44=-` gives −1 for `.` and +1 for `,`, to turn one way or the other (TRON, SNAKE, DUEL) |
 | Bump 0 to 1 | `:0=-` | Adds 1 only when the value is 0 (NIM) |
-| Positive modulo | `c@- 3+3/%;` | Add the modulus before the remainder so the dividend is positive (RPS) |
+| Positive modulo | `c@-3+3/%;` | Add the modulus before the remainder so the dividend is positive (RPS) |
 | Mod 3 compare to a score | `:1=%2=-` | 0, 1, 2 become 0, +1, −1 (RPS) |
-| Wrap by mask | `j@1+63&j!`, `d@%- 3&:d!` | Power-of-two rings need no division, and negatives wrap too (IDOL, TRON) |
+| Wrap by mask | `j@1+63&j!`, `d@%-3&:d!` | Power-of-two rings need no division, and negatives wrap too (IDOL, TRON) |
 | The other side | `3z@-` | With sides 1 and 2 (REVERSI); `2f@+` turns a flag into player 1 or 2 (QUBIC) |
-| Toggle a flag | `f@0=f!` or `o@~o!` | (QUBIC, TINYBAS) |
+| Toggle a flag | `f@0=f!`, or `1f@-f!` for a flag stored as 1 | (QUBIC, TINYBAS) |
 | Two-way range test | `c@47> c@58<&` | True for the digits 48–57 (most games) |
 | One-test range | `32767&30<` | Masking makes a negative large, so one compare checks 0–29 (BRKOUT28) |
 | Unsigned compare | `32768+` on both sides, then `<` | Flipping both sign bits turns the signed compare unsigned (TINYBAS). Adding 32768 flips bit 15 as XOR would: its carry falls off the top |
-| Numbers past 32767 | `y@9999>( -10000y^; 1x^; 0)` | Keep x×10000+y in two cells and carry (G2048, IDOL money) |
+| Numbers past 32767 | `y@9999>( 10000~y^; 1x^; 0)` | Keep x×10000+y in two cells and carry (G2048, IDOL money) |
 | Percentage in 16 bits | `s@5*7/;` | s×1000/1400 reduced so it never overflows (GREED) |
 | Random pick that skips the current one | `63R:5G@<0=-` | Adds 1 to any roll at or above the current value (IDOL) |
 
@@ -139,22 +154,22 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 
 | Name | Code | Effect |
 | --- | --- | --- |
-| Bitwise NOT | `~` |  |
-| Set, clear, test bits | `m\|`, `m~&`, `m&` |  |
+| Bitwise NOT | `~1-` | `~` alone negates: NOT x is −x − 1 |
+| Set, clear, test bits | `m\|`, `:m&-`, `m&` | Clearing takes off only the bits that are set |
 | Shift left | `:+` | Repeat for more places |
 | Arithmetic shift right | `2/:0<&+` | Rounds down: −7 gives −4 |
 | Logical shift right | `2/:0<&+32767&` | FFFFh gives 7FFFh, 8000h gives 4000h |
 | Low byte, high byte | `255&`, `256/;255&` |  |
 | Hex digit | `[D:9>7&+48+']` | Prints a value of 0–15 as one digit |
-| Print a cell in hex | `[H:-4096&4096/;15&D:3840&256/;D:240&16/;D15&D]` | Uses D; always four digits |
-| Hex constant from text | `[P0%1(:,32\|48-:9>(39- 0):-16&\{%}%:+:+:+:++%1+1);;]` | `"F000"P` pushes F000h |
-| Hex from the keyboard | `-8?P` | Uses P |
+| Print a cell in hex | `[H:4096~&4096/;15&D:3840&256/;D:240&16/;D15&D]` | Uses D; always four digits |
+| Hex constant from text | `[P0%1(:,32\|48-:9>(39-0):16~&\{%}%:+:+:+:++%1+1);;]` | `"F000"P` pushes F000h |
+| Hex from the keyboard | `8~?P` | Uses P |
 | Hex constant by bytes | `3_h!` once, then ``h@:`3412;@`` | Pushes 1234h with no parsing |
 
 - **Why the shifts work.** `/` leaves the remainder with the dividend's sign, so adding a negative remainder turns truncation into rounding down.
 - **Why D has no branch.** `9>` is all ones for A–F, so `7&` adds exactly the 7 that separates `9` from `A` in ASCII.
 - **H's top nibble** divides to −8…−1 on negative cells, which is why it is masked again with `15&`.
-- **P** folds case with `32|`, subtracts 39 more for `a`–`f`, and stops at the first value with a bit outside 0–15 (`-16&`). Parsing is slow, so keep the result in a variable inside loops.
+- **P** folds case with `32|`, subtracts 39 more for `a`–`f`, and stops at the first value with a bit outside 0–15 (`16~&`). Parsing is slow, so keep the result in a variable inside loops.
 - **The by-bytes form** writes bytes little-endian; the third byte takes the hex loader's RET, so any bit pattern is reachable, such as 8000h (`` `0080 ``).
 
 **XOR and toggles.** There is no XOR command. Most programs that XOR know something about the bits involved, and then an add or a subtract does the same job for less. For a real XOR, of two values with any bits, define a word:
@@ -188,7 +203,7 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 | What changed | new old `X` | XOR (the word X, above) with the last drawn copy leaves only the bits to redraw (LIGHTS) |
 | Bit values from a string | ``"ABDHP`"+,64-`` | 1, 2, 4, 8, 16, 32 stored as printable letters (IDOL) |
 | All bits of a mask set? | `[V:w@&=\|]` | `( flag mask -- flag' )` ORs in "every bit of mask is in w" (TICTAC) |
-| Self-inverse scramble | `64R%- 63&`: each 6-bit value v becomes r − v, mod 64, for r from a seeded random stream | Running it again restores the data, as r − (r − v) is v (IDOL save codes) |
+| Self-inverse scramble | `64R%-63&`: each 6-bit value v becomes r − v, mod 64, for r from a seeded random stream | Running it again restores the data, as r − (r − v) is v (IDOL save codes) |
 | Rolling checksum | `0 0i! 1( 3* h@1032+i@+,+63& 1i^ 47<)` | c = 3c + byte, mod 64; any changed byte shows (IDOL) |
 | A six-digit offset | `n@1-H i@16*X` | With 256-byte pages, the page in four hex digits and the row's offset in two make the offset in the file (HEXDUMP) |
 
@@ -217,7 +232,7 @@ One pair of round brackets makes every structure: the flag before `(` decides wh
 k@32=( "space"$ 0)( "other"$ 0)
 ```
 
-A false flag skips the first block and enters the second; a true one runs the first, and its `0)` passes over the second. Each arm starts from the same stack, so arms may take and leave values: `v@0<( -1 0)( 1 0)` leaves −1 or 1. The space matters: `0) (` ends one block and starts an ordinary one, which takes a flag.
+A false flag skips the first block and enters the second; a true one runs the first, and its `0)` passes over the second. Each arm starts from the same stack, so arms may take and leave values: `v@0<( 1~ 0)( 1 0)` leaves −1 or 1. The space matters: `0) (` ends one block and starts an ordinary one, which takes a flag.
 
 *The way before `)(`.* Programs written before the else keep the flag for a second test, which still works anywhere:
 
@@ -225,7 +240,6 @@ A false flag skips the first block and enters the second; a true one runs the fi
 | --- | --- | --- |
 | Flag parked on the return stack | `:{( then 0)}0=( else 0)` | Five bytes more than `)(`, and the then-part may use the stack freely |
 | Flag copied on the data stack | `:( then 0)0=( else 0)` | Three bytes more; the then-part must leave the stack as it found it |
-| Else by NOT | `:( then 0)~( else 0)` | Two bytes more; the same limit as the copy, and right only on a real −1/0 flag |
 
 **Else-if.** There is no else-if: nest the next test inside the else. Each level adds one `0)` at the end:
 
@@ -238,7 +252,7 @@ Only the first two blocks of a chain `)( ... )(` can ever run, so a third block 
 **Loop with an else.** A loop whose test comes first, `n@( body n@)`, ends at a false `)`, which passes over an else. So the else runs only when the loop never did:
 
 ```text
-c@( ... -1c^ )( "nothing to do"$ 0)
+c@( ... 1~c^ )( "nothing to do"$ 0)
 ```
 
 **Continue.** `skip\` ends this pass early and the outer loop goes on:
@@ -286,9 +300,8 @@ v 1(
 | Guard with an action | `p@0=:( "You have no potions."s! 0)\` | `:` makes two flags: `(` uses one to act, `\` the other to leave the word (DUNGEON, TRADER, IDOL) |
 | Guard that returns a value | `a@,13=:(n@%0)\` | Puts the result under the flag inside the block, then leaves (IDOL) |
 | Message, then leave the loop | `1<:(" you lose"$0)\` | The same shape at the top level (NIM) |
-| Priority ladder | `q@-1>:( q@m! 0)\ k@-1>:( k@m! 0)\` | Take a win, else a block, else fall through (QUBIC) |
+| Priority ladder | `q@1~>:( q@m! 0)\ k@1~>:( k@m! 0)\` | Take a win, else a block, else fall through (QUBIC) |
 | If-else on a copied flag | `:( then 0)0=( else 0)` | The way before `)(`: the flag stays on the data stack, so the then-part must leave the stack as it found it (KLONDIKE, LIGHTS). Now `( then 0)( else 0)` |
-| Else by NOT | `:( then 0)~( else 0)` | The way before `)(`: one byte shorter than `0=`, right only on a real −1/0 flag (SUPERTRK). Now `( then 0)( else 0)` |
 | Choose, then act once | `" CRASH"v@5<(;" LANDED"0)$` | Push one string; if the test holds, drop it and push the other; print once (LANDER) |
 | Choose one of three, print once | `" WIN"p@(;" LOSE"0)q@p@&(;" DRAW"0)$` | Each test that holds drops the message on the stack and pushes its own; one `$` prints what is left (DUEL in tweet280) |
 | Last case takes the selector | `:1=( ... 0) :2=( ... 0) 5=( ... 0)` | Every case copies but the last, so nothing is left to drop (BATTLE, QUBIC) |
@@ -296,7 +309,7 @@ v 1(
 | While, tested at both ends | `n@( body n@)` | Runs zero or more times with no break (TINYBAS) |
 | Zero-or-more with a count | `1( :( body 0) 1-: 0>)` | The copied count is the if-flag (SUPERTRK) |
 | The data is the loop flag | `1( 8R 8R C :a!, )` | Repeat while the fetched byte is nonzero (SUPERTRK, CONNECT4) |
-| Search, record, break | `-1j! ... 1( ... G:( i@j! 0)\ ... 1)` | j stays −1 if nothing is found (KLONDIKE) |
+| Search, record, break | `1~j! ... 1( ... G:( i@j! 0)\ ... 1)` | j stays −1 if nothing is found (KLONDIKE) |
 | Why the loop ended | `0q! 1( ... q@0=) q@1=( ... 0) q@2=( ... 0)` | One variable is both the loop test and the reason (IDOL, LIGHTS) |
 | Check everything, decide at the end | `1n@1(%0?:'D=&%1-:);` | Each test is ANDed into one flag under the counter (SIMON) |
 | Error code, not unwinding | `(2x!0) x@\` | Set a code, keep the stack balanced, and leave at the next `x@\` (TINYBAS) |
@@ -322,7 +335,7 @@ Executing `]` pops whatever address is on the return stack and jumps there, so c
 | Continue | `}:{G` | Restarts the current block |
 | Exit the caller | `[E};]` | Returns from the word that called E |
 | Exit the caller from inside blocks | `[E};1(}};{1-:);]` | `cond( nE 0)` returns from the word, n blocks deep (see below) |
-| Run a typed line | `[X{] -72?:{1(:,13=\1+1)93%.}X` | Writes `]` over the CR, then runs the line |
+| Run a typed line | `[X{] 72~?:{1(:,13=\1+1)93%.}X` | Writes `]` over the CR, then runs the line |
 
 - **Know your depth.** Inside a block the top of the return stack is the block's start, not a return address.
 - **Exit the caller from inside blocks.** `\` leaves only the innermost block, so a word can't return from deep inside its loops with `\` alone. E does it: it drops its own return address, then loops n times taking the entry under its own loop's start (`}};{`), so the block starts above the word's return address are gone, and its `]` returns to the word's caller. n counts every return-stack entry above that address: each block entered, including the `(` that E is called in, and each value parked with `{`. E needs n of at least 1, so call it inside a block; directly in the word's body, `\` or `[E};]` already does the job.
@@ -432,7 +445,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Right-aligned in four columns | `[U :1000<(32'0):100<(32'0):10<(32'0)#32']` | A space for each power of ten the number is below, then a space after: line numbers in a listing (LEDIT) |
 | Exactly three digits | `[U :100/;48+' :10/;10M48+' 10M48+']` | No loop (SUPERTRK) |
 | Right-aligned | `[A 1-%:{:9>%:99>%:999>%9999>++++ 6%-"      "+$ }#]` | `( n w -- )` counts digits with flags and prints the tail of a string of six spaces (IDOL) |
-| Digits without a buffer | `[N -1% 1(10/ 48+% :0=0=); 1(E :0<0=);]` | Stacks the digits above a −1 marker, then prints them back (IDOL) |
+| Digits without a buffer | `[N 1~% 1(10/ 48+% :0=0=); 1(E :0<0=);]` | Stacks the digits above a −1 marker, then prints them back (IDOL) |
 | Wipe old digits | `s@# " "$`, or `/}` after the number | A shorter number leaves nothing behind (KLONDIKE, BREAKOUT) |
 | A live template | `"v/x;"g!`, then `1x! g@$ 2x! g@$` | The string's address is kept, and each `g@$` prints x as it is then: `v1;` and then `v2;`. The other side of the stored-message gotcha (tests.py) |
 | Status line in one string | `"/~DUNGEON  Level /l  HP /h//20  Gold /g  Potions /p  Sword "$` | Placed, with four variables, in one `$`; `/h//20` prints h, then a slash (DUNGEON) |
@@ -451,11 +464,11 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Wait for a key | `0?` | No echo |
 | Look for a key | `1?` | 0 if none came |
 | Read a number | `[N0v!1(0?:48<\48-:#v@10*+v!1);v@]` | Echoes digits; ends at any key below 0, such as CR |
-| Read a line | `-72?a!` | The text at a ends with CR (13) |
-| One character, confirmed | `-1?` | Typed, then CR |
+| Read a line | `72~?a!` | The text at a ends with CR (13) |
+| One character, confirmed | `1~?` | Typed, then CR |
 | Quit on q | `1?113=\` | Inside a loop |
 
-- **Use `0?` for keys and `-n?` for typed text**, which echoes and handles Backspace for you.
+- **Use `0?` for keys and `n~?` for typed text**, which echoes and handles Backspace for you.
 - **i j k l are the arrow keys.** On a keyboard they sit like the arrows (or like w a s d), and their codes, 105 to 108, run in a row, so arithmetic on the key can stand in for four tests. Their low two bits are 1, 2, 3 and 0, all different, so `3&` turns i, j, k, l into 1, 2, 3, 0, and a four-character string indexed with `+,` gives each one's step, stored as a printable character with a bias: in Maze `"Q'Oy"` less 80 is +1 for l, −41 (a row up, on a grid 41 wide) for i, −1 for j and +41 for k. Every other key also lands on one of the four, which Maze can allow because a wall stops a wrong step; mask or test the key first where a stray step would matter.
 - **`1?` is a quick look, not a clock.** Each look can cost up to a millisecond, so in long computations look every few hundred steps.
 
@@ -464,8 +477,8 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Name | Code | What it does |
 | --- | --- | --- |
 | Number reader with no variable | `[N0 1(0?:13=\:'48-%10*+1);]` | The total rides on the stack; Return ends it (HILO) |
-| Number reader that ignores other keys | `[N 0n! 1( K :c!47> c@58<&( c@' n@10*c@48-+n! 0) c@13= ~) n@]` | Only digits echo; K stirs the random seed while waiting (TRADER, SUPERTRK) |
-| Number from a typed line | `[N -3?a! 0n! 1( a@,48- :d!-1> d@10<& :( n@10*d@+n! a@1+a! 0) ) L n@]` | Walks the line until a non-digit (WUMPUS) |
+| Number reader that ignores other keys | `[N 0n! 1( K :c!47> c@58<&( c@' n@10*c@48-+n! 0) c@13-) n@]` | Only digits echo; K stirs the random seed while waiting (TRADER, SUPERTRK) |
+| Number from a typed line | `[N 3~?a! 0n! 1( a@,48- :d!1~> d@10<& :( n@10*d@+n! a@1+a! 0) ) L n@]` | Walks the line until a non-digit (WUMPUS) |
 | A number, then a command letter | `t@,48- 32767&10<:h!( V n! 0)` then `t@,95&c! t@1+,13=x!` | h: a number came; c: the next character, in capitals; x: the line ends after it, so `5L` is a command and `5Lunch` isn't (LEDIT) |
 | Digits at a place in the text | `[V 0 1( t@,48-:32767&10<0=:{(;0)}\ %10*+ t@1+t! 1)]` | `( -- n )`, leaving t just after the digits (LEDIT) |
 | Key to a number by position | `"wasd"i@+, c@=` in a loop | The index where the key matches is the command (G2048, ROBOTS, FIFTEEN) |
@@ -556,10 +569,10 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Frame loop | `1( 20? :c!( Y 0) 1n^ s@>( 0n! G 0) d@0=)` | Keys act at once; gravity every s+1 frames (TETRIS) |
 | The wait is the frame | `99?` for about 10 steps a second, `20?` for 50 | The timed wait is also the input (README, all real-time games) |
 | Speed from what's left | `b@24/;2+v!` | Fewer bricks, fewer frames per ball step (BREAKOUT) |
-| All end conditions in the flag | `1( D K c! ... V h@0> c@113=~& )` | Go on while alive and the key wasn't q (DUNGEON) |
+| All end conditions in the flag | `1( D K c! ... V h@0> c@113-& )` | Go on while alive and the key wasn't q (DUNGEON) |
 | Try, then commit | `[T X0=:( e@x! f@y! g@o! 0)]` | Test a candidate position, keep it only if it fits (TETRIS) |
 | Hard drop | `1( x@e! y@1+f! o@g! U )` | Repeat the one-row move while it works (TETRIS) |
-| Look again after a clear | `F:( ... 0)~( -1u^; 0)` | Step up a row only when the row wasn't full (TETRIS) |
+| Look again after a clear | `F( ... 0)( 1~u^; 0)` | Step up a row only when the row wasn't full (TETRIS) |
 | Keep the best so far | `:e@>( :e! c@m! 0);` | Store the score and the move together (REVERSI, QUBIC) |
 | Computer player | Place, test, take back; try for self, then for the opponent, else random | (CONNECT4, QUBIC) |
 | Negamax | Swap players with T and call N; save shared variables on the return stack | About 110 characters for perfect tic-tac-toe (TICTAC) |
@@ -567,7 +580,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | A puzzle by playing it | Shuffle from solved with legal moves | Always solvable (FIFTEEN, LIGHTS); LIGHTR14 presses every 8th cell, mod 25, until a key comes: `1(8+25/%;:QT1?0=)` |
 | The key as the seed | `0?1(:25/%;QT1-:)` | The key's code picks the start, so the same key always gives the same puzzle, and a player can name one: LIGHTK presses as many cells as the code, which gives 50 boards from the printable keys (LIGHTK) |
 | Walk to a sentinel | `1( t@b@+,o@=0=\ d@t^; 1k^; 1)` | Border bytes match nothing, so the walk stops at the edge (REVERSI) |
-| Bounce | `d@-1*d!`, or `[Z:@0%-%!]` then `dZ` | Negate a velocity (BREAKOUT, BRKOUT28) |
+| Bounce | `d@~d!`, or `[Z:@~%!]` then `dZ` | Negate a velocity (BREAKOUT, BRKOUT28) |
 | Smooth motion | `x@4/;` | Positions in quarter cells, drawn in whole ones (COPTER) |
 | Capped gravity | `v@1+:3>(;3 0)` | Falling speeds up to a limit (COPTER) |
 | Flood fill without recursion | Sweep until nothing changes, or keep an explicit stack | Recursion can pass the 64 return-stack entries every build guarantees (MINES) |
@@ -583,7 +596,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | −1 or +1 | `2R2*1-` | (BREAKOUT); `1 10R0=-` gives 1, or 2 one time in ten (G2048) |
 | Wobble by a percentage | `21R10- *100/;+` | A value moves by −10 to +10 percent (IDOL) |
 | 1 to n, other constants | `[Z s@25173*13849+:s! 16/;4095& %/%; 1+]` | Twelve bits from the middle of the state (TINYBAS) |
-| Shuffle | `51i! 1( i@1+R j! i@d@+, j@d@+, i@d@+. j@d@+. -1i^ 0>)` | Fisher–Yates, swapping by fetching both bytes first (KLONDIKE) |
+| Shuffle | `51i! 1( i@1+R j! i@d@+, j@d@+, i@d@+. j@d@+. 1~i^ 0>)` | Fisher–Yates, swapping by fetching both bytes first (KLONDIKE) |
 | Random empty cell | Count the empties, draw below the count, count down to it | Never loops forever on a full board (G2048, BATTLE) |
 | Retry until empty | `1( 8R 8R C :a!, )` | Simplest when the board is mostly empty (SUPERTRK) |
 | Seed on the stack | `0 1(1+1?0=)7&20+n!` | The wait's count is the seed, masked into range (NIM, HILO) |
@@ -665,7 +678,7 @@ A function that returns a byte gives it in L, and H need not be zero: mask the r
 | C | `( dst n -- )` | For N: copies one part of the name from t, in capitals, up to n characters, and stops at a dot or the name's end |
 | A | `( -- text )` | The first name after the program's own in the command tail, or 0 if there is none |
 
-With no name on the command line, both programs ask for one: `A :0=( ; "File: "$ -14? 13'10' 0) f@N`. Its variables: b the gateway's code, f the FCB (36 bytes), d the record buffer, and t, i and c as scratch.
+With no name on the command line, both programs ask for one: `A :0=( ; "File: "$ 14~? 13'10' 0) f@N`. Its variables: b the gateway's code, f the FCB (36 bytes), d the record buffer, and t, i and c as scratch.
 
 **The calls the programs make**, each one line (f is the file's FCB, g LEDIT's temporary one):
 
@@ -702,7 +715,7 @@ s@36+ :s@13+! s@23+! s@25+ s@18+! s@10+ :s@30+! s@34+!
 - **Set the DMA before the first read.** The runner's loader leaves it just past the program text, where the heap starts.
 - **Take the name from the command tail.** The loader's open of the program file overwrites the second FCB at 006Ch, so a name given on the command line is parsed from 0080h: a length byte, then the text, ending in NUL. `B8S HEXDUMP.B8S FILE.COM` leaves ` HEXDUMP.B8S FILE.COM` there.
 - **The code must keep BC,** which the gateway does; the grave restores IX and IY after the call.
-- **Memory ends at the BDOS.** The jump at 0005h names it, so `6@-256&` is the page where the heap ends. A checked build lets a program store anywhere from the heap top up to that page without allocating it, so LEDIT keeps its text there, and reads and writes the records straight into and out of it.
+- **Memory ends at the BDOS.** The jump at 0005h names it, so `6@256~&` is the page where the heap ends. A checked build lets a program store anywhere from the heap top up to that page without allocating it, so LEDIT keeps its text there, and reads and writes the records straight into and out of it.
 - **Write a new file, then rename it.** LEDIT writes NAME.$$$, closes it, deletes NAME and renames NAME.$$$ to NAME, so a write that fails (a full disk) leaves the old file as it was. The last record is padded with ^Z, CP/M's end of a text file.
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -713,17 +726,17 @@ Every character costs a byte of memory and a dispatch each time it runs, so the 
 
 | Tip | Example |
 | --- | --- |
-| Keep a counter on the stack | `1-` is 2 bytes; `-1t^;` is 5 (HILO, REFLEX) |
+| Keep a counter on the stack | `1-` is 2 bytes; `1~t^;` is 5 (HILO, REFLEX) |
 | Print one character with `'` | `32'` is 3 bytes; `" "$` is 4 |
 | Put variables in the text | `"Day /d"$` is 9 bytes; `"Day "$d@#` is 10, and each further number saves 4 more (most games) |
 | Place text with the escape, for a few places | `5 10"/~Hi"$` needs no word; past about eight places a cursor word `[Y"/~"$]` is shorter overall (IDOL keeps Y; MAZE and DUEL write the escape) |
 | Let the value be the flag | `4:(` pushes a count and enters the loop (TICTAC) |
-| Use `)(` for an else | `( then 0)( else 0)` is 2 bytes shorter than `:( then 0)~( else 0)`, 3 shorter than `:( then 0)0=( else 0)` and 5 shorter than `:{( then 0)}0=( else 0)` |
+| Use `)(` for an else | `( then 0)( else 0)` is 3 bytes shorter than `:( then 0)0=( else 0)` and 5 shorter than `:{( then 0)}0=( else 0)` |
 | Double with `:+`, halve with `2/;` | Both are fast; other multiplies and divides run the full routine |
 | Take both results of `/` | One division gives row and column |
 | Keep hot constants in variables | A literal is read digit by digit each time it runs; `m@` is one fetch |
 | Keep comments out of hot code | A comment is a string that is skipped each pass; put notes before the word (all games) |
-| Strip finished programs | Keep only the spaces that separate: `12 34`, `5- 3`, `0 1(`, `1 1_.`, `0) (`, a load before a hex character (`b8strip.py`) |
+| Strip finished programs | Keep only the spaces that separate: `12 34`, `5 3~`, `0 1(`, `1 1_.`, `0) (`, a load before a hex character (`b8strip.py`) |
 | Tables beat if-chains | One multiply and fetch decide a character's class (TINYBAS) |
 | Store data as biased text | `"BCDLNVWX"+,77-` is shorter than code that builds the table |
 | Derive, don't store | Names, prices and maps redrawn from a seed shrink both memory and save codes (IDOL) |
@@ -736,15 +749,14 @@ Every character costs a byte of memory and a dispatch each time it runs, so the 
 
 ## Gotchas
 
-The minus before a digit is the one that bites most, especially in the small games.
+These are the slips that bite most, especially in the small games.
 
 | Gotcha | What to do |
 | --- | --- |
-| `5-3` pushes 5 and −3 | Write `5- 3`; it applies after any operator, so `0>-10*` pushes −10. Search outside strings for `-` before a digit |
-| `39-0)` is 39, −0, close | Write `39- 0)` |
+| `53~` is −53 | Two numbers in a row need a space: `5 3~` pushes 5 and −3 |
+| `~` is not NOT | `~` negates: NOT a flag with `0=`, NOT a value with `~1-` (see *NOT and negate*) |
 | `0) (` is not an else | Only `)(`, with nothing between, is an else; with a space the `(` takes a flag. A stripper must keep that space (`b8strip.py` does) |
 | A third block in a row never runs | In `a( 0)( 0)( c 0)` c is unreachable: nest an else-if instead |
-| `48-32767&` is 48, then −32767 | The same slip after any operator: write `48- 32767&`, and `e@=` rather than `e@-0=` (LEDIT) |
 | Variables start with garbage | Store before you read; a checked build hides this by zeroing them |
 | `x#` prints an address | You meant `x@#` (tutorial) |
 | `{` and `}` unpaired inside a block | `)` jumps to whatever is on top of the return stack |

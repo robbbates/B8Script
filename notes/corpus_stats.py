@@ -1,13 +1,17 @@
 """Count B8Script commands and common idioms across the program corpus.
 
 Run from the repository root:  python3 notes/corpus_stats.py
-Used for notes/rethink.md. Strings are collapsed to one '"' and hex loads to one
+Add --old to read the language as it was before ^ and ~ changed (- before a digit
+a negative literal, ^ XOR, ~ NOT): on a checkout from before that change, that
+reproduces the tables in notes/rethink.md. Used for notes/rethink.md. Strings are collapsed to one '"' and hex loads to one
 '`' before counting, so text inside them never counts as commands.
 """
 import collections
 import glob
 import re
+import sys
 
+OLD = '--old' in sys.argv
 FILES = sorted(set(glob.glob('games/*.B8S') + glob.glob('games/tweet*/*.B8S')
                    + glob.glob('programs/*.B8S') + glob.glob('programs/cpm/*.B8S')))
 HEX = '0123456789ABCDEFabcdef'
@@ -38,6 +42,7 @@ def code(t):
 def kind(s, i):
     c = s[i]
     nxt = s[i + 1] if i + 1 < len(s) else ''
+    prev = s[i - 1] if i else ''
     if c.isdigit():
         return 'digits'
     if c.isupper():
@@ -45,7 +50,9 @@ def kind(s, i):
     if c.islower():
         return 'a-z variable'
     if c == '-':
-        return '- negative' if nxt.isdigit() else '- subtract'
+        return '- negative' if OLD and nxt.isdigit() else '- subtract'
+    if c == '~' and not OLD:
+        return '~ negative' if prev.isdigit() else '~ negate'
     if c == '[':
         return '[X word' if nxt.isupper() else '[x variable' if nxt.islower() else '[ anonymous'
     if c == '`':
@@ -53,7 +60,7 @@ def kind(s, i):
     return c
 
 
-IDIOMS = {
+COMMON = {
     'x@1+:x!  increment, keep': r'([a-z])@1\+:\1!',
     'x@1+x!   increment': r'([a-z])@1\+\1!',
     'x@1-:x! / x@1-x!  decrement': r'([a-z])@1-:?\1!',
@@ -69,15 +76,32 @@ IDIOMS = {
     '/%;  remainder only': r'/%;',
     '[M/%;]  mod word defined': r'\[M/%;\]',
     '- digit after a forced space': r'- \d',
-    '-1 literal': r'(?<![0-9])-1(?![0-9])',
-    '-1* / 0%-  negate': r'-1\*|0%-',
     "char code emitted  NN'": r"(?<![0-9])(3[2-9]|[4-9][0-9]|1[01][0-9]|12[0-6])'",
     'char code compared  NN= NN< NN>': r'(?<![0-9])(3[2-9]|[4-9][0-9]|1[01][0-9]|12[0-6])[=<>]',
     '256/; / 255&  byte split': r'256/;|255&',
-    '32768^  unsigned flip': r'32768\^',
     '[H / [D  hex print words': r'\[[HD]:',
     'n_ then ` load': r'_[^`]{0,4}`H',
 }
+BEFORE = {
+    '-1 literal': r'(?<![0-9])-1(?![0-9])',
+    '-1* / 0%-  negate': r'-1\*|0%-',
+    '32768^  unsigned flip': r'32768\^',
+}
+AFTER = {
+    '1x^ / 1x^;  add 1': r'(?<![0-9])1[a-z]\^',
+    '1~x^  subtract 1': r'(?<![0-9])1~[a-z]\^',
+    'N^ other constant to a variable': r'(?<![0-9])(?!1[a-z~])\d+~?[a-z]\^',
+    'y@x^  add a variable': r'[a-z]@[a-z]\^',
+    ':x^;  add, keep the value': r':[a-z]\^;',
+    '^ on any other address': r'[^a-z0-9~@]\^|@\^',
+    '1~ literal': r'(?<![0-9])1~',
+    'N~  negative literal': r'\d~',
+    '~  negate (not after a digit)': r'(?<![0-9])~',
+    '~1-  bitwise NOT': r'~1-',
+    '32768+  unsigned flip': r'32768\+',
+    'the XOR word': r'\[[A-Z]\{:\}%\{:\}%&\{\|\}-\]',
+}
+IDIOMS = {**COMMON, **(BEFORE if OLD else AFTER)}
 
 
 def main():
@@ -96,7 +120,8 @@ def main():
             idioms[name] += n
             if n:
                 ifiles[name].add(f)
-    print(f'{len(FILES)} files, {total} characters of code\n')
+    size = sum(len(open(f, 'rb').read()) for f in FILES)
+    print(f'{len(FILES)} files, {total} characters of code, {size} bytes\n')
     print(f'{"command":16}{"uses":>7}{"%":>7}{"files":>7}')
     for k, v in counts.most_common():
         print(f'{k:16}{v:7}{100 * v / total:7.1f}{len(files[k]):7}')

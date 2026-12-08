@@ -79,7 +79,7 @@ def break_tests(off):
         ('b_calls', GOTO, b'', [(0, CC)], None),
         ('b_wait', b'0?# "no"$', b'', [(0, CC)], None),
         ('b_wait2', b'30000?# "no"$', b'', [(0, CC)], None),
-        ('b_line', b'-9?# "no"$', b'ab', [(2, CC)], None),
+        ('b_line', b'9~?# "no"$', b'ab', [(2, CC)], None),
         # any other key is held for the next ?, the newest wins, and ? takes it first
         ('b_held', LOOP + b'0?#', b'', [(0, b'A')], b'65'),
         ('b_newest', LOOP + b'0?# 1?#', b'', [(0, b'AB')], b'660'),

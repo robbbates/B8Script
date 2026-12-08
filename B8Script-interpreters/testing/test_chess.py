@@ -66,7 +66,7 @@ SCORE = [   # (what, FEN, depth, score: no legal move)
     ('mated: -29000 less the depth', 'k7/1Q6/1K6/8/8/8/8/8 b - -', 2, -29002),
 ]
 SQ = " [X :1+,:7&97+'16/;49+' ,:7&97+'16/;49+'] "     # print the move at an address
-ROOT = '{d} 0h! f@a! a@10+! -30000a@12+! 30000a@14+! N'
+ROOT = '{d} 0h! f@a! a@10+! 30000~a@12+! 30000a@14+! N'
 
 
 if __name__ == '__main__':

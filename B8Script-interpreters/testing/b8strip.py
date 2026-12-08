@@ -13,10 +13,10 @@ stripped program too (put it outside loops: it runs).
 
 White space is space, the other control characters and DEL. All of it goes,
 except one space wherever taking it out would join two things into something
-else. Only four characters look at the character after them, digits join
+else. Only three characters look at the character after them, digits join
 into numbers, and ')(' is an else, so a space is kept:
-  - between two digits: '12 34' is two numbers, '1234' one;
-  - after a '-' with a digit next: '5- 3' subtracts 3, '5-3' pushes 5 and -3;
+  - between two digits: '12 34' is two numbers, '1234' one (and '5 3~' stays
+    so: the ~ negates the 3);
   - after a '[' : '[ ' is an anonymous block, and '[' before a letter would
     define that letter;
   - after a grave with a hex character next: '` b' executes, '`b' would load
@@ -31,7 +31,7 @@ import sys
 
 HEX = b'0123456789ABCDEFabcdef'
 DIG = b'0123456789'
-QUOTE, SEMI, MINUS, OPEN, GRAVE, SLASH = 0x22, 0x3B, 0x2D, 0x5B, 0x60, 0x2F
+QUOTE, SEMI, OPEN, GRAVE, SLASH = 0x22, 0x3B, 0x5B, 0x60, 0x2F
 LPAR, RPAR = 0x28, 0x29
 
 
@@ -73,7 +73,7 @@ def strip(src):
                     continue
         if gap and out:
             p = out[-1]
-            if ((p in DIG and c in DIG) or (p == MINUS and c in DIG) or p == OPEN
+            if ((p in DIG and c in DIG) or p == OPEN
                     or (p == GRAVE and c in HEX) or (inhex and c in HEX)
                     or (p == RPAR and c == LPAR)):
                 out.append(32)

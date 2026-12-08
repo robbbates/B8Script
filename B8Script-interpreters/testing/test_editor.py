@@ -265,7 +265,7 @@ def sessions():
     return {
 
     'enter, list, run': [R(b'1 "Hi"$'), R(b'2 2 3+#'), L, G],
-    'run a line at once': [R(b' 7 6*#'), R(b'"x"$ 1 2+#'), R(b' [S:*] 9S#'), R(b'-5 3*#'), R(b'')],
+    'run a line at once': [R(b' 7 6*#'), R(b'"x"$ 1 2+#'), R(b' [S:*] 9S#'), R(b'5~ 3*#'), R(b'')],
     'insert in the middle and at the ends': [
         R(b'1 "b"$'), R(b'1 "a"$'), R(b'9 "d"$'), R(b'3 "c"$'), L, G],
     'delete': [R(b'1 1#'), R(b'2 2#'), R(b'3 3#'), R(b'4 4#'), L, R(b'2'), L, R(b'1'), L, R(b'9'), R(b'2'), L,
@@ -300,7 +300,7 @@ def sessions():
     'run, then use what the program defined': [R(b'1 "one"$'), R(b'2 [W "w"$]'), G, R(b' W'), R(b' W')],
     '300 lines': [R(b'0 %d#' % i) for i in range(300)] + [L, R(b'128 "at 128"$'), R(b'100'), b'250' + L, R(b'299'), b'290' + L, G],
     'a program that reads a line and a key': [
-        R(b'1 -9? ,\' 0?\' "."$'), G + b'hello\rk', R(b' 1#'), G + b'\rZ', L],
+        R(b'1 9~? ,\' 0?\' "."$'), G + b'hello\rk', R(b' 1#'), G + b'\rZ', L],
     'hold the list and let it go': [R(b'0 %d#' % i) for i in range(9)] + [
         (L, [(3, 32, 32)]), (L, [(0, 120, 13), (4, 32, 32), (5, 13, 120)]), b'8' + L],
     'Ctrl-C ends the list': [R(b'0 %d#' % i) for i in range(9)] + [

@@ -106,7 +106,7 @@ SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
 ;    8200h-82FFh  letter page (LET): A..Z at +00h..+33h, a..z at +40h..+73h
 ;                 (a word cell is always 64 bytes below its variable), the
 ;                 heap pointer at +7Ch (= z10+), interpreter variables in the
-;                 gaps, and the -n? line buffer at +80h..+FFh. The break-off
+;                 gaps, and the n~? line buffer at +80h..+FFh. The break-off
 ;                 cell is at +7Bh (827Bh); +7Ah is free.
 ;    8300h-       PROG, the program text, NUL-terminated; the heap starts
 ;                 after the NUL and grows to HEAPLIM*256 (F000h; EF00h
@@ -173,7 +173,7 @@ PSAV    EQU     3Ch             ; checked: the address '$' prints from (big-
                                 ;   endian), put back on the stack for a Q
 BRKOFF  EQU     7Bh             ; the break-off cell (827Bh, z9+): 0 = the
                                 ;   break key is on
-LINEBUF EQU     LET+80h         ; -n? text, ending in CR
+LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 RSTOP   EQU     RSPAGE*256+100h ; empty return stack
 RSLIM   EQU     RSPAGE*256+40h  ; checked: S may go no lower between characters
 RSREP   EQU     RSTOP-16        ; checked: S while the error report runs
@@ -342,15 +342,15 @@ digit:  LEAY    -1,Y
         ENDIF
 
 ; a-z: push the cell's address (the cell is the variable)
-;  (the unchecked base build does x@ and x! in one step)
+;  (the unchecked base build does x@, x! and x^ in one step)
         IF      (1-SBASEU)*(1-FAST)
 lower:  BSR     cellx
         PSHU    X
         BRA     next
         ENDIF
         IF      SBASEU
-; a-z, unchecked base: a variable followed by '@' or '!' is fetched or
-; stored in the same step (x@ is the commonest pair in most programs). A
+; a-z, unchecked base: a variable followed by '@', '!' or '^' is fetched,
+; stored or added to in the same step (x@ is the commonest pair in most programs). A
 ; checked build checks the stacks between the two, so it keeps them apart.
 lower:  ASLA                    ; (cellx, inline)
         LDX     #LET
@@ -360,6 +360,8 @@ lower:  ASLA                    ; (cellx, inline)
         BEQ     lwf
         CMPB    #'!'
         BEQ     lws
+        CMPB    #'^'
+        BEQ     lwu
         PSHU    X
         BRA     next
 lwf:    LEAY    1,Y             ; x@: the cell's value (little-endian)
@@ -437,6 +439,12 @@ eall:   JMP     error
         ENDIF
 
 fin:    JMP     EXIT            ; the program has ended
+        IF      SBASEU
+lwu:    LEAY    1,Y             ; x^ (from lower: here, where the inner
+        PSHU    X               ;   loop's short branches still reach fin)
+        JSR     h_upd
+        JMP     next            ; (BRA does not reach)
+        ENDIF
 
 ; cellx: A = letter index (0-25, or 32-57 for lowercase) -> X = cell address
 cellx:  ASLA
@@ -602,13 +610,13 @@ PTAB:
         FCB     (h_def-PTAB) & 0FFh   ; [
         FCB     (h_break-PTAB) & 0FFh ; \
         FCB     (h_ret-PTAB) & 0FFh   ; ]
-        FCB     (h_xor-PTAB) & 0FFh   ; ^
+        FCB     (h_upd-PTAB) & 0FFh   ; ^
         FCB     (h_alloc-PTAB) & 0FFh ; _
         FCB     (h_grave-PTAB) & 0FFh ; `
         FCB     (h_tor-PTAB) & 0FFh   ; {
         FCB     (h_or-PTAB) & 0FFh    ; |
         FCB     (h_fromr-PTAB) & 0FFh ; }
-        FCB     (h_not-PTAB) & 0FFh   ; ~
+        FCB     (h_neg-PTAB) & 0FFh   ; ~
         ENDIF
         IF      CHECKED*(1-FAST)
         FDB     h_store         ; !
@@ -636,13 +644,13 @@ PTAB:
         FDB     h_def           ; [
         FDB     h_break         ; \
         FDB     h_ret           ; ]
-        FDB     h_xor           ; ^
+        FDB     h_upd           ; ^
         FDB     h_alloc         ; _
         FDB     h_grave         ; `
         FDB     h_tor           ; {
         FDB     h_or            ; |
         FDB     h_fromr         ; }
-        FDB     h_not           ; ~
+        FDB     h_neg           ; ~
         ENDIF
 PTABEND:
 
@@ -650,20 +658,19 @@ PTABEND:
 ;  Handlers that must start in the first range (within 255 bytes of PTAB)
 ;  in the unchecked build: ^ _ ` { | } ~
 ; =============================================================================
-h_or:   LDD     ,U++
-        ORA     ,U
-        ORB     1,U
-        BRA     st0
-
-h_xor:  LDD     ,U++
-        EORA    ,U
-        EORB    1,U
-st0:    STD     ,U
+; '^' ( n addr -- new ): add n to the cell at addr, store the sum there and
+; leave it. It wraps at 16 bits, as '+' does. The cell in memory is
+; little-endian. (The checked build's is by '!', which checks the same way.)
+        IF      1-CHECKED
+h_upd:  PULU    X
+        LDB     ,X
+        LDA     1,X
+        ADDD    ,U
+        STD     ,U
+        STB     ,X
+        STA     1,X
         RTS
-
-h_not:  COM     ,U
-        COM     1,U
-        RTS
+        ENDIF
 
 ; '{' ( n -- ) R: ( -- n )     The dispatcher's return address comes off the
 ; return stack first (PULS X) and is jumped to at the end.
@@ -732,6 +739,20 @@ hx2:    LDA     #39h            ; RTS
 hx9:    RTS
 exec:   PULU    PC              ; jump to it: the code's RTS returns to the
                                 ;   dispatcher
+
+; '|' and '~' (here, after the grave, so that its BSRs reach hexc)
+h_or:   LDD     ,U++
+        ORA     ,U
+        ORB     1,U
+        IF      1-CHECKED
+        BRA     st0
+; '~' ( n -- -n ). (The checked build's is negt, in the tail.)
+h_neg:  CLRA
+        CLRB
+        SUBD    ,U
+        ENDIF
+st0:    STD     ,U
+        RTS
 
         IF      CHECKED+QK
 hexc:   JSR     isdig
@@ -1121,13 +1142,10 @@ h_add:  LDD     ,U++
 st:     STD     ,U
         RTS
 
-; '-' has two jobs: directly before a digit it starts a negative number.
-; (The checked build has it in the tail, near negnum: its report would be
-; in the way here.)
+; '-' (the checked build has it in the tail: its report would be in the
+; way here)
         IF      1-CHECKED
-h_sub:  JSR     isdig
-        BLO     negnum
-        LDD     2,U
+h_sub:  LDD     2,U
         SUBD    ,U++
         BRA     st
         ENDIF
@@ -1142,6 +1160,20 @@ h_store:PULU    X
         STA     1,X
         ENDIF
         IF      CHECKED
+; '^' (see the unchecked one, by '|'): both bytes of the cell must be in the
+; program's space, and they are tested before anything is stored.
+h_upd:  LDX     ,U
+        BSR     chkst
+        LEAX    1,X
+        BSR     chkst
+        PULU    X
+        LDB     ,X
+        LDA     1,X
+        ADDD    ,U
+        STD     ,U
+        STB     ,X
+        STA     1,X
+        RTS
 h_store:LDX     ,U
         BSR     chkst
         LEAX    1,X
@@ -1196,7 +1228,7 @@ e_quote:LDA     #'Q'            ; " or $ ran into the NUL
 ;
 ;  and goes to EXIT. Line and column count from 1: the line is one more
 ;  than the LFs between PROG and the place, the column the distance from the
-;  last LF (or from PROG-1). A place below PROG is in the -n? line buffer:
+;  last LF (or from PROG-1). A place below PROG is in the n~? line buffer:
 ;  line 0, column = its offset there + 1. Numbers other than the cells are
 ;  printed unsigned (pdec), the cells signed (h_num).
 ;
@@ -1407,14 +1439,14 @@ prq:    LDX     <PSAV
 
 ; '-', checked build (see the unchecked one, before '!').
         IF      CHECKED
-h_sub:  JSR     isdig
-        BLO     negnum
-        LDD     2,U
+h_sub:  LDD     2,U
         SUBD    ,U++
         BRA     ud3             ; (STD ,U / RTS)
         ENDIF
 
-negnum: JSR     rdnum           ; a negative literal: read it, then negate
+        IF      CHECKED
+h_neg:                          ; '~': negate TOS (unchecked: by '{')
+        ENDIF
 negt:   TFR     U,X
 negx:   CLRA                    ; negx: negate the cell at X
         CLRB
@@ -1748,14 +1780,16 @@ fchk:   LEAX    (0-DSLIM)&0FFFFh,U
         LEAX    2,S
         STX     <SSAV           ; and the return stack, as it is then
         RTS
-FSTORE  EQU     ft_store        ; ('!' and '.' are checked: the thunks)
+FSTORE  EQU     ft_store        ; ('!', '.' and '^' are checked: the thunks)
 FCSTORE EQU     ft_cstore
+FUPD    EQU     ft_upd
 FHIGH   EQU     fhi             ; (80h-FFh: X)
 fhi:    JMP     e_resv          ; 80h-FFh: reserved
         ENDIF
         IF      FAST*(1-CHECKED)
 FSTORE  EQU     fs_store
 FCSTORE EQU     fs_cstore
+FUPD    EQU     fs_upd
 FHIGH   EQU     fign            ; (80h-FFh are ignored)
         ENDIF
         IF      FAST
@@ -1774,6 +1808,8 @@ ft_print:JSR    h_print         ; $
 ft_emit:JSR     h_emit          ; '
         NEXTF
 ft_cstore:JSR   h_cstore        ; .
+        NEXTF
+ft_upd: JSR     h_upd           ; ^
         NEXTF
 ft_div: JSR     h_div           ; /
         NEXTF
@@ -1796,15 +1832,9 @@ fs_add: PULU    D               ; +
         ADDD    ,U
         STD     ,U
         NEXTF
-fs_sub: LDA     ,Y              ; -  (a digit next: a negative number)
-        SUBA    #'0'
-        CMPA    #10
-        BLO     fsb1
-        LDD     2,U
+fs_sub: LDD     2,U             ; -
         SUBD    ,U++
         STD     ,U
-        NEXTF
-fsb1:   JSR     negnum
         NEXTF
 fs_dup: LDD     ,U              ; :
         PSHU    D
@@ -1863,13 +1893,10 @@ fs_or:  PULU    D               ; |
         ORB     1,U
         STD     ,U
         NEXTF
-fs_xor: PULU    D               ; ^
-        EORA    ,U
-        EORB    1,U
+fs_neg: CLRA                    ; ~
+        CLRB
+        SUBD    ,U
         STD     ,U
-        NEXTF
-fs_not: COM     ,U              ; ~
-        COM     1,U
         NEXTF
 fs_mul: LDA     3,U             ; *  (as base's h_mul)
         LDB     ,U
@@ -1917,6 +1944,14 @@ fs_ret: PULS    Y               ; ]
         IF      FAST*(1-CHECKED)
 fs_store:PULU   X               ; !  ( n addr -- ), little-endian
         PULU    D
+        STB     ,X
+        STA     1,X
+        NEXTF
+fs_upd: PULU    X               ; ^  ( n addr -- new ), little-endian
+        LDB     ,X
+        LDA     1,X
+        ADDD    ,U
+        STD     ,U
         STB     ,X
         STA     1,X
         NEXTF
@@ -2245,6 +2280,8 @@ fva:    LDA     ,Y              ; a
         BEQ     fva1
         CMPA    #'!'
         BEQ     fva2
+        CMPA    #'^'
+        BEQ     fva3
         LDD     #LET+40h
         PSHU    D
         NEXTF
@@ -2258,11 +2295,21 @@ fva2:   LEAY    1,Y             ; a!
         STB     <40h
         STA     <41h
         NEXTF
+fva3:   LEAY    1,Y             ; a^
+        LDB     <40h
+        LDA     <41h
+        ADDD    ,U
+        STD     ,U
+        STB     <40h
+        STA     <41h
+        NEXTF
 fvb:    LDA     ,Y              ; b
         CMPA    #'@'
         BEQ     fvb1
         CMPA    #'!'
         BEQ     fvb2
+        CMPA    #'^'
+        BEQ     fvb3
         LDD     #LET+42h
         PSHU    D
         NEXTF
@@ -2276,11 +2323,21 @@ fvb2:   LEAY    1,Y             ; b!
         STB     <42h
         STA     <43h
         NEXTF
+fvb3:   LEAY    1,Y             ; b^
+        LDB     <42h
+        LDA     <43h
+        ADDD    ,U
+        STD     ,U
+        STB     <42h
+        STA     <43h
+        NEXTF
 fvc:    LDA     ,Y              ; c
         CMPA    #'@'
         BEQ     fvc1
         CMPA    #'!'
         BEQ     fvc2
+        CMPA    #'^'
+        BEQ     fvc3
         LDD     #LET+44h
         PSHU    D
         NEXTF
@@ -2294,11 +2351,21 @@ fvc2:   LEAY    1,Y             ; c!
         STB     <44h
         STA     <45h
         NEXTF
+fvc3:   LEAY    1,Y             ; c^
+        LDB     <44h
+        LDA     <45h
+        ADDD    ,U
+        STD     ,U
+        STB     <44h
+        STA     <45h
+        NEXTF
 fvd:    LDA     ,Y              ; d
         CMPA    #'@'
         BEQ     fvd1
         CMPA    #'!'
         BEQ     fvd2
+        CMPA    #'^'
+        BEQ     fvd3
         LDD     #LET+46h
         PSHU    D
         NEXTF
@@ -2312,11 +2379,21 @@ fvd2:   LEAY    1,Y             ; d!
         STB     <46h
         STA     <47h
         NEXTF
+fvd3:   LEAY    1,Y             ; d^
+        LDB     <46h
+        LDA     <47h
+        ADDD    ,U
+        STD     ,U
+        STB     <46h
+        STA     <47h
+        NEXTF
 fve:    LDA     ,Y              ; e
         CMPA    #'@'
         BEQ     fve1
         CMPA    #'!'
         BEQ     fve2
+        CMPA    #'^'
+        BEQ     fve3
         LDD     #LET+48h
         PSHU    D
         NEXTF
@@ -2330,11 +2407,21 @@ fve2:   LEAY    1,Y             ; e!
         STB     <48h
         STA     <49h
         NEXTF
+fve3:   LEAY    1,Y             ; e^
+        LDB     <48h
+        LDA     <49h
+        ADDD    ,U
+        STD     ,U
+        STB     <48h
+        STA     <49h
+        NEXTF
 fvf:    LDA     ,Y              ; f
         CMPA    #'@'
         BEQ     fvf1
         CMPA    #'!'
         BEQ     fvf2
+        CMPA    #'^'
+        BEQ     fvf3
         LDD     #LET+4Ah
         PSHU    D
         NEXTF
@@ -2348,11 +2435,21 @@ fvf2:   LEAY    1,Y             ; f!
         STB     <4Ah
         STA     <4Bh
         NEXTF
+fvf3:   LEAY    1,Y             ; f^
+        LDB     <4Ah
+        LDA     <4Bh
+        ADDD    ,U
+        STD     ,U
+        STB     <4Ah
+        STA     <4Bh
+        NEXTF
 fvg:    LDA     ,Y              ; g
         CMPA    #'@'
         BEQ     fvg1
         CMPA    #'!'
         BEQ     fvg2
+        CMPA    #'^'
+        BEQ     fvg3
         LDD     #LET+4Ch
         PSHU    D
         NEXTF
@@ -2366,11 +2463,21 @@ fvg2:   LEAY    1,Y             ; g!
         STB     <4Ch
         STA     <4Dh
         NEXTF
+fvg3:   LEAY    1,Y             ; g^
+        LDB     <4Ch
+        LDA     <4Dh
+        ADDD    ,U
+        STD     ,U
+        STB     <4Ch
+        STA     <4Dh
+        NEXTF
 fvh:    LDA     ,Y              ; h
         CMPA    #'@'
         BEQ     fvh1
         CMPA    #'!'
         BEQ     fvh2
+        CMPA    #'^'
+        BEQ     fvh3
         LDD     #LET+4Eh
         PSHU    D
         NEXTF
@@ -2384,11 +2491,21 @@ fvh2:   LEAY    1,Y             ; h!
         STB     <4Eh
         STA     <4Fh
         NEXTF
+fvh3:   LEAY    1,Y             ; h^
+        LDB     <4Eh
+        LDA     <4Fh
+        ADDD    ,U
+        STD     ,U
+        STB     <4Eh
+        STA     <4Fh
+        NEXTF
 fvi:    LDA     ,Y              ; i
         CMPA    #'@'
         BEQ     fvi1
         CMPA    #'!'
         BEQ     fvi2
+        CMPA    #'^'
+        BEQ     fvi3
         LDD     #LET+50h
         PSHU    D
         NEXTF
@@ -2402,11 +2519,21 @@ fvi2:   LEAY    1,Y             ; i!
         STB     <50h
         STA     <51h
         NEXTF
+fvi3:   LEAY    1,Y             ; i^
+        LDB     <50h
+        LDA     <51h
+        ADDD    ,U
+        STD     ,U
+        STB     <50h
+        STA     <51h
+        NEXTF
 fvj:    LDA     ,Y              ; j
         CMPA    #'@'
         BEQ     fvj1
         CMPA    #'!'
         BEQ     fvj2
+        CMPA    #'^'
+        BEQ     fvj3
         LDD     #LET+52h
         PSHU    D
         NEXTF
@@ -2420,11 +2547,21 @@ fvj2:   LEAY    1,Y             ; j!
         STB     <52h
         STA     <53h
         NEXTF
+fvj3:   LEAY    1,Y             ; j^
+        LDB     <52h
+        LDA     <53h
+        ADDD    ,U
+        STD     ,U
+        STB     <52h
+        STA     <53h
+        NEXTF
 fvk:    LDA     ,Y              ; k
         CMPA    #'@'
         BEQ     fvk1
         CMPA    #'!'
         BEQ     fvk2
+        CMPA    #'^'
+        BEQ     fvk3
         LDD     #LET+54h
         PSHU    D
         NEXTF
@@ -2438,11 +2575,21 @@ fvk2:   LEAY    1,Y             ; k!
         STB     <54h
         STA     <55h
         NEXTF
+fvk3:   LEAY    1,Y             ; k^
+        LDB     <54h
+        LDA     <55h
+        ADDD    ,U
+        STD     ,U
+        STB     <54h
+        STA     <55h
+        NEXTF
 fvl:    LDA     ,Y              ; l
         CMPA    #'@'
         BEQ     fvl1
         CMPA    #'!'
         BEQ     fvl2
+        CMPA    #'^'
+        BEQ     fvl3
         LDD     #LET+56h
         PSHU    D
         NEXTF
@@ -2456,11 +2603,21 @@ fvl2:   LEAY    1,Y             ; l!
         STB     <56h
         STA     <57h
         NEXTF
+fvl3:   LEAY    1,Y             ; l^
+        LDB     <56h
+        LDA     <57h
+        ADDD    ,U
+        STD     ,U
+        STB     <56h
+        STA     <57h
+        NEXTF
 fvm:    LDA     ,Y              ; m
         CMPA    #'@'
         BEQ     fvm1
         CMPA    #'!'
         BEQ     fvm2
+        CMPA    #'^'
+        BEQ     fvm3
         LDD     #LET+58h
         PSHU    D
         NEXTF
@@ -2474,11 +2631,21 @@ fvm2:   LEAY    1,Y             ; m!
         STB     <58h
         STA     <59h
         NEXTF
+fvm3:   LEAY    1,Y             ; m^
+        LDB     <58h
+        LDA     <59h
+        ADDD    ,U
+        STD     ,U
+        STB     <58h
+        STA     <59h
+        NEXTF
 fvn:    LDA     ,Y              ; n
         CMPA    #'@'
         BEQ     fvn1
         CMPA    #'!'
         BEQ     fvn2
+        CMPA    #'^'
+        BEQ     fvn3
         LDD     #LET+5Ah
         PSHU    D
         NEXTF
@@ -2492,11 +2659,21 @@ fvn2:   LEAY    1,Y             ; n!
         STB     <5Ah
         STA     <5Bh
         NEXTF
+fvn3:   LEAY    1,Y             ; n^
+        LDB     <5Ah
+        LDA     <5Bh
+        ADDD    ,U
+        STD     ,U
+        STB     <5Ah
+        STA     <5Bh
+        NEXTF
 fvo:    LDA     ,Y              ; o
         CMPA    #'@'
         BEQ     fvo1
         CMPA    #'!'
         BEQ     fvo2
+        CMPA    #'^'
+        BEQ     fvo3
         LDD     #LET+5Ch
         PSHU    D
         NEXTF
@@ -2510,11 +2687,21 @@ fvo2:   LEAY    1,Y             ; o!
         STB     <5Ch
         STA     <5Dh
         NEXTF
+fvo3:   LEAY    1,Y             ; o^
+        LDB     <5Ch
+        LDA     <5Dh
+        ADDD    ,U
+        STD     ,U
+        STB     <5Ch
+        STA     <5Dh
+        NEXTF
 fvp:    LDA     ,Y              ; p
         CMPA    #'@'
         BEQ     fvp1
         CMPA    #'!'
         BEQ     fvp2
+        CMPA    #'^'
+        BEQ     fvp3
         LDD     #LET+5Eh
         PSHU    D
         NEXTF
@@ -2528,11 +2715,21 @@ fvp2:   LEAY    1,Y             ; p!
         STB     <5Eh
         STA     <5Fh
         NEXTF
+fvp3:   LEAY    1,Y             ; p^
+        LDB     <5Eh
+        LDA     <5Fh
+        ADDD    ,U
+        STD     ,U
+        STB     <5Eh
+        STA     <5Fh
+        NEXTF
 fvq:    LDA     ,Y              ; q
         CMPA    #'@'
         BEQ     fvq1
         CMPA    #'!'
         BEQ     fvq2
+        CMPA    #'^'
+        BEQ     fvq3
         LDD     #LET+60h
         PSHU    D
         NEXTF
@@ -2546,11 +2743,21 @@ fvq2:   LEAY    1,Y             ; q!
         STB     <60h
         STA     <61h
         NEXTF
+fvq3:   LEAY    1,Y             ; q^
+        LDB     <60h
+        LDA     <61h
+        ADDD    ,U
+        STD     ,U
+        STB     <60h
+        STA     <61h
+        NEXTF
 fvr:    LDA     ,Y              ; r
         CMPA    #'@'
         BEQ     fvr1
         CMPA    #'!'
         BEQ     fvr2
+        CMPA    #'^'
+        BEQ     fvr3
         LDD     #LET+62h
         PSHU    D
         NEXTF
@@ -2564,11 +2771,21 @@ fvr2:   LEAY    1,Y             ; r!
         STB     <62h
         STA     <63h
         NEXTF
+fvr3:   LEAY    1,Y             ; r^
+        LDB     <62h
+        LDA     <63h
+        ADDD    ,U
+        STD     ,U
+        STB     <62h
+        STA     <63h
+        NEXTF
 fvs:    LDA     ,Y              ; s
         CMPA    #'@'
         BEQ     fvs1
         CMPA    #'!'
         BEQ     fvs2
+        CMPA    #'^'
+        BEQ     fvs3
         LDD     #LET+64h
         PSHU    D
         NEXTF
@@ -2582,11 +2799,21 @@ fvs2:   LEAY    1,Y             ; s!
         STB     <64h
         STA     <65h
         NEXTF
+fvs3:   LEAY    1,Y             ; s^
+        LDB     <64h
+        LDA     <65h
+        ADDD    ,U
+        STD     ,U
+        STB     <64h
+        STA     <65h
+        NEXTF
 fvt:    LDA     ,Y              ; t
         CMPA    #'@'
         BEQ     fvt1
         CMPA    #'!'
         BEQ     fvt2
+        CMPA    #'^'
+        BEQ     fvt3
         LDD     #LET+66h
         PSHU    D
         NEXTF
@@ -2600,11 +2827,21 @@ fvt2:   LEAY    1,Y             ; t!
         STB     <66h
         STA     <67h
         NEXTF
+fvt3:   LEAY    1,Y             ; t^
+        LDB     <66h
+        LDA     <67h
+        ADDD    ,U
+        STD     ,U
+        STB     <66h
+        STA     <67h
+        NEXTF
 fvu:    LDA     ,Y              ; u
         CMPA    #'@'
         BEQ     fvu1
         CMPA    #'!'
         BEQ     fvu2
+        CMPA    #'^'
+        BEQ     fvu3
         LDD     #LET+68h
         PSHU    D
         NEXTF
@@ -2618,11 +2855,21 @@ fvu2:   LEAY    1,Y             ; u!
         STB     <68h
         STA     <69h
         NEXTF
+fvu3:   LEAY    1,Y             ; u^
+        LDB     <68h
+        LDA     <69h
+        ADDD    ,U
+        STD     ,U
+        STB     <68h
+        STA     <69h
+        NEXTF
 fvv:    LDA     ,Y              ; v
         CMPA    #'@'
         BEQ     fvv1
         CMPA    #'!'
         BEQ     fvv2
+        CMPA    #'^'
+        BEQ     fvv3
         LDD     #LET+6Ah
         PSHU    D
         NEXTF
@@ -2636,11 +2883,21 @@ fvv2:   LEAY    1,Y             ; v!
         STB     <6Ah
         STA     <6Bh
         NEXTF
+fvv3:   LEAY    1,Y             ; v^
+        LDB     <6Ah
+        LDA     <6Bh
+        ADDD    ,U
+        STD     ,U
+        STB     <6Ah
+        STA     <6Bh
+        NEXTF
 fvw:    LDA     ,Y              ; w
         CMPA    #'@'
         BEQ     fvw1
         CMPA    #'!'
         BEQ     fvw2
+        CMPA    #'^'
+        BEQ     fvw3
         LDD     #LET+6Ch
         PSHU    D
         NEXTF
@@ -2654,11 +2911,21 @@ fvw2:   LEAY    1,Y             ; w!
         STB     <6Ch
         STA     <6Dh
         NEXTF
+fvw3:   LEAY    1,Y             ; w^
+        LDB     <6Ch
+        LDA     <6Dh
+        ADDD    ,U
+        STD     ,U
+        STB     <6Ch
+        STA     <6Dh
+        NEXTF
 fvx:    LDA     ,Y              ; x
         CMPA    #'@'
         BEQ     fvx1
         CMPA    #'!'
         BEQ     fvx2
+        CMPA    #'^'
+        BEQ     fvx3
         LDD     #LET+6Eh
         PSHU    D
         NEXTF
@@ -2672,11 +2939,21 @@ fvx2:   LEAY    1,Y             ; x!
         STB     <6Eh
         STA     <6Fh
         NEXTF
+fvx3:   LEAY    1,Y             ; x^
+        LDB     <6Eh
+        LDA     <6Fh
+        ADDD    ,U
+        STD     ,U
+        STB     <6Eh
+        STA     <6Fh
+        NEXTF
 fvy:    LDA     ,Y              ; y
         CMPA    #'@'
         BEQ     fvy1
         CMPA    #'!'
         BEQ     fvy2
+        CMPA    #'^'
+        BEQ     fvy3
         LDD     #LET+70h
         PSHU    D
         NEXTF
@@ -2690,11 +2967,21 @@ fvy2:   LEAY    1,Y             ; y!
         STB     <70h
         STA     <71h
         NEXTF
+fvy3:   LEAY    1,Y             ; y^
+        LDB     <70h
+        LDA     <71h
+        ADDD    ,U
+        STD     ,U
+        STB     <70h
+        STA     <71h
+        NEXTF
 fvz:    LDA     ,Y              ; z
         CMPA    #'@'
         BEQ     fvz1
         CMPA    #'!'
         BEQ     fvz2
+        CMPA    #'^'
+        BEQ     fvz3
         LDD     #LET+72h
         PSHU    D
         NEXTF
@@ -2705,6 +2992,14 @@ fvz1:   LEAY    1,Y             ; z@
         NEXTF
 fvz2:   LEAY    1,Y             ; z!
         PULU    D
+        STB     <72h
+        STA     <73h
+        NEXTF
+fvz3:   LEAY    1,Y             ; z^
+        LDB     <72h
+        LDA     <73h
+        ADDD    ,U
+        STD     ,U
         STB     <72h
         STA     <73h
         NEXTF
@@ -3190,11 +3485,11 @@ FTAB:
         FDB     fs_fet,fuA,fuB,fuC,fuD,fuE,fuF,fuG ; 40h
         FDB     fuH,fuI,fuJ,fuK,fuL,fuM,fuN,fuO ; 48h
         FDB     fuP,fuQ,fuR,fuS,fuT,fuU,fuV,fuW ; 50h
-        FDB     fuX,fuY,fuZ,ft_def,ft_break,fs_ret,fs_xor,ft_alloc ; 58h
+        FDB     fuX,fuY,fuZ,ft_def,ft_break,fs_ret,FUPD,ft_alloc ; 58h
         FDB     ft_grave,fva,fvb,fvc,fvd,fve,fvf,fvg ; 60h
         FDB     fvh,fvi,fvj,fvk,fvl,fvm,fvn,fvo ; 68h
         FDB     fvp,fvq,fvr,fvs,fvt,fvu,fvv,fvw ; 70h
-        FDB     fvx,fvy,fvz,ft_tor,fs_or,ft_fromr,fs_not,fign ; 78h
+        FDB     fvx,fvy,fvz,ft_tor,fs_or,ft_fromr,fs_neg,fign ; 78h
         FDB     FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH ; 80h
         FDB     FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH ; 88h
         FDB     FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH ; 90h

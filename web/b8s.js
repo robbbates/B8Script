@@ -55,7 +55,7 @@ class B8 {
     this.why = '';                           // why the run ended, for the page
     this.waitAt = -1;                        // the ? that is waiting, and till when
     this.waitUntil = 0;
-    this.line = null;                        // a -n? line being typed (live)
+    this.line = null;                        // an n~? line being typed (live)
   }
 
   // memory
@@ -125,7 +125,7 @@ class B8 {
     this.why = 'input'; throw STOP;
   }
 
-  // -n?: Backspace takes one back and is echoed; CR ends the line, stored and not
+  // n~?: Backspace takes one back and is echoed; CR ends the line, stored and not
   // echoed; any other key is stored and echoed while there is room.
   readline(n) {
     n = Math.min(n, 127);
@@ -217,16 +217,14 @@ class B8 {
     if (c === 0) throw STOP;
     if (c >= 128 && this.checked) throw new Err('X', this.at);
     if (c <= 32 || c >= 127) return;
-    if (isDig(c) || (c === 45 && isDig(this.m[this.ip]))) {
-      const neg = c === 45;
-      if (neg) c = this.ch();
+    if (isDig(c)) {
       let v = 0;
       for (;;) {
         v = (v * 10 + c - 48) & 0xFFFF;
         if (!isDig(this.m[this.ip])) break;
         c = this.ch();
       }
-      this.push(neg ? -v : v);
+      this.push(v);
       return;
     }
     if (c >= 65 && c <= 90) {                                  // A-Z: call a word
@@ -256,8 +254,11 @@ class B8 {
       }
       case 38: b = this.pop(); a = this.pop(); this.push(a & b); break;           // &
       case 124: b = this.pop(); a = this.pop(); this.push(a | b); break;          // |
-      case 94: b = this.pop(); a = this.pop(); this.push(a ^ b); break;           // ^
-      case 126: this.push(~this.pop()); break;                                    // ~
+      case 94:                                                                    // ^
+        // ( n addr -- new ): add n to the cell, store the sum, leave it
+        if (this.ds.length > 1 && !this.storeOk(this.ds[this.ds.length - 1], 2)) throw new Err('O', this.at);
+        a = this.pop(); b = (this.r(a) + this.pop()) & 0xFFFF; this.w(a, b); this.push(b); break;
+      case 126: this.push(-this.pop()); break;                                    // ~
       case 60: case 61: case 62: {                                                // < = >
         b = B8.s(this.pop()); a = B8.s(this.pop());
         this.push((c === 60 ? a < b : c === 61 ? a === b : a > b) ? -1 : 0);

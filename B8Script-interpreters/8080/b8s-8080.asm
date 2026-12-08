@@ -103,7 +103,7 @@ HRZ     EQU     (1-CPM)*CHECKED ; (1: ']' sits in page zero's spare bytes)
 ;             so a full stack runs two bytes into the page below)
 ;    LETPAGE  letter cells: A..Z at +00h..+33h, a..z at +40h..+73h (so a word
 ;             cell is always 64 bytes below its variable), the heap pointer at
-;             +7Ch, interpreter variables in the gaps, and the -n? line buffer
+;             +7Ch, interpreter variables in the gaps, and the n~? line buffer
 ;             at +80h..+FFh
 ;    PROG     the program text, NUL-terminated; the heap starts after the NUL
 ;
@@ -176,7 +176,7 @@ KEYBUF  EQU     LET+7Ah         ; gap after z: a key read by the break check and
                                 ;   held for the next '?' (0: none);
 BRKOFF  EQU     LET+7Bh         ;   the break-off cell: a program that stores a
                                 ;   non-zero byte here gets Ctrl-C as a key
-LINEBUF EQU     LET+80h         ; -n? text, ending in CR
+LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 RSTOP   EQU     RSPAGE*256+0E0h ; empty return stack: the 32 bytes above it
                                 ; take calls made while the data stack is full
 DSTOP   EQU     DSPAGE*256+0FCh ; empty data stack. The four bytes above it
@@ -418,13 +418,13 @@ rst30:  POP     D               ; 30  discard the RST's return address
         DB      h_def & 0FFh    ; [
         DB      h_break & 0FFh  ; \
         DB      h_ret & 0FFh    ; ]
-        DB      h_xor & 0FFh    ; ^
+        DB      h_upd & 0FFh    ; ^
         DB      h_alloc & 0FFh  ; _
         DB      h_grave & 0FFh  ; `
         DB      h_tor & 0FFh    ; {
         DB      h_or & 0FFh     ; |
         DB      h_fromr & 0FFh  ; }
-        DB      h_not & 0FFh    ; ~
+        DB      h_neg & 0FFh    ; ~
 .endm
 
 ; =============================================================================
@@ -506,13 +506,24 @@ endprog:JMP     EXIT            ; the program has ended
 ;  Handlers that must start in the image's first page: ^ _ ` | ~
 ;  ({ and } are up among the RST routines.)
 ; =============================================================================
-h_xor:  POP     D
-        MOV     A,H
-        XRA     D
+; '^' ( n addr -- new ): add n to the cell at addr, store the sum there and
+; leave it. It wraps at 16 bits, as '+' does. The checked build tests the
+; address as '!' does, before anything comes off the stack.
+h_upd:
+        IF      CHECKED
+        CALL    chkst
+        ENDIF
+        POP     D               ; DE = n
+        MOV     A,M
+        ADD     E
+        MOV     M,A
+        MOV     E,A
+        INX     H
+        MOV     A,M
+        ADC     D
+        MOV     M,A
         MOV     H,A
-        MOV     A,L
-        XRA     E
-        MOV     L,A
+        MOV     L,E             ; TOS = the sum
         NEXT     
 
 h_or:   POP     D
@@ -524,8 +535,7 @@ h_or:   POP     D
         MOV     L,A
         NEXT     
 
-h_not:  NEGH                    ; ~x = -x - 1
-        DCX     H
+h_neg:  NEGH                    ; ~x = -x
         NEXT     
 
 ; '_' ( n -- addr ): the heap pointer moves by n, a signed count (the add is
@@ -545,7 +555,7 @@ h_alloc:XCHG
 ; ---- the letters and digits --------------------------------------------------
 
 ; a-z: push the cell's address (the cell is the variable)
-;  (the unchecked base build does x@ and x! in one step: lowq)
+;  (the unchecked base build does x@, x! and x^ in one step: lowq)
         ENDIF
         IF      (1-CPM)*(1-SBASEU)
 lower:  PUSH    H
@@ -756,12 +766,7 @@ h_close:MOV     A,H
 
 ; ---- arithmetic and logic: ( NOS TOS -- result ) ---------------------------
 
-; '-' has two jobs: directly before a digit it starts a negative number.
-h_sub:  LDAX    B
-        SUI     '0'
-        CPI     10
-        JC      negnum
-        NEGH                    ; a - b = a + (-b): fall into '+'
+h_sub:  NEGH                    ; a - b = a + (-b): fall into '+'
 h_add:  POP     D
         DAD     D
         NEXT     
@@ -1044,12 +1049,6 @@ PTABEND:
 digit:  PUSH    H
         DCX     B
         CALL    rdnum
-        NEXT     
-
-; negnum: '-' directly before a digit: read the number, negate it.
-negnum: PUSH    H
-        CALL    rdnum
-        NEGH     
         NEXT     
 
 ; rdnum: read decimal digits at IP into HL; IP is left on the first
@@ -2032,8 +2031,8 @@ mq4:    XCHG
         JMP     mq1             ; the high byte, as a small multiplier
         ENDIF
         IF      SBASEU
-; a-z, in the unchecked builds: a variable followed by '@' or '!' is fetched
-; or stored in the same step (x@ is the commonest pair in most programs).
+; a-z, in the unchecked builds: a variable followed by '@', '!' or '^' is
+; fetched, stored or added to in the same step (x@ is the commonest pair in most programs).
 ; (A checked build checks the stacks between the two, so it keeps them apart.)
 lower   EQU     lowq
 lowq:   ADD     A
@@ -2044,9 +2043,15 @@ lowq:   ADD     A
         JZ      lwf
         CPI     '!'
         JZ      lws
+        CPI     '^'
+        JZ      lwu
         PUSH    H
         XCHG                    ; TOS = the cell's address
         NEXT     
+lwu:    INX     B               ; x^: on into '^', with n under the cell's
+        PUSH    H               ;   address
+        XCHG
+        JMP     h_upd
 lwf:    INX     B               ; x@: TOS = the cell's value
         PUSH    H
         XCHG
@@ -2602,6 +2607,8 @@ ftemit: XCHG                    ; '
         JMP     h_emit
 ftcstore:XCHG                   ; .
         JMP     h_cstore
+ftupd:  XCHG                    ; ^ (the checked fast build: here, for the check)
+        JMP     h_upd
 ftdiv:  XCHG                    ; /
         JMP     h_div
 ftkey:  XCHG                    ; ?
@@ -2619,11 +2626,7 @@ ftgrave:XCHG                    ; `
 fs_add: POP     H               ; +
         DAD     D
         NEXTF
-fs_sub: LDAX    B               ; -
-        SUI     '0'
-        CPI     10
-        JC      fs_neg
-        POP     H
+fs_sub: POP     H               ; -
         MOV     A,L
         SUB     E
         MOV     E,A
@@ -2631,8 +2634,6 @@ fs_sub: LDAX    B               ; -
         SBB     D
         MOV     D,A
         NEXTD
-fs_neg: XCHG                    ; a digit next: a negative number
-        JMP     negnum
 fs_dup: PUSH    D               ; :
         NEXTD
 fs_drop:POP     H               ; ;
@@ -2707,19 +2708,11 @@ fs_or:  POP     H               ; |
         ORA     E
         MOV     E,A
         NEXTD
-fs_xor: POP     H               ; ^
-        MOV     A,H
-        XRA     D
-        MOV     D,A
-        MOV     A,L
-        XRA     E
+fs_neg: XRA     A               ; ~
+        SUB     E
         MOV     E,A
-        NEXTD
-fs_not: MOV     A,E             ; ~
-        CMA
-        MOV     E,A
-        MOV     A,D
-        CMA
+        SBB     A               ; 0 or -1, from the borrow
+        SUB     D
         MOV     D,A
         NEXTD
 fs_mul: POP     H               ; * (the two the other way round: the same)
@@ -3248,6 +3241,8 @@ fva:    LXI     H,LET+40h+0     ; a
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvb:    LXI     H,LET+40h+2     ; b
@@ -3256,6 +3251,8 @@ fvb:    LXI     H,LET+40h+2     ; b
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvc:    LXI     H,LET+40h+4     ; c
@@ -3264,6 +3261,8 @@ fvc:    LXI     H,LET+40h+4     ; c
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvd:    LXI     H,LET+40h+6     ; d
@@ -3272,6 +3271,8 @@ fvd:    LXI     H,LET+40h+6     ; d
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fve:    LXI     H,LET+40h+8     ; e
@@ -3280,6 +3281,8 @@ fve:    LXI     H,LET+40h+8     ; e
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvf:    LXI     H,LET+40h+10    ; f
@@ -3288,6 +3291,8 @@ fvf:    LXI     H,LET+40h+10    ; f
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvg:    LXI     H,LET+40h+12    ; g
@@ -3296,6 +3301,8 @@ fvg:    LXI     H,LET+40h+12    ; g
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvh:    LXI     H,LET+40h+14    ; h
@@ -3304,6 +3311,8 @@ fvh:    LXI     H,LET+40h+14    ; h
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvi:    LXI     H,LET+40h+16    ; i
@@ -3312,6 +3321,8 @@ fvi:    LXI     H,LET+40h+16    ; i
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvj:    LXI     H,LET+40h+18    ; j
@@ -3320,6 +3331,8 @@ fvj:    LXI     H,LET+40h+18    ; j
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvk:    LXI     H,LET+40h+20    ; k
@@ -3328,6 +3341,8 @@ fvk:    LXI     H,LET+40h+20    ; k
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvl:    LXI     H,LET+40h+22    ; l
@@ -3336,6 +3351,8 @@ fvl:    LXI     H,LET+40h+22    ; l
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvm:    LXI     H,LET+40h+24    ; m
@@ -3344,6 +3361,8 @@ fvm:    LXI     H,LET+40h+24    ; m
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvn:    LXI     H,LET+40h+26    ; n
@@ -3352,6 +3371,8 @@ fvn:    LXI     H,LET+40h+26    ; n
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvo:    LXI     H,LET+40h+28    ; o
@@ -3360,6 +3381,8 @@ fvo:    LXI     H,LET+40h+28    ; o
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvp:    LXI     H,LET+40h+30    ; p
@@ -3368,6 +3391,8 @@ fvp:    LXI     H,LET+40h+30    ; p
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvq:    LXI     H,LET+40h+32    ; q
@@ -3376,6 +3401,8 @@ fvq:    LXI     H,LET+40h+32    ; q
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvr:    LXI     H,LET+40h+34    ; r
@@ -3384,6 +3411,8 @@ fvr:    LXI     H,LET+40h+34    ; r
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvs:    LXI     H,LET+40h+36    ; s
@@ -3392,6 +3421,8 @@ fvs:    LXI     H,LET+40h+36    ; s
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvt:    LXI     H,LET+40h+38    ; t
@@ -3400,6 +3431,8 @@ fvt:    LXI     H,LET+40h+38    ; t
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvu:    LXI     H,LET+40h+40    ; u
@@ -3408,6 +3441,8 @@ fvu:    LXI     H,LET+40h+40    ; u
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvv:    LXI     H,LET+40h+42    ; v
@@ -3416,6 +3451,8 @@ fvv:    LXI     H,LET+40h+42    ; v
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvw:    LXI     H,LET+40h+44    ; w
@@ -3424,6 +3461,8 @@ fvw:    LXI     H,LET+40h+44    ; w
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvx:    LXI     H,LET+40h+46    ; x
@@ -3432,6 +3471,8 @@ fvx:    LXI     H,LET+40h+46    ; x
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvy:    LXI     H,LET+40h+48    ; y
@@ -3440,6 +3481,8 @@ fvy:    LXI     H,LET+40h+48    ; y
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvz:    LXI     H,LET+40h+50    ; z
@@ -3448,6 +3491,8 @@ fvz:    LXI     H,LET+40h+50    ; z
         JZ      fvat
         CPI     '!'
         JZ      fvst
+        CPI     '^'
+        JZ      fvup
         PUSH    D
         NEXTF
 fvat:   INX     B               ; x@: TOS = the cell's value
@@ -3461,6 +3506,28 @@ fvst:   INX     B               ; x!: the cell = TOS, and NOS comes up
         INX     H
         MOV     M,D
         POP     H
+        NEXTF
+fvup:   INX     B               ; x^: add TOS to the cell, and leave the sum
+        MOV     A,M
+        ADD     E
+        MOV     M,A
+        MOV     E,A
+        INX     H
+        MOV     A,M
+        ADC     D
+        MOV     M,A
+        MOV     D,A
+        NEXTD
+fs_upd: POP     H               ; ^ ( n addr -- new ): the address is in DE
+        LDAX    D
+        ADD     L
+        STAX    D
+        MOV     L,A
+        INX     D
+        LDAX    D
+        ADC     H
+        STAX    D
+        MOV     H,A
         NEXTF
 FHIGH   EQU     fign            ; (80h-FFh are ignored)
 fs_store:POP     H              ; !
@@ -3477,6 +3544,7 @@ fs_cstore:POP     H             ; .
         NEXTF
 FSTORE  EQU     fs_store
 FCSTORE EQU     fs_cstore
+FUPD    EQU     fs_upd
         ENDIF
         IF      FAST*CHECKED
 ; a-z, checked: push the cell's address (a checked build checks the stacks
@@ -3564,6 +3632,7 @@ fhi:    XCHG                    ; 80h-FFh: reserved (X), or an undefined word (U
 FHIGH   EQU     fhi
 FSTORE  EQU     ftstore
 FCSTORE EQU     ftcstore
+FUPD    EQU     ftupd
         ENDIF
         IF      FAST
 fs_nul: JMP     endprog         ; NUL: the end of the program
@@ -3582,11 +3651,11 @@ DTAB:
         DB      fs_fet&0FFh,fuA&0FFh,fuB&0FFh,fuC&0FFh,fuD&0FFh,fuE&0FFh,fuF&0FFh,fuG&0FFh   ; 40h
         DB      fuH&0FFh,fuI&0FFh,fuJ&0FFh,fuK&0FFh,fuL&0FFh,fuM&0FFh,fuN&0FFh,fuO&0FFh   ; 48h
         DB      fuP&0FFh,fuQ&0FFh,fuR&0FFh,fuS&0FFh,fuT&0FFh,fuU&0FFh,fuV&0FFh,fuW&0FFh   ; 50h
-        DB      fuX&0FFh,fuY&0FFh,fuZ&0FFh,ftdef&0FFh,ftbreak&0FFh,fs_ret&0FFh,fs_xor&0FFh,ftalloc&0FFh   ; 58h
+        DB      fuX&0FFh,fuY&0FFh,fuZ&0FFh,ftdef&0FFh,ftbreak&0FFh,fs_ret&0FFh,FUPD&0FFh,ftalloc&0FFh   ; 58h
         DB      ftgrave&0FFh,fva&0FFh,fvb&0FFh,fvc&0FFh,fvd&0FFh,fve&0FFh,fvf&0FFh,fvg&0FFh   ; 60h
         DB      fvh&0FFh,fvi&0FFh,fvj&0FFh,fvk&0FFh,fvl&0FFh,fvm&0FFh,fvn&0FFh,fvo&0FFh   ; 68h
         DB      fvp&0FFh,fvq&0FFh,fvr&0FFh,fvs&0FFh,fvt&0FFh,fvu&0FFh,fvv&0FFh,fvw&0FFh   ; 70h
-        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,rpushd&0FFh,fs_or&0FFh,fs_fromr&0FFh,fs_not&0FFh,fign&0FFh   ; 78h
+        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,rpushd&0FFh,fs_or&0FFh,fs_fromr&0FFh,fs_neg&0FFh,fign&0FFh   ; 78h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 80h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 88h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 90h
@@ -3614,11 +3683,11 @@ DTAB:
         DB      fs_fet/256,fuA/256,fuB/256,fuC/256,fuD/256,fuE/256,fuF/256,fuG/256   ; 40h
         DB      fuH/256,fuI/256,fuJ/256,fuK/256,fuL/256,fuM/256,fuN/256,fuO/256   ; 48h
         DB      fuP/256,fuQ/256,fuR/256,fuS/256,fuT/256,fuU/256,fuV/256,fuW/256   ; 50h
-        DB      fuX/256,fuY/256,fuZ/256,ftdef/256,ftbreak/256,fs_ret/256,fs_xor/256,ftalloc/256   ; 58h
+        DB      fuX/256,fuY/256,fuZ/256,ftdef/256,ftbreak/256,fs_ret/256,FUPD/256,ftalloc/256   ; 58h
         DB      ftgrave/256,fva/256,fvb/256,fvc/256,fvd/256,fve/256,fvf/256,fvg/256   ; 60h
         DB      fvh/256,fvi/256,fvj/256,fvk/256,fvl/256,fvm/256,fvn/256,fvo/256   ; 68h
         DB      fvp/256,fvq/256,fvr/256,fvs/256,fvt/256,fvu/256,fvv/256,fvw/256   ; 70h
-        DB      fvx/256,fvy/256,fvz/256,rpushd/256,fs_or/256,fs_fromr/256,fs_not/256,fign/256   ; 78h
+        DB      fvx/256,fvy/256,fvz/256,rpushd/256,fs_or/256,fs_fromr/256,fs_neg/256,fign/256   ; 78h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 80h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 88h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 90h

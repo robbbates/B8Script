@@ -46,35 +46,35 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked, `ANSI = 0` | Unchecked, `ANSI = 1` | Checked, `ANSI = 0` | Checked, `ANSI = 1` |
 |---|---|---|---|---|---|
-| Z80 | small | 857 | 908 | 1,227 | 1,274 |
-| Z80 | base | 1,066 | 1,118 | 1,413 | 1,460 |
-| Z80 | fast | 4,352 | 4,352 | 4,608 | 4,608 |
-| Z80 with the line editor | small | 1,370 | 1,420 | 1,744 | 1,790 |
-| Z80 with the line editor | base | 1,584 | 1,634 | 1,944 | 1,976 |
-| 8080 | small | 948 | 1,002 | 1,365 | 1,419 |
-| 8080 | base | 1,147 | 1,201 | 1,531 | 1,585 |
-| 8080 | fast | 4,352 | 4,352 | 4,864 | 4,864 |
-| 6502, stack in pages 2-3 | small | 1,233 | 1,290 | 1,742 | 1,785 |
-| 6502, stack in pages 2-3 | base | 1,551 | 1,608 | 2,003 | 2,046 |
-| 6502, stack in pages 2-3 | fast | 7,474 | 7,531 | 5,528 † | 5,571 † |
-| 6502, stack in zero page | small | 1,192 | 1,254 | 1,719 | 1,767 |
-| 6502, stack in zero page | base | 1,505 | 1,567 | 1,980 | 2,028 |
-| 6502, stack in zero page | fast | 6,982 | 7,044 | 5,098 † | 5,146 † |
-| 6809 | small | 902 | 963 | 1,290 | 1,339 |
-| 6809 | base | 1,053 | 1,114 | 1,413 | 1,462 |
-| 6809 | fast | 4,683 | 4,744 | 4,286 † | 4,335 † |
+| Z80 | small | 847 | 898 | 1,220 | 1,267 |
+| Z80 | base | 1,066 | 1,118 | 1,406 | 1,453 |
+| Z80 | fast | 4,608 | 4,608 | 4,608 | 4,608 |
+| Z80 with the line editor | small | 1,360 | 1,410 | 1,737 | 1,783 |
+| Z80 with the line editor | base | 1,584 | 1,634 | 1,944 | 1,969 |
+| 8080 | small | 937 | 991 | 1,357 | 1,411 |
+| 8080 | base | 1,147 | 1,201 | 1,523 | 1,577 |
+| 8080 | fast | 4,608 | 4,608 | 4,608 | 4,864 |
+| 6502, stack in pages 2-3 | small | 1,230 | 1,287 | 1,750 | 1,793 |
+| 6502, stack in pages 2-3 | base | 1,567 | 1,624 | 2,011 | 2,054 |
+| 6502, stack in pages 2-3 | fast | 7,728 | 7,785 | 5,508 † | 5,551 † |
+| 6502, stack in zero page | small | 1,194 | 1,256 | 1,729 | 1,777 |
+| 6502, stack in zero page | base | 1,525 | 1,587 | 1,990 | 2,038 |
+| 6502, stack in zero page | fast | 7,242 | 7,304 | 5,081 † | 5,129 † |
+| 6809 | small | 902 | 963 | 1,292 | 1,341 |
+| 6809 | base | 1,067 | 1,128 | 1,415 | 1,464 |
+| 6809 | fast | 5,385 | 5,446 | 4,262 † | 4,311 † |
 
 **CP/M .COM files** (always ANSI):
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,024 | 1,416 |
-| Z80 | base | 1,251 | 1,601 |
+| Z80 | small | 1,011 | 1,406 |
+| Z80 | base | 1,248 | 1,591 |
 | Z80 | fast | 4,608 | 4,864 |
-| Z80 with the line editor | small | 1,651 | 2,047 |
-| Z80 with the line editor | base | 1,866 | 2,232 |
-| 8080 | small | 1,151 | 1,605 |
-| 8080 | base | 1,348 | 1,765 |
+| Z80 with the line editor | small | 1,638 | 2,037 |
+| Z80 with the line editor | base | 1,863 | 2,222 |
+| 8080 | small | 1,136 | 1,593 |
+| 8080 | base | 1,344 | 1,753 |
 | 8080 | fast | 4,608 | 4,864 |
 
 **Windows .EXE files** (always ANSI):
@@ -82,11 +82,11 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Tier | | Unchecked | Checked | With the editor, unchecked | With the editor, checked |
 |---|---|---|---|---|---|
 | small | The file | 2,560 | 3,072 | 3,072 | 3,584 |
-| small | Code and table | 1,335 | 1,845 | 2,037 | 2,559 |
+| small | Code and table | 1,319 | 1,833 | 2,021 | 2,551 |
 | base | The file | 2,560 | 3,072 | 3,584 | 4,096 |
-| base | Code and table | 1,529 | 1,993 | 2,227 | 2,707 |
-| fast | The file | 8,192 | 7,680 † | 8,704 | 8,192 † |
-| fast | Code and tables | 6,943 | 6,555 † | 7,643 | 7,271 † |
+| base | Code and table | 1,525 | 1,981 | 2,227 | 2,699 |
+| fast | The file | 8,704 | 7,680 † | 9,728 | 8,192 † |
+| fast | Code and tables | 7,727 | 6,543 † | 8,427 | 7,259 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
@@ -128,7 +128,7 @@ The Z80 has all ten as `.COM` files, the 8080 the six runners, and Windows all t
 
 The builds follow [`docs/b8script.md`](../docs/b8script.md) (2026-11-24). What the spec leaves to the implementation:
 
-- `-n?`: Backspace takes a character back and is echoed as it is; every other key but CR is stored and echoed, control keys and DEL included; CR ends the line and is not echoed. A count above 127 is taken as 127. The CP/M builds read the line the same way, with BDOS 6 a key at a time, not with BDOS 10: so a key held by the break check is the line's first, and the editing keys are the same on every build.
+- `n~?`: Backspace takes a character back and is echoed as it is; every other key but CR is stored and echoed, control keys and DEL included; CR ends the line and is not echoed. A count above 127 is taken as 127. The CP/M builds read the line the same way, with BDOS 6 a key at a time, not with BDOS 10: so a key held by the break check is the line's first, and the editing keys are the same on every build.
 - Dividing by zero in an unchecked build returns two cells of no meaning (different on each CPU), and the stack stays balanced.
 - `[` followed by anything but a letter is taken as `[ ` in an unchecked build.
 - The CP/M builds print through BDOS 6, which can't print the bytes FFh and FEh: to BDOS 6, FFh means "read a key", and in Digital Research's CP/M 2.2 BDOS (an undocumented case, also in CP/M 3) FEh means "is a key waiting?". Neither reaches the screen. Found by running the test suite under real CP/M 2.2 (z80pack); see How they were tested.
@@ -327,8 +327,8 @@ A command key ends the line too, and takes what was typed before it as its argum
 - After Esc the editor waits about 5 ms for another key. If `[` follows, it reads on to the letter that ends the sequence and acts on C (right) and D (left); it ignores the rest. A lone Esc drops the line.
 - Tab is text. Other control keys do nothing.
 - **What lasts from line to line:** the program, the words, the variables and the data stack. The return stack starts empty for every line. After an error or a break both stacks are empty, and the editor shows the cursor (it does when it starts, too), since a program that hid it can't show it again then. A word's address points into the program text, so run the program again after editing it.
-- A line run at once sits in the line buffer, which `-n?` also reads into. The stored program never returns to the line, so it can use `-n?` freely; a typed line that calls `-n?` itself and carries on afterwards runs what was typed.
-- `-n?` in a program is the plain line read of the other builds, not the editor's.
+- A line run at once sits in the line buffer, which `n~?` also reads into. The stored program never returns to the line, so it can use `n~?` freely; a typed line that calls `n~?` itself and carries on afterwards runs what was typed.
+- `n~?` in a program is the plain line read of the other builds, not the editor's.
 - Nothing is printed between a program's output and what you type next.
 - Reset empties the program (generic builds).
 
@@ -367,7 +367,7 @@ B8SE PROG.B8S
 - **The file.** A runner loads the file named on the command line, runs it and exits. With no file, or one that can't be opened, it exits without a word. An editor build starts with that file as its program, or empty. A file can hold up to 64,765 bytes.
 - **Output** goes to standard output, so it can be redirected. A checked build's report goes to standard error.
 - **Keys** are read from the console raw: no echo, and Ctrl-C arrives as a key, so the interpreter's own break rules apply. The console's mode is put back on every way out. The left and right arrow keys work in the editor: they are read as the codes 1Ch and 1Eh, which a program reading keys with `?` sees too. The Delete key does nothing; Backspace deletes.
-- **Input that is not the console** (a pipe or a file) is read a byte at a time, and only by `?`, `-n?` and the editor: the break check does not read it, so Ctrl-C can't break in, and `n?` waits for a byte however small n is. At the end of the input the program exits.
+- **Input that is not the console** (a pipe or a file) is read a byte at a time, and only by `?`, `n~?` and the editor: the break check does not read it, so Ctrl-C can't break in, and `n?` waits for a byte however small n is. At the end of the input the program exits.
 - **Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms, so `1?` would take about 16 ms and a game timed by it would crawl. So `n?`, the break-off cell's 250 ms and the editor's Esc wait use a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait: the wait ends on a key or when the timer is due, to about a millisecond. On older Windows the timer can't be made, and the waits are plain ones, to the tick. The builds import `CreateWaitableTimerExW`, so they start on Windows Vista and later.
 - **The editor's files.** A name typed before ^R or ^W is a Windows path, as typed, and stays the name until another is typed. Nothing is said if a file can't be read or written: a read then gives no program.
 - **The header** is laid out by hand in the source, by the documented rules and nothing clever: one section, 512-byte file alignment, imports from `kernel32.dll` only (`GetStdHandle`, `GetConsoleMode`, `SetConsoleMode`, `GetCommandLineA`, `CreateFileA`, `ReadFile`, `WriteFile`, `WaitForMultipleObjects`, `CreateWaitableTimerExW`, `SetWaitableTimer`, `ReadConsoleInputA`, `ExitProcess`, and `CloseHandle` in the editor builds). `testing/chkpe.py` checks every file.
@@ -402,7 +402,7 @@ R:0
 ```
 
 - It starts and ends with CR LF. Then the build goes to EXIT, or back to the editor.
-- **The place** is the character that failed. For `U` it is the call, for `N` the `(` or `[` where the skip started, for `Q` the opening quote or the `$`, and for `W` the character after the `[`. Lines and columns count from 1; text below the program (a line read by `-n?` and then run, or a line typed at the editor) is line 0.
+- **The place** is the character that failed. For `U` it is the call, for `N` the `(` or `[` where the skip started, for `Q` the opening quote or the `$`, and for `W` the character after the `[`. Lines and columns count from 1; text below the program (a line read by `n~?` and then run, or a line typed at the editor) is line 0.
 - **The stack lines** show the stacks as they were before the failing character ran: `7 0/` shows `D:2: 7 0`. More than 8 cells are shown as ` ...` and the top 8. Values are signed, as `#` prints them. There are three exceptions:
   - A stack overrun (`S` `s` `R` `r`) is found after the character has run, once per character. After `s` the data stack counts as empty, after `r` the return stack. The place can be one character late, and after `r` it is wherever the bad return went.
   - `N`, and `Q` for an unclosed string, show the stack after the opener took its flag or pushed its address.
@@ -460,7 +460,7 @@ Every source builds in three tiers, set by `SPEED`. They come from the same sour
 - **`*` faster for a small operand** on the 8-bit CPUs.
 - **`/` by a power of two** as a shift: `256/` for a high byte, the 32 and 64 of fixed point.
 - **A true `)`** reads its block start in place.
-- **A variable then `@` or `!`** in one step (unchecked builds).
+- **A variable then `@`, `!` or `^`** in one step (unchecked builds).
 
 **How each CPU does it:**
 
@@ -479,7 +479,7 @@ Under CP/M the skip cache's page comes before the return stack, so the letter pa
 
 - **The inner loop is a table:** 256 entries, so a character goes straight to its handler, instead of through the chain of range tests and table of low bytes that small and base use.
 - **That dispatcher is inline** at the end of the fast build's own entries, so there is no jump back to the loop.
-- **One entry for each letter and digit.** A variable loads its own cell's address, and is fetched or stored in the same step when `@` or `!` follows (unchecked builds). A word call reads its own cell. A one-digit number needs no loop.
+- **One entry for each letter and digit.** A variable loads its own cell's address, and is fetched, stored or added to in the same step when `@`, `!` or `^` follows (unchecked builds). A word call reads its own cell. A one-digit number needs no loop.
 - **The commonest punctuation is written for the table:** `+ - : ; % @ , < = > & | ^ ~ * ( ) ]`, and `!` and `.` in the unchecked builds (Windows adds more). The rest reach the shared handlers through a short thunk.
 - **`*` and `/` unrolled** where the CPU has no instruction for them.
 
@@ -528,7 +528,7 @@ To build the tiers, see [Building](#building).
 
 Every build runs, in an emulator, against a reference interpreter written from the spec (`testing/ref.py`):
 - every example program in the spec;
-- edge cases for `/`, compares, number wrap, string escapes, skips over strings, `\`, `[x`, `[ `, `{]` jumps, heap mark and release with a signed `_`, the hex loader, `0?`, `n?`, `-n?` with editing, and deep stacks;
+- edge cases for `/`, compares, number wrap, string escapes, skips over strings, `\`, `[x`, `[ `, `{]` jumps, heap mark and release with a signed `_`, the hex loader, `0?`, `n?`, `n~?` with editing, and deep stacks;
 - Tiny BASIC (`programs/TINYBAS.B8S`), driven with a typed program (entering, LIST, RUN, GOSUB, FOR, expressions);
 - a machine-code test per CPU (and per interpreter on the 6502);
 - the break key, on unchecked and checked builds alike: Ctrl-C in a loop, in a chain of word calls and in `?`; the held key, the newest key winning, `?` taking the held key first; the break-off cell, with one Ctrl-C, two quick ones and two slow ones; and a count of how often KEY is called;

@@ -142,21 +142,16 @@ Sometimes the numbers on the stack are in the wrong order, or you need one twice
 
 `5:*` squares a number: copy it, then multiply it by itself. `10 3%-` swaps to `3 10` before subtracting, so it works out 3 − 10.
 
-### The minus trap
+### Negative numbers
 
-This is the one thing that catches everybody. The minus sign has two jobs:
-
-- **directly before a digit**, it makes a negative number: `-5` is minus five;
-- **anywhere else**, it subtracts.
-
-So watch what happens when you leave out a space:
+The minus sign always subtracts. To write a negative number, write the number and then `~`, which negates whatever is on top (turns 5 into −5, or −5 into 5): `5~` is minus five.
 
 | You write | B8Script sees | Result |
 | --- | --- | --- |
-| `20 5- 3*#` | 20, 5, subtract (15), 3, multiply | prints 45 |
-| `20 5-3*#` | 20, 5, **−3**, multiply (5 × −3) | prints −15, and the 20 is left lying around |
+| `20 5-3*#` | 20, 5, subtract (15), 3, multiply | prints 45 |
+| `5~ 3*#` | 5, negate (−5), 3, multiply | prints −15 |
 
-The rule: **if a number comes straight after a minus you mean to subtract, put a space after the minus.** Writing `5- 3` is safe; `5-3` is two numbers, 5 and −3.
+One thing needs care: two numbers in a row need a space between them. `5 3~` is 5 and −3, but `53~` is −53.
 
 ### Division gives you two answers
 
@@ -206,19 +201,27 @@ To change a variable, fetch it, do the sum, and store it back:
 
 This starts with 100 coins, spends 25, and prints `Coins: 75`. The `m@25-m!` part reads as "fetch m, push 25, subtract, store in m".
 
+Adding to a variable is so common that it has a character of its own. `^` (add to) takes a number and a variable, adds the number to the variable, and leaves the new total on the stack. Spending 25 coins is adding −25:
+
+```text
+100m! 25~m^ "Coins: "$ #
+```
+
+This prints `Coins: 75` too: `25~m^` reads as "25, negate, box m, add to", and it leaves 75 on the stack, ready for `#`. When you don't need the total, drop it with `;`: `25~m^;`.
+
 ### Variables inside strings
 
 Printing a variable between two pieces of text is so common that strings have a shortcut for it: a slash and the variable's letter, inside the string, prints that variable's number right there.
 
 ```text
-100m! m@25-m! "You have /m coins left./M/J"$
+100m! 25~m^; "You have /m coins left./M/J"$
 ```
 
 This prints `You have 75 coins left.` It is the same as `"You have "$ m@# " coins left./M/J"$`, just shorter. The value is read when `$` prints the string, so if m changes and you print the same string again, you see the new number.
 
 Two catches. It only works for a plain variable: to print a sum, or anything worked out on the stack, use `#` between two strings. And a slash before a small letter always means a variable, so a slash meant as a slash is written twice: `"y//n"` prints `y/n`.
 
-Adding one to a counter is so common that you'll see `i@1+i!` everywhere. Remember it; the loops in Lesson 6 use it.
+Adding one to a counter is so common that you'll see `1i^` everywhere. Remember it; the loops in Lesson 6 use it, and the new count it leaves is just what their tests want.
 
 **Store before you read.** A variable starts out holding whatever junk was in memory, so always give it a value before you use it. The checked builds set them all to 0, but the unchecked builds don't.
 
@@ -278,7 +281,7 @@ The space matters. `0) (` with a space is a new, ordinary block, and its `(` wou
 
 `:` copies the answer and `{` tucks the copy away on a second, hidden stack; after the first block `}` brings it back, and `0=` flips it for the second block. The hidden stack is called the **return stack**. B8Script uses it to remember where blocks start, so always pair `{` with `}` in the same block, and don't jump out of the block between them. You'll meet this form in older games: it does the same job, five bytes longer.
 
-**Challenge 5.** Store a temperature in `t`. Print `Freezing!` if it's below 0, and `Not freezing` otherwise. Test it with 10 and with −5 (that's `-5t!`).
+**Challenge 5.** Store a temperature in `t`. Print `Freezing!` if it's below 0, and `Not freezing` otherwise. Test it with 10 and with −5 (that's `5~t!`).
 
 [↑ Back to top](#b8script-for-beginners-a-stack-of-fun)
 
@@ -292,7 +295,7 @@ A loop is the same round brackets as an *if*, with one change: the closing `)` g
 ### Counting up
 
 ```text
-1i! 1( i@# " "$ i@1+:i! 11<)
+1i! 1( i@# " "$ 1i^ 11<)
 ```
 
 This prints `1 2 3 4 5 6 7 8 9 10`. Reading it piece by piece:
@@ -302,11 +305,10 @@ This prints `1 2 3 4 5 6 7 8 9 10`. Reading it piece by piece:
 | `1i!` | Start the counter i at 1 |
 | `1(` | Enter the loop |
 | `i@# " "$` | Print i and a space |
-| `i@1+` | Work out i + 1 |
-| `:i!` | Copy it and store the copy back in i, leaving the new value on the stack |
+| `1i^` | Add 1 to i, leaving the new value on the stack |
 | `11<)` | Is the new value less than 11? If so, go round again |
 
-The `:i!` trick is worth remembering: it stores a value and keeps it for the test.
+The new value that `^` leaves is worth remembering: it is just what the loop's test needs. The long way, `i@1+:i!`, does the same: work out i + 1, copy it, and store the copy. Its `:x!` trick, which stores a value and keeps it, is handy for any value.
 
 ### Counting down, with no variable at all
 
@@ -323,7 +325,7 @@ This prints `10 9 8 7 6 5 4 3 2 1 Liftoff!`. Each time round, `:#` prints a copy
 The backslash `\` means "if true, leave this block now". It's handy when the test belongs in the middle of the loop:
 
 ```text
-0n! 1( n@1+:n!# " "$ n@5=\ 1)
+0n! 1( 1n^# " "$ n@5=\ 1)
 ```
 
 This prints `1 2 3 4 5`. The `1)` at the end would loop forever, but `n@5=\` jumps out once n reaches 5.
@@ -389,7 +391,7 @@ The question mark `?` reads the keyboard. The number you give it says how long t
 | --- | --- |
 | `0?` | Wait for a key, then push its code |
 | `20?` | Wait up to about 20 milliseconds; push the key's code, or 0 if nothing was pressed. Great for games that keep moving |
-| `-72?` | Read a whole typed line, up to 72 characters, and push its address |
+| `72~?` | Read a whole typed line, up to 72 characters, and push its address |
 
 `?` doesn't show the key on the screen, so print it yourself if you want it seen:
 
@@ -443,7 +445,7 @@ You now know enough to read a real game. This one is from the B8Script spec: the
 [N 0v! 1( K :48<\ 48- :# v@10*+v! 1) ; v@]
 "Guess my number from 1 to 99. Press a key to start./M/J"$ K;
 r@99M1+s! 0t!
-1( "/M/JYour guess: "$ N g! t@1+t!
+1( "/M/JYour guess: "$ N g! 1t^;
    g@s@<( "  higher"$ 0)
    g@s@>( "  lower"$ 0)
    g@s@=0=)
@@ -480,7 +482,8 @@ Every character this tutorial used. In the *Stack* column, the left side is what
 
 | Char | Does | Stack |
 | --- | --- | --- |
-| `0`–`9` | A number (`-` straight before a digit makes it negative) | → n |
+| `0`–`9` | A number | → n |
+| `~` | Negate: `5~` is −5 | a → −a |
 | `+` `-` `*` | Add, subtract, multiply | a b → result |
 | `/` | Divide: answer, then remainder on top | a b → answer remainder |
 | `<` `>` `=` | Compare: −1 for true, 0 for false | a b → flag |
@@ -490,11 +493,12 @@ Every character this tutorial used. In the *Stack* column, the left side is what
 | `{` `}` | Park a value on the return stack, and get it back | a → / → a |
 | `a`–`z` | A variable's address | → addr |
 | `!` `@` | Store into, fetch from a variable | n addr → / addr → n |
+| `^` | Add to a variable, and leave the new total | n addr → total |
 | `"text"` | A string's address | → addr |
 | `$` | Print a string (`/M/J` is a new line, `//` a slash, `/x` the variable x, `/{` clears the screen) | addr → |
 | `#` | Print a number | n → |
 | `'` | Print a character from its code | code → |
-| `?` | Read the keyboard: `0?` waits for a key, `20?` waits briefly, `-72?` reads a line | n → key |
+| `?` | Read the keyboard: `0?` waits for a key, `20?` waits briefly, `72~?` reads a line | n → key |
 | `(` | Enter the block if true, skip it if false | flag → |
 | `)` | Go back to the `(` if true, carry on if false | flag → |
 | `\` | Leave the block or word now, if true | flag → |
@@ -509,7 +513,7 @@ Every character this tutorial used. In the *Stack* column, the left side is what
 | If-else | `flag( ... 0)( ... 0)` |
 | Loop while | `1( ... flag)` |
 | Loop with a break | `1( ... flag\ ... 1)` |
-| Add 1 to i | `i@1+i!` |
+| Add 1 to i | `1i^;` (or `1i^` to keep the new value) |
 | Remainder | `/%;` |
 | Comment | `"any text";` |
 
@@ -535,17 +539,17 @@ No peeking until you've tried! There's usually more than one right answer; if yo
 10t! t@0<( "Freezing!"$ 0)( "Not freezing"$ 0)
 ```
 
-Change the start to `-5t!` for the freezing test.
+Change the start to `5~t!` for the freezing test.
 
-**6.** The five times table: `1i! 1( i@5*# " "$ i@1+:i! 11<)`
+**6.** The five times table: `1i! 1( i@5*# " "$ 1i^ 11<)`
 
 Even numbers, using the remainder:
 
 ```text
-1i! 1( i@2/%;0=( i@# " "$ 0) i@1+:i! 21<)
+1i! 1( i@2/%;0=( i@# " "$ 0) 1i^ 21<)
 ```
 
-Or the sneaky way, counting in twos: `2i! 1( i@# " "$ i@2+:i! 21<)`. Sneaky is allowed.
+Or the sneaky way, counting in twos: `2i! 1( i@# " "$ 2i^ 21<)`. Sneaky is allowed.
 
 **7.**
 

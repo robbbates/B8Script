@@ -60,7 +60,7 @@ import re
 import sys
 
 BIN = {'+': ('+', 4), '-': ('-', 4), '*': ('*', 5), '&': ('&', 2), '|': ('|', 1),
-       '^': ('^', 1), '<': ('<', 3), '=': ('=', 3), '>': ('>', 3)}
+       '<': ('<', 3), '=': ('=', 3), '>': ('>', 3)}
 HEX = set('0123456789ABCDEFabcdef')
 
 
@@ -83,11 +83,14 @@ def tokenize(s):
         if ord(c) <= 32 or ord(c) == 127:
             i += 1
             continue
-        if c.isdigit() or (c == '-' and i + 1 < n and s[i + 1].isdigit()):
+        if c.isdigit():
             j = i + 1
             while j < n and s[j].isdigit():
                 j += 1
-            v = ((int(s[i:j]) + 32768) & 0xFFFF) - 32768
+            v = int(s[i:j])
+            if j < n and s[j] == '~':          # N~ is the literal -N
+                v, j = -v, j + 1
+            v = ((v + 32768) & 0xFFFF) - 32768
             toks.append(Tok('num', v, s[i:j]))
             i = j
         elif c == '"':
@@ -228,7 +231,7 @@ def count(items, eff):
             move(1, 1 if t.val else 0)
         else:
             c = t.val
-            if c in BIN:
+            if c in BIN or c == '^':
                 move(2, 1)
             elif c in '~@,_?':
                 move(1, 1)
@@ -326,8 +329,7 @@ class Printer:
     # -- output
     def addsrc(self, txt):
         # keep the one space the stripper keeps, so the column reads back exactly
-        if self.src and txt and (self.src[-1].isdigit() and txt[0].isdigit()
-                                 or self.src[-1] == '-' and txt[0].isdigit()):
+        if self.src and txt and self.src[-1].isdigit() and txt[0].isdigit():
             txt = ' ' + txt
         self.src += txt
 
@@ -461,6 +463,14 @@ class Printer:
                     self.settle(st, ind)
                     self.emit(ind, f'{v} = {val.text}')
                     i += 1
+                elif nop == '^':
+                    self.src += '^'
+                    val = pop()
+                    self.protect(st, ind, v)
+                    self.settle(st, ind)
+                    self.emit(ind, f'{v} {self.addto(val)}')
+                    st.append(E(v))
+                    i += 1
                 else:
                     st.append(E('&' + v))
             elif k == 'call':
@@ -494,6 +504,11 @@ class Printer:
                     i += 2           # handled inside op()
             i += 1
 
+    @staticmethod
+    def addto(v):
+        """'^' as an assignment: += n, or -= n for a negative constant."""
+        return f'-= {-v.lit}' if v.lit is not None and v.lit < 0 else f'+= {v.text}'
+
     def op(self, c, st, ind, ctx, pop, nxt):
         if c in BIN:
             b, a = pop(), pop()
@@ -515,7 +530,11 @@ class Printer:
             st.append(E(f'{a.p(prec)} {sym} {b.p(rp)}', prec, a.side or b.side, flag=c in '<=>'))
         elif c == '~':
             a = pop()
-            st.append(E(f'not {a.p(6)}' if a.flag else f'~{a.p(6)}', 6, a.side, flag=a.flag))
+            if a.lit is not None:
+                v = ((-a.lit + 32768) & 0xFFFF) - 32768
+                st.append(E(str(v), lit=v))
+            else:
+                st.append(E(f'-{a.p(6)}', 6, a.side))
         elif c == '/':
             b, a = pop(), pop()
             if a.side or a.prec < 9:
@@ -554,6 +573,12 @@ class Printer:
         elif c == ',':
             a = pop()
             st.append(E(f'byte[{a.text}]', side=a.side))
+        elif c == '^':
+            a, v = pop(), pop()
+            self.protect(st, ind, '*mem*')
+            self.settle(st, ind)
+            self.emit(ind, f'cell[{a.text}] {self.addto(v)}')
+            st.append(E(f'cell[{a.text}]', side=a.side))
         elif c in '!.':
             a, v = pop(), pop()
             self.protect(st, ind, '*mem*')

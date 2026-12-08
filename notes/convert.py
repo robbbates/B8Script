@@ -258,7 +258,52 @@ SITES = {
         ('games/tweet280/NIM357.TXT', ':x@^x!', ':x@Zx!', 1),
         ('games/tweet280/NIM357.TXT', ':x@^x@0=+', ':x@Zx@0=+', 1),
     ],
-    'neg': [],
+    'neg': [
+        # Flags NOTed by 0= (C, D, <, > give -1 or 0; the result is only tested)
+        ('programs/TINYBAS.TXT', '7|<~', '7|<0=', 2),
+        ('programs/TINYBAS.TXT', 'C~(1x!0)', 'C0=(1x!0)', 5),
+        ('programs/TINYBAS.TXT', '<~(3x!0)', '<0=(3x!0)', 1),
+        ('games/SUPERTRK.TXT', 'D ~\\', 'D 0=\\', 3),
+        ('games/SUPERTRK.TXT', 'd@1<| ~)', 'd@1<| 0=)', 1),
+        ('games/KLONDIKE.TXT', 'p@>~)', 'p@>0=)', 1),
+        ('games/WUMPUS.TXT', 'k@>~)', 'k@>0=)', 1),
+        ('games/TRADER.TXT', 'c@113=| ~)', 'c@113=| 0=)', 1),
+        ('games/HANGMAN.TXT', 'm@5>| ~:(', 'm@5>| 0=:(', 1),
+        # TINYBAS's quote toggle: o is 0 (G sets it) or -1, tested only
+        ('programs/TINYBAS.TXT', 'o@~o!', 'o@0=o!', 2),
+        # None of several: NOT a & NOT b is NOT (a | b), one 0= for all
+        ('programs/TINYBAS.TXT', 'o@32=~o@58=~&o@40=~&(', 'o@32=o@58=|o@40=|0=(', 1),
+        ('programs/TINYBAS.TXT', ':34=~%13=~&', ':34=%13=|0=', 4),
+        ('games/WUMPUS.TXT', 'k@>~ g@0=&)', 'k@>g@|0=)', 1),
+        ('games/DUNGEON.TXT', '35= ~ t@O 0= & t@z@= ~ &]', '35= t@O| t@z@=| 0=]', 1),
+        # Not-equal ANDed with a -1/0 flag: -1 & d is d, nonzero when not equal
+        ('programs/TINYBAS.TXT', 'f@10-@u@=~&', 'f@10-@u@-&', 2),
+        ('programs/TINYBAS.TXT', ',:u@,=%32=~&', ',:u@,=%32-&', 2),
+        ('programs/TINYBAS.TXT', 'l@0=j@,34=~&)', 'l@0=j@,34-&)', 1),
+        ('games/DUNGEON.TXT', 'c@113=~& )', 'c@113-& )', 1),
+        # NOT (x = 0) where only nonzero matters: x itself (h is only tested)
+        ('programs/TINYBAS.TXT', 'd@1=y@1-,0=~&:h!', 'd@1=y@1-,&:h!', 1),
+        ('programs/TINYBAS.TXT', 'l@0=~( l@n@.', 'l@( l@n@.', 1),
+        ('games/SUPERTRK.TXT', 'a@b@C,0=~:(', 'a@b@C,:(', 1),
+        # NOT (x > 0) is x < 1
+        ('programs/TINYBAS.TXT', '0>~\n', '1<\n', 1),
+        # Else by NOT across a line or a comment: a real else, )(
+        ('programs/TINYBAS.TXT', '0<:(n@(m@,d@.1m^;1d^;-1n^)0)\n ~(',
+         '0<(n@(m@,d@.1m^;1d^;-1n^)0)(\n ', 1),
+        ('programs/TINYBAS.TXT', '127>:(', '127>(', 1),
+        ('programs/TINYBAS.TXT', '32o! 0)\n', '32o! 0)(\n', 1),
+        ('programs/TINYBAS.TXT', '~( a@\'a@o! 0)', 'a@\'a@o! 0)', 1),
+        # T: o (in a string) is only tested by o@(: store true as 1
+        ('programs/TINYBAS.TXT', 'o@:( a@n@.1n^; 1m^; a@34=(0o!0) 0)',
+         'o@( a@n@.1n^; 1m^; a@34=(0o!0) 0)(', 1),
+        ('programs/TINYBAS.TXT', '~(\n   a@34=:( a@n@.1n^; 1m^; -1o! 0)',
+         'a@34=( a@n@.1n^; 1m^; 1o! 0)(', 1),
+        ('programs/TINYBAS.TXT', '~( a@32=:( 1m^; 0)', 'a@32=( 1m^; 0)(', 1),
+        ('programs/TINYBAS.TXT', '~( 0l! a@63=', '0l! a@63=', 1),
+        ('programs/cpm/HEXDUMP.TXT', ':e@<:{( d@+c! L 0)}~(', ':e@<( d@+c! L 0)(', 1),
+        # NOT of a value (a AND NOT b): ~1-
+        ('games/IDOL.TXT', '26G@25G@~&', '26G@25G@~1-&', 2),
+    ],
 }
 
 

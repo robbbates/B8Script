@@ -460,7 +460,7 @@ Every source builds in three tiers, set by `SPEED`. They come from the same sour
 - **`*` faster for a small operand** on the 8-bit CPUs.
 - **`/` by a power of two** as a shift: `256/` for a high byte, the 32 and 64 of fixed point.
 - **A true `)`** reads its block start in place.
-- **A variable then `@` or `!`** in one step (unchecked builds).
+- **A variable then `@`, `!` or `^`** in one step (unchecked builds).
 
 **How each CPU does it:**
 
@@ -479,7 +479,7 @@ Under CP/M the skip cache's page comes before the return stack, so the letter pa
 
 - **The inner loop is a table:** 256 entries, so a character goes straight to its handler, instead of through the chain of range tests and table of low bytes that small and base use.
 - **That dispatcher is inline** at the end of the fast build's own entries, so there is no jump back to the loop.
-- **One entry for each letter and digit.** A variable loads its own cell's address, and is fetched or stored in the same step when `@` or `!` follows (unchecked builds). A word call reads its own cell. A one-digit number needs no loop.
+- **One entry for each letter and digit.** A variable loads its own cell's address, and is fetched, stored or added to in the same step when `@`, `!` or `^` follows (unchecked builds). A word call reads its own cell. A one-digit number needs no loop.
 - **The commonest punctuation is written for the table:** `+ - : ; % @ , < = > & | ^ ~ * ( ) ]`, and `!` and `.` in the unchecked builds (Windows adds more). The rest reach the shared handlers through a short thunk.
 - **`*` and `/` unrolled** where the CPU has no instruction for them.
 

@@ -95,7 +95,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 | `-` + digit **†** | Negative number | `( -- n )` |
 | `+` `-` **†** `*` | Add, subtract, multiply | `( a b -- n )` |
 | `/` **†** | Divide, truncating toward zero, and leave the remainder on top (it takes a's sign). Dividing by 2 or −2 must be fast | `( a b -- q r )` |
-| `&` `\|` `^` | Bitwise AND, OR, XOR | `( a b -- n )` |
+| `&` `\|` | Bitwise AND, OR | `( a b -- n )` |
 | `~` | Bitwise NOT | `( a -- ~a )` |
 | `<` `=` `>` | Signed compare | `( a b -- flag )` |
 
@@ -115,6 +115,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 |---|---|---|
 | `a`–`z` **†** | Address of that variable | `( -- addr )` |
 | `@` `!` | Fetch, store cell | `( addr -- n )` `( n addr -- )` |
+| `^` | Add to a cell and fetch: add n to the cell at addr, store the sum there and push it. It wraps at 16 bits, as `+` does | `( n addr -- new )` |
 | `,` `.` | Fetch (0–255), store byte | `( addr -- c )` `( c addr -- )` |
 | `_` **†** | Move the heap top by n (signed) and push the old top | `( n -- addr )` |
 
@@ -349,7 +350,7 @@ B8Script comes in two kinds of build. An **unchecked** build checks nothing, for
 | `S` / `s` | Data stack overflow / underflow |
 | `R` / `r` | Return stack overflow / underflow |
 | `H` | Heap past its limit, or released below the program's end |
-| `O` | Store with `!` or `.` outside the program's space |
+| `O` | Store with `!`, `^` or `.` outside the program's space |
 | `U` | Undefined word |
 | `Q` | Missing closing quote: an unclosed string, or `$` running into NUL |
 | `W` | `[` not followed by a letter or a space |
@@ -498,6 +499,7 @@ Also in [idioms.md](idioms.md): [arithmetic and flags](idioms.md#arithmetic-comp
 - **Break with a value.** `cond:q!\` stores the flag and breaks in one step; test `q@\` after the closer to leave several levels.
 - **Build machine code in pieces.** Save the start with `:` or `{` before the first load, and drop the final address with `;`.
 - **Take both results of `/` when you need both.** `i@40/ x! y!` splits a cell index into column and row with one division.
+- **Count with `^`.** `1i^` adds 1 to i and leaves the new value, ready for the loop's test: `1( ... 1i^ 11<)`. Add `;` when nothing needs the value: `5s^;` adds 5 to s. `-1i^` counts down, and `y@x^` adds y to x.
 - **Double with `:+`, halve with `2/;`.** Both are fast on every implementation; a multiply or divide by any other number runs the full routine.
 - **Spaces and line breaks cost time where they run.** Each one is read and dispatched like a command, every time that spot runs, so keep hot loops tight and comments (a string dropped with `;`) out of them. A stripper can remove comments and whitespace from a finished program, keeping only the spaces that separate (`12 34`, `5- 3`, a grave before a hex letter). The repository's `b8strip.py` keeps a comment whose text starts with `!`, for a note the stripped program should keep: `"! K tests Break key.";`.
 - **Keep constants that run hot in variables.** A long number literal is read digit by digit every time it runs; `m@` is one fetch.
@@ -532,14 +534,14 @@ Every program here runs as shown in the reference interpreter. Programs that nee
 | Program | Chars | Code |
 |---|---|---|
 | Hello | 20 | `"Hello, world!/M/J"$` |
-| 1 to 10 | 28 | `1i! 1( i@# " "$ i@1+:i! 11<)` |
+| 1 to 10 | 24 | `1i! 1( i@# " "$ 1i^ 11<)` |
 | Factorial of 7 | 21 | `[F :1>( :1-F* 0)] 7F#` |
 | Fibonacci to 28657 | 39 | `0a!1b!1(a@#" "$b@20000>\b@:a@+b!a!1)b@#` |
-| Sierpinski, 32 × 32 | 65 | `0y!1(0x!1(x@y@&0=("*"$0)x@y@&(" "$0)x@1+:x!32<)"/M/J"$y@1+:y!32<)` |
+| Sierpinski, 32 × 32 | 57 | `0y!1(0x!1(x@y@&0=("*"$0)x@y@&(" "$0)1x^32<)"/M/J"$1y^32<)` |
 | Collatz from 27 | 59 | `[M/%;]27n!1(n@#" "$n@2M:{(n@3*1+n!0)}0=(n@2/;n!0)n@1=0=)n@#` |
-| 10 × 10 times table | 72 | `1r!1(1c!1(r@c@*:10<(" "$0):100<(" "$0)#" "$c@1+:c!11<)"/M/J"$r@1+:r!11<)` |
-| Primes under 1000 | 73 | `[M/%;]2n!1(1p!2d!1(d@:*n@>\n@d@M0=(0p!0)d@1+d!1)p@(n@#" "$0)n@1+:n!1000<)` |
-| FizzBuzz 1–100 | 78 | `[M/%;]1i!1(0f!i@3M0=("Fizz"$1f!0)i@5M0=("Buzz"$1f!0)f@0=(i@#0)" "$i@1+:i!101<)` |
+| 10 × 10 times table | 64 | `1r!1(1c!1(r@c@*:10<(" "$0):100<(" "$0)#" "$1c^11<)"/M/J"$1r^11<)` |
+| Primes under 1000 | 67 | `[M/%;]2n!1(1p!2d!1(d@:*n@>\n@d@M0=(0p!0)1d^;1)p@(n@#" "$0)1n^1000<)` |
+| FizzBuzz 1–100 | 74 | `[M/%;]1i!1(0f!i@3M0=("Fizz"$1f!0)i@5M0=("Buzz"$1f!0)f@0=(i@#0)" "$1i^101<)` |
 
 **Guess the number.** The computer picks 1–99 and answers higher or lower.
 
@@ -549,7 +551,7 @@ Every program here runs as shown in the reference interpreter. Programs that nee
 [N 0v! 1( K :48<\ 48- :# v@10*+v! 1) ; v@]
 "Guess my number from 1 to 99. Press a key to start./M/J"$ K;
 r@99M1+s! 0t!
-1( "/M/JYour guess: "$ N g! t@1+t!
+1( "/M/JYour guess: "$ N g! 1t^;
    g@s@<( "  higher"$ 0)
    g@s@>( "  lower"$ 0)
    g@s@=0=)
@@ -669,7 +671,7 @@ These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are col
   - **`*` in 8 rounds** when either operand is below 256, which most multiplications have.
   - **`/` by any power of two** as a shift, with the same sign rules: `256/` for a high byte, and the 32 or 64 of fixed point.
   - **A true `)`** reads the block start where it is, instead of popping it and pushing it back.
-  - **A variable then `@` or `!`** in one step, in the unchecked builds. A checked build checks the stacks between the two, so it keeps them apart.
+  - **A variable then `@`, `!` or `^`** in one step, in the unchecked builds. A checked build checks the stacks between the two, so it keeps them apart.
 - **Fast** (in `B8Script-interpreters/z80/fast/`) takes everything, with no size limit. It is built for running benchmarks:
   - **Dispatch through a full table.** 256 entries, the handlers' low bytes in one page and their high bytes in the next: read the character, two loads, and `JP (HL)`.
   - **The dispatcher inline** at the end of every entry of the fast build's own, so there is no jump back to the loop.
@@ -697,7 +699,7 @@ Tetris gains least because much of its time is spent in `n?` waits, which are ti
 | Idea | Time saved on the Z80 | Cost on the Z80 |
 |---|---|---|
 | A skip cache, and a faster skip | Up to 1.5× on programs full of skipped blocks | About 100 bytes, and a page of RAM |
-| A variable then `@` or `!` in one step | 7–17% | About 30 bytes |
+| A variable then `@`, `!` or `^` in one step | 7–17% | About 30 bytes |
 | `*` in 8 rounds when an operand is below 256 | Up to 9% (PI) | About 40 bytes, out of line |
 | `/` by a power of two as a shift | Up to 8% (fixed point) | About 50 bytes |
 | Reading the loop's address in place at a true `)` | Under 2% | About 20 bytes |
@@ -814,22 +816,22 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
 
 "P: print grid g at the top of the screen, then the generation number";
 [P 0 0"/~"$
-   1j! 1( R 32 1( a@1+:a!, ".O"+,' 1-: ); 13'10' j@1+:j! 17<)
+   1j! 1( R 32 1( 1a^, ".O"+,' 1-: ); 13'10' 1j^ 17<)
    "Generation /k"$]
 
 "G: compute the next generation into h, then swap the grids. A cell is";
 "   alive next exactly when (neighbours OR itself) = 3: 3 neighbours, or";
 "   alive with 2. No comments inside the loop: they would run every time";
 [G 1j! 1( R 32 1(
-      a@1+a!  N a@,| 3= 1&  a@g@-h@+.
-   1-: ); j@1+:j! 17<)
+      1a^;  N a@,| 3= 1&  a@g@-h@+.
+   1-: ); 1j^ 17<)
    g@h@g!h!]
 
 "Main program";
 
 "Allocate both grids, side by side, and clear them, borders included";
 612_g! 612_h!
-0a! 1( 0g@a@+. a@1+:a! 1224<)
+0a! 1( 0g@a@+. 1a^ 1224<)
 
 "An R-pentomino near the middle and a glider near a corner";
 17 8S 18 8S 16 9S 17 9S 17 10S
@@ -837,7 +839,7 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
 
 "Clear the screen, then run until a key is pressed or 200 generations pass";
 "/{"$ 0k!
-1( P G k@1+k! 1?0= k@200<&)
+1( P G 1k^; 1?0= k@200<&)
 
 "Show the cursor again";
 "/|"$
@@ -875,7 +877,7 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
 [R r@75*74+:r! 256/;255& %M]
 
 "K: wait for a key, stirring r while waiting";
-[K0 1(;r@1+r!1?:0=)]
+[K0 1(;1r^;1?:0=)]
 
 "L: new line";
 [L13'10']
@@ -900,7 +902,7 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
 [I a@8<a@-1>& b@8<& b@-1>&]
 
 "S: short-range scan";
-[S L 0j! 1( 0i! 1( 32' i@j@C, ".*KBE"+,' i@1+:i! 8<) L j@1+:j! 8<)]
+[S L 0j! 1( 0i! 1( 32' i@j@C, ".*KBE"+,' 1i^ 8<) L 1j^ 8<)]
 
 "V: move one sector in direction u,o";
 [V x@u@+a! y@o@+b!
@@ -908,23 +910,23 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
    a@b@C,c!
    c@3=:( 3000e! 5t! "Docked: energy and torpedoes restored."$ L 0)\
    c@:( "Blocked."$ L 0)\
-   0x@y@C. a@x! b@y! 4x@y@C. e@10-e!]
+   0x@y@C. a@x! b@y! 4x@y@C. -10e^;]
 
 "H: phasers. Each Klingon is hit if a roll of 0-11 beats its distance";
-[H e@150-e! "Phasers fire!"$ L
+[H -150e^; "Phasers fire!"$ L
    0i! 1( g@i@+,2=(
             i@8M x@-B i@8/; y@-B+ 12R%>(
-              "Klingon destroyed!"$ L 0g@i@+. k@1-k! 0)
+              "Klingon destroyed!"$ L 0g@i@+. -1k^; 0)
           0)
-   i@1+:i! 64<)]
+   1i^ 64<)]
 
 "T: photon torpedo, flies in a straight line until it hits something";
-[T t@1<:( "No torpedoes left."$ L 0)\ t@1-t!
+[T t@1<:( "No torpedoes left."$ L 0)\ -1t^;
    "Direction (n//s//e//w)? "$ K:' L D x@a! y@b!
-   1( a@u@+a! b@o@+b! 0c! I f!
+   1( u@a^; o@b^; 0c! I f!
       f@( a@b@C,c! 0)
       f@0=( "Torpedo missed."$ L 0)
-      c@2=( "Klingon destroyed!"$ L 0a@b@C. k@1-k! 0)
+      c@2=( "Klingon destroyed!"$ L 0a@b@C. -1k^; 0)
       c@1=( "A star absorbs the torpedo."$ L 0)
       c@3=( "You hit the starbase!"$ L 0)
    f@c@0=&)]
@@ -933,7 +935,7 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
 [F 0i! 1( g@i@+,2=(
             100R20+ "Klingon fires: "$ :# " units."$ L e@%-e!
           0)
-   i@1+:i! 64<)]
+   1i^ 64<)]
 
 "Main program";
 
@@ -946,7 +948,7 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
 "Dock at a starbase (B) to refuel. Press any key to begin."$ L K;
 
 "Allocate the grid and clear it";
-64_g! 0i! 1( 0g@i@+. i@1+:i! 64<)
+64_g! 0i! 1( 0g@i@+. 1i^ 64<)
 
 "Place the Enterprise at a random sector";
 8R x! 8R y! 4x@y@C.
@@ -969,7 +971,7 @@ Two longer programs, with comments. Comments are strings dropped with `;`, so th
    m@113=( 1q! 0)
    m@110= m@115=| m@101=| m@119=|( m@D V 0)
    k@( F 0)
-   d@1-d!
+   -1d^;
    k@0=( L "All Klingons destroyed. The Federation is saved!"$ L 1q! 0)
    e@1<( L "The Enterprise has been destroyed."$ L 1q! 0)
    d@1<( L "Out of time. The Klingons have won."$ L 1q! 0)
@@ -1216,6 +1218,7 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Arrays | Built by hand on the heap | MINT has array literals, indexing and a size |
 | Shifts | `:+` and `/` by a power of two | MINT has shift left and right |
 | I/O ports | Machine code only | MINT reads and writes ports directly |
+| Bitwise XOR | None: XOR is the word `[X{:}%{:}%&{\|}-]`, or, where the bits are known, a cheaper add or subtract (see *Bits, bytes and hex* in [idioms.md](idioms.md#bits-bytes-and-hex)) | MINT (`^`) |
 | Stack shuffles | Dup, drop and swap; over and rot go through the return stack | FALSE has rot and pick; STABLE and MINT have over |
 | Parameters and locals | None: words share the 26 variables, and clobbering is the programmer's to avoid | Mouse passes parameters to macros |
 | Code as values | Anonymous blocks exist, but control flow doesn't use them | FALSE builds all its control flow on lambdas |

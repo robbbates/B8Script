@@ -469,6 +469,15 @@ v :1=( one   0)
 ;
 ```
 
+Or a case ladder: the first case that matches drops v and completes, which skips the rest; the others hand over with `\`, and the last block is the default:
+
+```text
+v :1=( ;   one   0)(
+  :2-\ ; two   0)(
+  :3-\ ; three 0)(
+       ; other 0)
+```
+
 **Words as values.** Executing `]` pops an address and jumps to it, so these small words work:
 
 | Word | Code | Use |

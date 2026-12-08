@@ -243,7 +243,7 @@ A false flag skips the first block and enters the second; a true one runs the fi
 | Flag parked on the return stack | `:{( then 0)}0=( else 0)` | Five bytes more than `)(`, and the then-part may use the stack freely |
 | Flag copied on the data stack | `:( then 0)0=( else 0)` | Three bytes more; the then-part must leave the stack as it found it |
 
-**Else-if.** There is no else-if: nest the next test inside the else. Each level adds one `0)` at the end:
+**Else-if by nesting.** Nest the next test inside the else. Each level adds one `0)` at the end:
 
 ```text
 k@1=( "one"$ 0)( k@2=( "two"$ 0)( k@3=( "three"$ 0)( "many"$ 0) 0) 0)

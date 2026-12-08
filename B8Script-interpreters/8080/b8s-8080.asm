@@ -1736,7 +1736,7 @@ elsk:   LDAX    B
         ENDIF
         IF      FAST
 opf     EQU     skipo           ; (h_open and h_close are not used there; '\'
-rdrop   EQU     fs_cl0          ;   joins the fast build's own false ')')
+rdrop   EQU     fs_brk          ;   enters the next block by fs_open's own)
         ENDIF
 
 ; skip: read past text to the closer at this level, and return A = 0 if it
@@ -2740,7 +2740,7 @@ fs_op1: LHLD    RSP
         NEXTF
 fs_op0: POP     H               ; false: skip the block
         CALL    skip
-fs_op3: LDAX    B               ; (and '\' that found ')': fs_cl0)
+fs_op3: LDAX    B               ; (and '\' that found ')': fs_brk)
         CPI     '('
         JZ      fs_op2
         NEXTF
@@ -2759,12 +2759,11 @@ fs_close:MOV     A,D            ; )
         POP     H
         CZ      pollk
         NEXTF
-fs_cl0: LHLD    RSP             ; false (and '\' that found ')': rdrop, with
-        INX     H               ;   the sign flag): drop the block start and
-        INX     H               ;   the flag, then skip every else that
-        SHLD    RSP             ;   follows (a false ')'), or enter it ('\')
+fs_cl0: LHLD    RSP             ; false: drop the block start and the flag,
+        INX     H               ;   then skip every else that follows
+        INX     H
+        SHLD    RSP
         POP     H
-        JM      fs_op3
 fs_cl1: LDAX    B
         CPI     '('
         JZ      fs_cl2
@@ -2772,6 +2771,12 @@ fs_cl1: LDAX    B
 fs_cl2: INX     B               ; (a skip from just past the '(', as a
         CALL    skip            ;   false '(' skips)
         JMP     fs_cl1
+fs_brk: LHLD    RSP             ; '\' that found ')' (rdrop): drop the block
+        INX     H               ;   start and the flag, then enter a block
+        INX     H               ;   written right after it, as a false '('
+        SHLD    RSP             ;   enters its else (its own copy, so that a
+        POP     H               ;   false ')' is no slower)
+        JMP     fs_op3
 fs_ret: LHLD    RSP             ; ]
         MOV     C,M
         INX     H

@@ -12,14 +12,14 @@ Syntax highlighting for B8Script, plus bracket matching and comment toggling.
 | Variable escapes in strings | `/s` | `variable.other.escape` |
 | Words: calls, and definitions after `[` | `[F ...]`, `7F` | `entity.name.function` |
 | Variables | `a@`, `x!` | `variable.other` |
-| Numbers, negative ones too | `42`, `-1` | `constant.numeric` |
+| Numbers (a negative one, `42~`, is a number and the negate operator) | `42` | `constant.numeric` |
 | Flow control | `( ) [ ] \` | `keyword.control` |
 | Console | `$ # ' ?` | `keyword.other.io` |
 | Stack, memory, arithmetic | `: ; % { }`, `@ ! , . _ ^`, `+ - * / & \| ~ < = >` | `keyword.operator` |
 | Machine code | `` `21AB09 ``, `` ` `` | `keyword.other.machine-code`, `constant.numeric.hex` |
 | Bytes 80h-FFh outside strings (reserved) | | `invalid.illegal` |
 
-A `-` directly before a digit is part of the number, as the interpreter reads it: `5-3` is 5 and -3, `5- 3` subtracts.
+`-` always subtracts, as the interpreter reads it: `5-3` is 2. A negative number is a number and `~`: `5 3~` is 5 and −3.
 
 ## Install
 

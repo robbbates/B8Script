@@ -3,7 +3,7 @@
 ;  Required Notice: Copyright 2026 Robb Bates (https://github.com/robbbates)
 ;  Licence: PolyForm Noncommercial License 1.0.0 (LICENSE.md at the top of
 ;  the repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
-;  Spec: docs/b8script.md (2026-11-24). -n? does no more editing than
+;  Spec: docs/b8script.md (2026-11-24). n~? does no more editing than
 ;        Backspace. Ctrl-C stops every build (see the console layer); the
 ;        break-off cell is BRKOFF, $047B.
 ;  Design follows the Z80 interpreter; see b8s-z80.asm for the common ideas.
@@ -125,7 +125,7 @@ CL      EQU     0Ah             ; 0A-0B where the reported line starts
 ;    0300       DSH, data stack, high bytes
 ;    0400       LET  letter cells: A..Z at +00..+33, a..z at +40..+73 (a word
 ;               cell is 64 bytes below its variable), heap pointer at +7C,
-;               the -n? line buffer at +80..+FF. The checked build's cells
+;               the n~? line buffer at +80..+FF. The checked build's cells
 ;               are in the gaps: RSV at +35, PEND at +38, KEYBUF (the held
 ;               key; $07 in the unchecked build) at +7A; and every build's:
 ;               CDOWN at +79, BRKOFF (the break-off cell) at +7B.
@@ -171,7 +171,7 @@ BRKOFF  EQU     LET+7Bh         ; the break-off cell: a program that stores a
                                 ;   non-zero byte here gets Ctrl-C as a key
 PEND    EQU     LET+38h         ; checked: the program's end, where the heap
                                 ;   starts: it may not be released below it
-LINEBUF EQU     LET+80h         ; -n? text, ending in CR
+LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 RSLIM   EQU     20h             ; lowest S allowed (checked build)
 MSLOOP  EQU     40              ; n? inner loop count for about 1 ms; tune it
                                 ;   (each pass calls KEY once; the wait for a
@@ -1279,7 +1279,7 @@ PTAB:   DW      h_store-1       ; !
         DW      h_tor-1         ; {
         DW      h_or-1          ; |
         DW      h_fromr-1       ; }
-        DW      h_not-1         ; ~
+        DW      h_neg-1         ; ~
 
 
 
@@ -1443,10 +1443,7 @@ h_upd:
         INX
         RTS
 
-; '-' has two jobs: directly before a digit it starts a negative number.
-h_sub:  JSR     isdig
-        BCC     negnum
-sub1:   JSR     neg             ; a - b = a + (-b)
+h_sub:  JSR     neg             ; a - b = a + (-b)
 h_add:  CLC
         LDA     DSL,X
         ADC     TL
@@ -1459,19 +1456,13 @@ fin:    STA     TH
         INX
         RTS
 
-negnum: LDA     #0              ; a number from 0 (the digit routine's start)
-        JSR     digit           ; (comes back with the carry set)
-        BCS     neg             ; always: the number, negated
-
-; '~': -x - 1, which is neg with the carry clear, as it is here
-h_not:  BCC     neg1            ; always
-
 ; absv: TOS = |TOS|.  negm: TOS = -TOS if the N flag is set.
 absv:   LDA     TH
 negm:   BPL     ab9
-; neg: TOS = -TOS
+; neg: TOS = -TOS, and '~'
+h_neg:
 neg:    SEC
-neg1:   LDA     #0
+        LDA     #0
         SBC     TL
         STA     TL
         LDA     #0
@@ -1492,7 +1483,7 @@ lt1:    ASL
         INX                     ; (keeps the carry; never leaves X at 0)
         BNE     bool            ; always
 
-h_eq:   JSR     sub1            ; a - b: zero if equal; A = its high byte
+h_eq:   JSR     h_sub           ; a - b: zero if equal; A = its high byte
         ORA     TL
         CMP     #1              ; carry clear if A = 0
 bool:   LDA     #0
@@ -2434,7 +2425,7 @@ error:  PHA                     ; the letter
         JSR     prs             ; " @ " (it follows M_ERR)
 ; The line and the column of the place, both from 1. The line is counted in
 ; a cell pushed over the data stack (TOS). A place below the program is in
-; the -n? line buffer: line 0, and the column is the place in the buffer.
+; the n~? line buffer: line 0, and the column is the place in the buffer.
 ; Otherwise IP (free now: the program has stopped) runs from PROG to the
 ; place, counting LFs; CL keeps where the last line started, and the column
 ; is the place minus that, plus 1.
@@ -2656,13 +2647,7 @@ fs_add: CLC                     ; +
         STA     TH
         INX
         NEXTF
-fs_sub: LDY     #0              ; -
-        LDA     (IP),Y
-        CMP     #3Ah
-        BCS     fsb1
-        CMP     #30h
-        BCS     fsb2            ; a digit next: a negative number
-fsb1:   SEC
+fs_sub: SEC                     ; -
         LDA     DSL,X
         SBC     TL
         STA     TL
@@ -2670,8 +2655,6 @@ fsb1:   SEC
         SBC     TH
         STA     TH
         INX
-        NEXTF
-fsb2:   JSR     negnum
         NEXTF
 fs_dup: DEX                     ; :
         LDA     TL
@@ -2762,11 +2745,12 @@ fs_or:  LDA     DSL,X           ; |
         STA     TH
         INX
         NEXTF
-fs_not: LDA     TL              ; ~
-        EOR     #0FFh
+fs_neg: SEC                     ; ~
+        LDA     #0
+        SBC     TL
         STA     TL
-        LDA     TH
-        EOR     #0FFh
+        LDA     #0
+        SBC     TH
         STA     TH
         NEXTF
 fs_mul: JSR     h_mul           ; *
@@ -4364,7 +4348,7 @@ DTL:
         DB      ft_grv&0FFh,fva&0FFh,fvb&0FFh,fvc&0FFh,fvd&0FFh,fve&0FFh,fvf&0FFh,fvg&0FFh          ; 60h
         DB      fvh&0FFh,fvi&0FFh,fvj&0FFh,fvk&0FFh,fvl&0FFh,fvm&0FFh,fvn&0FFh,fvo&0FFh             ; 68h
         DB      fvp&0FFh,fvq&0FFh,fvr&0FFh,fvs&0FFh,fvt&0FFh,fvu&0FFh,fvv&0FFh,fvw&0FFh             ; 70h
-        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,ft_tor&0FFh,fs_or&0FFh,ft_frr&0FFh,fs_not&0FFh,fign&0FFh ; 78h
+        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,ft_tor&0FFh,fs_or&0FFh,ft_frr&0FFh,fs_neg&0FFh,fign&0FFh ; 78h
         DB      fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh             ; 80h
         DB      fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh             ; 88h
         DB      fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh             ; 90h
@@ -4397,7 +4381,7 @@ DTH:
         DB      ft_grv/256,fva/256,fvb/256,fvc/256,fvd/256,fve/256,fvf/256,fvg/256                  ; 60h
         DB      fvh/256,fvi/256,fvj/256,fvk/256,fvl/256,fvm/256,fvn/256,fvo/256                     ; 68h
         DB      fvp/256,fvq/256,fvr/256,fvs/256,fvt/256,fvu/256,fvv/256,fvw/256                     ; 70h
-        DB      fvx/256,fvy/256,fvz/256,ft_tor/256,fs_or/256,ft_frr/256,fs_not/256,fign/256         ; 78h
+        DB      fvx/256,fvy/256,fvz/256,ft_tor/256,fs_or/256,ft_frr/256,fs_neg/256,fign/256         ; 78h
         DB      fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256                     ; 80h
         DB      fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256                     ; 88h
         DB      fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256                     ; 90h

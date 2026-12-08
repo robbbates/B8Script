@@ -4,7 +4,7 @@
 ;  Required Notice: Copyright 2026 Robb Bates (https://github.com/robbbates)
 ;  Licence: PolyForm Noncommercial License 1.0.0 (LICENSE.md at the top of
 ;  the repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
-;  Spec: docs/b8script.md (2026-11-24). -n? does no more editing than
+;  Spec: docs/b8script.md (2026-11-24). n~? does no more editing than
 ;        Backspace. Ctrl-C stops every build (see the console layer); the
 ;        break-off cell is BRKOFF, $047B.
 ;
@@ -126,7 +126,7 @@ LN      EQU     0Ah             ; 0A-0B the line being reported
 ;    0200       CPAGE (QK builds only): the skip cache
 ;    0400       LET  letter cells: A..Z at +00..+33, a..z at +40..+73 (a word
 ;               cell is 64 bytes below its variable), heap pointer at +7C,
-;               the -n? line buffer at +80..+FF. The checked build's cells
+;               the n~? line buffer at +80..+FF. The checked build's cells
 ;               are in the gaps: RSV at +35, PEND at +38;
 ;               and every build's: the countdown CDOWN at +79, KEYBUF (the
 ;               held key) at +7A, BRKOFF (the break-off cell) at +7B.
@@ -169,7 +169,7 @@ CDOWN   EQU     LET+79h         ; the break check's countdown (see pnext)
 RSV     EQU     LET+35h         ; checked: S as it was before this character
 PEND    EQU     LET+38h         ; checked: the program's end, where the heap
                                 ;   starts: it may not be released below it
-LINEBUF EQU     LET+80h         ; -n? text, ending in CR
+LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 CPAGE   EQU     02h             ; (QK) the skip cache's page
 RSLIM   EQU     20h             ; lowest S allowed (checked build)
 MSLOOP  EQU     40              ; n? inner loop count for about 1 ms; tune it
@@ -1030,7 +1030,7 @@ absv:   LDA     1,X
 negm:   BPL     ab9
 ; neg: TOS = -TOS
 neg:    SEC
-neg1:   LDA     #0
+        LDA     #0
         SBC     0,X
         STA     0,X
         LDA     #0
@@ -1062,10 +1062,7 @@ drop:   INX                     ; ';'
         INX
         RTS
 
-; '-' has two jobs: directly before a digit it starts a negative number.
-h_sub:  JSR     isdig
-        BCC     negnum
-sub1:   JSR     neg             ; a - b = a + (-b)
+h_sub:  JSR     neg             ; a - b = a + (-b)
         CLC
 ; '+': one byte at a time, as the logic operators do; the carry goes across.
 ; It ends with A = the high byte of the sum.
@@ -1075,10 +1072,6 @@ ad1:    LDA     0,X
         STA     2,X
         INX
         RTS
-
-negnum: LDA     #0              ; a number from 0 (the digit routine's start)
-        JSR     digit           ; (comes back with the carry set)
-        BCS     neg             ; always: the number, negated
 
 ; Signed compares: a - b sets N and V; N xor V is "a < b". The carry ends up
 ; clear for true, and bool turns it into -1 (true) or 0.
@@ -1094,7 +1087,7 @@ lt1:    ASL
         INX                     ; (keeps the carry; X is never 0)
         BNE     bool            ; always
 
-h_eq:   JSR     sub1            ; a - b: zero if equal; A = its high byte
+h_eq:   JSR     h_sub           ; a - b: zero if equal; A = its high byte
         ORA     0,X
         CMP     #1              ; carry clear if A = 0
 bool:   LDA     #0
@@ -1303,8 +1296,8 @@ h_fromr:PLA
         STA     1,X
 nxt2:   JMP     next
 
-; '~': -x - 1, which is neg with the carry clear, as it is here
-h_not:  JMP     neg1
+; '~': -x
+h_neg:  JMP     neg
 
 ; '^' ( n addr -- new ): add n to the cell at addr, store the sum there and
 ; leave it. It wraps at 16 bits, as '+' does. The checked build tests the
@@ -2446,7 +2439,7 @@ PTAB:   DB      (h_store-1) & 0FFh      ; !
         DB      (h_tor-1) & 0FFh        ; {
         DB      (h_or-1) & 0FFh         ; |
         DB      (h_fromr-1) & 0FFh      ; }
-        DB      (h_not-1) & 0FFh        ; ~
+        DB      (h_neg-1) & 0FFh        ; ~
 
 ; Digits: the first one is in A; read the rest of the number.
 digit:  LDY     #0
@@ -2626,7 +2619,7 @@ M_RTN:  DB      13,10,'R',':'+80h
 
         IF      CHECKED
 ; lcol: the line (LN) and the column (CO) of the place at P, both from
-; 1. A place below the program is in the -n? line buffer: line 0, and the
+; 1. A place below the program is in the n~? line buffer: line 0, and the
 ; column is the place in the buffer. Otherwise IP (free now: the program has
 ; stopped) runs from PROG to the place, counting LFs; CO keeps where the
 ; last line started, and the column is the place minus that, plus 1.
@@ -2800,13 +2793,7 @@ fs_add: CLC                     ; +
         INX
         INX
         NEXTF
-fs_sub: LDY     #0              ; -
-        LDA     (IP),Y
-        CMP     #3Ah
-        BCS     fsb1
-        CMP     #30h
-        BCS     fsb2            ; a digit next: a negative number
-fsb1:   SEC
+fs_sub: SEC                     ; -
         LDA     2,X
         SBC     0,X
         STA     2,X
@@ -2815,8 +2802,6 @@ fsb1:   SEC
         STA     3,X
         INX
         INX
-        NEXTF
-fsb2:   JSR     negnum
         NEXTF
 fs_dup: LDA     0,X             ; :
         LDY     1,X
@@ -2910,11 +2895,12 @@ fs_or:  LDA     0,X             ; |
         INX
         INX
         NEXTF
-fs_not: LDA     0,X             ; ~
-        EOR     #0FFh
+fs_neg: SEC                     ; ~
+        LDA     #0
+        SBC     0,X
         STA     0,X
-        LDA     1,X
-        EOR     #0FFh
+        LDA     #0
+        SBC     1,X
         STA     1,X
         NEXTF
 fs_mul: JSR     h_mul           ; *
@@ -4283,7 +4269,7 @@ DTL:
         DB      ft_grv&0FFh,fva&0FFh,fvb&0FFh,fvc&0FFh,fvd&0FFh,fve&0FFh,fvf&0FFh,fvg&0FFh          ; 60h
         DB      fvh&0FFh,fvi&0FFh,fvj&0FFh,fvk&0FFh,fvl&0FFh,fvm&0FFh,fvn&0FFh,fvo&0FFh             ; 68h
         DB      fvp&0FFh,fvq&0FFh,fvr&0FFh,fvs&0FFh,fvt&0FFh,fvu&0FFh,fvv&0FFh,fvw&0FFh             ; 70h
-        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,ft_tor&0FFh,fs_or&0FFh,ft_frr&0FFh,fs_not&0FFh,fign&0FFh ; 78h
+        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,ft_tor&0FFh,fs_or&0FFh,ft_frr&0FFh,fs_neg&0FFh,fign&0FFh ; 78h
         DB      fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh             ; 80h
         DB      fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh             ; 88h
         DB      fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh,fhi&0FFh             ; 90h
@@ -4316,7 +4302,7 @@ DTH:
         DB      ft_grv/256,fva/256,fvb/256,fvc/256,fvd/256,fve/256,fvf/256,fvg/256                  ; 60h
         DB      fvh/256,fvi/256,fvj/256,fvk/256,fvl/256,fvm/256,fvn/256,fvo/256                     ; 68h
         DB      fvp/256,fvq/256,fvr/256,fvs/256,fvt/256,fvu/256,fvv/256,fvw/256                     ; 70h
-        DB      fvx/256,fvy/256,fvz/256,ft_tor/256,fs_or/256,ft_frr/256,fs_not/256,fign/256         ; 78h
+        DB      fvx/256,fvy/256,fvz/256,ft_tor/256,fs_or/256,ft_frr/256,fs_neg/256,fign/256         ; 78h
         DB      fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256                     ; 80h
         DB      fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256                     ; 88h
         DB      fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256,fhi/256                     ; 90h

@@ -142,7 +142,7 @@ class Ref:
         return self.inp.pop(0)
 
     def readline(self, n):
-        """-n?: read a line of at most n characters, and 127 at the very most.
+        """n~?: read a line of at most n characters, and 127 at the very most.
         Every build (CP/M ones too) reads it the same way: Backspace takes one
         character back and is echoed as it is; every other key but CR is
         stored and echoed while there is room; CR ends the line and is stored,
@@ -263,17 +263,14 @@ class Ref:
         if c <= 32 or c >= 127:
             return
         C = chr(c)
-        if C.isdigit() or (C == '-' and chr(self.m[self.ip]).isdigit()):
-            neg = C == '-'
-            if neg:
-                c = self.ch()
+        if C.isdigit():
             v = 0
             while True:
                 v = v * 10 + c - 48
                 if not chr(self.m[self.ip]).isdigit():
                     break
                 c = self.ch()
-            self.push(-v if neg else v)
+            self.push(v)
             return
         if 'A' <= C <= 'Z':
             if c in self.undef:
@@ -315,7 +312,7 @@ class Ref:
             a = p(); n = p(); v = (self.r(a) + n) & 0xFFFF
             self.w(a, v); P(v)
         elif C == '~':
-            P(~p())
+            P(-p())
         elif C in '<=>':
             b = self.s(p()); a = self.s(p())
             P(-1 if {'<': a < b, '=': a == b, '>': a > b}[C] else 0)

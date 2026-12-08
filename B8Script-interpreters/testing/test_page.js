@@ -27,7 +27,7 @@ function expected(file, keys) {
   b.run(400000000);
   return Buffer.from(b.out).toString('latin1');
 }
-const LINE = '-10? 13\'10\' :,#" "$1+:,#" "$1+,# ';   // reads a line, prints its first three codes
+const LINE = '10~? 13\'10\' :,#" "$1+:,#" "$1+,# ';   // reads a line, prints its first three codes
 const rows = s => s.split('\r\n').map(l => l.replace(/\s+$/, ''));
 
 async function screen(page) {

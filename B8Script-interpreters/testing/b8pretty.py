@@ -83,11 +83,14 @@ def tokenize(s):
         if ord(c) <= 32 or ord(c) == 127:
             i += 1
             continue
-        if c.isdigit() or (c == '-' and i + 1 < n and s[i + 1].isdigit()):
+        if c.isdigit():
             j = i + 1
             while j < n and s[j].isdigit():
                 j += 1
-            v = ((int(s[i:j]) + 32768) & 0xFFFF) - 32768
+            v = int(s[i:j])
+            if j < n and s[j] == '~':          # N~ is the literal -N
+                v, j = -v, j + 1
+            v = ((v + 32768) & 0xFFFF) - 32768
             toks.append(Tok('num', v, s[i:j]))
             i = j
         elif c == '"':
@@ -326,8 +329,7 @@ class Printer:
     # -- output
     def addsrc(self, txt):
         # keep the one space the stripper keeps, so the column reads back exactly
-        if self.src and txt and (self.src[-1].isdigit() and txt[0].isdigit()
-                                 or self.src[-1] == '-' and txt[0].isdigit()):
+        if self.src and txt and self.src[-1].isdigit() and txt[0].isdigit():
             txt = ' ' + txt
         self.src += txt
 
@@ -528,7 +530,11 @@ class Printer:
             st.append(E(f'{a.p(prec)} {sym} {b.p(rp)}', prec, a.side or b.side, flag=c in '<=>'))
         elif c == '~':
             a = pop()
-            st.append(E(f'not {a.p(6)}' if a.flag else f'~{a.p(6)}', 6, a.side, flag=a.flag))
+            if a.lit is not None:
+                v = ((-a.lit + 32768) & 0xFFFF) - 32768
+                st.append(E(str(v), lit=v))
+            else:
+                st.append(E(f'-{a.p(6)}', 6, a.side))
         elif c == '/':
             b, a = pop(), pop()
             if a.side or a.prec < 9:

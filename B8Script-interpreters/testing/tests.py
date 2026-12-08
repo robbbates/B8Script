@@ -14,7 +14,7 @@ SUITE = [
     ('escapes', b'"/@/A/[/_/ /0/?/\x7f>///""$ "x/"y"$ "a>b<c"$ "/O/_"$', b''),
     ('eschigh', b'"/\xc1/\x80/\xe0"$', b''),
     # /a to /z print a variable as # does, read when the string is printed
-    ('escvar', b'5a! -7b! 0c! -32768d! 32767z! "a=/a b=/b c=/c d=/d z=/z."$ "v/x;"g! 1x! g@$ 2x! g@$', b''),
+    ('escvar', b'5a! 7~b! 0c! 32768~d! 32767z! "a=/a b=/b c=/c d=/d z=/z."$ "v/x;"g! 1x! g@$ 2x! g@$', b''),
     ('escvar2', b'[P "[/i]"$] 0i! 1( P i@1+:i! 4<) 12345 7k! "/k/k"$ 12345=#', b''),
     # the console escapes
     ('esccon', b'"a/{b/}c/|d/`e"$', b''),
@@ -27,42 +27,44 @@ SUITE = [
     ('escskip2', b'0( "/~/{/a/"(" ) 1# 0( "/~"/~ 2#) 3#', b''),
     ('escskip', b'0( "a/"b)" 1#) 2# 0( "c//" 3#) 4# 1("//"$0) [A"/"]"$] A', b''),
     ('codestr', b'[X{] "9 2/;#]"X " "$ "7 2/%;#]"X', b''),
-    ('divs', b'[P%#" "$#" "$] -7 2/P 7 2/P 7 -2/P -7 -2/P 100 7/P -32768 -1/P -100 7/P 32767 -3/P 1 2/P -1 2/P 0 5/P 0 -5/P 5 1/P -5 1/P 5 -1/P 9 9/P 3 9/P -3 9/P 30000 -30000/P -32768 2/P 32767 32767/P 12345 100/P -12345 100/P', b''),
-    ('div2', b'[P%#" "$#" "$] 0 2/P 1 2/P 2 2/P 3 2/P 32767 2/P -32768 2/P -32767 2/P 9 -2/P -9 -2/P -32768 -2/P 32767 -2/P 10 2/;# 11 2/%;#', b''),
-    ('divmod', b'17 5/;# " "$ 17 5/%;# " "$ -17 5/;# " "$ -17 5/%;#', b''),
-    ('mul', b'7 6*# " "$ -7 6*# " "$ 300 300*# " "$ -1 -1*#', b''),
-    ('cmp', b'[P#" "$] 1 2<P 2 1<P -1 1<P 1 -1<P -32768 32767<P 5 5=P 5 6=P 2 1>P -5 3>P 3 3>P', b''),
+    ('divs', b'[P%#" "$#" "$] 7~ 2/P 7 2/P 7 2~/P 7~ 2~/P 100 7/P 32768~ 1~/P 100~ 7/P 32767 3~/P 1 2/P 1~ 2/P 0 5/P 0 5~/P 5 1/P 5~ 1/P 5 1~/P 9 9/P 3 9/P 3~ 9/P 30000 30000~/P 32768~ 2/P 32767 32767/P 12345 100/P 12345~ 100/P', b''),
+    ('div2', b'[P%#" "$#" "$] 0 2/P 1 2/P 2 2/P 3 2/P 32767 2/P 32768~ 2/P 32767~ 2/P 9 2~/P 9~ 2~/P 32768~ 2~/P 32767 2~/P 10 2/;# 11 2/%;#', b''),
+    ('divmod', b'17 5/;# " "$ 17 5/%;# " "$ 17~ 5/;# " "$ 17~ 5/%;#', b''),
+    ('mul', b'7 6*# " "$ 7~ 6*# " "$ 300 300*# " "$ 1~ 1~*#', b''),
+    ('cmp', b'[P#" "$] 1 2<P 2 1<P 1~ 1<P 1 1~<P 32768~ 32767<P 5 5=P 5 6=P 2 1>P 5~ 3>P 3 3>P', b''),
     ('logic', b'[P#" "$] 12 10&P 12 10|P 0~P 5~P', b''),
     # ^ ( n addr -- new ): add to a cell, store the sum and leave it; it wraps
-    ('upd', b'[P#" "$] 5x! 3x^P x@P 1x^; x@P -1x^P -10x^P 32767y! 1y^P y@P -1z! 1z^P z@P 9 0a! 1a^; P a@P', b''),
+    ('upd', b'[P#" "$] 5x! 3x^P x@P 1x^; x@P 1~x^P 10~x^P 32767y! 1y^P y@P 1~z! 1z^P z@P 9 0a! 1a^; P a@P', b''),
     # ... on a cell that is not a variable, and with a variable's address on the stack
-    ('upd2', b'[P#" "$] 4_:h! 100h@! 7h@^P h@@P -200h@^P h@@P 5m! m :{ 2%^P }@P', b''),
+    ('upd2', b'[P#" "$] 4_:h! 100h@! 7h@^P h@@P 200~h@^P h@@P 5m! m :{ 2%^P }@P', b''),
     # ... as a counter, and after every letter (the builds that join a variable to what follows it)
     ('upd3', b'0i! 1( 1i^ 5<) i@# " "$ 0t! 1( 3t^; t@ 30<) t@# " "$ ' + b''.join(b'0%c!1%c^;2%c^#' % (c, c, c) for c in range(97, 123)) + b' 0q! 5q^ 6q^+#', b''),
-    ('nums', b'40000# " "$ -5# " "$ 5-3+# " "$ 8 5- # " "$ 65535# " "$ 0#', b''),
+    ('nums', b'40000# " "$ 5~# " "$ 5 3~+# " "$ 8 5- # " "$ 65535# " "$ 0#', b''),
+    # ~ negates; - always subtracts, a digit after it or not
+    ('neg', b'[P#" "$] 5~P 0~P 1~P 32767~P 32768~P 5~~P 8 5-3+P 7 3~-P 5~ 3~-P 10 1-1-P 100 7~*P 7~ 7~*P 3~ 2/P P', b''),
     ('stack', b'1 2 3 %#" "$#" "$#" "$ 4:+# " "$ 7 8;# " "$ 9{1}+#', b''),
     ('bytes', b'4_x! 258x@! x@,# " "$ x@1+,# " "$ 65x@. x@@#', b''),
     ('emit', b"72'105'13'10'", b''),
     ('skip', b'0( "(]" 1#)" "$ 1("x)"$0) 0(1( ] ( 0)2#) 3#', b''),
-    ('break', b'[W 1(:#" "$ 1-:0=\\ 1) ;"done"$] 5W " "$ [G :0<\\ "pos"$] 3G -3G " "$ 1\\ "never"$', b''),
+    ('break', b'[W 1(:#" "$ 1-:0=\\ 1) ;"done"$] 5W " "$ [G :0<\\ "pos"$] 3G 3~G " "$ 1\\ "never"$', b''),
     ('words', b'[X{] [f 42#] f@X " "$ [ 7#]X " "$ [ 9#]:X X " "$ [A 1#] [A 2#] A', b''),
     ('vecjump', b'[T "t"$ x@{] [x "x"$] T "end"$', b''),
     ('heap', b'10_ 0_ %- # " "$ 0_m! 7_; m@0_-_; 0_ m@=#', b''),
-    ('heapsigned', b'0_m! 100_; -30_ m@- # " "$ 0_ m@- # " "$ -70_; 0_ m@=# " "$ 0_ 0_=#', b''),
+    ('heapsigned', b'0_m! 100_; 30~_ m@- # " "$ 0_ m@- # " "$ 70~_; 0_ m@=# " "$ 0_ 0_=#', b''),
     ('hexload', b'4_:x! `414243 ; x@,# " "$ x@2+,# " "$ x@3+,#  4_:y! `4 ; y@,#', b''),
     ('key0', b'0?#" "$ 0?#', b'AB'),
     ('keyt', b'5?#" "$ 3?#" "$ 2?#', b'Z'),
-    ('line', b'-20?a!1(a@,:#" "$13=~a@1+a!)', b'hi\x01x\x08y\r'),
-    ('line1', b'-1?a! a@,# " "$ a@1+,#', b'q\r'),
-    ('linecap', b'-3?a! 1(a@,:#" "$13=~a@1+a!)', b'abcdef\r'),
-    ('linebs', b'-5?a! 1(a@,:#" "$13=~a@1+a!)', b'\x08\x08ab\x08\x08\x08cdefgh\x08\x08ij\r'),
-    ('line127', b'-127?a! 0n! 1(a@n@+,13=~:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
-    ('lineclamp', b'-128?a! 0n! 1(a@n@+,13=~:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
-    ('lineclamp2', b'-256?a! 0n! 1(a@n@+,13=~:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
-    ('lineclamp3', b'-1000?a! 0n! 1(a@n@+,13=~:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
-    ('lineclamp4', b'-32768?a! 0n! 1(a@n@+,13=~:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
-    ('line126', b'-126?a! 0n! 1(a@n@+,13=~:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
-    ('evalline', b'[X{] -72?:{1(:,13=\\1+1)93%.}X', b'1 2+#\r'),
+    ('line', b'20~?a!1(a@,:#" "$13-a@1+a!)', b'hi\x01x\x08y\r'),
+    ('line1', b'1~?a! a@,# " "$ a@1+,#', b'q\r'),
+    ('linecap', b'3~?a! 1(a@,:#" "$13-a@1+a!)', b'abcdef\r'),
+    ('linebs', b'5~?a! 1(a@,:#" "$13-a@1+a!)', b'\x08\x08ab\x08\x08\x08cdefgh\x08\x08ij\r'),
+    ('line127', b'127~?a! 0n! 1(a@n@+,13-:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
+    ('lineclamp', b'128~?a! 0n! 1(a@n@+,13-:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
+    ('lineclamp2', b'256~?a! 0n! 1(a@n@+,13-:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
+    ('lineclamp3', b'1000~?a! 0n! 1(a@n@+,13-:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
+    ('lineclamp4', b'32768~?a! 0n! 1(a@n@+,13-:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
+    ('line126', b'126~?a! 0n! 1(a@n@+,13-:(n@1+n!0)) n@#', b'x' * 140 + b'\r'),
+    ('evalline', b'[X{] 72~?:{1(:,13=\\1+1)93%.}X', b'1 2+#\r'),
     ('ignored', b'1\x01\x7f 2+#\x7f', b''),
     ('highstr', b'"caf\xe9 \x80\xfe"$ 0( \xc1 "\x90" ) 1#', b''),
     # the depths every build guarantees: 64 data cells, 64 return-stack entries
@@ -83,7 +85,7 @@ MC = {
 LOOSE = [
     ('brack', b'1 [@ 0#] ; # 2 [[ 0#] ; # 3 [{ 0#] ; # 4 [~ 0#] ; # 5 [^ 0#] ; # 6 [` 0#] ; # 7 [1 0#] ; # 8 [_ 0#] ; # 9 [\x7f 0#] ; # 1 [\xc1 0#] ; #', b''),
     ('ignored8', b'1\x01\x7f\xc0 2\x80+\xff#', b''),
-    ('div0', b'7 0/;; -7 0/;; 0 0/;; 5#', b''),
+    ('div0', b'7 0/;; 7~ 0/;; 0 0/;; 5#', b''),
 ]
 
 # Checked builds only: programs that end normally. A checked build zeros the
@@ -123,20 +125,22 @@ ERRS = [
     # O: a store outside the program's space
     ('e_store', b'1 0! "no"$', b'', None),
     ('e_store2', b'"ok"$ 7 0. "no"$', b'', None),
-    ('e_store3', b'1 2 3 -1! "no"$', b'', None),
-    ('e_store4', b'5x! [A 9 -1.] 1( A "no"$ 0)', b'', None),
+    ('e_store3', b'1 2 3 1~! "no"$', b'', None),
+    ('e_store4', b'5x! [A 9 1~.] 1( A "no"$ 0)', b'', None),
     # ... and with ^, which stores as ! does; with no n under the address it is s
     ('e_upd', b'1 0^ "no"$', b'', None),
-    ('e_upd2', b'5x! [A 9 -1^] 1( A "no"$ 0)', b'', None),
+    ('e_upd2', b'5x! [A 9 1~^] 1( A "no"$ 0)', b'', None),
     ('e_upd3', b'7 8 3x! 2x^ 1x^ 0^ "no"$', b'', None),
     ('e_updu', b'x^; "no"$', b'', PLACE % b's' + rb'D:0:\r\nR:0\r\n'),
+    # a '-' before a digit subtracts: with nothing beneath, an underflow
+    ('e_negs', b'-3 "no"$', b'', PLACE % b's' + rb'D:0:\r\nR:0\r\n'),
     # H: the heap past its limit, or released below the program's end
-    ('e_heap', b'-1_ "no"$', b'', None),
-    ('e_heap2', b'10_; 4 -11_ "no"$', b'', None),
+    ('e_heap', b'1~_ "no"$', b'', None),
+    ('e_heap2', b'10_; 4 11~_ "no"$', b'', None),
     ('e_heap3', b'32767_; 32767_; 32767_; "no"$', b'', None),
     ('e_heap4', b'32767_; 9_; 32767_; "no"$', b'', None),      # wraps to just above the program
-    ('e_heap5', b'100_; -32768_; "no"$', b'', None),
-    ('e_heap6', b'-32768_; -32768_; "no"$', b'', None),
+    ('e_heap5', b'100_; 32768~_; "no"$', b'', None),
+    ('e_heap6', b'32768~_; 32768~_; "no"$', b'', None),
     # U: a word that was never defined. The place is the call
     ('e_undef', b'1 2 Q "no"$', b'', None),
     ('e_undef2', b'[A 5 B "no"$]\r\n"ok"$ 1 A "no"$', b'', None),
@@ -152,7 +156,7 @@ ERRS = [
     ('e_resv3', b'\x80', b'', None),
     # Z: dividing by zero
     ('e_zero', b'7 0/ "no"$', b'', None),
-    ('e_zero2', b'1 2 3 4 5 6 7 8 9 -10 0/ "no"$', b'', None),
+    ('e_zero2', b'1 2 3 4 5 6 7 8 9 10~ 0/ "no"$', b'', None),
     ('e_zero3', b'[D/] 1( 5 0 D "no"$ 0)', b'', None),
     # N: a skip from ( or [ that runs into the end, or finds the wrong closer
     ('e_nest', b'0( 1 2', b'', None),
@@ -182,11 +186,11 @@ ERRS = [
     ('e_place2', b'1\n2\n\n3 [5', b'', None),
     ('e_place3', b'\r\n' * 300 + b'  9 0/', b'', None),
     ('e_place4', b'"' + b'x' * 300 + b'"; 9 0/ ' + b'y' * 40, b'', None),
-    # a line read by -n? and then run is line 0
-    ('e_line0', b'[X{] -72?X "no"$', b'7 0/ 1\r', None),
+    # a line read by n~? and then run is line 0
+    ('e_line0', b'[X{] 72~?X "no"$', b'7 0/ 1\r', None),
     # more than 8 cells on the stack: "..." and the top 8, negative ones too
     ('e_stk9', b'1 2 3 4 5 6 7 8 9 0/', b'', None),
-    ('e_stk8', b'-1 -2 -3 -4 -5 -6 -32768 0/', b'', None),
+    ('e_stk8', b'1~ 2~ 3~ 4~ 5~ 6~ 32768~ 0/', b'', None),
     # /~ with no row and column beneath the address: data-stack underflow,
     # found before the /~ does anything (nothing more of the string prints)
     ('e_atund', b'"/~x"$ "no"$', b'', PLACE % b's' + rb'D:0:\r\nR:0\r\n'),
@@ -235,7 +239,7 @@ SUITE += [
     ('else_cache2', b'0i! 1( i@3/%;:0=( ;"a"$ 0)( 1=( "b"$ 0)( "c"$ 0) 0) i@1+:i! 7<)', b''),
     ('else_word', b'[E( "t"$ 0)( "f"$ 0)] 1E 0E 0i! 1( i@1&E i@1+:i! 4<)', b''),
     # in the line buffer (not cached)
-    ('else_line', b'[X{] -72?:{1(:,13=\\1+1)93%.}X "."$', b'0( 1#0)( 2#1( 3#0)( 4#0)0)\r'),
+    ('else_line', b'[X{] 72~?:{1(:,13=\\1+1)93%.}X "."$', b'0( 1#0)( 2#1( 3#0)( 4#0)0)\r'),
 ]
 
 # Unchecked and checked builds: \ with no closer ends the program quietly,

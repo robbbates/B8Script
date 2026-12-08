@@ -90,7 +90,7 @@ def windows_only(exe, checked, editor, verbose):
             ok(o == b'107' and r.waited < 5, f'a key ends a timed wait at once (timer: {hires})', r)
         # input that is not a console: bytes from ReadFile, and the end of
         # it ends the program; the break check does not read it
-        r = Run(exe, b'0?# 0i! 1( i@1+:i! 3000<) 0?# -9?; 0?# 0?# "no"$', b'AB12\rC', console=False)
+        r = Run(exe, b'0?# 0i! 1( i@1+:i! 3000<) 0?# 9~?; 0?# 0?# "no"$', b'AB12\rC', console=False)
         o = r.run()
         ok(o == b'65661267' and r.ended == 'exit', 'input from a pipe', r)
         # the file named in quotes, and no file at all

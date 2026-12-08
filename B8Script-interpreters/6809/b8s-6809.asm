@@ -106,7 +106,7 @@ SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
 ;    8200h-82FFh  letter page (LET): A..Z at +00h..+33h, a..z at +40h..+73h
 ;                 (a word cell is always 64 bytes below its variable), the
 ;                 heap pointer at +7Ch (= z10+), interpreter variables in the
-;                 gaps, and the -n? line buffer at +80h..+FFh. The break-off
+;                 gaps, and the n~? line buffer at +80h..+FFh. The break-off
 ;                 cell is at +7Bh (827Bh); +7Ah is free.
 ;    8300h-       PROG, the program text, NUL-terminated; the heap starts
 ;                 after the NUL and grows to HEAPLIM*256 (F000h; EF00h
@@ -173,7 +173,7 @@ PSAV    EQU     3Ch             ; checked: the address '$' prints from (big-
                                 ;   endian), put back on the stack for a Q
 BRKOFF  EQU     7Bh             ; the break-off cell (827Bh, z9+): 0 = the
                                 ;   break key is on
-LINEBUF EQU     LET+80h         ; -n? text, ending in CR
+LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 RSTOP   EQU     RSPAGE*256+100h ; empty return stack
 RSLIM   EQU     RSPAGE*256+40h  ; checked: S may go no lower between characters
 RSREP   EQU     RSTOP-16        ; checked: S while the error report runs
@@ -616,7 +616,7 @@ PTAB:
         FCB     (h_tor-PTAB) & 0FFh   ; {
         FCB     (h_or-PTAB) & 0FFh    ; |
         FCB     (h_fromr-PTAB) & 0FFh ; }
-        FCB     (h_not-PTAB) & 0FFh   ; ~
+        FCB     (h_neg-PTAB) & 0FFh   ; ~
         ENDIF
         IF      CHECKED*(1-FAST)
         FDB     h_store         ; !
@@ -650,7 +650,7 @@ PTAB:
         FDB     h_tor           ; {
         FDB     h_or            ; |
         FDB     h_fromr         ; }
-        FDB     h_not           ; ~
+        FDB     h_neg           ; ~
         ENDIF
 PTABEND:
 
@@ -658,12 +658,6 @@ PTABEND:
 ;  Handlers that must start in the first range (within 255 bytes of PTAB)
 ;  in the unchecked build: ^ _ ` { | } ~
 ; =============================================================================
-h_or:   LDD     ,U++
-        ORA     ,U
-        ORB     1,U
-st0:    STD     ,U
-        RTS
-
 ; '^' ( n addr -- new ): add n to the cell at addr, store the sum there and
 ; leave it. It wraps at 16 bits, as '+' does. The cell in memory is
 ; little-endian. (The checked build's is by '!', which checks the same way.)
@@ -677,10 +671,6 @@ h_upd:  PULU    X
         STA     1,X
         RTS
         ENDIF
-
-h_not:  COM     ,U
-        COM     1,U
-        RTS
 
 ; '{' ( n -- ) R: ( -- n )     The dispatcher's return address comes off the
 ; return stack first (PULS X) and is jumped to at the end.
@@ -749,6 +739,20 @@ hx2:    LDA     #39h            ; RTS
 hx9:    RTS
 exec:   PULU    PC              ; jump to it: the code's RTS returns to the
                                 ;   dispatcher
+
+; '|' and '~' (here, after the grave, so that its BSRs reach hexc)
+h_or:   LDD     ,U++
+        ORA     ,U
+        ORB     1,U
+        IF      1-CHECKED
+        BRA     st0
+; '~' ( n -- -n ). (The checked build's is negt, in the tail.)
+h_neg:  CLRA
+        CLRB
+        SUBD    ,U
+        ENDIF
+st0:    STD     ,U
+        RTS
 
         IF      CHECKED+QK
 hexc:   JSR     isdig
@@ -1138,13 +1142,10 @@ h_add:  LDD     ,U++
 st:     STD     ,U
         RTS
 
-; '-' has two jobs: directly before a digit it starts a negative number.
-; (The checked build has it in the tail, near negnum: its report would be
-; in the way here.)
+; '-' (the checked build has it in the tail: its report would be in the
+; way here)
         IF      1-CHECKED
-h_sub:  JSR     isdig
-        BLO     negnum
-        LDD     2,U
+h_sub:  LDD     2,U
         SUBD    ,U++
         BRA     st
         ENDIF
@@ -1227,7 +1228,7 @@ e_quote:LDA     #'Q'            ; " or $ ran into the NUL
 ;
 ;  and goes to EXIT. Line and column count from 1: the line is one more
 ;  than the LFs between PROG and the place, the column the distance from the
-;  last LF (or from PROG-1). A place below PROG is in the -n? line buffer:
+;  last LF (or from PROG-1). A place below PROG is in the n~? line buffer:
 ;  line 0, column = its offset there + 1. Numbers other than the cells are
 ;  printed unsigned (pdec), the cells signed (h_num).
 ;
@@ -1438,14 +1439,14 @@ prq:    LDX     <PSAV
 
 ; '-', checked build (see the unchecked one, before '!').
         IF      CHECKED
-h_sub:  JSR     isdig
-        BLO     negnum
-        LDD     2,U
+h_sub:  LDD     2,U
         SUBD    ,U++
         BRA     ud3             ; (STD ,U / RTS)
         ENDIF
 
-negnum: JSR     rdnum           ; a negative literal: read it, then negate
+        IF      CHECKED
+h_neg:                          ; '~': negate TOS (unchecked: by '{')
+        ENDIF
 negt:   TFR     U,X
 negx:   CLRA                    ; negx: negate the cell at X
         CLRB
@@ -1831,15 +1832,9 @@ fs_add: PULU    D               ; +
         ADDD    ,U
         STD     ,U
         NEXTF
-fs_sub: LDA     ,Y              ; -  (a digit next: a negative number)
-        SUBA    #'0'
-        CMPA    #10
-        BLO     fsb1
-        LDD     2,U
+fs_sub: LDD     2,U             ; -
         SUBD    ,U++
         STD     ,U
-        NEXTF
-fsb1:   JSR     negnum
         NEXTF
 fs_dup: LDD     ,U              ; :
         PSHU    D
@@ -1898,8 +1893,10 @@ fs_or:  PULU    D               ; |
         ORB     1,U
         STD     ,U
         NEXTF
-fs_not: COM     ,U              ; ~
-        COM     1,U
+fs_neg: CLRA                    ; ~
+        CLRB
+        SUBD    ,U
+        STD     ,U
         NEXTF
 fs_mul: LDA     3,U             ; *  (as base's h_mul)
         LDB     ,U
@@ -3492,7 +3489,7 @@ FTAB:
         FDB     ft_grave,fva,fvb,fvc,fvd,fve,fvf,fvg ; 60h
         FDB     fvh,fvi,fvj,fvk,fvl,fvm,fvn,fvo ; 68h
         FDB     fvp,fvq,fvr,fvs,fvt,fvu,fvv,fvw ; 70h
-        FDB     fvx,fvy,fvz,ft_tor,fs_or,ft_fromr,fs_not,fign ; 78h
+        FDB     fvx,fvy,fvz,ft_tor,fs_or,ft_fromr,fs_neg,fign ; 78h
         FDB     FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH ; 80h
         FDB     FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH ; 88h
         FDB     FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH,FHIGH ; 90h

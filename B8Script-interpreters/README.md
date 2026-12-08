@@ -46,35 +46,35 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked, `ANSI = 0` | Unchecked, `ANSI = 1` | Checked, `ANSI = 0` | Checked, `ANSI = 1` |
 |---|---|---|---|---|---|
-| Z80 | small | 861 | 912 | 1,234 | 1,281 |
-| Z80 | base | 1,080 | 1,131 | 1,420 | 1,467 |
+| Z80 | small | 847 | 898 | 1,220 | 1,267 |
+| Z80 | base | 1,066 | 1,118 | 1,406 | 1,453 |
 | Z80 | fast | 4,608 | 4,608 | 4,608 | 4,608 |
-| Z80 with the line editor | small | 1,374 | 1,424 | 1,751 | 1,797 |
-| Z80 with the line editor | base | 1,598 | 1,648 | 1,944 | 1,983 |
-| 8080 | small | 952 | 1,006 | 1,372 | 1,426 |
-| 8080 | base | 1,162 | 1,216 | 1,538 | 1,592 |
-| 8080 | fast | 4,608 | 4,608 | 4,864 | 4,864 |
-| 6502, stack in pages 2-3 | small | 1,244 | 1,301 | 1,764 | 1,807 |
-| 6502, stack in pages 2-3 | base | 1,581 | 1,638 | 2,025 | 2,068 |
-| 6502, stack in pages 2-3 | fast | 7,780 | 7,837 | 5,539 † | 5,582 † |
-| 6502, stack in zero page | small | 1,206 | 1,268 | 1,741 | 1,789 |
-| 6502, stack in zero page | base | 1,537 | 1,599 | 2,002 | 2,050 |
-| 6502, stack in zero page | fast | 7,292 | 7,354 | 5,110 † | 5,158 † |
-| 6809 | small | 909 | 970 | 1,305 | 1,354 |
-| 6809 | base | 1,074 | 1,135 | 1,428 | 1,477 |
-| 6809 | fast | 5,410 | 5,471 | 4,296 † | 4,345 † |
+| Z80 with the line editor | small | 1,360 | 1,410 | 1,737 | 1,783 |
+| Z80 with the line editor | base | 1,584 | 1,634 | 1,944 | 1,969 |
+| 8080 | small | 937 | 991 | 1,357 | 1,411 |
+| 8080 | base | 1,147 | 1,201 | 1,523 | 1,577 |
+| 8080 | fast | 4,608 | 4,608 | 4,608 | 4,864 |
+| 6502, stack in pages 2-3 | small | 1,230 | 1,287 | 1,750 | 1,793 |
+| 6502, stack in pages 2-3 | base | 1,567 | 1,624 | 2,011 | 2,054 |
+| 6502, stack in pages 2-3 | fast | 7,728 | 7,785 | 5,508 † | 5,551 † |
+| 6502, stack in zero page | small | 1,194 | 1,256 | 1,729 | 1,777 |
+| 6502, stack in zero page | base | 1,525 | 1,587 | 1,990 | 2,038 |
+| 6502, stack in zero page | fast | 7,242 | 7,304 | 5,081 † | 5,129 † |
+| 6809 | small | 902 | 963 | 1,292 | 1,341 |
+| 6809 | base | 1,067 | 1,128 | 1,415 | 1,464 |
+| 6809 | fast | 5,385 | 5,446 | 4,262 † | 4,311 † |
 
 **CP/M .COM files** (always ANSI):
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,028 | 1,423 |
-| Z80 | base | 1,265 | 1,608 |
+| Z80 | small | 1,011 | 1,406 |
+| Z80 | base | 1,248 | 1,591 |
 | Z80 | fast | 4,608 | 4,864 |
-| Z80 with the line editor | small | 1,655 | 2,054 |
-| Z80 with the line editor | base | 1,880 | 2,239 |
-| 8080 | small | 1,155 | 1,612 |
-| 8080 | base | 1,363 | 1,772 |
+| Z80 with the line editor | small | 1,638 | 2,037 |
+| Z80 with the line editor | base | 1,863 | 2,222 |
+| 8080 | small | 1,136 | 1,593 |
+| 8080 | base | 1,344 | 1,753 |
 | 8080 | fast | 4,608 | 4,864 |
 
 **Windows .EXE files** (always ANSI):
@@ -82,11 +82,11 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Tier | | Unchecked | Checked | With the editor, unchecked | With the editor, checked |
 |---|---|---|---|---|---|
 | small | The file | 2,560 | 3,072 | 3,072 | 3,584 |
-| small | Code and table | 1,339 | 1,853 | 2,041 | 2,567 |
+| small | Code and table | 1,319 | 1,833 | 2,021 | 2,551 |
 | base | The file | 2,560 | 3,072 | 3,584 | 4,096 |
-| base | Code and table | 1,545 | 2,001 | 2,243 | 2,715 |
-| fast | The file | 8,704 | 7,680 † | 9,728 | 8,704 † |
-| fast | Code and tables | 7,755 | 6,571 † | 8,455 | 7,287 † |
+| base | Code and table | 1,525 | 1,981 | 2,227 | 2,699 |
+| fast | The file | 8,704 | 7,680 † | 9,728 | 8,192 † |
+| fast | Code and tables | 7,727 | 6,543 † | 8,427 | 7,259 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.

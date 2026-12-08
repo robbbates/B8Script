@@ -103,7 +103,7 @@ HRZ     EQU     (1-CPM)*CHECKED ; (1: ']' sits in page zero's spare bytes)
 ;             so a full stack runs two bytes into the page below)
 ;    LETPAGE  letter cells: A..Z at +00h..+33h, a..z at +40h..+73h (so a word
 ;             cell is always 64 bytes below its variable), the heap pointer at
-;             +7Ch, interpreter variables in the gaps, and the -n? line buffer
+;             +7Ch, interpreter variables in the gaps, and the n~? line buffer
 ;             at +80h..+FFh
 ;    PROG     the program text, NUL-terminated; the heap starts after the NUL
 ;
@@ -176,7 +176,7 @@ KEYBUF  EQU     LET+7Ah         ; gap after z: a key read by the break check and
                                 ;   held for the next '?' (0: none);
 BRKOFF  EQU     LET+7Bh         ;   the break-off cell: a program that stores a
                                 ;   non-zero byte here gets Ctrl-C as a key
-LINEBUF EQU     LET+80h         ; -n? text, ending in CR
+LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 RSTOP   EQU     RSPAGE*256+0E0h ; empty return stack: the 32 bytes above it
                                 ; take calls made while the data stack is full
 DSTOP   EQU     DSPAGE*256+0FCh ; empty data stack. The four bytes above it
@@ -424,7 +424,7 @@ rst30:  POP     D               ; 30  discard the RST's return address
         DB      h_tor & 0FFh    ; {
         DB      h_or & 0FFh     ; |
         DB      h_fromr & 0FFh  ; }
-        DB      h_not & 0FFh    ; ~
+        DB      h_neg & 0FFh    ; ~
 .endm
 
 ; =============================================================================
@@ -535,8 +535,7 @@ h_or:   POP     D
         MOV     L,A
         NEXT     
 
-h_not:  NEGH                    ; ~x = -x - 1
-        DCX     H
+h_neg:  NEGH                    ; ~x = -x
         NEXT     
 
 ; '_' ( n -- addr ): the heap pointer moves by n, a signed count (the add is
@@ -767,12 +766,7 @@ h_close:MOV     A,H
 
 ; ---- arithmetic and logic: ( NOS TOS -- result ) ---------------------------
 
-; '-' has two jobs: directly before a digit it starts a negative number.
-h_sub:  LDAX    B
-        SUI     '0'
-        CPI     10
-        JC      negnum
-        NEGH                    ; a - b = a + (-b): fall into '+'
+h_sub:  NEGH                    ; a - b = a + (-b): fall into '+'
 h_add:  POP     D
         DAD     D
         NEXT     
@@ -1055,12 +1049,6 @@ PTABEND:
 digit:  PUSH    H
         DCX     B
         CALL    rdnum
-        NEXT     
-
-; negnum: '-' directly before a digit: read the number, negate it.
-negnum: PUSH    H
-        CALL    rdnum
-        NEGH     
         NEXT     
 
 ; rdnum: read decimal digits at IP into HL; IP is left on the first
@@ -2638,11 +2626,7 @@ ftgrave:XCHG                    ; `
 fs_add: POP     H               ; +
         DAD     D
         NEXTF
-fs_sub: LDAX    B               ; -
-        SUI     '0'
-        CPI     10
-        JC      fs_neg
-        POP     H
+fs_sub: POP     H               ; -
         MOV     A,L
         SUB     E
         MOV     E,A
@@ -2650,8 +2634,6 @@ fs_sub: LDAX    B               ; -
         SBB     D
         MOV     D,A
         NEXTD
-fs_neg: XCHG                    ; a digit next: a negative number
-        JMP     negnum
 fs_dup: PUSH    D               ; :
         NEXTD
 fs_drop:POP     H               ; ;
@@ -2726,11 +2708,11 @@ fs_or:  POP     H               ; |
         ORA     E
         MOV     E,A
         NEXTD
-fs_not: MOV     A,E             ; ~
-        CMA
+fs_neg: XRA     A               ; ~
+        SUB     E
         MOV     E,A
-        MOV     A,D
-        CMA
+        SBB     A               ; 0 or -1, from the borrow
+        SUB     D
         MOV     D,A
         NEXTD
 fs_mul: POP     H               ; * (the two the other way round: the same)
@@ -3673,7 +3655,7 @@ DTAB:
         DB      ftgrave&0FFh,fva&0FFh,fvb&0FFh,fvc&0FFh,fvd&0FFh,fve&0FFh,fvf&0FFh,fvg&0FFh   ; 60h
         DB      fvh&0FFh,fvi&0FFh,fvj&0FFh,fvk&0FFh,fvl&0FFh,fvm&0FFh,fvn&0FFh,fvo&0FFh   ; 68h
         DB      fvp&0FFh,fvq&0FFh,fvr&0FFh,fvs&0FFh,fvt&0FFh,fvu&0FFh,fvv&0FFh,fvw&0FFh   ; 70h
-        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,rpushd&0FFh,fs_or&0FFh,fs_fromr&0FFh,fs_not&0FFh,fign&0FFh   ; 78h
+        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,rpushd&0FFh,fs_or&0FFh,fs_fromr&0FFh,fs_neg&0FFh,fign&0FFh   ; 78h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 80h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 88h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 90h
@@ -3705,7 +3687,7 @@ DTAB:
         DB      ftgrave/256,fva/256,fvb/256,fvc/256,fvd/256,fve/256,fvf/256,fvg/256   ; 60h
         DB      fvh/256,fvi/256,fvj/256,fvk/256,fvl/256,fvm/256,fvn/256,fvo/256   ; 68h
         DB      fvp/256,fvq/256,fvr/256,fvs/256,fvt/256,fvu/256,fvv/256,fvw/256   ; 70h
-        DB      fvx/256,fvy/256,fvz/256,rpushd/256,fs_or/256,fs_fromr/256,fs_not/256,fign/256   ; 78h
+        DB      fvx/256,fvy/256,fvz/256,rpushd/256,fs_or/256,fs_fromr/256,fs_neg/256,fign/256   ; 78h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 80h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 88h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 90h

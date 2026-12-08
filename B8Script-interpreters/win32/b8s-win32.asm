@@ -101,7 +101,7 @@
 ;    0100h        the letter page: A-Z at +00h..+33h, a-z at +40h..+73h (a
 ;                 word's cell is 64 bytes below its variable's), the held key
 ;                 at +7Ah, the break-off cell at +7Bh, the heap pointer at +7Ch,
-;                 and the -n? line buffer at +80h..+FFh (127 characters and CR;
+;                 and the n~? line buffer at +80h..+FFh (127 characters and CR;
 ;                 the editor's input line uses it too)
 ;    0200h        PROG: the program text, ending in NUL; the heap starts after
 ;                 the NUL and may grow up to the heap limit, FF00h
@@ -128,7 +128,7 @@ HELD    equ     LET+7Ah         ; a key read by the break check, held for the
 BRKOFF  equ     LET+7Bh         ; the break-off cell: a non-zero byte here
                                 ;   makes Ctrl-C a key like any other
 HEAP    equ     LET+7Ch         ; the heap pointer (a cell)
-LINEBUF equ     LET+80h         ; the -n? line buffer
+LINEBUF equ     LET+80h         ; the n~? line buffer
 PROG    equ     0200h           ; the program text
 HEAPLIM equ     0FFh            ; the heap limit, as a page: FF00h
 LIMIT   equ     HEAPLIM*256
@@ -469,12 +469,6 @@ skel:   cmp     byte [esi],'('
         jmp     skel
 %endif
 
-; negnum, for '-'
-negnum: push    ebx
-        CALLP   rdnum
-        neg     bx
-        jmp     ebp
-
 
 ; '_' ( n -- addr ): the heap pointer moves by n, a signed count; TOS is
 ; the old pointer. The checked build stops with H if the new top is not
@@ -728,12 +722,7 @@ h_fetch:mov     bx,[ebx]
         jmp     ebp
 
 ; ---- arithmetic and logic: ( NOS TOS -- result ) ---------------------------
-; '-' has two jobs: directly before a digit it starts a negative number.
-h_sub:  mov     al,[esi]
-        sub     al,'0'
-        cmp     al,10
-        jb      negnum
-        neg     bx                      ; a - b = a + (-b): on into '+'
+h_sub:  neg     bx                      ; a - b = a + (-b): on into '+'
 h_add:  pop     edx
         add     bx,dx
         jmp     ebp
@@ -755,7 +744,7 @@ h_upd:
         add     [ebx],dx
         mov     bx,[ebx]
         jmp     ebp
-h_not:  not     bx
+h_neg:  neg     bx                      ; '~'
         jmp     ebp
 h_mul:  pop     edx
         imul    bx,dx                   ; the low 16 bits, signed or not
@@ -1571,7 +1560,7 @@ skip:   mov     ecx,esi
 %endif
 %endif
 
-; -n?: Backspace takes the last character back (and is echoed as it is),
+; n~?: Backspace takes the last character back (and is echoed as it is),
 ; CR ends (stored, not echoed), every other key is stored and echoed until
 ; the line is full. The buffer is at offset 80h of the letter page, so DL
 ; alone is the place in the line; BL is the DL of a full line.
@@ -2097,7 +2086,7 @@ ptab:   PT h_store      ; !
         PT h_tor        ; {
         PT h_or         ; |
         PT h_fromr      ; }
-        PT h_not        ; ~
+        PT h_neg        ; ~
 %else
 ; =============================================================================
 ;  The fast build (SPEED = 2)
@@ -2185,11 +2174,7 @@ fv%[i]: cmp     byte [esi],'@'
 fs_add: pop     edx                     ; +
         add     bx,dx
         NEXTF
-fs_sub: mov     al,[esi]                ; -
-        sub     al,'0'
-        cmp     al,10
-        jb      negnum                  ; (a negative number)
-        pop     edx
+fs_sub: pop     edx                     ; -
         sub     dx,bx
         mov     bx,dx
         NEXTF
@@ -2207,7 +2192,7 @@ fs_and: pop     edx                     ; &
 fs_or:  pop     edx                     ; |
         or      bx,dx
         NEXTF
-fs_not: not     bx                      ; ~
+fs_neg: neg     bx                      ; ~
         NEXTF
 fs_lt:  pop     edx                     ; <  (DX = a, BX = b: carry if a < b)
         xor     dh,80h
@@ -2350,7 +2335,7 @@ fign:   NEXTF                           ; control characters, space, DEL (and
 %define FP_123  fs_tor                  ; {
 %define FP_124  fs_or                   ; |
 %define FP_125  fs_fromr                ; }
-%define FP_126  fs_not                  ; ~
+%define FP_126  fs_neg                  ; ~
 ; DENT c, after: the entry for character c in dtab (after 0) or dtabd (1)
 %macro  DENT 2
  %assign c %1

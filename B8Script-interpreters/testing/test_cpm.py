@@ -25,7 +25,7 @@ NAME = b'TEST    DAT'            # the file on the disk, as in an FCB
 
 
 def readline(keys, out, n):
-    """-n?: what every build does with the keys used here (ref.py's readline):
+    """n~?: what every build does with the keys used here (ref.py's readline):
     each key but CR is stored and echoed while there is room; CR ends it."""
     buf = bytearray()
     while True:

@@ -112,7 +112,7 @@ SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
 ;             so a full stack runs two bytes into the page below)
 ;    LETPAGE  letter cells: A..Z at +00h..+33h, a..z at +40h..+73h (so a word
 ;             cell is always 64 bytes below its variable), the heap pointer at
-;             +7Ch, interpreter variables in the gaps, and the -n? line buffer
+;             +7Ch, interpreter variables in the gaps, and the n~? line buffer
 ;             at +80h..+FFh
 ;    PROG     the program text, NUL-terminated; the heap starts after the NUL
 ;
@@ -200,7 +200,7 @@ KEYBUF  EQU     LET+7Ah         ; gap after z: a key read by the break check and
                                 ;   held for the next '?' (0: none);
 BRKOFF  EQU     LET+7Bh         ;   the break-off cell: a program that stores a
                                 ;   non-zero byte here gets Ctrl-C as a key
-LINEBUF EQU     LET+80h         ; -n? text, ending in CR
+LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 RSTOP   EQU     RSPAGE*256+0E0h ; empty return stack: the 32 bytes above it
                                 ; take calls made while the data stack is full
 DSTOP   EQU     DSPAGE*256+0FCh ; empty data stack. The four bytes above it
@@ -510,7 +510,7 @@ p3a:    ADD     A,5             ; 3Ah-40h: index 15-21
         DB      h_tor & 0FFh    ; {
         DB      h_or & 0FFh     ; |
         DB      h_fromr & 0FFh  ; }
-        DB      h_not & 0FFh    ; ~
+        DB      h_neg & 0FFh    ; ~
 .endm
 
 ; Punctuation: A = the PTAB index. The handler starts with HL = TOS,
@@ -618,8 +618,7 @@ h_or:   POP     DE
         LD      L,A
         NEXT       
 
-h_not:  NEGH                    ; ~x = -x - 1
-        DEC     HL
+h_neg:  NEGH                    ; ~x = -x
         NEXT       
 
 ; '_' ( n -- addr ): the heap pointer moves by n, a signed count (the add is
@@ -905,18 +904,9 @@ h_close:LD      A,H
 
 ; ---- arithmetic and logic: ( NOS TOS -- result ) ---------------------------
 
-; '-' has two jobs: directly before a digit it starts a negative number.
-h_sub:  LD      A,(BC)
-        SUB     '0'
-        CP      10
-        JR      C,negnum
-        NEGH                    ; a - b = a + (-b): fall into '+'
+h_sub:  NEGH                    ; a - b = a + (-b): fall into '+'
 h_add:  POP     DE
         ADD     HL,DE
-        NEXT       
-negnum: PUSH    HL              ; a negative number: read it, negate it
-        CALL    rdnum
-        NEGH       
         NEXT       
 
 h_and:  POP     DE
@@ -2625,10 +2615,10 @@ phalf:  SRL     H
 ;    - A word's address points into the program, so run the program again
 ;      after editing it.
 ;    - Nothing is printed between a program's output and what is typed next.
-;    - A line run at once sits in the line buffer, which -n? also reads into:
-;      a line that calls -n? and carries on afterwards runs what was typed.
+;    - A line run at once sits in the line buffer, which n~? also reads into:
+;      a line that calls n~? and carries on afterwards runs what was typed.
 ;      (The stored program never comes back to the line, so it may.)
-;    - The editor's own keys are not the program's: -n? is the plain line
+;    - The editor's own keys are not the program's: n~? is the plain line
 ;      read of the other builds.
 ;
 ;  The data stack is the CPU's stack, so the editor works on top of whatever
@@ -3352,8 +3342,8 @@ ftor:   EX      DE,HL           ; |
         JP      h_or
 ftfromr:EX      DE,HL           ; }
         JP      h_fromr
-ftnot:  EX      DE,HL           ; ~
-        JP      h_not
+ftneg:  EX      DE,HL           ; ~
+        JP      h_neg
 ; The commonest punctuation, written for the fast build: TOS in DE on the
 ; way in, and the dispatcher inline on the way out.
 fs_add: ; +
@@ -3361,16 +3351,10 @@ fs_add: ; +
         ADD     HL,DE
         NEXTF      
 fs_sub: ; -
-        LD      A,(BC)          ; a digit next: a negative number
-        SUB     '0'
-        CP      10
-        JR      C,fs_neg
         POP     HL
         OR      A
         SBC     HL,DE
         NEXTF      
-fs_neg: EX      DE,HL
-        JP      h_sub
 fs_dup: ; :
         PUSH    DE
         EX      DE,HL
@@ -3436,12 +3420,12 @@ fs_or:  ; |
         OR      E
         LD      L,A
         NEXTF      
-fs_not: ; ~
-        LD      A,E
-        CPL
+fs_neg: ; ~
+        XOR     A
+        SUB     E
         LD      L,A
-        LD      A,D
-        CPL
+        SBC     A,A
+        SUB     D
         LD      H,A
         NEXTF      
 fs_mul: ; *
@@ -4327,7 +4311,7 @@ DTAB:
         DB      ftgrave&0FFh,fva&0FFh,fvb&0FFh,fvc&0FFh,fvd&0FFh,fve&0FFh,fvf&0FFh,fvg&0FFh   ; 60h
         DB      fvh&0FFh,fvi&0FFh,fvj&0FFh,fvk&0FFh,fvl&0FFh,fvm&0FFh,fvn&0FFh,fvo&0FFh   ; 68h
         DB      fvp&0FFh,fvq&0FFh,fvr&0FFh,fvs&0FFh,fvt&0FFh,fvu&0FFh,fvv&0FFh,fvw&0FFh   ; 70h
-        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,fttor&0FFh,fs_or&0FFh,ftfromr&0FFh,fs_not&0FFh,fign&0FFh   ; 78h
+        DB      fvx&0FFh,fvy&0FFh,fvz&0FFh,fttor&0FFh,fs_or&0FFh,ftfromr&0FFh,fs_neg&0FFh,fign&0FFh   ; 78h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 80h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 88h
         DB      FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh,FHIGH&0FFh   ; 90h
@@ -4359,7 +4343,7 @@ DTAB:
         DB      ftgrave/256,fva/256,fvb/256,fvc/256,fvd/256,fve/256,fvf/256,fvg/256   ; 60h
         DB      fvh/256,fvi/256,fvj/256,fvk/256,fvl/256,fvm/256,fvn/256,fvo/256   ; 68h
         DB      fvp/256,fvq/256,fvr/256,fvs/256,fvt/256,fvu/256,fvv/256,fvw/256   ; 70h
-        DB      fvx/256,fvy/256,fvz/256,fttor/256,fs_or/256,ftfromr/256,fs_not/256,fign/256   ; 78h
+        DB      fvx/256,fvy/256,fvz/256,fttor/256,fs_or/256,ftfromr/256,fs_neg/256,fign/256   ; 78h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 80h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 88h
         DB      FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; 90h

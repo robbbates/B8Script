@@ -133,7 +133,7 @@ The builds follow [`docs/b8script.md`](../docs/b8script.md) (2026-11-24). What t
 - `[` followed by anything but a letter is taken as `[ ` in an unchecked build.
 - The CP/M builds print through BDOS 6, which can't print the bytes FFh and FEh: to BDOS 6, FFh means "read a key", and in Digital Research's CP/M 2.2 BDOS (an undocumented case, also in CP/M 3) FEh means "is a key waiting?". Neither reaches the screen. Found by running the test suite under real CP/M 2.2 (z80pack); see How they were tested.
 - **`n?` under CP/M** has no clock to go by: it counts keyboard checks (BDOS 6 calls), 4 a millisecond, which suits an RC2014 with RomWBW and ZPM3. On another machine it may run fast or slow: see Tuning `n?` under CP/M.
-- The memory maps, stack sizes, heap limits and system addresses are in the spec's appendices.
+- The memory maps, stack sizes, heap limits and system addresses are in the appendices in [`docs/implementing.md`](../docs/implementing.md).
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
 
@@ -298,7 +298,7 @@ Every build stops a running program on Ctrl-C. An unchecked build prints nothing
 
 The line editor is built into the Z80 builds (small and base) and the Windows builds (every tier). The 8080, 6502 and 6809 builds are runners only, and the Z80's fast build has no editor. An editor can be added to any of them if there's enough interest.
 
-The interpreter starts in the editor, and a program that ends comes back to it. There is no prompt. It follows the suggested standard in the spec's Environments chapter. Type a line and press Return:
+The interpreter starts in the editor, and a program that ends comes back to it. There is no prompt. It follows the suggested standard under [Environments](../docs/implementing.md#environments) in implementing.md. Type a line and press Return:
 
 | You type | What happens |
 |---|---|
@@ -363,7 +363,7 @@ B8SE PROG.B8S
 ```
 
 - **They have not been run on Windows yet.** They are tested in an emulator, with the Windows calls they make modelled by hand, and their headers are checked against the documented rules (see How they were tested). The first run on a real machine is still to do.
-- **The machine is the spec's:** 64 KB of memory, 16-bit cells and addresses. The memory map is in the spec's Appendix E. The language, the break key, the checked builds' errors and report, and the editor are the Z80's, key for key.
+- **The machine is the spec's:** 64 KB of memory, 16-bit cells and addresses. The memory map is in [Appendix E](../docs/implementing.md#appendix-e-windows-32-bit-x86) of implementing.md. The language, the break key, the checked builds' errors and report, and the editor are the Z80's, key for key.
 - **The file.** A runner loads the file named on the command line, runs it and exits. With no file, or one that can't be opened, it exits without a word. An editor build starts with that file as its program, or empty. A file can hold up to 64,765 bytes.
 - **Output** goes to standard output, so it can be redirected. A checked build's report goes to standard error.
 - **Keys** are read from the console raw: no echo, and Ctrl-C arrives as a key, so the interpreter's own break rules apply. The console's mode is put back on every way out. The left and right arrow keys work in the editor: they are read as the codes 1Ch and 1Eh, which a program reading keys with `?` sees too. The Delete key does nothing; Backspace deletes.
@@ -447,7 +447,7 @@ The zero-page one is smaller because a cell that holds an address is used as the
 
 ## Speed
 
-Every source builds in three tiers, set by `SPEED`. They come from the same source, pass the same tests and run any program the same way, with the same machine interface but for the differences named below; the spec's [Speed](../docs/b8script.md#speed) section says what each idea does and why.
+Every source builds in three tiers, set by `SPEED`. They come from the same source, pass the same tests and run any program the same way, with the same machine interface but for the differences named below; [Speed tiers](../docs/implementing.md#speed-tiers) in implementing.md says what each idea does and why, and [benchmarks.md](../docs/benchmarks.md) what it is worth.
 
 - **small** (`SPEED = 0`) is tuned for size. Its files are in each CPU's `small/`.
 - **base** (`SPEED = 1`, the default) adds the speed-ups that cost least, about 120 to 330 bytes, and is 1.1 to 1.6 times as fast as small. It goes with every build. Its files are in each CPU's `base/`.
@@ -473,7 +473,7 @@ Every source builds in three tiers, set by `SPEED`. They come from the same sour
 | 6809 | The page below the ROM, EF00h (DF00h in the fast build), with the heap limit moved down to it | It already uses MUL: a cross term is skipped when a high byte is 0 | Already in the small build |
 | Windows | Outside the 64 KB of B8Script memory | Not needed: x86 has IMUL | Already in the small build |
 
-Under CP/M the skip cache's page comes before the return stack, so the letter page is still the one just below the program text, and the break-off cell is at offset 7Bh of it; the spec's appendices give its address in every .COM file.
+Under CP/M the skip cache's page comes before the return stack, so the letter page is still the one just below the program text, and the break-off cell is at offset 7Bh of it; the appendices in [implementing.md](../docs/implementing.md) give its address in every .COM file.
 
 **What fast adds**, besides all of base:
 
@@ -527,7 +527,7 @@ To build the tiers, see [Building](#building).
 ## How they were tested
 
 Every build runs, in an emulator, against a reference interpreter written from the spec (`testing/ref.py`):
-- every example program in the spec;
+- every example program that was in the spec (now under [Short programs](../programs/README.md#short-programs) in the programs README);
 - edge cases for `/`, compares, number wrap, string escapes, skips over strings, `\`, `[x`, `[ `, `{]` jumps, heap mark and release with a signed `_`, the hex loader, `0?`, `n?`, `n~?` with editing, and deep stacks;
 - Tiny BASIC (`programs/TINYBAS.B8S`), driven with a typed program (entering, LIST, RUN, GOSUB, FOR, expressions);
 - a machine-code test per CPU (and per interpreter on the 6502);

@@ -87,3 +87,142 @@ Twenty-three games, each one complete in a tweet. [`docs/tweets.md`](../docs/twe
 ### Speed of the real-time tiny games
 
 Ski, Tron, Snake, Duel and Copter move one step per `99?` in their code: a wait of up to 99 ms for a key, so about ten steps a second. Breakout waits `250?`, about four steps a second, which keeps it playable but still a challenge. To change the speed, change that number: bigger is slower. Up to `99?` it costs nothing; a three-digit wait costs one character, which still fits every limit. Pressing a key ends a wait early, so a game runs a little faster while you press keys.
+
+## Two games to read
+
+Two games, once the spec's examples, that are short enough to read in one sitting. Comments are strings dropped with `;`, so they cost time only where they run: keep them outside loops and words.
+
+**Conway's Life** is [`LIFE.TXT`](LIFE.TXT), above with the full-size games. Each grid has a border of dead cells, so the eight neighbours are at fixed offsets and need no edge tests. About 3.6 seconds per generation on a 4 MHz Z80. Any key stops it.
+
+**Star Trek.** A short version of the classic: one quadrant of 8 × 8 sectors, Klingons to destroy, a starbase to dock at. Save it as a `.B8S` file to play it. [`SUPERTRK.B8S`](SUPERTRK.B8S) is the full game.
+
+```text
+"STAR TREK for B8Script. One quadrant, 8 x 8 sectors.";
+"Grid cells: 0 empty, 1 star, 2 Klingon, 3 starbase, 4 Enterprise.";
+
+"Variables";
+"  g  address of the 64-byte grid (row-major, cell = y*8+x)";
+"  x y  Enterprise position, 0-7";
+"  e  energy; the ship is lost when it drops below 1";
+"  t  photon torpedoes left";
+"  k  Klingons left";
+"  d  stardates left";
+"  q  quit flag; the main loop ends when it is nonzero";
+"  m  command key typed this turn";
+"  r  random number state";
+"  u o  direction step in x and y (-1, 0 or 1), set by D";
+"  a b  target sector x and y, used by P, V, I and T";
+"  c  contents of the target sector";
+"  f  torpedo is still inside the quadrant (flag)";
+"  v  value P places in the grid";
+"  i j  loop counters: cell index, or column and row in S";
+
+"Routines";
+
+"M: n d -- n mod d";
+[M/%;]
+
+"R: n -- random 0..n-1, from a linear congruential generator in r";
+[R r@75*74+:r! 256/;255& %M]
+
+"K: wait for a key, stirring r while waiting";
+[K0 1(;1r^;1?:0=)]
+
+"L: new line";
+[L13'10']
+
+"B: absolute value";
+[B:0<(~0)]
+
+"C: x y -- address of that grid cell";
+[C8*+g@+]
+
+"P: v -- put v in a random empty cell";
+[P v! 1( 8R 8R C a! a@, ) v@a@.]
+
+"D: key -- set direction u,o from n s e w";
+[D 0u!0o!
+   :110=( 1~o! 0)
+   :115=(  1o! 0)
+   :101=(  1u! 0)
+    119=( 1~u! 0)]
+
+"I: -- flag, is a,b inside the quadrant";
+[I a@8<a@1~>& b@8<& b@1~>&]
+
+"S: short-range scan";
+[S L 0j! 1( 0i! 1( 32' i@j@C, ".*KBE"+,' 1i^ 8<) L 1j^ 8<)]
+
+"V: move one sector in direction u,o";
+[V x@u@+a! y@o@+b!
+   I0=:( "Can't leave the quadrant."$ L 0)\
+   a@b@C,c!
+   c@3=:( 3000e! 5t! "Docked: energy and torpedoes restored."$ L 0)\
+   c@:( "Blocked."$ L 0)\
+   0x@y@C. a@x! b@y! 4x@y@C. 10~e^;]
+
+"H: phasers. Each Klingon is hit if a roll of 0-11 beats its distance";
+[H 150~e^; "Phasers fire!"$ L
+   0i! 1( g@i@+,2=(
+            i@8M x@-B i@8/; y@-B+ 12R%>(
+              "Klingon destroyed!"$ L 0g@i@+. 1~k^; 0)
+          0)
+   1i^ 64<)]
+
+"T: photon torpedo, flies in a straight line until it hits something";
+[T t@1<:( "No torpedoes left."$ L 0)\ 1~t^;
+   "Direction (n//s//e//w)? "$ K:' L D x@a! y@b!
+   1( u@a^; o@b^; 0c! I f!
+      f@( a@b@C,c! 0)
+      f@0=( "Torpedo missed."$ L 0)
+      c@2=( "Klingon destroyed!"$ L 0a@b@C. 1~k^; 0)
+      c@1=( "A star absorbs the torpedo."$ L 0)
+      c@3=( "You hit the starbase!"$ L 0)
+   f@c@0=&)]
+
+"F: every Klingon fires at the Enterprise";
+[F 0i! 1( g@i@+,2=(
+            100R20+ "Klingon fires: "$ :# " units."$ L e@%-e!
+          0)
+   1i^ 64<)]
+
+"Main program";
+
+"Clear the random state and the quit flag";
+0r! 0q!
+
+"Print the instructions; the key wait seeds the random state";
+"STAR TREK"$ L L
+"Destroy the Klingons before your energy or stardates run out."$ L
+"Dock at a starbase (B) to refuel. Press any key to begin."$ L K;
+
+"Allocate the grid and clear it";
+64_g! 0i! 1( 0g@i@+. 1i^ 64<)
+
+"Place the Enterprise at a random sector";
+8R x! 8R y! 4x@y@C.
+
+"Place 3 Klingons, 8 stars and a starbase in empty sectors";
+3k! 3 1( 2P 1-: );
+8 1( 1P 1-: );
+3P
+
+"Starting energy, torpedoes and stardates";
+3000e! 5t! 25d!
+
+"Each turn: scan, show status, read a command and run it,";
+"let the Klingons fire, use up a stardate, then check for the end";
+1( S
+   "Energy /e  Torpedoes /t  Klingons /k  Stardates /d"$ L
+   "Command: n s e w move, p phasers, t torpedo, q quit? "$ K:' L m!
+   m@112=( H 0)
+   m@116=( T 0)
+   m@113=( 1q! 0)
+   m@110= m@115=| m@101=| m@119=|( m@D V 0)
+   k@( F 0)
+   1~d^;
+   k@0=( L "All Klingons destroyed. The Federation is saved!"$ L 1q! 0)
+   e@1<( L "The Enterprise has been destroyed."$ L 1q! 0)
+   d@1<( L "Out of time. The Klingons have won."$ L 1q! 0)
+q@0=)
+```

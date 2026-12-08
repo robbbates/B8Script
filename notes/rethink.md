@@ -2,6 +2,8 @@
 
 December 2026. A review of the whole language and its documents, to clean out the patchwork of changes made one at a time and to fill the gaps the rest of the family (MINT above all) doesn't have. Nothing here is decided until it says so.
 
+**Closed.** Everything below is now decided: what was done is marked Done, and the rest is **left as is, by decision**, to avoid feature creep and keep the interpreters small. The analysis stays for reference.
+
 The numbers come from `notes/corpus_stats.py` (run from the repository root) and the scans described under [Method](#method).
 
 **Contents**
@@ -29,13 +31,20 @@ The numbers come from `notes/corpus_stats.py` (run from the repository root) and
 | Item | Status |
 |---|---|
 | Else, `flag( then 0)( else 0)` | **Done** (PR 51) |
-| Case ladder (`\` hands over to the next adjacent block) | Stage running; second thoughts, since a switch idiom already exists |
-| Counted loop that keeps the outside stack clear, `n 1( { body } 1-: );` | Add to idioms.md when everything rolls in |
+| Case ladder (`\` hands over to the next adjacent block) | **Done** (PR 53) |
+| Counted loop that keeps the outside stack clear, `n 1( { body } 1-: );` | **Done**: an idiom in [idioms.md](../docs/idioms.md#control-flow) |
 | The small build under VTL-2's 768 bytes | **Given up.** Builds stay as small as they can be |
 | `^` becomes "add to a cell and fetch"; XOR becomes a word | **Done** (see below) |
 | `~` negates, and `-` always subtracts | **Done** (see below) |
-| Over, `\` leaving the word, `` ` `` and `_`, hex literals and printing, arrays, unsigned compare and printing, character literals | Being rethought |
-| Clearer idioms, a style guide, the documents split | Wanted |
+| Free string escapes, `#` as a hex literal, character literals | **Left as is**, by decision (feature creep and size) |
+| String compare | **Left as is**, by decision: a word in the [Strings kit](../docs/idioms.md#strings-kit) |
+| `` ` `` and `_` | **Left as is**, by decision; the decimal fill word is in the [Tables kit](../docs/idioms.md#tables-kit) |
+| Arrays | **Left as is**, by decision |
+| System values (heap limit, free memory, break-off cell) | **Left as is**, by decision: per build, in each CPU's appendix in [implementing.md](../docs/implementing.md) |
+| Over | **Left as is**, by decision |
+| `\` leaving the word | **Left as is**, by decision |
+| Unsigned compare and printing | **Left as is**, by decision: an idiom |
+| Clearer idioms, a style guide, the documents split | **Done** (see [Documents](#documents)) |
 
 ## The corpus at a glance
 
@@ -151,6 +160,8 @@ Code went from 46,321 to 46,215 characters (−106) and the `.B8S` files from 66
 
 ### Free string escapes, hex and character literals
 
+**Left as is**, by decision (feature creep and size). The analysis below is kept for reference.
+
 **Finding.** After `/` in a string, every punctuation character from 21h to 3Fh except `/` and `"` is defined as "that character". `/#` prints `#`, which a string could hold anyway. **No program uses any of them.** That gives about 20 free escapes, and printing is where most of the gaps are.
 
 | Escape (proposal) | Prints |
@@ -163,9 +174,13 @@ That frees `#` (95 uses, which become `"/#"$` or merge into the strings next to 
 
 ### Over
 
+**Left as is**, by decision (feature creep and size). The analysis below is kept for reference.
+
 30 uses written out as `{:}%`, plus about 90 throwaway variables that over could replace. A native over saves about 2 characters at each variable site and 3 at each `{:}%`, about 260 bytes in all, and it needs a character. **The data is against it** unless clarity outweighs size. Note that `^` is no longer free.
 
 ### `\` leaving the word
+
+**Left as is**, by decision (feature creep and size). The analysis below is kept for reference.
 
 Where the `\` uses sit (block depth inside a word, or at the top level):
 
@@ -177,6 +192,8 @@ Where the `\` uses sit (block depth inside a word, or at the top level):
 The 131 at depth 0 already leave the word. The 161 deeper ones are loop breaks that would be lost. Leaving a whole word from inside blocks is emulated twice in the corpus (`x@\`). **The data is against changing it.** If a word exit is wanted, it has to come alongside the loop break, not instead of it.
 
 ### `` ` `` and `_`
+
+**Left as is**, by decision (feature creep and size). The analysis below is kept for reference.
 
 Today every load is `n_:x! `hex ;`: count the bytes by hand, add 1 for the RET, allocate, save the address, load, drop the end address.
 
@@ -190,6 +207,8 @@ Today every load is `n_:x! `hex ;`: count the bytes by hand, add 1 for the RET, 
 A decimal cell table needs no language change: `[F:2*_%:2*{%}+%1({2-:{!}}1-:);]`, then `100 300 320 500 900 5F v!` (tested in ref.py). That is CHESS's 100-character fill in about 25. The count is still given by hand, and the data stack limits it to about 60 values.
 
 ### Arrays
+
+**Left as is**, by decision (feature creep and size). The analysis below is kept for reference.
 
 What building one by hand takes today, against MINT:
 
@@ -206,9 +225,13 @@ The gap is creating and filling a cell table. `[` plus a non-letter is an error 
 
 ### Unsigned compare and printing
 
+**Left as is**, by decision (feature creep and size). The analysis below is kept for reference.
+
 `32768^` (soon `32768+`) on both sides of `<` appears 12 times, in 3 programs. No character is free for an unsigned compare, so it stays an idiom; unsigned printing can be the `/%` escape above.
 
 ### Counted loops
+
+**Done**: in [idioms.md](../docs/idioms.md#control-flow).
 
 The countdown `n 1( … 1-: );` keeps the count on the data stack, which gets in the way of values the body wants from outside. A variable is bloated. Parking the count on the return stack keeps the outside stack clear:
 
@@ -220,6 +243,8 @@ n 1( {  body  } 1-: );        index inside the body: }:{
 The `{` and `}` read as brackets around the body, so the body must keep its own `{` `}` balanced. Like every `1(` loop it runs once for n = 0; wrap it in `:( … 0)` when n may be 0.
 
 ### The case ladder
+
+**Done** (PR 53).
 
 The stage changes `\` at `)(`: a block that completes skips the blocks after it; one that doesn't (a false flag, or `\`) hands over to the next.
 
@@ -238,11 +263,11 @@ Second thoughts: the existing switch already works, and `\` inside a then-part n
 
 ## Documents
 
-Planned split, written once the language changes are settled:
+**Done.** The spec kept its name, `b8script.md`, because other files and repositories link to it.
 
 | File | Holds |
 |---|---|
-| spec.md | Required behaviour only |
+| b8script.md | Required behaviour only |
 | tutorial.md | A short, straightforward tutorial |
 | implementing.md | Techniques and the per-CPU appendices |
 | benchmarks.md | Speed tables and how they were measured |

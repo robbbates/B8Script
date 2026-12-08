@@ -12,17 +12,18 @@ The repository is robbbates/B8Script. Work on a branch, and open a pull request 
 
 ## Learn the language first
 B8Script is a tiny stack language interpreted from its source text: every command is one character.
-- docs/b8script.md is the spec. Read these sections closely: Execution model, Literals, Character reference, Control flow and "How skipping works", "Memory, heap and machine code", "Errors and checked builds", The console, Idioms, "Tips and gotchas" and "Don't rely on". The appendices give each CPU's memory map and limits.
-- docs/idioms.md is the full collection of idioms, tips and tricks, each with the game it came from. Use it: most problems already have an idiom.
-- docs/tutorial.md shows the beginner-level style.
+- docs/b8script.md is the spec. Read these sections closely: Execution model, Literals, Character reference, Control flow and "How skipping works", "Memory, heap and machine code", "Errors and checked builds", The console, Traps and "Don't rely on". The appendices in docs/implementing.md give each CPU's memory map and limits.
+- docs/idioms.md is the full collection of idioms, tips and tricks, each with the game it came from. Use it: most problems already have an idiom. Start the program from its kits (modulo, random numbers, printing, strings, tables), under their standard letters.
+- docs/style.md says how to lay the program out: comments, stack effects, naming, indentation, and one case per line with `)(` at the end of the line.
+- docs/cheatsheet.md has every character on one page; docs/tutorial.md shows the beginner-level style.
 - For worked examples, read a few commented sources in games/*.TXT that resemble what I want: a board game, a real-time game, a text adventure. For tiny games, read docs/tweets.md and games/tweet140/ and games/tweet280/.
 
 ## Gotchas that bite
-- A minus before a digit is a negative literal: `1-3&` is 1 then −3. Write `1- 3&`.
+- There is no negative literal: −3 is `3~`, and `-` always subtracts. `~` negates; it is not NOT (`0=` is NOT of a flag).
 - In strings, `/` escapes: `//` is a slash, `/x` prints variable x, and `/"` doesn't end the string. "y/n" must be written "y//n".
 - Comments are strings dropped at once, `"text";`. They cost time where they run, so keep them out of hot loops in the stripped form.
-- There's no clock to read. Seed random numbers from key timing (`0 1(1+1?0=)` counts until a key) and use the generator idioms.
-- Stacks are small on 8-bit builds: about 110 return-stack entries, which limits recursion depth. Check the spec's appendices.
+- There's no clock to read. Seed random numbers from key timing with the Random kit's K (`0 1(1+1?0=)` also counts until a key), and draw them with its R.
+- Stacks are small on 8-bit builds: about 110 return-stack entries, which limits recursion depth, and only 64 are guaranteed. Check the appendices in docs/implementing.md.
 - Store and keep with `:x!`, not `x!x@`. Avoid no-op pairs such as `%%`, `{}` and `:;`.
 - The screen is 80 × 24 on an ANSI terminal. Use the console escapes (`/{` clears, `/~` positions the cursor, `/}` clears to the end of the line) to redraw in place rather than letting output scroll.
 
@@ -59,5 +60,5 @@ Work from B8Script-interpreters/testing/.
 
 ## Style
 - Docs describe the current state only. Write plainly and briefly, in the existing docs' manner.
-- In the .TXT, comment each word with its stack effect, as the existing games do: `"N: ( -- n )  ..."`.
+- In the .TXT, comment each word with its stack effect, as the existing games do: `"N: ( -- n )  ..."`. docs/style.md has the rest of the house style.
 - The repository is under the PolyForm Noncommercial License 1.0.0, copyright Robb Bates. New programs come under it too.

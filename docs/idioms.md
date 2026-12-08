@@ -3,6 +3,14 @@
 **Contents**
 
 - [How to read this](#how-to-read-this)
+- [Kits](#kits)
+  - [Kit letters](#kit-letters)
+  - [Math kit](#math-kit)
+  - [Random kit](#random-kit)
+  - [Console kit](#console-kit)
+  - [Strings kit](#strings-kit)
+  - [Tables kit](#tables-kit)
+  - [Files under CP/M](#files-under-cpm)
 - [Stack](#stack)
 - [Arithmetic, comparisons and flags](#arithmetic-comparisons-and-flags)
 - [Bits, bytes and hex](#bits-bytes-and-hex)
@@ -15,20 +23,254 @@
 - [Random numbers](#random-numbers)
 - [Game and real-time patterns](#game-and-real-time-patterns)
 - [Machine code and the hex loader](#machine-code-and-the-hex-loader)
-- [Files under CP/M](#files-under-cpm)
 - [Making programs small and fast](#making-programs-small-and-fast)
 - [Gotchas](#gotchas)
 - [Debugging](#debugging)
+- [Exercises](#exercises)
 - [Sources](#sources)
 
 ## How to read this
 
-This is a working collection of B8Script idioms, tips and tricks. It gathers the spec's Idioms and Tips with the tricks found in the tutorial, the tweet games and the commented game sources. The source file is named for each idea that came from a program. The language itself is defined in [b8script.md](b8script.md).
+This is a working collection of B8Script idioms, tips and tricks, grouped by the job they do. It gathers what were the spec's Idioms and Tips, the old tutorial's extras, and the tricks found in the tweet games and the commented game sources. The source file is named for each idea that came from a program. The language itself is defined in [b8script.md](b8script.md); [tutorial.md](tutorial.md) teaches it from the start, [style.md](style.md) says how to lay it out, and [cheatsheet.md](cheatsheet.md) fits the essentials on one page.
+
+**Start with the [kits](#kits):** ready-to-paste words for modulo, random numbers, printing, strings and tables, each with a standard letter.
 
 - **Stack effects** are written `( before -- after )`, top of the stack on the right; `R:` marks the return stack.
-- **Letters are examples.** Word and variable letters in an idiom are only what its source used; rename freely.
+- **Letters are examples.** Word and variable letters in an idiom are only what its source used; rename freely. The [kits](#kits) are the exception: their letters are a standard, so that programs that use them read alike.
 - **Flags** are −1 for true and 0 for false from comparisons, but `(`, `)` and `\` treat any nonzero value as true.
 - **Hex** is written with an h (F000h); B8Script itself reads only decimal, so programs write 61440 or −4096.
+
+[↑ Back to top](#b8script-idioms-tips-and-tricks)
+
+## Kits
+
+A kit is a set of words that many programs need, ready to paste at the top of a program. Each block is written as the commented `.TXT` sources are: a dropped string with the word's stack effect, then the definition. Paste only the kits you need; the comments cost nothing once the definitions have run, and a stripper takes them out.
+
+### Kit letters
+
+Every kit word has a standard letter, the one most programs already give it, so a reader who knows the kits knows what `M`, `R` or `L` does in any program. No letter means two things across the kits, so **any kits can be loaded together**.
+
+| Letter | Kit | Word | Effect |
+| --- | --- | --- | --- |
+| `A` | Math | Absolute value | `( n -- |n| )` |
+| `B` | CP/M files | Call the BDOS | `( arg fn -- hl )` |
+| `C` | CP/M files | One part of a file name (used by P) | `( dst n -- )` |
+| `D` | Console | Print a hex digit | `( n -- )` |
+| `F` | Tables | Fill a table of cells | `( v1 … vn n -- addr )` |
+| `H` | Console | Print a cell in hex | `( n -- )` |
+| `I` | Math | Minimum | `( a b -- min )` |
+| `J` | Math | Maximum | `( a b -- max )` |
+| `K` | Random | Wait for a key, stirring the seed | `( -- key )` |
+| `L` | Console | New line | `( -- )` |
+| `M` | Math | Modulo | `( n d -- r )` |
+| `N` | Console | Read a number | `( -- n )` |
+| `P` | CP/M files | Put a file name into an FCB | `( text fcb -- )` |
+| `Q` | Strings | Compare two texts | `( a b -- flag )` |
+| `R` | Random | Random number below n | `( n -- r )` |
+| `S` | Console | Print n spaces | `( n -- )` |
+| `T` | CP/M files | The file name on the command line | `( -- text )` |
+| `W` | Strings | Where a character is in a list | `( c list -- i )` |
+| `X` | Math | Bitwise XOR | `( a b -- a^b )` |
+| `Y` | Console | Cursor to a row and column | `( row col -- )` |
+
+`E`, `G`, `O`, `U`, `V` and `Z` belong to no kit.
+
+| Kit | Letters | Variables | Needs | Loads with |
+| --- | --- | --- | --- | --- |
+| [Math](#math-kit) | `M` `A` `I` `J` `X` | none | nothing | every kit |
+| [Random](#random-kit) | `K` `R` | `r` | `M` from Math | every kit |
+| [Console](#console-kit) | `L` `Y` `S` `N` `D` `H` | none | nothing (`H` needs `D`) | every kit |
+| [Strings](#strings-kit) | `Q` `W` | none | nothing | every kit |
+| [Tables](#tables-kit) | `F` | none | nothing | every kit |
+| [CP/M files](#files-under-cpm) | `B` `C` `P` `T` | `b`, and `t` and `c` as scratch | a CP/M build on a Z80 or 8080 | every kit |
+
+**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Everything but the CP/M kit takes 16, and all six kits 20. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
+
+**Where the letters came from.** `M` is modulo in 20 programs, `R` random and `K` the seeding key wait in 19, `L` a new line in 19, and `Y` the cursor word in 12. `A` is absolute value in 4 programs, `I` minimum in IDOL, `X` XOR in LIGHTS, `D` and `H` the hex printers in MON and HEXDUMP, `S` spaces in SKI and COPTER, `B` and `C` the CP/M gateway and name helper in HEXDUMP and LEDIT, and `N` a number reader in 7 programs. The rest are new. HEXDUMP and LEDIT call the CP/M kit's `T` and `P` `A` and `N`, which clashed with absolute value and the number reader; the programs keep their own letters, and the kit has new ones.
+
+**The kits are not the language.** A kit letter is a convention, not a reserved name: a program that loads no kit, or that needs a letter a kit uses, is free to use it for anything.
+
+### Math kit
+
+```text
+"Math kit: M A I J X. Needs nothing.";
+"M: ( n d -- r )  the remainder of n / d, with n's sign";
+[M/%;]
+"A: ( n -- |n| )  absolute value";
+[A:0<(~0)]
+"I: ( a b -- min )  the smaller";
+[I{:}%{:}%>(%0);]
+"J: ( a b -- max )  the larger";
+[J{:}%{:}%<(%0);]
+"X: ( a b -- a^b )  bitwise XOR: (a OR b) - (a AND b)";
+[X{:}%{:}%&{|}-]
+```
+
+- **M** is the quotient's remainder, so it takes the dividend's sign: `7~ 3M` is −1. For a result of 0 to d−1 when n may be negative, add d first: `n d+ dM` (see *Positive modulo* under [Arithmetic, comparisons and flags](#arithmetic-comparisons-and-flags)).
+- **I and J** copy both values with over twice, compare, swap when needed and drop the top one. `5~ 2I` is −5, `5~ 2J` is 2.
+- **X** works because every bit of a AND b is also set in a OR b, so the subtract never borrows. It is slow next to a command: where the bits are known, an add or a subtract does the job (see *XOR and toggles* under [Bits, bytes and hex](#bits-bytes-and-hex)).
+
+### Random kit
+
+```text
+"Random kit: K R. Needs M (Math kit). Uses r.";
+0r!
+"K: ( -- key )  wait for a key, counting in r: the player's timing seeds the generator";
+[K0 1(;1r^;1?:0=)]
+"R: ( n -- r )  a random number from 0 to n-1 (n from 1 to 256)";
+[Rr@75*74+:r!256/;255&%M]
+```
+
+- **Call K before the first R,** on a title screen's "press a key": without a key wait, the numbers come out the same every run. Use K for every key wait in a game, and each wait stirs the seed again.
+- **R uses the high byte** of a linear congruential generator, `r × 75 + 74`, because its low bits repeat quickly. n must be 1 to 256; never 0 (a divide by zero).
+- **Good enough for games only:** there are 65,536 states, in 31 cycles. For a walk that must reach every state, see *A generator that reaches every state* under [Random numbers](#random-numbers).
+
+### Console kit
+
+```text
+"Console kit: L Y S N D H. Needs nothing.";
+"L: ( -- )  new line";
+[L13'10']
+"Y: ( row col -- )  cursor to a row and column, both from 0";
+[Y"/~"$]
+"S: ( n -- )  print n spaces; nothing for 0 or less";
+[S1(:1<\32'1-1);]
+"N: ( -- n )  read a number from the keys, echoing the digits; any other key ends it";
+[N0 1(0?:48<{:57>}|\:'48-%10*+1);]
+"D: ( n -- )  print 0-15 as one hex digit";
+[D:9>7&+48+']
+"H: ( n -- )  print a cell as four hex digits. Needs D";
+[H:4096~&4096/;15&D:3840&256/;D:240&16/;D15&D]
+```
+
+- **Y** is one character shorter at each place than writing the escape, `5 10Y"Hi"$` against `5 10"/~Hi"$`, so its eight characters pay off after about eight places. A program with only a few places can write the escape and skip Y.
+- **N** keeps the total on the stack and takes no variable. It has no Backspace; for a number the player can correct, read a line with `n~?` and walk it (see *Number from a typed line* under [Input](#input)).
+- **D has no branch:** `9>` is all ones for 10–15, so `7&` adds the 7 that separates `9` from `A` in ASCII. **H** masks each nibble in place and divides it down; the top one is masked again with `15&`, as it divides to −8…−1 on a negative cell. For a byte in two digits, `:16/;15&D15&D`.
+
+### Strings kit
+
+A text ends at a `"` or at any byte below 32, so a string in the program (which ends at its quote) and a line typed with `n~?` (which ends at CR) can be compared and searched alike.
+
+```text
+"Strings kit: Q W. Needs nothing.";
+"Q: ( a b -- flag )  true if the texts at a and b are the same up to their ends";
+[Q1({:}%{:}%,:32<{:34=}|0=&%,:32<{:34=}|0=&:{=}{:}%&0=\;1+%1+%1){;;}]
+"W: ( c list -- i )  where character c is in the list string, from 0, or -1";
+[W:{%1(%:,{%:}:32<{:34=}|{=}{:}%{:}%|\;;%1+%1);%;%}-%0=(;1~0)]
+```
+
+| Call | Gives |
+| --- | --- |
+| `"abc""abc"Q` | −1 |
+| `"abc""ab"Q` | 0 |
+| `40~?"quit"Q` | −1 if the player typed quit |
+| `0?"wasd"W` | 0 to 3 for w, a, s or d; −1 for any other key |
+
+- **How Q works.** Each pass fetches a byte from each text and turns an end (`:32<{:34=}|0=&`: below 32, or a quote) into 0. It leaves the loop when the bytes differ or both are 0, with the `=` flag as the answer: −1 if they ended together, 0 if they differed.
+- **How W works.** It parks the list's start on the return stack, walks the list, and leaves the loop at a match or the end. The place is the walk's address less the start.
+- **Both compare raw bytes,** so `/` escapes in a string count as two characters, and capitals differ from small letters: fold a key first with `32|` (see *Fold a key* under [Bits, bytes and hex](#bits-bytes-and-hex)).
+- **A list of longer names** goes in fixed-width records, `"Sol     Vega    Rigel   "`, and the n-th is `%8*+` from its address (see *Fixed-width records in a string* under [Memory and data layout](#memory-and-data-layout)).
+
+### Tables kit
+
+```text
+"Tables kit: F. Needs nothing.";
+"F: ( v1 ... vn n -- addr )  allocate n cells on the heap, store the values in order";
+"   (v1 in cell 0) and leave the table's address";
+[F:2*_%:2*{%}+%1({2-:{!}}1-:);]
+```
+
+`100 300 320 500 900 5F v!` makes a table of five cells at v, and `v@i@:++@` reads cell i. That is CHESS's 100-character fill in about 25. The values ride on the data stack, so one call takes at most about 60 of them, fewer inside words and blocks. For bytes, or any data with no arithmetic to do, a string or the hex loader holds it in the program text instead (see [Memory and data layout](#memory-and-data-layout)).
+
+### Files under CP/M
+
+B8Script has no file commands. On a CP/M build the grave is the way in: one machine-code routine calls the BDOS, and everything else (the FCB, the record buffer, the file's name) is B8Script. The routine is 8080 code, so one copy serves the Z80 and the 8080 builds. HEXDUMP, a file viewer, and LEDIT, a line editor, carry the kit; they call the kit's `T` and `P` `A` and `N`.
+
+```text
+"CP/M file kit: B C P T. Needs a CP/M build on a Z80 or 8080. Uses b, and t and c as scratch.";
+"The guard: true only on a CP/M runner (the RET byte is C9h, and jumps C3h at 0000h and 0005h)";
+2_`00,201= 0,195=& 5,195=& 0=:("Needs CP//M on a Z80 or 8080./M/J"$0)\
+"B: ( arg fn -- hl )  call BDOS function fn with arg in DE; its result in HL";
+14_:b! `E1D1E3C54BEBCD0500C1D1E5D5 ;
+[B b@` ]
+"C: ( dst n -- )  for P: copy one part of the name from t, in capitals, up to n characters";
+[C 1( t@,:33<{:}%46=|:{(;0)}\ :96>{:}%123<&32&- %:0>:{(1-{{:}%.1+}0)}0=(%;0) 1t^; 1);;]
+"P: ( text fcb -- )  put the file name at text into the 36-byte FCB at fcb";
+[P c! t!
+  36 1(1-:c@+0%.:);
+  11 1(:c@+32%.1-:);
+  t@1+,58=( t@,95&64-c@. 2t^; 0)
+  c@1+ 8C
+  t@,46=( 1t^; c@9+ 3C 0)]
+"T: ( -- text )  the first name after the program's own on the command line, or 0";
+[T 129 1(:,32=:(%1+%0)) 1(:,32>:(%1+%0)) 1(:,32=:(%1+%0)) :,33<(;0 0)]
+```
+
+**The guard** comes first, before any machine code is loaded. It is true only on a CP/M runner: the loader's RET byte is C9h, and CP/M keeps a jump (C3h) at 0000h and at 0005h. Anywhere else the program says so and ends.
+
+**The gateway** B is 13 bytes of position-independent code and the loader's RET:
+
+| Bytes | Instruction | Does |
+| --- | --- | --- |
+| `E1` | `POP HL` | The return address |
+| `D1` | `POP DE` | fn |
+| `E3` | `EX (SP),HL` | arg into HL, the return address back on the stack |
+| `C5` | `PUSH BC` | Keep the reading position, as the contract asks |
+| `4B` | `LD C,E` | The function number |
+| `EB` | `EX DE,HL` | arg into DE |
+| `CD0500` | `CALL 0005h` | The BDOS, which returns its result in HL (and A) |
+| `C1` | `POP BC` | |
+| `D1` | `POP DE` | The return address |
+| `E5` `D5` | `PUSH HL`, `PUSH DE` | The result becomes TOS |
+| `C9` | `RET` | Written by the loader |
+
+A function that returns a byte gives it in L, and H need not be zero: mask the result with `255&` where it is tested.
+
+| Word | Effect | Does |
+| --- | --- | --- |
+| P | `( text fcb -- )` | Name to FCB: all 36 bytes zeroed, an optional `d:` drive, up to 8 and 3 characters in capitals, blank-padded, extra characters dropped. The name ends at any character at or below space |
+| C | `( dst n -- )` | For P: copies one part of the name from t, in capitals, up to n characters, and stops at a dot or the name's end |
+| T | `( -- text )` | The first name after the program's own in the command tail, or 0 if there is none |
+
+With no name on the command line, ask for one: `T :0=( ; "File: "$ 14~? 13'10' 0) f@P`. By convention f holds the FCB (36 bytes) and d the record buffer, both on the heap.
+
+**The calls the programs make**, each one line (f is the file's FCB, g LEDIT's temporary one):
+
+| Call | Code | Does | Source |
+| --- | --- | --- | --- |
+| Set the DMA (26) | `26B;` | With the buffer's address under it | both |
+| Open (15) | `f@15B255&255=` | True if there is no such file | both |
+| The size (35) | `f@35B; f@33+@s!` | The size in records, at FCB+33 | HEXDUMP |
+| Read a random record (33) | `[R f@33+! 26B; f@33B;]` | `( buf rec -- )`: the record number is a cell at FCB+33, and FCB+35 stays zero. HEXDUMP calls it R; give it a free letter (`G`) in a program with the Random kit | HEXDUMP |
+| Read the next record (20) | `e@26B; f@20B255&\` | Into the text at e, the DMA set first; anything but 0 is the end of the file, and leaves the loop | LEDIT |
+| Delete (19) | `g@19B;` | The result (255 if there was no such file) is dropped | LEDIT |
+| Make (22) | `g@22B255&255=` | True if the file can't be made | LEDIT |
+| Write the next record (21) | `:26B; g@21B255&z!` | From the address under it; anything but 0 (a full disk) is kept in z | LEDIT |
+| Close (16) | `g@16B255&255=` | True if it failed: until a written file is closed, the directory doesn't hold it | LEDIT |
+| Rename (23) | `f@ g@16+ 12 M` then `g@23B255&255=` | The new name goes at FCB+16 (M is LEDIT's move, below) | LEDIT |
+
+**Code that jumps.** A routine with a loop can't be position-independent on the 8080, which has no relative jumps. So after the load the program stores the jumps' targets into the code, and stores the arguments into it at each call, in place of the zeros it was loaded with. Such a routine takes nothing from the data stack. LEDIT's move, `( src dst n -- )`, is 24 bytes; when the blocks overlap upward it is given the ends, and its two INCs are stored over with DECs (2Bh, 1Bh). LEDIT calls it M and the scanner below S, the letters of the Math kit's modulo and the Console kit's spaces: a program that loads those kits gives them free letters, such as U and V.
+
+```text
+25_:m! `C5210000110000010000 `78B1CA00007E1223130BC30000C1 ;
+m@23+ m@13+! m@10+ m@21+!
+[M m@8+! {:}%{:}%32768+%32768+>:{( m@8+@1-:{+%}+% 0)} 8&:35+m@17+. 19+m@18+. m@5+! m@2+! m@` ]
+```
+
+Its scanner, `( start limit c k -- p left )`, finds the k-th byte c before limit: a line by its number, the ^Z that ends a text, the CR that ends a typed line. Machine code moves or scans a byte in about 60 clock cycles, where a loop in B8Script takes about 2,600.
+
+```text
+43_:s! `C5210000110000010000 `78B1CA00007DBBC200007CBACA0000 `7E23FE00C200000BC30000 `D1E3C5E5424B ;
+s@36+ :s@13+! s@23+! s@25+ s@18+! s@10+ :s@30+! s@34+!
+[S s@8+! s@28+. s@5+! s@2+! s@` ]
+```
+
+- **The FCB and the buffer go on the heap.** A checked build stops with `O` on any `!` or `.` below the letter page, so 005Ch and 0080h may be read but not written.
+- **Set the DMA before the first read.** The runner's loader leaves it just past the program text, where the heap starts.
+- **Take the name from the command tail.** The loader's open of the program file overwrites the second FCB at 006Ch, so a name given on the command line is parsed from 0080h: a length byte, then the text, ending in NUL. `B8S HEXDUMP.B8S FILE.COM` leaves ` HEXDUMP.B8S FILE.COM` there.
+- **The code must keep BC,** which the gateway does; the grave restores IX and IY after the call.
+- **Memory ends at the BDOS.** The jump at 0005h names it, so `6@256~&` is the page where the heap ends. A checked build lets a program store anywhere from the heap top up to that page without allocating it, so LEDIT keeps its text there, and reads and writes the records straight into and out of it.
+- **Write a new file, then rename it.** LEDIT writes NAME.$$$, closes it, deletes NAME and renames NAME.$$$ to NAME, so a write that fails (a full disk) leaves the old file as it was. The last record is padded with ^Z, CP/M's end of a text file.
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
@@ -56,6 +298,7 @@ B8Script has only dup, drop and swap, so every other shuffle is built from those
 | Update and keep the new value | `:@ f@- :{ %! }` | Parks a copy of the result across the store (SUPERTRK) |
 | Read and mark | `:,%1%.` | `( addr -- old )` leaves the old byte and sets it to 1 (TRON) |
 | Store with the value pushed last | `1%.` | Address first, then value, then swap (LIFE, GREED) |
+| Store and keep | `:x!` | `( n -- n )` stores n in x and leaves it for what comes next, as `i@1+:i!` did before `^` (the commonest pair in the corpus) |
 | One value into two variables | `11:y!x!` | Dup, then two stores: the ball starts at 11, 11 (BRKOUT28) |
 | Value and flag in one | `4:( ... 1-:)` | A nonzero count is already true, so `:` makes the loop flag (TICTAC) |
 | Count up, print after | `0 1( ... 1+1)#` | The score sits under the loop; a `\` inside ends it (SKI) |
@@ -63,7 +306,7 @@ B8Script has only dup, drop and swap, so every other shuffle is built from those
 | Dummy value for a retry loop | `0 1( ; try test)` | Each pass drops the last try; the accepted one is left (ROBOTS, the K word) |
 | Park a copy across a call | `:{ ... S }` | One copy is used now, the parked one after S (G2048) |
 | Fill a table from the stack | `27i! 1( i@2*t@+! 1~i^ 1~>)` | Push all the constants, then store them counting down (TETRIS) |
-| Accumulate under an index | `6 1(:G@{%}%+%1+:14<);` | The sum rides under the index; `{%}%` (rot) brings it up to add (IDOL) |
+| Accumulate under an index | `6 1(:G@{%}+%1+:14<);` | The sum rides under the index; `{%}` swaps it up past the index to add, and `%` puts the index back on top (IDOL) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
@@ -81,6 +324,7 @@ True is all ones (−1), so a flag can be used as a mask, added, or multiplied w
 | Quotient | `/;` | `( a b -- q )` |
 | Remainder | `/%;` | `( a b -- r )`, with a's sign |
 | Modulo word | `[M/%;]` | `( n d -- n mod d )` |
+| Square, cube | `:*`, `::**` | Copies, then multiplies (tutorial) |
 | Double | `:+` | Faster than `2*` everywhere |
 | Halve, toward zero | `2/;` | Fast everywhere |
 | Add to a variable | `1x^` | Adds 1 to x and leaves the new value; see below |
@@ -281,7 +525,7 @@ That is the opposite of Python's `for ... else`, whose else runs when the loop w
 **Counted loop that keeps the outside stack clear.** The countdown `n 1( :# 1-: );` keeps its counter on top of the data stack, in the body's way. Park it on the return stack for the body instead:
 
 ```text
-n 1( {  body  } 1-: );
+n 1( {  body  } 1-: );        index inside the body: }:{
 ```
 
 Inside the body the stack is the one from outside the loop, and `}:{` copies the counter (n down to 1) onto it. `100 3 1( { :# "-"$ }:{# " "$ } 1-: );"| "$#` prints `100-3 100-2 100-1 | 100`: each pass sees the 100 that was there before the loop. Two things to know:
@@ -332,7 +576,7 @@ v 1(
 | Name | Code | What it does |
 | --- | --- | --- |
 | Guard with an action | `p@0=:( "You have no potions."s! 0)\` | `:` makes two flags: `(` uses one to act, `\` the other to leave the word (DUNGEON, TRADER, IDOL) |
-| Guard that returns a value | `a@,13=:(n@%0)\` | Puts the result under the flag inside the block, then leaves (IDOL) |
+| Guard that returns a value | `:a!,13=:(n@%0)\` | Puts the result under the flag inside the block, then leaves (IDOL) |
 | Message, then leave the loop | `1<:(" you lose"$0)\` | The same shape at the top level (NIM) |
 | Priority ladder | `q@1~>:( q@m! 0)\ k@1~>:( k@m! 0)\` | Take a win, else a block, else fall through (QUBIC) |
 | If-else on a copied flag | `:( then 0)0=( else 0)` | The way before `)(`: the flag stays on the data stack, so the then-part must leave the stack as it found it (KLONDIKE, LIGHTS). Now `( then 0)( else 0)` |
@@ -345,7 +589,7 @@ v 1(
 | The data is the loop flag | `1( 8R 8R C :a!, )` | Repeat while the fetched byte is nonzero (SUPERTRK, CONNECT4) |
 | Search, record, break | `1~j! ... 1( ... G:( i@j! 0)\ ... 1)` | j stays −1 if nothing is found (KLONDIKE) |
 | Why the loop ended | `0q! 1( ... q@0=) q@1=( ... 0) q@2=( ... 0)` | One variable is both the loop test and the reason (IDOL, LIGHTS) |
-| Check everything, decide at the end | `1n@1(%0?:'D=&%1-:);` | Each test is ANDed into one flag under the counter (SIMON) |
+| Check everything, decide at the end | `1~n@1(%0?:'D=&%1-:);` | Each test is ANDed into one flag under the counter (SIMON) |
 | Error code, not unwinding | `(2x!0) x@\` | Set a code, keep the stack balanced, and leave at the next `x@\` (TINYBAS) |
 | Sort a command, then leave | `1( test:( act 0)\ test:( act 0)\ ... 0)` | A block run once: each test that holds acts, and its `\` leaves the block, so later tests aren't made (LEDIT) |
 | Look for a key every 16 passes | `1k^15&0=(K(4x!0)0)`, with `[K1?2=]` | A masked counter makes a one-in-16 test; K is "is Ctrl-B down?". Use a key of your own for a program's own break: Ctrl-C belongs to the interpreter (TINYBAS) |
@@ -363,6 +607,7 @@ Executing `]` pops whatever address is on the return stack and jumps there, so c
 | Function in a variable | `[f 7#]` then `f@X` | The body's address goes straight into f |
 | Anonymous block | `[ 7#]X` | Pushes code to hand to a word |
 | Function from a string | `"7#]"f!` then `f@X` | Code built or chosen at run time |
+| Recursion | `[F :1>( :1-F* 0)] 7F#` | Prints 5040: each F calls F on one less, until 1, and the products multiply back up. Each call takes a return-stack entry, and so does each block it is inside |
 | Here | `[L}:{]` | Pushes the address just after `L` |
 | Goto | `[G};{]` | `L x! ... x@:G` loops back to the `x!` |
 | Tail call | `f@G` | Jumps to f without returning here |
@@ -388,7 +633,7 @@ Executing `]` pops whatever address is on the return stack and jumps there, so c
 | --- | --- | --- |
 | More than 26 words | `[Z:+z@+@{]`, `[P:+z@+!]`, then `[ body] nP` and `nZ` | A table of anonymous blocks: P files routine n, Z runs it, and the routine's own `]` returns to Z's caller (IDOL, about 80 routines) |
 | Dispatch through a table | `[S B 4*z@+2+@{]` | Fetches a handler address and `{` it, so S's `]` jumps there (TINYBAS) |
-| Handlers as strings | `"t@1+t! P]"128 4*z@+2+!` | A code string ending in `]` is stored in a table slot; `:` lets two slots share one (TINYBAS) |
+| Handlers as strings | `"1t^; P]"128 4*z@+2+!` | A code string ending in `]` is stored in a table slot; `:` lets two slots share one (TINYBAS) |
 | A state block instead of variables | `[G:+g@+]`, then `3G@` and `3G!` | Cell n of one block; saves letters and can be saved or cleared in a loop (IDOL) |
 | Message as an address | `[Z 16 41Y $ E]`, `""Z` to clear | A word takes a string's address and prints it in a fixed place (KLONDIKE) |
 | Pending message | `s@( s@$ 0) "/}"$ 0s!` | s holds a message address or 0; the draw prints it once (DUNGEON) |
@@ -431,7 +676,7 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | Several tables in one block | `996_v!`, then `v@356+`, `v@990+@` | One allocation for everything, addressed as v plus a constant (TINYBAS, IDOL) |
 | Use the heap top without allocating | `0_:p!e!` | Memory above the top still belongs to the program (TINYBAS; LEDIT keeps a whole text file there, with `0_:d!e!`) |
 | A small table in the variables | `[Q5/%6*+a+6+]` | The cells of `a` to `y` are 50 bytes in a row in every interpreter here: a grid with no allocation and no address to keep. The spec doesn't promise the layout (LIGHTR14, LIGHTK) |
-| Stack in the heap | push `d@z@p@+! 2p^;`, pop `p@2-:p! z@+@c!` | A flood fill with no recursion (MINES); TINYBAS keeps a byte stack the same way |
+| Stack in the heap | push `d@z@p@+! 2p^;`, pop `2~p^ z@+@:c!` | A flood fill with no recursion (MINES); TINYBAS keeps a byte stack the same way |
 | Swap two buffers | `g@h@g!h!` | Double-buffering for Life (LIFE) |
 | Shadow copy | Keep what the screen shows; draw only the cells that differ | Start it at an impossible value to force a full first draw (G2048, REVERSI, IDOL) |
 | Compact in place | Read index i, write index k, with k never ahead of i | Packs and merges a row with no second buffer (G2048) |
@@ -497,7 +742,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | --- | --- | --- |
 | Wait for a key | `0?` | No echo |
 | Look for a key | `1?` | 0 if none came |
-| Read a number | `[N0v!1(0?:48<\48-:#v@10*+v!1);v@]` | Echoes digits; ends at any key below 0, such as CR |
+| Read a number | `[N0v!1(0?:48<\48-:#v@10*+v!1);v@]` | Echoes digits; ends at any key below 0, such as CR. The [Console kit](#console-kit)'s N does the same with no variable, and ends at any non-digit |
 | Read a line | `72~?a!` | The text at a ends with CR (13) |
 | One character, confirmed | `1~?` | Typed, then CR |
 | Quit on q | `1?113=\` | Inside a loop |
@@ -506,15 +751,29 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 - **i j k l are the arrow keys.** On a keyboard they sit like the arrows (or like w a s d), and their codes, 105 to 108, run in a row, so arithmetic on the key can stand in for four tests. Their low two bits are 1, 2, 3 and 0, all different, so `3&` turns i, j, k, l into 1, 2, 3, 0, and a four-character string indexed with `+,` gives each one's step, stored as a printable character with a bias: in Maze `"Q'Oy"` less 80 is +1 for l, −41 (a row up, on a grid 41 wide) for i, −1 for j and +41 for k. Every other key also lands on one of the four, which Maze can allow because a wall stops a wrong step; mask or test the key first where a stray step would matter.
 - **`1?` is a quick look, not a clock.** Each look can cost up to a millisecond, so in long computations look every few hundred steps.
 
+**How the number reader works.** `[N0v!1(0?:48<\48-:#v@10*+v!1);v@]`, a piece at a time (from the tutorial):
+
+| Piece | Meaning |
+| --- | --- |
+| `0v!` | The number so far, v, starts at 0 |
+| `1(` | Loop: |
+| `0?` | wait for a key |
+| `:48<\` | if its code is below 48 (the code for 0), leave the loop: Return is 13 |
+| `48-` | turn the digit's code into its value: 0 is code 48, 1 is 49 |
+| `:#` | show the digit on screen |
+| `v@10*+v!` | v becomes v × 10 + the digit |
+| `1)` | and go round again |
+| `;v@` | Throw away the key that ended it, and leave the number on the stack |
+
 **From the programs**
 
 | Name | Code | What it does |
 | --- | --- | --- |
 | Number reader with no variable | `[N0 1(0?:13=\:'48-%10*+1);]` | The total rides on the stack; Return ends it (HILO) |
 | Number reader that ignores other keys | `[N 0n! 1( K :c!47> c@58<&( c@' n@10*c@48-+n! 0) c@13-) n@]` | Only digits echo; K stirs the random seed while waiting (TRADER, SUPERTRK) |
-| Number from a typed line | `[N 3~?a! 0n! 1( a@,48- :d!1~> d@10<& :( n@10*d@+n! a@1+a! 0) ) L n@]` | Walks the line until a non-digit (WUMPUS) |
+| Number from a typed line | `[N 3~?a! 0n! 1( a@,48- :d! 1~> d@10<& :( n@10*d@+n! 1a^; 0) ) L n@]` | Walks the line until a non-digit (WUMPUS) |
 | A number, then a command letter | `t@,48- 32767&10<:h!( V n! 0)` then `t@,95&c! t@1+,13=x!` | h: a number came; c: the next character, in capitals; x: the line ends after it, so `5L` is a command and `5Lunch` isn't (LEDIT) |
-| Digits at a place in the text | `[V 0 1( t@,48-:32767&10<0=:{(;0)}\ %10*+ t@1+t! 1)]` | `( -- n )`, leaving t just after the digits (LEDIT) |
+| Digits at a place in the text | `[V 0 1( t@,48-:32767&10<0=:{(;0)}\ %10*+ 1t^; 1)]` | `( -- n )`, leaving t just after the digits (LEDIT) |
 | Key to a number by position | `"wasd"i@+, c@=` in a loop | The index where the key matches is the command (G2048, ROBOTS, FIFTEEN) |
 | Keypad to a step | `v@1- 3/ 1-d! 1-o!` | Position 0–8 to dy and dx of −1…+1 (ROBOTS) |
 | i j k l as arrow keys | `0?3&"Q'Oy"+,80-` | The step for a 41-wide grid: +1, −41, −1 or +41. MAZE in tweet280 keeps it as a word, `[D3&"Q'Oy"+,80-]`, which its maze generator also calls with random bits. See below |
@@ -579,7 +838,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 
 ## Random numbers
 
-B8Script has no random command; the games carry a two-word kit: K seeds from how long the player takes to press a key, and R draws numbers from a linear congruential generator.
+B8Script has no random command; the games carry a two-word kit, the [Random kit](#random-kit): K seeds from how long the player takes to press a key, and R draws numbers from a linear congruential generator.
 
 | Name | Code | Effect |
 | --- | --- | --- |
@@ -601,7 +860,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Name | Code | What it does |
 | --- | --- | --- |
 | Frame loop | `1( 20? :c!( Y 0) 1n^ s@>( 0n! G 0) d@0=)` | Keys act at once; gravity every s+1 frames (TETRIS) |
-| The wait is the frame | `99?` for about 10 steps a second, `20?` for 50 | The timed wait is also the input (README, all real-time games) |
+| The wait is the frame | `99?` for about 10 steps a second, `20?` for 50 | The timed wait is also the input (README, all real-time games). See *Time with the wait* below |
 | Speed from what's left | `b@24/;2+v!` | Fewer bricks, fewer frames per ball step (BREAKOUT) |
 | All end conditions in the flag | `1( D K c! ... V h@0> c@113-& )` | Go on while alive and the key wasn't q (DUNGEON) |
 | Try, then commit | `[T X0=:( e@x! f@y! g@o! 0)]` | Test a candidate position, keep it only if it fits (TETRIS) |
@@ -622,6 +881,8 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Catch up on arrival | Update a place from the day you last saw it | Nothing runs for places you aren't at (IDOL) |
 | Play again | `K 121=)` | The outer loop's flag is whether the key was y (all) |
 
+**Time with the wait, not with a count of tiny waits.** Make each frame one `n?` with n about the frame you want (`20?` for 50 frames a second), act on the key if one came, and count frames for slower events such as gravity. A frame then lasts about n ms on every machine. A loop of `1?` with a large count to make a second runs at a different speed on every machine: each pass also costs the time its own code takes, which differs from machine to machine, and on some hosts the shortest wait is far longer than 1 ms (15.6 ms on Windows without a high-resolution timer). Keep each frame's work short, and remember that a key ends the wait early, so a frame with a key in it is shorter.
+
 **From the programs**
 
 | Name | Code | What it does |
@@ -633,7 +894,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Shuffle | `51i! 1( i@1+R j! i@d@+, j@d@+, i@d@+. j@d@+. 1~i^ 0>)` | Fisher–Yates, swapping by fetching both bytes first (KLONDIKE) |
 | Random empty cell | Count the empties, draw below the count, count down to it | Never loops forever on a full board (G2048, BATTLE) |
 | Retry until empty | `1( 8R 8R C :a!, )` | Simplest when the board is mostly empty (SUPERTRK) |
-| Seed on the stack | `0 1(1+1?0=)7&20+n!` | The wait's count is the seed, masked into range (NIM, HILO) |
+| Seed on the stack | `0 1(1+1?0=)7&20+` | The wait's count is the seed, masked into range (NIM, HILO) |
 | Stir in the player | `99?:r^;` | Each frame's key goes into the state (SKI, KINGDOM) |
 | Replay a sequence | `s@r!`, then the same draws | Store only the seed (SIMON) |
 | A world from a seed | `[H 0G@+ 25173*13849+ r! 1R;]` | Names, prices and maps are drawn again from seed and place, not stored (IDOL) |
@@ -660,100 +921,6 @@ The grave does two jobs: followed by a hex digit it loads bytes, followed by any
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
-## Files under CP/M
-
-B8Script has no file commands. On a CP/M build the grave is the way in: one machine-code routine calls the BDOS, and everything else (the FCB, the record buffer, the file's name) is B8Script. The routine is 8080 code, so one copy serves the Z80 and the 8080 builds. HEXDUMP, a file viewer, and LEDIT, a line editor, carry the kit.
-
-**The guard** comes first, before any machine code is loaded. It is true only on a CP/M runner: the loader's RET byte is C9h, and CP/M keeps a jump (C3h) at 0000h and at 0005h. Anywhere else the program says so and ends:
-
-```text
-2_`00,201= 0,195=& 5,195=& 0=:("Needs CP//M on a Z80 or 8080./M/J"$0)\
-```
-
-**The gateway** B, `( arg fn -- hl )`, is 13 bytes of position-independent code and the loader's RET:
-
-```text
-14_:b! `E1D1E3C54BEBCD0500C1D1E5D5 ;
-[B b@` ]
-```
-
-| Bytes | Instruction | Does |
-| --- | --- | --- |
-| `E1` | `POP HL` | The return address |
-| `D1` | `POP DE` | fn |
-| `E3` | `EX (SP),HL` | arg into HL, the return address back on the stack |
-| `C5` | `PUSH BC` | Keep the reading position, as the contract asks |
-| `4B` | `LD C,E` | The function number |
-| `EB` | `EX DE,HL` | arg into DE |
-| `CD0500` | `CALL 0005h` | The BDOS, which returns its result in HL (and A) |
-| `C1` | `POP BC` | |
-| `D1` | `POP DE` | The return address |
-| `E5` `D5` | `PUSH HL`, `PUSH DE` | The result becomes TOS |
-| `C9` | `RET` | Written by the loader |
-
-A function that returns a byte gives it in L, and H need not be zero: mask the result with `255&` where it is tested.
-
-**The kit.** N puts a name in an FCB, with the help of C; A finds the name on the command line:
-
-```text
-[C 1( t@,:33<{:}%46=|:{(;0)}\ :96>{:}%123<&32&- %:0>:{(1-{{:}%.1+}0)}0=(%;0) t@1+t! 1);;]
-[N c! t!
-  36 1(1-:c@+0%.:);
-  11 1(:c@+32%.1-:);
-  t@1+,58=( t@,95&64-c@. t@2+t! 0)
-  c@1+ 8C
-  t@,46=( t@1+t! c@9+ 3C 0)]
-[A 129 1(:,32=:(%1+%0)) 1(:,32>:(%1+%0)) 1(:,32=:(%1+%0)) :,33<(;0 0)]
-```
-
-| Word | Effect | Does |
-| --- | --- | --- |
-| N | `( text fcb -- )` | Name to FCB: all 36 bytes zeroed, an optional `d:` drive, up to 8 and 3 characters in capitals, blank-padded, extra characters dropped. The name ends at any character at or below space |
-| C | `( dst n -- )` | For N: copies one part of the name from t, in capitals, up to n characters, and stops at a dot or the name's end |
-| A | `( -- text )` | The first name after the program's own in the command tail, or 0 if there is none |
-
-With no name on the command line, both programs ask for one: `A :0=( ; "File: "$ 14~? 13'10' 0) f@N`. Its variables: b the gateway's code, f the FCB (36 bytes), d the record buffer, and t, i and c as scratch.
-
-**The calls the programs make**, each one line (f is the file's FCB, g LEDIT's temporary one):
-
-| Call | Code | Does | Source |
-| --- | --- | --- | --- |
-| Set the DMA (26) | `26B;` | With the buffer's address under it | both |
-| Open (15) | `f@15B255&255=` | True if there is no such file | both |
-| The size (35) | `f@35B; f@33+@s!` | The size in records, at FCB+33 | HEXDUMP |
-| Read a random record (33) | `[R f@33+! 26B; f@33B;]` | `( buf rec -- )`: the record number is a cell at FCB+33, and FCB+35 stays zero | HEXDUMP |
-| Read the next record (20) | `e@26B; f@20B255&\` | Into the text at e, the DMA set first; anything but 0 is the end of the file, and leaves the loop | LEDIT |
-| Delete (19) | `g@19B;` | The result (255 if there was no such file) is dropped | LEDIT |
-| Make (22) | `g@22B255&255=` | True if the file can't be made | LEDIT |
-| Write the next record (21) | `:26B; g@21B255&z!` | From the address under it; anything but 0 (a full disk) is kept in z | LEDIT |
-| Close (16) | `g@16B255&255=` | True if it failed: until a written file is closed, the directory doesn't hold it | LEDIT |
-| Rename (23) | `f@ g@16+ 12 M` then `g@23B255&255=` | The new name goes at FCB+16 | LEDIT |
-
-**Code that jumps.** A routine with a loop can't be position-independent on the 8080, which has no relative jumps. So after the load the program stores the jumps' targets into the code, and stores the arguments into it at each call, in place of the zeros it was loaded with. Such a routine takes nothing from the data stack. LEDIT's move, `( src dst n -- )`, is 24 bytes; when the blocks overlap upward it is given the ends, and its two INCs are stored over with DECs (2Bh, 1Bh):
-
-```text
-25_:m! `C5210000110000010000 `78B1CA00007E1223130BC30000C1 ;
-m@23+ m@13+! m@10+ m@21+!
-[M m@8+! {:}%{:}%32768^%32768^>:{( m@8+@1-:{+%}+% 0)} 8&:35+m@17+. 19+m@18+. m@5+! m@2+! m@` ]
-```
-
-Its scanner, `( start limit c k -- p left )`, finds the k-th byte c before limit: a line by its number, the ^Z that ends a text, the CR that ends a typed line. Machine code moves or scans a byte in about 60 clock cycles, where a loop in B8Script takes about 2,600.
-
-```text
-43_:s! `C5210000110000010000 `78B1CA00007DBBC200007CBACA0000 `7E23FE00C200000BC30000 `D1E3C5E5424B ;
-s@36+ :s@13+! s@23+! s@25+ s@18+! s@10+ :s@30+! s@34+!
-[S s@8+! s@28+. s@5+! s@2+! s@` ]
-```
-
-- **The FCB and the buffer go on the heap.** A checked build stops with `O` on any `!` or `.` below the letter page, so 005Ch and 0080h may be read but not written.
-- **Set the DMA before the first read.** The runner's loader leaves it just past the program text, where the heap starts.
-- **Take the name from the command tail.** The loader's open of the program file overwrites the second FCB at 006Ch, so a name given on the command line is parsed from 0080h: a length byte, then the text, ending in NUL. `B8S HEXDUMP.B8S FILE.COM` leaves ` HEXDUMP.B8S FILE.COM` there.
-- **The code must keep BC,** which the gateway does; the grave restores IX and IY after the call.
-- **Memory ends at the BDOS.** The jump at 0005h names it, so `6@256~&` is the page where the heap ends. A checked build lets a program store anywhere from the heap top up to that page without allocating it, so LEDIT keeps its text there, and reads and writes the records straight into and out of it.
-- **Write a new file, then rename it.** LEDIT writes NAME.$$$, closes it, deletes NAME and renames NAME.$$$ to NAME, so a write that fails (a full disk) leaves the old file as it was. The last record is padded with ^Z, CP/M's end of a text file.
-
-[↑ Back to top](#b8script-idioms-tips-and-tricks)
-
 ## Making programs small and fast
 
 Every character costs a byte of memory and a dispatch each time it runs, so the same choices make a program both smaller and faster.
@@ -761,6 +928,7 @@ Every character costs a byte of memory and a dispatch each time it runs, so the 
 | Tip | Example |
 | --- | --- |
 | Keep a counter on the stack | `1-` is 2 bytes; `1~t^;` is 5 (HILO, REFLEX) |
+| Subtract rather than add a negative | `5-`, not `5~+`: a negative number is a number and a negate, one more dispatch each time it runs |
 | Print one character with `'` | `32'` is 3 bytes; `" "$` is 4 |
 | Put variables in the text | `"Day /d"$` is 9 bytes; `"Day "$d@#` is 10, and each further number saves 4 more (most games) |
 | Place text with the escape, for a few places | `5 10"/~Hi"$` needs no word; past about eight places a cursor word `[Y"/~"$]` is shorter overall (IDOL keeps Y; MAZE and DUEL write the escape) |
@@ -770,7 +938,8 @@ Every character costs a byte of memory and a dispatch each time it runs, so the 
 | Take both results of `/` | One division gives row and column |
 | Keep hot constants in variables | A literal is read digit by digit each time it runs; `m@` is one fetch |
 | Keep comments out of hot code | A comment is a string that is skipped each pass; put notes before the word (all games) |
-| Strip finished programs | Keep only the spaces that separate: `12 34`, `5 3~`, `0 1(`, `1 1_.`, `0) (`, a load before a hex character (`b8strip.py`) |
+| Strip finished programs | Keep only the spaces that separate: `12 34`, `5 3~`, `0 1(`, `1 1_.`, `0) (`, a load before a hex character (`b8strip.py`). Spaces and line breaks are read and dispatched each time they run, like any command |
+| Keep a note in a stripped program | `b8strip.py` keeps a comment whose text starts with `!`: `"! K tests Break key.";` |
 | Tables beat if-chains | One multiply and fetch decide a character's class (TINYBAS) |
 | Store data as biased text | `"BCDLNVWX"+,77-` is shorter than code that builds the table |
 | Derive, don't store | Names, prices and maps redrawn from a seed shrink both memory and save codes (IDOL) |
@@ -808,6 +977,8 @@ These are the slips that bite most, especially in the small games.
 | The last cell of the last row | Writing it can scroll some terminals; stop one column short (IDOL) |
 | A digit at the start of an editor line | It's taken as a line number; start the line with a space (tutorial) |
 | Stray keys as indexes | Mask them into range, or they write outside a table (LIGHTS14) |
+| System values differ by build | The heap limit, free memory and the break-off cell are in each CPU's appendix in [implementing.md](implementing.md); a program that uses them is tied to that build |
+| A kit letter used for something else | The [kit letters](#kit-letters) are a convention: a program that loads a kit must not define the same letter again |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
@@ -829,11 +1000,39 @@ Develop on a checked build, which stops with an error code, the line and column,
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
+## Exercises
+
+Practice problems from the old tutorial, with one answer each. There is usually more than one right answer; if yours prints the right thing, it's right.
+
+| Problem | One answer |
+| --- | --- |
+| Print (7 + 5) × (10 − 6) | `7 5+10 6-*#` prints 48: each bracket leaves its answer, and `*` multiplies the two |
+| Print `3 + 4 = 7`, letting B8Script work out the 7, then `Easy!` on the next line | `"3 + 4 = "$ 3 4+# "/M/JEasy!"$` |
+| Print the cube of 6 with `:` and no variables | `6::**#` prints 216: two copies make three 6s, then two multiplies |
+| Is 100 divisible by 7? | `100 7/%;#` prints 2, the remainder, so no |
+| A 12 × 7 rectangle: print `Area: 84` from variables w and h, then `12 by 7` | `12w! 7h! "Area: "$ w@h@*# "/M/J/w by /h"$`: the area is worked out on the stack, so it needs `#`; w and h are plain variables, so the escape prints them |
+| Print `Freezing!` below 0, else `Not freezing` | `10t! t@0<( "Freezing!"$ 0)( "Not freezing"$ 0)`; try `5~t!` too |
+| The five times table to 50 | `1i! 1( i@5*# " "$ 1i^ 11<)` |
+| The even numbers from 2 to 20 | `1i! 1( i@2/%;0=( i@# " "$ 0) 1i^ 21<)`, or count in twos: `2i! 1( i@# " "$ 2i^ 21<)` |
+| A word C that cubes with S (square), and L for a new line | `[S:*] [C:S*] [L"/M/J"$] 2C# L 3C#` prints 8 and 27 |
+| Add two numbers read with N, and say so if the total is over 100 | `"First: "$ N "/M/JSecond: "$ N + :t! "/M/JTotal: "$ # t@100>( "/M/JWow, that's a lot!"$ 0)`: `:t!` keeps a copy of the total to test after `#` has printed it |
+
+**Guess the number, made yours.** The game at the end of the [tutorial](tutorial.md) picks 1 to 99. For 1 to 999, change the three numbers that set the range. To give up after seven guesses, end the loop when the guess is right *or* the seventh guess is used, and let an if-else pick the message:
+
+```text
+   g@s@= t@7= | 0=)
+g@s@=( "/M/JGot it in /t tries!/M/J"$ 0)(
+   "/M/JOut of guesses! It was /s/M/J"$ 0)
+```
+
+[↑ Back to top](#b8script-idioms-tips-and-tricks)
+
 ## Sources
 
-- [b8script.md](b8script.md): the spec's Idioms, Tips and Don't rely on
-- [tutorial.md](tutorial.md) and [tweets.md](tweets.md)
+- [b8script.md](b8script.md): the spec's Idioms and Tips and gotchas sections, before the documents were split (December 2026); the traps stayed in the spec
+- The old tutorial (tutorial.md before the split): its challenges, the number reader taken apart, and the patterns it taught; and [tweets.md](tweets.md)
 - [programs/cpm/](../programs/cpm/): HEXDUMP and LEDIT, the sources of Files under CP/M
+- The kits: the words the programs already shared, with the Strings kit's Q and W, the Console kit's N and the Math kit's J written for this collection and tested in the reference interpreter
 - [games/](../games/): the commented .TXT sources of the 22 full-size games, their README, and the tweet-size games in tweet140 and tweet280
 
 Code quoted from a program was checked against its source; rows that describe a pattern in words have no code to check.

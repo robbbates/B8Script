@@ -23,7 +23,7 @@ The programs in [`cpm/`](cpm/) read and write files through the CP/M BDOS, with 
 
 ## The benchmarks
 
-SIEVE is Gilbreath's program step for step, as BYTE published it: every flag is set, tested and cleared by a step of its own, and nothing is unrolled or left out, so its times compare with the published times of other languages. PI and MANDEL are written for speed, each step measured on the Z80 build. PI keeps its published algorithm unchanged, so its times compare too; MANDEL's arithmetic gives the same result as the plain way for every point, with its squares from a table. Each `.TXT` says how. Times on a Z80 at 7.3728 MHz (an RC2014), with the small generic Z80 build, measured in an emulator with the output not counted:
+How fast the interpreters' tiers run these, in clock cycles, is in [benchmarks.md](../docs/benchmarks.md). SIEVE is Gilbreath's program step for step, as BYTE published it: every flag is set, tested and cleared by a step of its own, and nothing is unrolled or left out, so its times compare with the published times of other languages. PI and MANDEL are written for speed, each step measured on the Z80 build. PI keeps its published algorithm unchanged, so its times compare too; MANDEL's arithmetic gives the same result as the plain way for every point, with its squares from a table. Each `.TXT` says how. Times on a Z80 at 7.3728 MHz (an RC2014), with the small generic Z80 build, measured in an emulator with the output not counted:
 
 | Run | Time |
 |---|---|
@@ -49,7 +49,7 @@ MON starts where free memory starts, at the heap top, and says that address. At 
 | `?` | Shows a short help. |
 | `Q` | Quits. |
 
-`R` calls the code with B8Script's grave (see the CPU's appendix in [the spec](../docs/b8script.md)). The code must end with its CPU's return, or MON won't get control back:
+`R` calls the code with B8Script's grave (see the CPU's appendix in [implementing.md](../docs/implementing.md)). The code must end with its CPU's return, or MON won't get control back:
 
 | CPU | Return |
 |---|---|
@@ -61,3 +61,45 @@ MON starts where free memory starts, at the heap top, and says that address. At 
 So `C000: C9` and then `C000R` runs a routine that does nothing and comes straight back, on a Z80.
 
 Which addresses are safe to change depends on the machine. The program, the interpreter and the stacks are memory too, and changing them can crash B8Script.
+
+## Short programs
+
+Short programs, once the spec's examples, to type in or paste into the web player's **Edit**. Every one runs as shown in the reference interpreter. Programs that need modulo start by defining `M`, as in the [Math kit](../docs/idioms.md#math-kit).
+
+| Program | Chars | Code |
+|---|---|---|
+| Hello | 20 | `"Hello, world!/M/J"$` |
+| 1 to 10 | 24 | `1i! 1( i@# " "$ 1i^ 11<)` |
+| Factorial of 7 | 21 | `[F :1>( :1-F* 0)] 7F#` |
+| Fibonacci to 28657 | 39 | `0a!1b!1(a@#" "$b@20000>\b@:a@+b!a!1)b@#` |
+| Sierpinski, 32 × 32 | 57 | `0y!1(0x!1(x@y@&0=("*"$0)x@y@&(" "$0)1x^32<)"/M/J"$1y^32<)` |
+| Collatz from 27 | 59 | `[M/%;]27n!1(n@#" "$n@2M:{(n@3*1+n!0)}0=(n@2/;n!0)n@1=0=)n@#` |
+| 10 × 10 times table | 64 | `1r!1(1c!1(r@c@*:10<(" "$0):100<(" "$0)#" "$1c^11<)"/M/J"$1r^11<)` |
+| Primes under 1000 | 67 | `[M/%;]2n!1(1p!2d!1(d@:*n@>\n@d@M0=(0p!0)1d^;1)p@(n@#" "$0)1n^1000<)` |
+| FizzBuzz 1–100 | 74 | `[M/%;]1i!1(0f!i@3M0=("Fizz"$1f!0)i@5M0=("Buzz"$1f!0)f@0=(i@#0)" "$1i^101<)` |
+
+**Guess the number.** The computer picks 1–99 and answers higher or lower. The [tutorial](../docs/tutorial.md#10-a-game-guess-the-number) builds a version of it from the kits.
+
+```plain
+[M/%;]
+0r! [K 0 1( ; r@1+ 100M r! 1? :0=)]
+[N 0v! 1( K :48<\ 48- :# v@10*+v! 1) ; v@]
+"Guess my number from 1 to 99. Press a key to start./M/J"$ K;
+r@99M1+s! 0t!
+1( "/M/JYour guess: "$ N g! 1t^;
+   g@s@<( "  higher"$ 0)
+   g@s@>( "  lower"$ 0)
+   g@s@=0=)
+"/M/JGot it in /t tries!/M/J"$
+```
+
+**Machine code with the grave** (Z80 and 8080; not in the web player). Load once, call as often as needed. Each load needs one byte more than its code, for the RET.
+
+Double TOS: `pop de` (the return address), `pop hl`, `add hl,hl`, `push hl`, `push de`. Prints 42:
+
+```text
+8_:d! `D1E129E5D5 ;
+21 d@` #
+```
+
+The grave right after `d@` is followed by a space, so it executes.

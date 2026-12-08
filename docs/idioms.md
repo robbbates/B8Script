@@ -211,7 +211,7 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 
 ## Control flow
 
-One pair of round brackets makes every structure: the flag before `(` decides whether to enter, the flag before `)` whether to go round again, and `\` leaves early when true. A `(` written hard against a `)` is that block's else, `)(`: it takes no flag, and runs only when the block before it was skipped (see *Else* under Control flow in [the spec](b8script.md#control-flow)).
+One pair of round brackets makes every structure: the flag before `(` decides whether to enter, the flag before `)` whether to go round again, and `\` leaves early when true. A `(` written hard against a `)` is the next block, `)(`: it takes no flag. A block that completes (a false `)`) skips the rest; a block that doesn't complete (a false `(`, or `\`) hands over to the next (see *Else* under Control flow in [the spec](b8script.md#control-flow)).
 
 | Structure | Code |
 | --- | --- |
@@ -220,10 +220,12 @@ One pair of round brackets makes every structure: the flag before `(` decides wh
 | While, test in the middle | `1( test 0=\ body 1)` |
 | If-else | `flag( then 0)( else 0)` |
 | Else-if | `a( A 0)( b( B 0)( C 0) 0)` |
-| Loop, else if it never ran | `n@( body n@)( none 0)` |
+| Case ladder | `v :1=( ; one 0)( :2-\ ; two 0)( ; other 0)` |
+| Loop, else if it never ran or was left | `n@( body n@)( none 0)` |
 | Guard clause | `[W cond\ rest]` |
 | Halt | `1\` at the top level |
 | Countdown on the stack | `10 1( :# 1-: );` |
+| Counted loop, outside stack clear | `n 1( { body } 1-: );` |
 | Quit on a key | `1( 1?113=\ ...frame... 1)` |
 
 **If-else.** The else is the second block, written right after the first one's `)`:
@@ -232,7 +234,7 @@ One pair of round brackets makes every structure: the flag before `(` decides wh
 k@32=( "space"$ 0)( "other"$ 0)
 ```
 
-A false flag skips the first block and enters the second; a true one runs the first, and its `0)` passes over the second. Each arm starts from the same stack, so arms may take and leave values: `v@0<( 1~ 0)( 1 0)` leaves −1 or 1. The space matters: `0) (` ends one block and starts an ordinary one, which takes a flag.
+A false flag skips the first block and enters the second; a true one runs the first, and its `0)` passes over the second. A `\` in the first block gives up on it and runs the second: `\` means "not this branch", not "past the whole if". Each arm starts from the same stack, so arms may take and leave values: `v@0<( 1~ 0)( 1 0)` leaves −1 or 1. The space matters: `0) (` ends one block and starts an ordinary one, which takes a flag.
 
 *The way before `)(`.* Programs written before the else keep the flag for a second test, which still works anywhere:
 
@@ -247,13 +249,45 @@ A false flag skips the first block and enters the second; a true one runs the fi
 k@1=( "one"$ 0)( k@2=( "two"$ 0)( k@3=( "three"$ 0)( "many"$ 0) 0) 0)
 ```
 
-Only the first two blocks of a chain `)( ... )(` can ever run, so a third block in a row is never reached: nest instead.
+Nesting tests each case in turn and stops at the first that holds. The case ladder below does the same job flat.
 
-**Loop with an else.** A loop whose test comes first, `n@( body n@)`, ends at a false `)`, which passes over an else. So the else runs only when the loop never did:
+**Case ladder.** A chain of blocks, `)( )( )(`, where each case that doesn't match leaves with `\` and so hands over to the next one, and the case that matches completes and skips the rest. The selector stays on the stack until a case takes it:
+
+```text
+[K :121=( ; "yes"$  0)(
+     :110-\ ; "no"$   0)(
+     :113-\ ; "quit"$ 0)(
+            ; "other"$ 0)]
+```
+
+`121K` prints yes, `110K` no, `113K` quit, anything else other, and each leaves the stack as it found it. How it works:
+
+- The first case opens with an ordinary test, `:121=(`.
+- Every later case is `( :n-\ ; body 0)`. Its `(` takes no flag; `:n-` is nonzero exactly when the selector is not n, so `-` serves as not-equal and `\` hands over to the next case.
+- The case that runs drops the selector with `;` first, so its body has the stack to itself, and its `0)` completes the block, which skips every case after it.
+- The last block has no test: it is the default, and it drops the selector too. Leave it out, and a selector that matches nothing is still on the stack at the end.
+- Write each `)(` hard together. A line break after `0)(` is fine; one between `)` and `(` breaks the chain.
+
+Compared with *Switch, short* and *Switch, fast* below: the short switch tests every case, even after one has matched, so its bodies must leave the stack alone (the selector is still under them), and it has no default. The fast switch stops at the first match, but each case spends `:` and `%;` to juggle flag and selector, and leaves with `\` from a block of its own around the cases. The ladder tests only up to the match, gives every body a clean stack, and has a default for free.
+
+**Loop with an else.** A loop whose test comes first, `n@( body n@)`, ends at a false `)`, which completes it and passes over an else. So the else runs when the loop never did, or when a `\` left it:
 
 ```text
 c@( ... 1~c^ )( "nothing to do"$ 0)
 ```
+
+That is the opposite of Python's `for ... else`, whose else runs when the loop was *not* left with `break`. Here the else is a "didn't finish" branch: `0i! 1( i@ 2= \ i@# 1i^; 1)( "left"$ 0)` prints 01left.
+
+**Counted loop that keeps the outside stack clear.** The countdown `n 1( :# 1-: );` keeps its counter on top of the data stack, in the body's way. Park it on the return stack for the body instead:
+
+```text
+n 1( {  body  } 1-: );
+```
+
+Inside the body the stack is the one from outside the loop, and `}:{` copies the counter (n down to 1) onto it. `100 3 1( { :# "-"$ }:{# " "$ } 1-: );"| "$#` prints `100-3 100-2 100-1 | 100`: each pass sees the 100 that was there before the loop. Two things to know:
+
+- `{` and `}` act as brackets around the body, so the body must keep its own `{` `}` balanced (and a `\` between them would pop the counter as if it were the block start: test and leave outside the `{ }`).
+- Like every `1(` loop, it runs the body before the first test, so n = 0 does not mean zero passes: the body runs, the count goes to −1, and the loop goes round 65,536 times. When n may be 0, wrap it: `n :( 1( { body } 1-: ) 0);`.
 
 **Continue.** `skip\` ends this pass early and the outer loop goes on:
 
@@ -273,7 +307,7 @@ cond)
 ]
 ```
 
-**Switch, short.** Every case is tested, so bodies must leave the stack alone:
+**Switch, short.** Every case is tested, so bodies must leave the stack alone (the *Case ladder* above avoids both):
 
 ```text
 v :1=( one   0)
@@ -756,7 +790,7 @@ These are the slips that bite most, especially in the small games.
 | `53~` is −53 | Two numbers in a row need a space: `5 3~` pushes 5 and −3 |
 | `~` is not NOT | `~` negates: NOT a flag with `0=`, NOT a value with `~1-` (see *NOT and negate*) |
 | `0) (` is not an else | Only `)(`, with nothing between, is an else; with a space the `(` takes a flag. A stripper must keep that space (`b8strip.py` does) |
-| A third block in a row never runs | In `a( 0)( 0)( c 0)` c is unreachable: nest an else-if instead |
+| `\` in a then-part runs the else | In `a( x\ ... 0)( else 0)`, `\` hands over to the else, as a false flag would. To leave the then-part without the else, put the part that leaves in a block of its own: `a( 1( x\ ... 0) 0)( else 0)` |
 | Variables start with garbage | Store before you read; a checked build hides this by zeroing them |
 | `x#` prints an address | You meant `x@#` (tutorial) |
 | `{` and `}` unpaired inside a block | `)` jumps to whatever is on top of the return stack |

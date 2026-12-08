@@ -777,10 +777,10 @@ hv9:    RTS
 h_ret:  PULS    X,Y
 hjx:    JMP     ,X              ; (rdrop leaves through here too)
 
-; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; leaves the block as a false ')' does (rdrop: the block start is dropped,
-; and an else after it skipped), ']' returns. No closer at all ends the
-; program.
+; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ']'
+; returns; ')' drops the block start (from under the return address) and
+; hands over to a block written right after it, as a false '(' does (opel,
+; in h_open: it is entered). No closer at all ends the program.
 h_break:LDD     ,U++
         IF      CHECKED*(1-QK)
         BEQ     sk9             ; false: nothing to do
@@ -799,11 +799,11 @@ h_break:LDD     ,U++
         LBMI    fin             ; (and FFh for the NUL: the program ends)
         ENDIF
         BNE     h_ret
-        IF      QK
-        JMP     rdrop           ; (base: in the tail, by its skip)
-        ENDIF
+        PULS    D               ; the return address, written over the block
+        STD     ,S              ;   start (dropped): then a '(' right after
+        LBRA    opel            ;   the ')' is entered
         IF      1-QK
-; rdrop: a block is left (a false ')', or a true '\' that found its ')').
+; rdrop: a block completes (a false ')').
 ; Its start is dropped; then a '(' right after the ')' is an else block,
 ; which is skipped as a false '(' skips (FOPF: the same skip, and in the
 ; checked build the same check, with N reported at the else's own '('),
@@ -1009,11 +1009,13 @@ ln5:    STA     B,X             ; A = 13
 
 ; '(' ( flag -- ): true pushes the block start and enters; false skips to
 ; the matching ')', and if a '(' follows it at once, ")(", that is the else
-; block: it is entered instead, as a true '(' would enter it.
+; block: it is entered instead, as a true '(' would enter it. (A true '\'
+; that found its ')' comes to opel too, once it has dropped the block start:
+; a block that does not complete hands over to the next.)
 h_open: LDD     ,U++
         BNE     op1
         JSR     FOPF            ; false: skip (checked: and check the closer)
-        LDA     ,Y              ; ")(": a '(' right after the ')' is an else
+opel:   LDA     ,Y              ; ")(": a '(' right after the ')' is an else
         CMPA    #'('            ;   block, and it runs: it is entered as a
         BNE     op9             ;   true '(' enters, from after its '('
         LEAY    1,Y
@@ -1684,8 +1686,8 @@ sqc:    CLRA                    ; )
         STY     2,X             ; the closer at this level: the entry's end
         RTS
 
-; rdrop: a block is left (a false ')', or a true '\' that found its ')'),
-; as small's (with h_break), but by the skip, and with X kept around it.
+; rdrop: a block completes (a false ')'), as small's (with h_break), but by
+; the skip, and with X kept around it.
 ; The fast build's false ')' comes to els1 with an else to skip.
 rdrop:  PULS    X               ; the return address
         LEAS    2,S             ; and the block start, dropped

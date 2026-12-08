@@ -771,22 +771,26 @@ h_ret:  POPR
         LD      C,E
 brk1:   NEXT       
 
-; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; drops the block start, ']' returns. No closer at all ends the program.
+; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ']'
+; returns, ')' drops the block start and enters a block written right after
+; it (rdrop, with the carry). No closer at all ends the program.
 h_break:LD      A,H
         OR      L
         POP     HL
         JR      Z,brk1
         CALL    skip
-        OR      A               ; skip returns 0 for ')'
-        JR      NZ,h_ret
-; rdrop: a block is left (a false ')', or '\' at its ')'): pop its start,
-; and skip its else, if it has one, and every block written right after
-; that (see "else", by rdnum: here in the builds with ELIN, where it saves
-; jumps, or else out past the handlers' pages). (A CP/M build's POPR is a
-; CALL: no bigger here than the jump to rdrop2.)
+        CP      1               ; skip returns 0 for ')': the carry, and only
+        JR      NC,h_ret        ;   then
+; rdrop: a block ends (a false ')' with no carry, or '\' at its ')' with the
+; carry): pop its start (POPR keeps the flags). Then a '(' right after the
+; ')': '\' enters it (skipel, with A = 0), and a false ')' skips it and
+; every block written right after that (see "else", by rdnum: here in the
+; builds with ELIN, where it saves jumps, or else out past the handlers'
+; pages). (A CP/M build's POPR is a CALL: no bigger here than the jump to
+; rdrop2.)
         IF      ELIN
 rdrop:  POPR       
+        JR      C,skipel        ; '\': the next block is entered
 els:    LD      A,(BC)
         CP      '('
         JR      NZ,brk1         ; no (more) else: go on
@@ -799,7 +803,7 @@ rdrop:  JP      rdrop2
         ENDIF
         IF      (1-ELIN)*CPM
 rdrop:  POPR       
-        JP      els
+        JP      elsc
         ENDIF
 
 ; '[' followed by a letter stores the body's address in that letter's cell:
@@ -841,10 +845,11 @@ skipo:  JP      skipop          ; (a false '(' looks for its else there)
         IF      ELIN
 ; skipop: a false '(' (and '[': skipo) skips. If that ended at a ')' (A = 0;
 ; '[' ends at ']', A = 2) with a '(' right after it, that '(' is an else,
-; and it is entered as a true '(' would be.
+; and it is entered as a true '(' would be. ('\' at a ')' comes in at
+; skipel, with A = 0.)
 skipo:
 skipop: CALL    skip
-        LD      D,A
+skipel: LD      D,A
         LD      A,(BC)
         SUB     '('
         OR      D               ; zero only for a ')' and then a '('
@@ -1560,22 +1565,25 @@ rdn1:   LD      A,(BC)
         JR      rdn1
 
 ; ---- else: ")(" ---------------------------------------------------------
-; A '(' written right after a ')' takes no flag: it is the else of the block
-; that ')' ends. No state is kept: what happens depends only on how the IP
-; got to the ")(".
+; A '(' written right after a ')' takes no flag: it is the next block of the
+; one that ')' ends. A block that completes (a false ')') skips every block
+; written right after it; one that does not (a false '(', or a true '\' at
+; its ')') hands over to the next one, which is entered. No state is kept:
+; what happens depends only on how the IP got to the ")(".
 ; skipop: a false '(' (and '[': skipo) skips; then, if the skip ended at a
-; ')' with a '(' right after it, that '(' is entered as a true '(' would be:
-; the else runs. ('[' ends at ']', and so never finds an else.)
-; rdrop2: a block is left (a false ')', or a true '\' at its ')'): pop its
-; start; then a '(' right after the ')' is an else that is not run: skip it,
-; and every block written right after that one too (only one of a chain of
-; them can ever run: the first, or the second). Each skip starts past the
-; '(', as a false '(''s would, so a checked build reports an N at that '('.
+; ')' with a '(' right after it, that '(' is entered as a true '(' would be.
+; ('[' ends at ']', and so never finds an else.) A true '\' that found ')'
+; comes in at skipel, with A = 0, once rdrop has popped the block start.
+; rdrop2: a block ends (a false ')', or a true '\' at its ')' with the
+; carry): pop its start; then, with the carry, enter a '(' right after the
+; ')' (skipel); without it, skip it, and every block written right after
+; that one too. Each skip starts past the '(', as a false '(''s would, so a
+; checked build reports an N at that '('.
 ; The builds with ELIN have both where the handlers' pages meet (rdrop by
 ; h_break, skipop by h_def), which saves jumps; the others have them here.
         IF      1-ELIN
 skipop: CALL    skip
-        LD      D,A             ; skip returns 0 for ')'
+skipel: LD      D,A             ; skip returns 0 for ')'
         LD      A,(BC)
         SUB     '('
         OR      D               ; zero only for a ')' and then a '('
@@ -1587,6 +1595,7 @@ skipop: CALL    skip
 rdrop2: POPR       
         ENDIF
         IF      1-ELIN
+elsc:   JR      C,skipel        ; '\': the next block is entered
 els:    LD      A,(BC)
         CP      '('
         JR      NZ,els9

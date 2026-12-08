@@ -128,9 +128,9 @@ class Ref:
                 d -= 1
 
     def skip_else(self):
-        """A block was left (a false ")" or a true "\\"): a "(" right after
-        its ")" is an else block, which is skipped, and so is every one that
-        follows it directly."""
+        """A block completed (a false ")"): a "(" right after its ")" is an
+        else block, which is skipped, and so is every one that follows it
+        directly."""
         while self.m[self.ip] == 0x28:
             self.at = self.ip                       # an N is reported at its "("
             self.ip += 1
@@ -363,9 +363,11 @@ class Ref:
         elif C == '\\':
             if p():
                 k = self.skip(c)
-                if k == ord(')'):
-                    self.rpop()
-                    self.skip_else()
+                if k == ord(')'):                   # leave the block, and
+                    self.rpop()                     # enter a "(" right after
+                    if self.m[self.ip] == 0x28:     # it: the next case
+                        self.ip += 1
+                        self.rs.append(self.ip)
                 else:
                     self.ip = self.rpop()
         elif C == '[':

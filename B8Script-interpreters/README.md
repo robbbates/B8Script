@@ -46,35 +46,35 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked, `ANSI = 0` | Unchecked, `ANSI = 1` | Checked, `ANSI = 0` | Checked, `ANSI = 1` |
 |---|---|---|---|---|---|
-| Z80 | small | 847 | 898 | 1,220 | 1,267 |
-| Z80 | base | 1,066 | 1,118 | 1,406 | 1,453 |
+| Z80 | small | 850 | 901 | 1,223 | 1,270 |
+| Z80 | base | 1,069 | 1,120 | 1,409 | 1,456 |
 | Z80 | fast | 4,608 | 4,608 | 4,608 | 4,608 |
-| Z80 with the line editor | small | 1,360 | 1,410 | 1,737 | 1,783 |
-| Z80 with the line editor | base | 1,584 | 1,634 | 1,944 | 1,969 |
-| 8080 | small | 937 | 991 | 1,357 | 1,411 |
-| 8080 | base | 1,147 | 1,201 | 1,523 | 1,577 |
-| 8080 | fast | 4,608 | 4,608 | 4,608 | 4,864 |
-| 6502, stack in pages 2-3 | small | 1,230 | 1,287 | 1,750 | 1,793 |
-| 6502, stack in pages 2-3 | base | 1,567 | 1,624 | 2,011 | 2,054 |
-| 6502, stack in pages 2-3 | fast | 7,728 | 7,785 | 5,508 † | 5,551 † |
-| 6502, stack in zero page | small | 1,194 | 1,256 | 1,729 | 1,777 |
-| 6502, stack in zero page | base | 1,525 | 1,587 | 1,990 | 2,038 |
-| 6502, stack in zero page | fast | 7,242 | 7,304 | 5,081 † | 5,129 † |
-| 6809 | small | 902 | 963 | 1,292 | 1,341 |
-| 6809 | base | 1,067 | 1,128 | 1,415 | 1,464 |
-| 6809 | fast | 5,385 | 5,446 | 4,262 † | 4,311 † |
+| Z80 with the line editor | small | 1,363 | 1,413 | 1,740 | 1,786 |
+| Z80 with the line editor | base | 1,587 | 1,637 | 1,944 | 1,972 |
+| 8080 | small | 940 | 994 | 1,360 | 1,414 |
+| 8080 | base | 1,150 | 1,204 | 1,526 | 1,580 |
+| 8080 | fast | 4,608 | 4,608 | 4,864 | 4,864 |
+| 6502, stack in pages 2-3 | small | 1,237 | 1,294 | 1,757 | 1,800 |
+| 6502, stack in pages 2-3 | base | 1,574 | 1,631 | 2,018 | 2,061 |
+| 6502, stack in pages 2-3 | fast | 7,736 | 7,793 | 5,516 † | 5,559 † |
+| 6502, stack in zero page | small | 1,201 | 1,263 | 1,736 | 1,784 |
+| 6502, stack in zero page | base | 1,532 | 1,594 | 1,997 | 2,045 |
+| 6502, stack in zero page | fast | 7,250 | 7,312 | 5,089 † | 5,137 † |
+| 6809 | small | 909 | 970 | 1,299 | 1,348 |
+| 6809 | base | 1,071 | 1,132 | 1,419 | 1,468 |
+| 6809 | fast | 5,389 | 5,450 | 4,266 † | 4,315 † |
 
 **CP/M .COM files** (always ANSI):
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,011 | 1,406 |
-| Z80 | base | 1,248 | 1,591 |
+| Z80 | small | 1,014 | 1,409 |
+| Z80 | base | 1,251 | 1,594 |
 | Z80 | fast | 4,608 | 4,864 |
-| Z80 with the line editor | small | 1,638 | 2,037 |
-| Z80 with the line editor | base | 1,863 | 2,222 |
-| 8080 | small | 1,136 | 1,593 |
-| 8080 | base | 1,344 | 1,753 |
+| Z80 with the line editor | small | 1,641 | 2,040 |
+| Z80 with the line editor | base | 1,866 | 2,225 |
+| 8080 | small | 1,139 | 1,596 |
+| 8080 | base | 1,347 | 1,756 |
 | 8080 | fast | 4,608 | 4,864 |
 
 **Windows .EXE files** (always ANSI):
@@ -82,16 +82,16 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Tier | | Unchecked | Checked | With the editor, unchecked | With the editor, checked |
 |---|---|---|---|---|---|
 | small | The file | 2,560 | 3,072 | 3,072 | 3,584 |
-| small | Code and table | 1,319 | 1,833 | 2,021 | 2,551 |
+| small | Code and table | 1,323 | 1,837 | 2,025 | 2,551 |
 | base | The file | 2,560 | 3,072 | 3,584 | 4,096 |
-| base | Code and table | 1,525 | 1,981 | 2,227 | 2,699 |
+| base | Code and table | 1,529 | 1,985 | 2,227 | 2,699 |
 | fast | The file | 8,704 | 7,680 † | 9,728 | 8,192 † |
-| fast | Code and tables | 7,727 | 6,543 † | 8,427 | 7,259 † |
+| fast | Code and tables | 7,731 | 6,551 † | 8,431 | 7,267 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
-- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 341, 343, 127 and 117 bytes to spare before their next step up.
+- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 337, 339, 123 and 117 bytes to spare before their next step up.
 - The letter cells, stacks and line buffer are all in RAM, so they aren't counted.
 - The CP/M size is the .COM file, which includes the program loader.
 - Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key 60 to 80 (about 30 of them the break-off cell and its wait for a second Ctrl-C); a checked build's checks and report about 380 more; the line editor about 520 (generic) or 630 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
@@ -146,22 +146,22 @@ CP/M has no clock a program can count on, so the CP/M builds time `n?` by counti
 
    | File | File offset | Address once loaded | Pages (CP/M 2.2 SAVE) | Last address (CP/M 3 SAVE) |
    |---|---|---|---|---|
-   | `z80/small/B8SS.COM` | 1E5h | 2E5h | 6 | 685h |
-   | `z80/small/B8SUS.COM` | 1E8h | 2E8h | 4 | 4F8h |
-   | `z80/small/B8SSE.COM` | 1DEh | 2DEh | 8 | 8FFh |
-   | `z80/small/B8SUSE.COM` | 1D8h | 2D8h | 7 | 76Dh |
-   | `z80/base/B8S.COM` | 1CEh | 2CEh | 7 | 738h |
-   | `z80/base/B8SU.COM` | 1CDh | 2CDh | 5 | 5CEh |
-   | `z80/base/B8SE.COM` | 1C7h | 2C7h | 9 | 9B2h |
-   | `z80/base/B8SUE.COM` | 1BDh | 2BDh | 8 | 843h |
-   | `z80/fast/B8SF.COM` | 19Ah | 29Ah | 19 | 13FFh |
-   | `z80/fast/B8SUF.COM` | 1A0h | 2A0h | 18 | 12FFh |
-   | `8080/small/B8SS.COM` | 202h | 302h | 7 | 72Eh |
-   | `8080/small/B8SUS.COM` | 1D7h | 2D7h | 5 | 568h |
-   | `8080/base/B8S.COM` | 1E2h | 2E2h | 7 | 7E2h |
-   | `8080/base/B8SU.COM` | 1B7h | 2B7h | 6 | 63Ch |
-   | `8080/fast/B8SF.COM` | 1A7h | 2A7h | 19 | 13FFh |
-   | `8080/fast/B8SUF.COM` | 17Eh | 27Eh | 18 | 12FFh |
+   | `z80/small/B8SS.COM` | 1D7h | 2D7h | 6 | 680h |
+   | `z80/small/B8SUS.COM` | 1D8h | 2D8h | 4 | 4F5h |
+   | `z80/small/B8SSE.COM` | 1D9h | 2D9h | 8 | 8F7h |
+   | `z80/small/B8SUSE.COM` | 1DAh | 2DAh | 7 | 768h |
+   | `z80/base/B8S.COM` | 1C1h | 2C1h | 7 | 739h |
+   | `z80/base/B8SU.COM` | 1BCh | 2BCh | 5 | 5E2h |
+   | `z80/base/B8SE.COM` | 1C3h | 2C3h | 9 | 9B0h |
+   | `z80/base/B8SUE.COM` | 1C3h | 2C3h | 8 | 849h |
+   | `z80/fast/B8SF.COM` | 18Fh | 28Fh | 19 | 13FFh |
+   | `z80/fast/B8SUF.COM` | 1A4h | 2A4h | 18 | 12FFh |
+   | `8080/small/B8SS.COM` | 1FAh | 2FAh | 7 | 73Bh |
+   | `8080/small/B8SUS.COM` | 1CCh | 2CCh | 5 | 572h |
+   | `8080/base/B8S.COM` | 1FBh | 2FBh | 7 | 7DBh |
+   | `8080/base/B8SU.COM` | 1CDh | 2CDh | 6 | 642h |
+   | `8080/fast/B8SF.COM` | 1A5h | 2A5h | 19 | 13FFh |
+   | `8080/fast/B8SUF.COM` | 179h | 279h | 18 | 12FFh |
 
    These move when the code changes: `testing/patchinfo.py` prints the table for the current builds.
 3. **Patch it**, in hex (8 is `08`, 12 is `0C`). Use **either** a hex editor on a PC **or** the CP/M tools on the machine itself; you need only one of the three ways below.

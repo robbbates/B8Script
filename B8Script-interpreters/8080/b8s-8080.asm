@@ -642,24 +642,27 @@ ret2:   POPR
         ENDIF
 
 ; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; drops the block start and skips any else after it (rdrop), ']' returns
-; (and looks at nothing after it). No closer at all ends the program.
+; drops the block start and enters a block written right after it (rdrop,
+; with the sign flag), ']' returns (and looks at nothing after it). No
+; closer at all ends the program.
 ; The flag stays in HL as the spent cell that rdrop and ret2 drop.
 h_break:MOV     A,H
         ORA     L
         JZ      h_drop          ; false: just drop the flag
         CALL    skip
-        ORA     A               ; skip returns 0 for ')'
-        JNZ     ret2
+        DCR     A               ; skip returns 0 for ')' (now FFh: minus) and
+        JP      ret2            ;   2 or 34h for ']' (still plus)
         IF      1-ELIN
         JMP     rdrop
         ENDIF
         IF      ELIN
-; rdrop: a block is left, by a false ')' or by a true '\' that found ')':
-; drop the block start and the spent flag, then skip the else that follows
-; and every one after it (see "else", by skip).
+; rdrop: a block ends, by a false ')' (plus) or by a true '\' that found
+; ')' (minus): drop the block start and the spent flag (neither touches the
+; flags). Then '\' enters a block written right after it (opel), and a
+; false ')' skips it and every one after it (see "else", by skip).
 rdrop:  POPR
         POP     H
+        JM      opel            ; '\': the next block is entered
 elsk:   LDAX    B
         CPI     '('
         JNZ     next0           ; no (more) else: go on
@@ -731,7 +734,7 @@ h_open: MOV     A,H
         IF      ELIN
         JNZ     openb
 opf:    CALL    skip            ; false: skip the block
-        LDAX    B
+opel:   LDAX    B               ; (and '\' that found ')': rdrop)
         CPI     '('
         JNZ     next0           ; no else: go on
         INX     B               ; ")(": enter the else, which starts after
@@ -1690,17 +1693,20 @@ csi:    MVI     A,27
 
 ; ---- else ------------------------------------------------------------------
 ; A '(' written directly after a ')' (no space) takes no flag: it is the
-; else of the block before it, and runs only when that block's '(' was
-; false. Nothing is stored for it: whoever ends a block just looks at the
-; next byte.
+; next block of the one before it. A block that completes (a false ')')
+; skips every block written right after it; one that does not (a false
+; '(', or a true '\' that finds its ')') hands over to the next one, which
+; is entered. Nothing is stored for it: whoever ends a block just looks at
+; the next byte.
 ;
 ; opf: a false '(' skips its block; if an else follows, it is entered
 ; exactly as a true '(' enters a block (openb, so the break key is looked
-; at too).
+; at too). A true '\' that found ')' comes in at opel, from rdrop.
 ;
-; rdrop: a block is left, by a false ')' or by a true '\' that found ')':
-; drop the block start and the spent flag, then skip the else that
-; follows, and the next one, as long as they come. Each else is skipped as
+; rdrop: a block ends, by a false ')' or by a true '\' that found ')' (with
+; the sign flag: minus): drop the block start and the spent flag; then
+; '\' enters a block right after it (opel), and a false ')' skips the else
+; that follows, and the next one, as long as they come. Each else is skipped as
 ; a false '(' skips, from just past its '(': so the checked build's skip
 ; finds it as its opener and reports an N at it, and the skip cache keys
 ; it by that address as usual. A true ')' and a '\' that found ']' look at
@@ -1713,13 +1719,14 @@ csi:    MVI     A,27
 ; (fs_op0, fs_cl0).
         IF      (1-FAST)*(1-ELIN)
 opf:    CALL    skip
-        LDAX    B
+opel:   LDAX    B
         CPI     '('
         JNZ     next0           ; no else: go on
         INX     B               ; the else starts after its '('
         JMP     openb
 rdrop:  POPR
         POP     H
+        JM      opel            ; '\' that found ')': the next block is entered
 elsk:   LDAX    B
         CPI     '('
         JNZ     next0           ; no (more) else: go on
@@ -1729,7 +1736,7 @@ elsk:   LDAX    B
         ENDIF
         IF      FAST
 opf     EQU     skipo           ; (h_open and h_close are not used there; '\'
-rdrop   EQU     fs_cl0          ;   joins the fast build's own false ')')
+rdrop   EQU     fs_brk          ;   enters the next block by fs_open's own)
         ENDIF
 
 ; skip: read past text to the closer at this level, and return A = 0 if it
@@ -2733,7 +2740,7 @@ fs_op1: LHLD    RSP
         NEXTF
 fs_op0: POP     H               ; false: skip the block
         CALL    skip
-        LDAX    B
+fs_op3: LDAX    B               ; (and '\' that found ')': fs_brk)
         CPI     '('
         JZ      fs_op2
         NEXTF
@@ -2752,9 +2759,9 @@ fs_close:MOV     A,D            ; )
         POP     H
         CZ      pollk
         NEXTF
-fs_cl0: LHLD    RSP             ; false (and '\' that found ')': rdrop):
-        INX     H               ;   drop the block start and the flag, then
-        INX     H               ;   skip every else that follows
+fs_cl0: LHLD    RSP             ; false: drop the block start and the flag,
+        INX     H               ;   then skip every else that follows
+        INX     H
         SHLD    RSP
         POP     H
 fs_cl1: LDAX    B
@@ -2764,6 +2771,12 @@ fs_cl1: LDAX    B
 fs_cl2: INX     B               ; (a skip from just past the '(', as a
         CALL    skip            ;   false '(' skips)
         JMP     fs_cl1
+fs_brk: LHLD    RSP             ; '\' that found ')' (rdrop): drop the block
+        INX     H               ;   start and the flag, then enter a block
+        INX     H               ;   written right after it, as a false '('
+        SHLD    RSP             ;   enters its else (its own copy, so that a
+        POP     H               ;   false ')' is no slower)
+        JMP     fs_op3
 fs_ret: LHLD    RSP             ; ]
         MOV     C,M
         INX     H

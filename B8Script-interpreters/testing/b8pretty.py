@@ -37,8 +37,9 @@ happens that a reader must see: a store, a print, a call, a block.
     and leaves what the stack held at the break.
   - An else, a ( written right after a ), shows as else { }. It sees the
     stack the block before it saw, and the two arms are taken to leave the
-    same. A third block in a row, )( ... )( ..., can never run: it shows as
-    unreachable { }.
+    same. A chain of them, )( ... )( ..., is a case ladder: a block that
+    starts by leaving with \ hands over to the next, so its test goes into
+    its head, :110-\ as else if t = 110 { }, and the last shows as else { }.
 
 The names file gives the letters names, one per line, with # for comments:
     s secret              a variable: the letter, then its name
@@ -311,6 +312,7 @@ class Printer:
         self.brk = []
         self.last_arm = None
         self.last_block = None   # (stack before, stack after) the last block: for an else
+        self.case = False        # the next block is a case of a ladder (see case_head)
         # the variables the program uses: a parameter name in a names file
         # that would read as one of them gets a ' added
         self.used = used if used is not None else set('abcdefghijklmnopqrstuvwxyz')
@@ -647,6 +649,9 @@ class Printer:
         if blk.is_else:
             self.do_else(blk, st, ind, ctx, under, pop, items, closes_once, body, net)
             return
+        # a block entered at once with an else after it: the first case of a
+        # ladder, whose \ test can read as an if
+        self.case = isinstance(nxt, Block) and nxt.is_else
         cond = pop()
         self.settle(st, ind)
         guard = closes_once and net < 0 and isinstance(nxt, Tok) and nxt.val == '\\'
@@ -680,9 +685,31 @@ class Printer:
                 st[:] = before
         else:
             before, chained = list(st), False
-        head = E('unreachable' if chained else 'else')
-        self.enter_block(blk, st, ind, ctx, under, pop, items, closes_once, body, head)
+        self.case = True
+        self.enter_block(blk, st, ind, ctx, under, pop, items, closes_once, body, E('else'))
         self.last_block = (before, list(st), True)
+
+    def case_head(self, at, ind, word):
+        """A case of a ladder: a block whose first statement leaves it with
+        \\ runs its body only when that test fails, so the test goes into
+        the head, with the source of both. a - b reads as a = b, since '-'
+        is the ladder's not-equal."""
+        i2, text, src = self.lines[at + 1]
+        m = re.fullmatch(r'leave block (if|unless) (.*)', text)
+        if i2 != ind + 1 or not m:
+            return
+        how, c = m.groups()
+        if how == 'unless':
+            test = c
+        elif re.fullmatch(r'not \(.*\)', c) and c.count('(') == 1:
+            test = c[5:-1]
+        elif c.startswith('not '):
+            test = c[4:]
+        else:
+            d = re.fullmatch(r'([\w\[\]&.]+) - ([\w\[\]&.]+)', c)
+            test = f'{d.group(1)} = {d.group(2)}' if d else f'{c} = 0'
+        self.lines[at] = (ind, f'{word} {test} {{', self.lines[at][2] + src)
+        del self.lines[at + 1]
 
     def enter_block(self, blk, st, ind, ctx, under, pop, items, closes_once, body, cond):
         # values the body takes from below get slot names, so a loop that
@@ -694,24 +721,30 @@ class Printer:
             slots.insert(0, pop())
         names = []
         for e in slots:
-            if re.fullmatch(r't\d+', e.text):
+            if re.fullmatch(r't\d+', e.text) or (
+                    # an else (a case of a ladder) that only reads a word's input
+                    cond.text == 'else' and closes_once and re.fullmatch(r'in\d+', e.text)):
                 names.append(e.text)
             else:
                 t = self.temp()
                 self.emit(ind, f'{t} = {e.text}', take=False)
                 names.append(t)
         inner = [E(x) for x in names]
+        case, self.case = self.case, False
         loop = cond.lit == 1 and not closes_once
         once = cond.lit == 1 and closes_once
         head = 'repeat {' if loop else 'block {' if once else f'if {cond.text} {{'
         if not loop and not once and not closes_once:
             head = f'if {cond.text}, repeat {{'
-        if cond.text in ('else', 'unreachable') and cond.lit is None:
-            head = f'{cond.text} {{' if closes_once else f'{cond.text}, repeat {{'
+        if cond.text == 'else' and cond.lit is None:
+            head = 'else {' if closes_once else 'else, repeat {'
         self.src += '('
+        at = len(self.lines)
         self.emit(ind, head)
         self.brk.append(None)
         self.run(body, inner, ind + 1, 'block', [])
+        if case and closes_once and (once or cond.text == 'else') and len(self.lines) > at + 1:
+            self.case_head(at, ind, 'if' if once else 'else if')
         snap = self.brk.pop()
         flag = None
         if not closes_once:

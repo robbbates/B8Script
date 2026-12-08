@@ -330,6 +330,8 @@ The backslash `\` means "if true, leave this block now". It's handy when the tes
 
 This prints `1 2 3 4 5`. The `1)` at the end would loop forever, but `n@5=\` jumps out once n reaches 5.
 
+Once you know `)(` (Lesson 5's else), there's one more thing `\` does: a block glued on after the `)` it leaves *runs*, because the block it left never finished. `0n! 1( 1n^# " "$ n@5=\ 1)( "stopped"$ 0)` prints `1 2 3 4 5 stopped`. A block that finishes at a false `)` skips it instead.
+
 A program that loops forever by mistake is no disaster: press **Ctrl-C**.
 
 **Challenge 6.** Print the five times table: `5 10 15` and so on, up to `50`. Then, for a harder one, print only the even numbers from 2 to 20. Hint: the remainder of an even number divided by 2 is 0.

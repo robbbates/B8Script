@@ -169,7 +169,7 @@ ERRS = [
     # an else that does not balance: N, at the else's "(" (where its skip
     # started), with the stacks as the block end left them
     ('e_else', b'1( 1 0)( 2 3', b'', None),
-    ('e_else2', b'7 1( 1\\ 0)( ] "no"$', b'', None),
+    ('e_else2', b'7 1( 1\\ 0)( 0)( ] "no"$', b'', None),
     ('e_else3', b'0( 0)( 1 0)( 5 ] "no"$', b'', None),
     ('e_else4', b'"ok"$\r\n5 1( 0)(\r\n 1( 0)', b'', None),
     ('e_else5', b'[A 1( 0)( ] "no"$] 9 A "no"$', b'', None),
@@ -180,6 +180,7 @@ ERRS = [
     ('e_else_r2', b'0( 0)( }} "no"$', b'', PLACE % b'r' + rb'D:[12]: -?\d+( -?\d+)?\r\nR:0\r\n'),
     ('e_else_rd', b'[A 0( 0)( 5 0/ 0)] A "no"$', b'', None),
     ('e_else_rd2', b'[A 1( 0)( 0) 5 0/] A "no"$', b'', None),
+    ('e_else_rd3', b'[A 1( 1\\ 0)( 5 0/ 0)] A "no"$', b'', None),
     ('e_else_S', b'0( 0)( 7 1)', b'', PLACE % b'S' + rb'D:\d{3}: \.\.\.( [71]){8}\r\nR:1\r\n'),
     # the place: a line and a column from 1, in a program of several lines
     ('e_place', b'1 2\r\n3 4\r\n 5 0/ "no"$\r\n6', b'', None),
@@ -209,19 +210,21 @@ ERRS = [
     ('e_out', b'"abc"$ 1 0/', b'', None),
 ]
 
-# Else: a "(" written directly after ")" takes no flag. A false "(" enters
-# it; a block that is left (a false ")" or a true "\\" that finds ")")
-# skips it, and every block that follows it directly. ") (" is not else.
+# Else: a "(" written directly after ")" takes no flag. A block that
+# completes (a false ")") skips it, and every block that follows it directly;
+# one that does not (a false "(", or a true "\\" that finds its ")") hands
+# over to it: it is entered. ") (" is not else.
 SUITE += [
     ('else_t', b'1( "T"$ 0)( "E"$ 0)', b''),
     ('else_f', b'0( "T"$ 0)( "E"$ 0)', b''),
     ('else_nest', b'0( "A"$ 0)( 1( "B"$ 0)( "C"$ 0) 0) "!"$', b''),
+    # "\\" gives up on the block: the next one runs
     ('else_brk', b'1( "x"$ 1\\ "no"$ 0)( "E"$ 0)"end"$', b''),
     ('else_loop', b'5 1( :# 1-: )( "never"$ 0)', b''),
     ('else_chain1', b'1( "A"$ 0)( "B"$ 0)( "C"$ 0) "."$', b''),
     ('else_chain0', b'0( "A"$ 0)( "B"$ 0)( "C"$ 0) "."$', b''),
     ('else_chain00', b'0( "A"$ 0)( 0)( "C"$ 0)( "D"$ 0) "."$', b''),
-    # a pre-test loop with an else: it runs only when the body never ran
+    # a loop with an else: it runs when the body never ran, or was left by "\\"
     ('else_while', b'0n! n@( "b"$ n@1-:n! n@)( "E"$ 0) 2n! n@( "b"$ n@1-:n! n@)( "E"$ 0)', b''),
     ('else_while2', b'0i! 1( i@ 3= \\ i@# i@1+i! 1)( "E"$ 0) "."$', b''),
     # else-if by nesting
@@ -231,13 +234,26 @@ SUITE += [
     # a skipped else is skipped whole: strings, brackets and definitions in it
     ('else_skip', b'1( "a"$ 0)( ")(" [Q "q"$] 0) "."$ 0( 0)( [Q "q"$] 0) Q', b''),
     ('else_inner', b'1( 1( 1\\ 0)( "no"$ 0) "in"$ 0)( "no2"$ 0) "out"$', b''),
-    # the else is a block like any other: a true ")" loops, a "\\" leaves it
+    # the else is a block like any other: a true ")" loops, a "\\" hands over
     ('else_again', b'3n! 0( 0)( n@# n@1-:n! )', b''),
     ('else_leave', b'0( 0)( "e"$ 1\\ "no"$ 0)( "c"$ 0) "."$', b''),
     # in a loop, so that the skip cache's remembered skips are taken
     ('else_cache', b'0i! 1( i@1&( "o"$ 0)( "e"$ 0) i@1+:i! 6<)', b''),
     ('else_cache2', b'0i! 1( i@3/%;:0=( ;"a"$ 0)( 1=( "b"$ 0)( "c"$ 0) 0) i@1+:i! 7<)', b''),
     ('else_word', b'[E( "t"$ 0)( "f"$ 0)] 1E 0E 0i! 1( i@1&E i@1+:i! 4<)', b''),
+    # the case ladder: the selector stays on the stack, each case drops it
+    ('ladder', b'[L :121=( ;"yes"$ 0)( :110-\\ ;"no"$ 0)( :113-\\ ;"quit"$ 0)( ;"other"$ 0)" |"$]'
+               b' 121L 110L 113L 7L 1#', b''),
+    ('ladder_cache', b'0i! 1( i@ :0=( ;"a"$ 0)( :1-\\ ;"b"$ 0)( :2-\\ ;"c"$ 0)( ;"d"$ 0) 1i^ 5<)', b''),
+    # "\\" hands over again and again, and a block that completes ends it
+    ('ladder_pass', b'1( 1\\ 0)( 1\\ 0)( "C"$ 0)( "no"$ 0) "."$', b''),
+    ('ladder_nest', b'1( 1( 1\\ 0)( "a"$ 1\\ 0)( "b"$ 0) "c"$ 0)( "no"$ 0) "."$', b''),
+    # "\\" with no block right after its ")": it just leaves
+    ('ladder_last', b'1( 1\\ "no"$ 0)"."$ 0 1( 1\\ 0) ( "no"$ 0) "."$', b''),
+    # in a loop: left by "\\", the loop's else runs; left by its ")", not
+    ('ladder_loop', b'0i! 1( i@ 2= \\ 1i^; 1)( "E"$ 0) i@# 0j! 1( 1j^ 3<)( "no"$ 0) j@#', b''),
+    # the counted loop that keeps the outside stack clear (idioms.md)
+    ('count_loop', b'100 3 1( { :# "-"$ }:{# " "$ } 1-: );"| "$#', b''),
     # in the line buffer (not cached)
     ('else_line', b'[X{] 72~?:{1(:,13=\\1+1)93%.}X "."$', b'0( 1#0)( 2#1( 3#0)( 4#0)0)\r'),
 ]

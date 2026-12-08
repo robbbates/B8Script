@@ -449,8 +449,9 @@ h_ret:  SEC
         PHA
         BCC     pnext           ; always: a loop-back, with the break check
 
-; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; drops the block start, ']' returns.
+; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ']'
+; returns; ')' drops the block start and enters a block written right after
+; it (rdrop, with the carry set by the CMP).
 h_break:JSR     flag
         BEQ     gk9             ; (an RTS)
         IF      CHECKED
@@ -463,12 +464,14 @@ rdrop:  PLA
         PLA
         PLA
         PLA
-; The block is left (a false ')', or a true '\' that found ')'). A '(' right
-; after its ')' is an else block, ")(": it is skipped, as a false '(' skips,
-; and so is each one that follows it directly. Y is 0 on the way in (flag
-; leaves a false flag in it, and skip leaves 0 too).
+; The block ends: a false ')' (the carry clear, as on the way in to every
+; handler), or a true '\' that found ')' (the carry set). A '(' right after
+; its ')' is the next block, ")(". A false ')' skips it, as a false '('
+; skips, and so each one that follows it directly; '\' enters it, as a
+; false '(' enters its else (psh). Y is 0 on the way in (flag leaves a false
+; flag in it, and skip leaves 0 too). (EOR, not CMP: it keeps the carry.)
 relse:  LDA     (IP),Y
-        CMP     #'('
+        EOR     #'('
         IF      1-CHECKED
         BNE     next
         ENDIF
@@ -489,13 +492,17 @@ rels:                           ; (the unchecked fast build's false ')' too)
         STA     PLACE+1
         ENDIF
         JSR     incip
+        BCS     brkin           ; '\': the next block is entered
         IF      1-CHECKED
         JSR     skip
         ENDIF
         IF      CHECKED
         JSR     skpar           ; (] is the wrong closer, as for a false '(')
         ENDIF
+        CLC                     ; (a skip may leave the carry set)
         BNE     relse           ; always: a skip ends with Z clear and Y = 0
+brkin:  CLC
+        JMP     psh
 
 ; getk: a key for '?' in A (zero flag clear), or A = 0 with the zero flag
 ; set when there is none. Keeps X and Y. The held key goes first, and is
@@ -743,7 +750,7 @@ opf:                            ; (the checked fast build's false '(' too)
 ; then becomes the address in the letter cell at LET,Y.
 pushn:  PLA
         PLA                     ; drop the step frame
-        LDA     IP+1
+psh:    LDA     IP+1            ; ('\' comes here from rdrop, with no frame)
         PHA
         LDA     IP
         PHA
@@ -2815,9 +2822,11 @@ fcl1:   PLA                     ; false: drop it
         CMP     #'('            ;   ")(", to skip
         BEQ     fcl3
         NEXTA                   ; (A = the next character, the IP at it)
-fcl3:   JMP     rels
+fcl3:   CLC                     ; (the carry clear: skip it, not enter it)
+        JMP     rels
         ENDIF
         IF      FAST*CHECKED
+        CLC                     ; (the carry clear: an else is skipped)
         JMP     relse           ; (an else may follow; Y = 0: the flag)
         ENDIF
         IF      FAST

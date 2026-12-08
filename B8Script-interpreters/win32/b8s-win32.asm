@@ -443,21 +443,26 @@ rpnx:   jmp     ebp
 
 %if FAST == 0
 ; The else: a '(' written directly after a ')' takes no flag; it is the
-; block's else. Nothing is stored: each place that leaves a block looks at
-; the byte after its ')'. (The fast build has its own, in fs_open, fs_close
-; and fs_break.) ") (" with a space is no else.
+; next block. A block that completes (a false ')') skips every block written
+; right after it; one that does not (a false '(', or a true '\' at its ')')
+; hands over to the next one, which is entered. Nothing is stored: each
+; place that ends a block looks at the byte after its ')'. (The fast build
+; has its own, in fs_open, fs_close and fs_break.) ") (" with a space is no
+; else.
 ;
 ; opf: a false '(' skips to its ')'. A '(' right after it is the else, which
 ; runs: it is entered just as a true '(' enters (at h_open.t, so the break
-; key's count too), its start the address after that '('.
+; key's count too), its start the address after that '('. brkel: a true
+; '\' that found its ')' drops the block start, then does the same.
 opf:    CALLP   skip
+        db      3Ch                     ; (cmp al,imm8: steps over the scasd)
+brkel:  scasd                           ; (backslash: the block start goes)
         cmp     byte [esi],'('
         jne     rpnx
         inc     esi
         jmp     h_open.t
 
-; clse: a block is left (a false ')', or a true '\' that found its ')'):
-; its start goes, and then every '(' that directly follows is an else, not
+; clse: a block completes (a false ')'): its start goes, and then every '(' that directly follows is an else, not
 ; run: skipped from the address after it, as a false '(' skips (the same
 ; skip, so the checked build's N is at that '(', and the base build caches
 ; it).
@@ -674,15 +679,15 @@ pch:    CALLP   putc
 hbase:
 %if FAST == 0                           ; (the fast build has its own: fs_)
 ; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; drops the block start and skips the elses after it (clse), ']' returns
-; (on into h_ret, and looks at nothing after it). No closer at all ends
-; the program.
+; drops the block start and enters a block written right after it (brkel),
+; ']' returns (on into h_ret, and looks at nothing after it). No closer at
+; all ends the program.
 h_break:test    bx,bx
         pop     ebx
         jz      nx
         CALLP   skip
         test    al,al                   ; skip returns 0 for ')'
-        jz      clse
+        jz      brkel
 %endif
 
 ; ']' returns: pop an address and jump to it.
@@ -2259,7 +2264,7 @@ fs_open:test    bx,bx                   ; (
         jz      fpoll
         NEXTF
 .op1:   call    skip
-        cmp     byte [esi],'('
+.op5:   cmp     byte [esi],'('          ; (and backslash at ')': fs_break)
         je      .op2
         NEXTF
 .op2:   inc     esi                     ; ")(": the else runs, entered as a
@@ -2271,7 +2276,7 @@ fs_close:test   bx,bx                   ; )
         dec     byte [V(v_pcnt)]
         jz      fpoll
         NEXTF
-.cl1:   add     edi,4                   ; (a false ')', or backslash at ')')
+.cl1:   add     edi,4                   ; (a false ')')
 .cl2:   cmp     byte [esi],'('
         je      .cl3
         NEXTF
@@ -2286,10 +2291,12 @@ fs_break:test   bx,bx                   ; backslash
         jz      .br2
         call    skip
         test    al,al                   ; ')': the block start goes, and the
-        jz      fs_close.cl1            ;   elses after it; ']' returns
+        jz      .br1                    ;   next block is entered; ']' returns
         mov     esi,[edi]
         add     edi,4
 .br2:   NEXTF
+.br1:   add     edi,4
+        jmp     fs_open.op5
 fs_tor: sub     edi,4                   ; {
         mov     [edi],ebx
         pop     ebx

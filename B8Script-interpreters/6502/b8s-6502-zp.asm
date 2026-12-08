@@ -783,18 +783,24 @@ next:
         JMP     fnext           ; (the fast build: see "The fast build")
         ENDIF
         IF      1-CHECKED
-; relse: a block is left (a false ')', or a true '\' that found ')'), and
-; its start popped. A '(' right after its ')' is an else block, ")(": it is
-; skipped, as a false '(' skips, and so is each one that follows it
-; directly. (It sits here, where a short branch reaches next; the checked
-; build's is further down.)
+; relse: a block ends, and its start has been popped: a false ')' (the
+; carry clear, as on the way in to every handler), or a true '\' that found
+; ')' (the carry set, by h_break's CMP). A '(' right after its ')' is the
+; next block, ")(". A false ')' skips it, as a false '(' skips, and so each
+; one that follows it directly; '\' enters it, as a false '(' enters its
+; else (psh). (EOR, not CMP: it keeps the carry.) (It sits here, where a
+; short branch reaches next; the checked build's is further down.)
 relse:  LDY     #0
 rl1:    LDA     (IP),Y
-        CMP     #'('
+        EOR     #'('
         BNE     next
 rl2:    JSR     incip
+        BCS     brkin           ; '\': the next block is entered
         JSR     skip
+        CLC                     ; (a skip may leave the carry set)
         BNE     rl1             ; always: a skip leaves Z clear and Y = 0
+brkin:  CLC
+        JMP     psh
         ENDIF
         IF      CHECKED
         JMP     next
@@ -960,7 +966,7 @@ h_open: JSR     flag            ; (keeps the carry clear)
 ; then becomes the address in the letter cell at LET,Y.
 pushn:  PLA
         PLA                     ; drop the step frame
-        LDA     IP+1
+psh:    LDA     IP+1            ; ('\' comes here from relse, with no frame)
         PHA
         LDA     IP
         PHA
@@ -1243,8 +1249,9 @@ ln5:    STA     LINEBUF,Y       ; A = CR
 ;  Page 3 of 3: handlers of @ [ \ ] ^ _ ` { | } ~
 ; =============================================================================
 
-; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ')'
-; drops the block start, ']' returns.
+; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ']'
+; returns; ')' drops the block start and enters a block written right after
+; it (relse, with the carry set by the CMP).
 h_break:JSR     flag
         BEQ     tg1             ; (an RTS)
         IF      CHECKED
@@ -1257,7 +1264,7 @@ rdrop:  PLA
         PLA
         PLA
         PLA
-        JMP     relse           ; (an else may follow: see relse)
+        JMP     relse           ; (a block may follow: see relse)
 
 ; ']' returns: pull an address and jump to it. ')' comes in at ret1 with the
 ; carry clear, and then the address is pushed back.
@@ -2158,7 +2165,7 @@ ejmp:   JMP     error
 ; without the block start.
 relse:  LDY     #0
 rl1:    LDA     (IP),Y
-        CMP     #'('
+        EOR     #'('            ; (EOR, not CMP: it keeps the carry)
         BNE     next
 rl2:    TXA                     ; (TSX trashes X)
         TSX
@@ -2169,9 +2176,13 @@ rl2:    TXA                     ; (TSX trashes X)
         LDA     IP+1
         STA     PLACE+1
         JSR     incip
+        BCS     brkin           ; '\': the next block is entered
         LDA     #']'            ; (as for a false '(')
         JSR     skip
+        CLC                     ; (a skip may leave the carry set)
         BNE     rl1             ; always: Z clear and Y = 0
+brkin:  CLC
+        JMP     psh
 
 ; skip, checked: as the unchecked one above, and A holds, on the way in, the wrong closer for the
 ; opener that started the skip, kept in T0: ] for (, ) for [, and 0 for \,
@@ -2958,9 +2969,11 @@ fcl1:   PLA                     ; false: drop it
         CMP     #'('
         BEQ     fcl3
         NEXTA                   ; (A = the next character, the IP at it)
-fcl3:   JMP     rl2
+fcl3:   CLC                     ; (the carry clear: skip it, not enter it)
+        JMP     rl2
         ENDIF
         IF      FAST*CHECKED
+        CLC                     ; (the carry clear: an else is skipped)
         JMP     relse           ; (an else may follow)
         ENDIF
         IF      FAST

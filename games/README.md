@@ -1,6 +1,6 @@
 # B8Script games
 
-Forty-five games for B8Script: twenty-two full-size ones, and twenty-three tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Forty-six games for B8Script: twenty-three full-size ones, and twenty-three tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -39,6 +39,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `LIGHTS.B8S` | **Lights Out**: pressing a light switches it and its neighbours; put them all out. Levels grow harder. | w a s d move, space presses, n gives a new puzzle, q quits. |
 | `MASTER.B8S` | **Mastermind**: break a code of four digits 1–6 in ten tries. | Type four digits per guess; y or n at the end. |
 | `MINES.B8S` | **Minesweeper**: 16 × 16 cells, 40 mines. The first cell you open is always safe. | w a s d move, space opens, f flags, q quits. |
+| `NIBBLE.B8S` | **Nibble**, a maze chase: eat every dot while four ghosts hunt you. A pill turns them blue for a while, and then you can eat them. Three lives, and one more at 10,000. | i j k l move (a turn can be pressed early and is taken when the way opens), q quits. |
 | `QUBIC.B8S` | **Qubic**: four in a row on a 4 × 4 × 4 cube, against a machine that blocks, forks and scores lines. | Type layer, row and column (1–4 each), then Return. |
 | `REVERSI.B8S` | **Reversi** (Othello) on 8 × 8, against the computer. | w a s d and space, or type a cell such as `d3`. m marks your legal moves, q resigns. |
 | `ROBOTS.B8S` | **Robots**: the robots step towards you each turn. Make them crash into each other. | q w e / a d / z x c move, s stays, space waits, t teleports, Q quits. |

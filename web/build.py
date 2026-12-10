@@ -51,6 +51,7 @@ KEYS = {
     'games/LIGHTS.B8S': (['. w .', 'a s d'], ['Spc', 'n q']),
     'games/MASTER.B8S': (['y', 'n'], ['1 2 3', '4 5 6', 'Bs . Ret']),
     'games/MINES.B8S': (['. w .', 'a s d'], ['Spc f', 'q']),
+    'games/NIBBLE.B8S': (['. i .', 'j k l'], ['y n', 'q']),
     'games/QUBIC.B8S': ([], ['1 2', '3 4', 'Bs Ret']),
     'games/REVERSI.B8S': (['. w .', 'a s d'], ['Spc m', 'q']),
     'games/ROBOTS.B8S': (['q w e', 'a s d', 'z x c'], ['Spc t', 'Q']),

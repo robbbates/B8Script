@@ -885,6 +885,9 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Capped gravity | `v@1+:3>(;3 0)` | Falling speeds up to a limit (COPTER) |
 | Flood fill without recursion | Sweep until nothing changes, or keep an explicit stack | Recursion can pass the 64 return-stack entries every build guarantees (MINES) |
 | A maze by random walk | Step two cells at a time at random; on a cell never visited, open the wall crossed; stop when every cell is visited | Aldous–Broder: a perfect maze with no bias, in one loop with no stack, about 80 characters. Slow, as the walk wanders to find the last cells (MAZE in tweet280) |
+| Closest exit, no distances | `E:Z&:(%;0)(;0) "0011221133112211"+,48-` | On a grid every step changes the across-plus-down distance by one, so the exit closest to a target is the first one, in the tie order, that heads toward it. E gives the open exits as bits, Z the ways toward the target; AND them, fall back to all exits if none is left, and a 16-character string gives each mask's first bit (NIBBLE) |
+| Tables instead of a division | `:1764+,:y!1+%2352+,:x!` | The row and column of every cell, kept in tables a fixed distance past the board: two fetches in place of a division by the row length on every move (NIBBLE) |
+| One mover per frame | Frame 0 of a cycle moves the player, frames 1 to 4 the ghosts | Every step of the player has the same work between, so it moves evenly even where the work is slow (NIBBLE) |
 | Catch up on arrival | Update a place from the day you last saw it | Nothing runs for places you aren't at (IDOL) |
 | Play again | `K 121=)` | The outer loop's flag is whether the key was y (all) |
 
@@ -1041,7 +1044,7 @@ g@s@=( "/M/JGot it in /t tries!/M/J"$ 0)(
 - The old tutorial (tutorial.md before the split): its challenges, the number reader taken apart, and the patterns it taught; and [tweets.md](tweets.md)
 - [programs/cpm/](../programs/cpm/): HEXDUMP and LEDIT, the sources of Files under CP/M
 - The kits: the words the programs already shared, with the Strings kit's Q and W, the Console kit's N and the Math kit's J written for this collection and tested in the reference interpreter
-- [games/](../games/): the commented .TXT sources of the 22 full-size games, their README, and the tweet-size games in tweet140 and tweet280
+- [games/](../games/): the commented .TXT sources of the 23 full-size games, their README, and the tweet-size games in tweet140 and tweet280
 
 Code quoted from a program was checked against its source; rows that describe a pattern in words have no code to check.
 

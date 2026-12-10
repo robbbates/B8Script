@@ -868,6 +868,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | --- | --- | --- |
 | Frame loop | `1( 20? :c!( Y 0) 1n^ s@>( 0n! G 0) d@0=)` | Keys act at once; gravity every s+1 frames (TETRIS) |
 | The wait is the frame | `99?` for about 10 steps a second, `20?` for 50 | The timed wait is also the input (README, all real-time games). See *Time with the wait* below |
+| A frame a key can't shorten | `4n!1( m@?:( ... 1 0); 1~n^)` | Four short waits in place of one: a key ends only the wait it came in, so a held key doesn't speed the game up (NIBBLE) |
 | Speed from what's left | `b@24/;2+v!` | Fewer bricks, fewer frames per ball step (BREAKOUT) |
 | All end conditions in the flag | `1( D K c! ... V h@0> c@113-& )` | Go on while alive and the key wasn't q (DUNGEON) |
 | Try, then commit | `[T X0=:( e@x! f@y! g@o! 0)]` | Test a candidate position, keep it only if it fits (TETRIS) |
@@ -891,7 +892,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Catch up on arrival | Update a place from the day you last saw it | Nothing runs for places you aren't at (IDOL) |
 | Play again | `K 121=)` | The outer loop's flag is whether the key was y (all) |
 
-**Time with the wait, not with a count of tiny waits.** Make each frame one `n?` with n about the frame you want (`20?` for 50 frames a second), act on the key if one came, and count frames for slower events such as gravity. A frame then lasts about n ms on every machine. A loop of `1?` with a large count to make a second runs at a different speed on every machine: each pass also costs the time its own code takes, which differs from machine to machine, and on some hosts the shortest wait is far longer than 1 ms (15.6 ms on Windows without a high-resolution timer). Keep each frame's work short, and remember that a key ends the wait early, so a frame with a key in it is shorter.
+**Time with the wait, not with a count of tiny waits.** Make each frame one `n?` with n about the frame you want (`20?` for 50 frames a second), act on the key if one came, and count frames for slower events such as gravity. A frame then lasts about n ms on every machine. A loop of `1?` with a large count to make a second runs at a different speed on every machine: each pass also costs the time its own code takes, which differs from machine to machine, and on some hosts the shortest wait is far longer than 1 ms (15.6 ms on Windows without a high-resolution timer). Keep each frame's work short, and remember that a key ends the wait early, so a frame with a key in it is shorter (split the frame into a few short waits where that matters). The machine's own work still adds to every frame, and it differs from machine to machine, so a game whose pace matters can let the player choose the speed (NIBBLE).
 
 **From the programs**
 

@@ -148,6 +148,21 @@ TESTS += [
 ]
 
 
+# Nibble: a pill eaten and then a frightened ghost (drawn blue), as played by a small
+# bot that read the board every frame. Written as for frames(): a number is that many
+# frames with no key. The pill takes the score to 500, the ghost to 700
+NIBBLE_GHOST = 'x8i11j11i41j5i11l11i11j5l17i11j23k11j11i11j29k11l41i9'
+
+TESTS += [
+    ('NIBBLE', 'eat dots', b'x' + b'\0' * 40 + b'q\0n', [b'SCORE 60', b'Bye.']),
+    ('NIBBLE', 'eat a frightened ghost', frames(NIBBLE_GHOST) + b'q\0n',
+     [b'\x1b[34m"', b'SCORE 500', b'SCORE 700', b'Bye.']),
+    ('NIBBLE', 'caught three times', b'x' + b'\0' * 1250 + b'n',
+     [b'LIVES 2', b'LIVES 1', b'LIVES 0', b'GAME OVER', b'Play again? (y/n)', b'Bye.']),
+    ('NIBBLE', 'q quits', b'x\0\0\0q\0n', [b'Play again? (y/n)', b'Bye.']),
+]
+
+
 # Qubic, seed 1: two games against a simple player that takes a win, blocks a
 # line of three, and otherwise plays where it has most of its own lines
 QUBIC_LOST = '411 322 222 332 133 333 113 142'

@@ -143,6 +143,9 @@ TESTS = {'tweet140': [
     ('HURKLE', 'find the Hurkle', N * 22 + b'k32', [b'WIN'], 'end'),
     ('HURKLE', 'five misses reveal its place', N * 22 + b'k0009952233',
      [b'SE\nNE\nNW\nE\nN\n32'], 'end'),
+    # Hurkle: a long wait (past 32767 looks) still hides it on the grid
+    ('HURKLE', 'a long wait stays on the grid', N * 32790 + b'k0000000000',
+     [b'SE\nSE\nSE\nSE\nSE\n19'], 'end'),
     # Hi-Lo: the key after three empty looks picks 4; binary search finds it
     ('HILO', 'binary search wins', b'\0\0\0k64\r32\r16\r8\r4\r', [b'64>', b'4= WIN'], 'end'),
     ('HILO', 'seven misses lose', b'k100\r50\r25\r12\r6\r3\r2\r', [b'2> was 1'], 'end'),

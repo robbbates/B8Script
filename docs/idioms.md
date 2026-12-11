@@ -489,7 +489,7 @@ A false flag skips the first block and enters the second; a true one runs the fi
 r@:( 0<5~*78+' 0)()
 ```
 
-Here r holds a difference, d. If d is not 0, the first block runs and turns it into S or N (here −1 × −5 + 78 is 83, `S`, and 0 + 78 is 78, `N`); its `0)` completes the block and passes over the empty one. If d is 0, the first block is skipped with that 0 still on the stack, the empty else runs, and its `)` takes the 0 as its loop flag. Either way d is gone. Without the trick it takes a drop that runs only on the zero path, `:( ... 0)(; 0)`, 2 bytes longer. Written the other way round, `:0=()( ... 0)`, it works the same and is also 2 bytes longer (GitHub Copilot found that form for HURKLE). Only a value of exactly 0 is dropped this way, since a nonzero flag at `)` would go round again.
+Here r holds a difference, d. If d is not 0, the first block runs and turns it into S or N (here −1 × −5 + 78 is 83, `S`, and 0 + 78 is 78, `N`); its `0)` completes the block and passes over the empty one. If d is 0, the first block is skipped with that 0 still on the stack, the empty else runs, and its `)` takes the 0 as its loop flag. Either way d is gone. Without the trick it takes a drop that runs only on the zero path, `:( ... 0)(; 0)`, 2 bytes longer. Written the other way round, `:0=()( ... 0)`, it works the same and is also 2 bytes longer (GitHub Copilot found that form for HURKLE, which now uses the shorter one). Only a value of exactly 0 is dropped this way, since a nonzero flag at `)` would go round again.
 
 *The way before `)(`.* Programs written before the else keep the flag for a second test, which still works anywhere:
 

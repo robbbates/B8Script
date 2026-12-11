@@ -12,7 +12,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | Game | 140 | Kind | You press |
 |---|---|---|---|
 | [Hi-Lo](#hi-lo) | 138 | Guessing | Digits, Return |
-| [Hurkle](#hurkle) | 139 | Guessing | Key, two digits (column, row) |
+| [Hurkle](#hurkle) | 137 | Guessing | Key, two digits (column, row) |
 | [Lander](#lander) | 134 | Physics, turn by turn | 0–9 |
 | [Nim](#nim) | 136 | Strategy against a perfect opponent | 1–3 |
 | [Reflex](#reflex) | 136 | Reaction time | Any key |
@@ -82,13 +82,13 @@ Press a key to start, then type guesses and press Return. The number is 0–127 
 ### Hurkle
 
 ```text
-"Key"$1:(1+100/%;1?0=)10/x!y!5:(10'0?:'48-x@-c!0?:'48-y@-r!r@:0=()(0<5~*78+'0)c@:0=()(0>18~*69+'0)r@c@|0=\1-:) (" WIN"$0)(10'"It's /x/y"$0)
+"Key"$1:(1+100/%;1?0=)10/x!y!5:(10'0?:'48-x@-c!0?:'48-y@-r!r@:(0<5~*78+'0)()c@:(0>18~*69+'0)()r@c@|0=\1-:) (" WIN"$0)(10'"It was /x/y"$0)
 ```
 
-Press a key to start; the wait seeds the Hurkle's place. Then enter each guess as two digit keys, column then row, with no Return; each guess is echoed on a line of its own. A wrong guess gets N, S, E, W or a pair right after it; north is a lower row number. A hit prints WIN; after five misses, `It's` and the hidden column and row.
+Press a key to start; the wait seeds the Hurkle's place. Then enter each guess as two digit keys, column then row, with no Return; each guess is echoed on a line of its own. A wrong guess gets N, S, E, W or a pair right after it; north is a lower row number. A hit prints WIN; after five misses, `It was` and the hidden column and row.
 
 - The count runs while waiting, and is taken modulo 100 at every step, so it stays on the grid however long the wait; a count left to run would pass 32767, turn negative and (as `/` gives the remainder the dividend's sign) hide the Hurkle off the grid. One more division splits the count into its column and row.
-- Each guess is kept only as its difference from the Hurkle, so the hint and the hit test reuse it. Each direction comes from the sign of its difference, and a difference of 0 is dropped by the `)` of an empty block, as a false loop flag, so it prints nothing.
+- Each guess is kept only as its difference from the Hurkle, so the hint and the hit test reuse it. Each direction comes from the sign of its difference, and a difference of 0 prints nothing: it skips the letter and runs an empty else, whose `)` takes the 0 as a false loop flag (*If not zero, using the value up either way* in [idioms.md](idioms.md)).
 - The loop breaks on a hit, so the guesses left are the win flag. The space in `) (` is the one that matters: written together, `)(` would be an else.
 - `/x/y` in the losing string prints the two variables, cheaper than `x@#y@#`.
 

@@ -32,7 +32,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Nim 3-5-7](#nim-3-5-7) | 278 | Strategy against a perfect opponent | Heap, then count |
 | [Duel](#duel) | 274 | Real-time, against the computer | `,` and `.` |
 | [Kingdom](#kingdom) | 263 | Economic strategy | A number, Return |
-| [Tic-tac-toe](#tic-tac-toe) | 277 | Against an unbeatable opponent | 1–9 |
+| [Tic-tac-toe](#tic-tac-toe) | 278 | Against an unbeatable opponent | 1–9 |
 | [Blackjack](#blackjack) | 268 | Cards | h, any key |
 | [Copter](#copter) | 237 | Real-time, one key | Any key |
 | [Breakout](#breakout) | 264 | Real-time arcade | j, l |
@@ -312,14 +312,15 @@ The tension: people are labour, but the land caps the harvest at 999 acres, so m
 ### Tic-tac-toe
 
 ```text
-[V:w@&=|][Ww!0 7V56V448V73V146V292V273V84V][Tm@e@m!e!][N2v!1::(:m@e@|&0=(:m@|:m!W:0=(;v@{TN;0v@-T}v!0)%:m@%-m!%:v@<(:v!{%;:}0);0):+:512<v@1~>&);v@:2<&v!][D1:(:73&(13'10'0)::m@&0>33&%e@&0>42&+46+':+:512<);]0e!16m!4:(D1 0?48-:(%:+%1-:);2/;e@|e!Nm@|:m!W\1-:)D" draw"%(;" I win"0)$
+[V:w@&=|][Ww!0 7V56V448V73V146V292V273V84V][Tm@e@m!e!][N2v!0 511m@e@|-:(::~&:{-}:m@|:m!W:0=(;v@{TN;v@~T}v!0)%:m@%-m!%:v@<(v!%{%;}0)(;;0):v@1~>&);v@:2<&v!][D1:(:73&(13'10'0)::m@&0>33&%e@&0>42&+46+':+:512<);]0e!16m!4:(D1 0?48-:(%:+%1-:);2/;e@|e!Nm@|:m!W\1-:)D" draw"%(;" I win"0)$
 ```
 
 The computer can't be beaten. It is `O` and opens in the centre. You are `X`: press 1–9 for the cells, row by row from the top left. The best you can do is draw. Playing all 201 legal games against it gives 194 losses and 7 draws, and `test_tweets.py --all` checks that again.
 
-- **A full game-tree search** (negamax) in about 110 characters. `N` tries every empty cell, and a move that wins on the spot scores −1, the win test's flag; lower is better. Otherwise it scores the negation of the opponent's best reply, found by swapping the two players (`T`) and calling `N` again. It stops searching a position as soon as it finds a winning move (a score of −1), which makes it about four times faster. The first reply takes up to about 30 seconds on a 4 MHz Z80.
+- **A full game-tree search** (negamax) in about 110 characters. `N` tries every empty cell, and only those: the free cells are a 9-bit mask, and `::~&` (f and −f) takes the lowest one each time round. A move that wins on the spot scores −1, the win test's flag; lower is better. Otherwise it scores the negation of the opponent's best reply, found by swapping the two players (`T`) and calling `N` again. It stops searching a position as soon as it finds a winning move (a score of −1), which makes it about four times faster. The first reply takes up to about 20 seconds on a 4 MHz Z80.
 - **The board is two 9-bit numbers**, one per player. A win is any of 8 line masks fully set, and `V` tests one mask, so the table is just `0 7V56V448V…`.
 - The search's best move comes back on the stack, and its score in `v`. `v` is saved and restored around each recursive call, since a variable is shared by every level.
+- **Stack depth.** Each level of the search holds four return cells (the call, the loop, the not-a-win block and the saved `v`) and about three data cells, so the deepest search, seven levels, peaks at 30 return cells and 26 data cells. Looping over the free-cell mask, instead of testing each of the nine cells in a block of its own, saves a return cell per level (it was 38), and visits fewer cells, so it is about a third faster.
 - **There is no code for a human win.** Against a perfect opponent it can't happen, so the game only checks its own lines. Opening in the centre also means a draw is simply "four rounds passed".
 - A cell you take twice is yours twice. The game doesn't stop you, and it doesn't help you either.
 

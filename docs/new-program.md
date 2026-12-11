@@ -47,6 +47,7 @@ Work from B8Script-interpreters/testing/.
 - **Scripted play:** add tests to test_games.py, following its TESTS entries. Each is a fixed key sequence and the messages that must appear: a win, a loss and a few key situations. Tiny games go in test_tweets.py, which also checks the size limits and plays the .TXT too. Programs go in test_programs.py, and the CP/M programs in test_cpm.py, with a model of the program in Python; `python3 cpmsim.py files` runs those under real CP/M 2.2 as well. Run them.
 - **On the real interpreters:** build them with the commands in B8Script-interpreters/testing/README.md (`SPEED=0|1|2 ./build.sh ...` for each CPU, and `./build_win32.sh`). Then `python3 gamecheck.py out` compares the game's output on every CPU build with ref.py. The 6502 and 6809 runs are slow, so you can start with the Z80 and Windows folders alone.
 - Run `python3 test_web.py` after adding the game to the web player.
+- **Stack depth:** once its scripted tests are in, run `python3 stackdepth.py NAME` and add its row to the table under [Stack depth](benchmarks.md#stack-depth) in docs/benchmarks.md, in order (deepest first). Recursion costs return-stack entries at every level: keep each stack well under 64, the least any build holds.
 
 ## Wire it in
 - **README:** add a row to games/README.md (or programs/README.md, or the tweets section) in the same format: the bold name, what it is, and how to play. web/build.py reads its help line from that table.

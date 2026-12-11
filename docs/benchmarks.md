@@ -12,6 +12,7 @@ How fast and how big the interpreters' three tiers are, and how that was measure
 - [What each idea is worth](#what-each-idea-is-worth)
 - [Every CPU](#every-cpu)
 - [Wall-clock times](#wall-clock-times)
+- [Stack depth](#stack-depth)
 
 > **Not re-measured since PR 54.** The ratios below were measured before `^` became "add to a cell and fetch" and `~` became negate (PR 54), and before the case ladder (PR 53). The interpreters and the programs measured have both changed since, so the ratios are a guide, not a current measurement. The byte counts in the [Every CPU](#every-cpu) table are from the same run; each CPU's current sizes are in its appendix in [implementing.md](implementing.md).
 
@@ -85,5 +86,72 @@ The [interpreters README](../B8Script-interpreters/README.md#speed) has every ru
 ## Wall-clock times
 
 Times in seconds on a real machine's clock (a 7.3728 MHz Z80, the small generic build) for SIEVE, PI and MANDEL are under [The benchmarks](../programs/README.md#the-benchmarks) in the programs README.
+
+[↑ Back to top](#b8script-benchmarks)
+
+## Stack depth
+
+How deep each program's two stacks go, in cells (on the return stack, entries). `B8Script-interpreters/testing/stackdepth.py` measures them: it runs each program's scripted play from `test_tweets.py`, `test_games.py`, `test_programs.py` and `test_chess.py` (and Tiny BASIC's from `run_tests.py`) on `ref.py`, and records the deepest each stack gets. `stackdepth.py NAME` measures one program.
+
+Every build holds at least 64 cells on each stack (see [Execution model](b8script.md#execution-model) in the spec), so everything here runs on every build. The table matters for a build with less RAM, such as a microcontroller. The figures are peaks under the tests' key sequences, not proven worst cases: a longer game or another position can go a little deeper, so leave some margin.
+
+- **The return stack** grows by one entry for each word called, each open block (a `(` keeps its start there until its `)`), and each value parked with `{`. Recursion is what drives it up: Tic-tac-toe's search holds four entries per level, and Chess's search is the other deep one.
+- **The data stack** grows with what a program keeps stacked while it works. Tetris goes deepest.
+
+| Program | Data stack | Return stack |
+|---|---|---|
+| `games/TETRIS` | 30 | 12 |
+| `games/tweet280/TICTAC` | 26 | 30 |
+| `games/CHESS` | 23 | 27 |
+| `games/NIBBLE` | 25 | 18 |
+| `games/IDOL` | 11 | 17 |
+| `games/ROBOTS` | 15 | 12 |
+| `programs/TINYBAS` | 5 | 15 |
+| `games/BATTLE` | 7 | 14 |
+| `games/CONNECT4` | 4 | 13 |
+| `games/G2048` | 5 | 13 |
+| `games/REVERSI` | 8 | 13 |
+| `programs/MON` | 13 | 10 |
+| `games/KLONDIKE` | 9 | 12 |
+| `games/MAZE3D` | 7 | 11 |
+| `games/LIGHTS` | 6 | 10 |
+| `games/SUPERTRK` | 6 | 10 |
+| `games/WUMPUS` | 5 | 10 |
+| `programs/PI` | 4 | 10 |
+| `games/BREAKOUT` | 9 | 9 |
+| `games/DUNGEON` | 7 | 9 |
+| `games/GREED` | 5 | 9 |
+| `games/MINES` | 6 | 9 |
+| `games/QUBIC` | 5 | 9 |
+| `games/FIFTEEN` | 5 | 8 |
+| `games/HANGMAN` | 4 | 8 |
+| `games/tweet280/MASTER28` | 8 | 4 |
+| `games/MASTER` | 4 | 7 |
+| `games/TRADER` | 4 | 7 |
+| `games/tweet140/LIGHTS14` | 6 | 3 |
+| `games/tweet140/SIMON` | 6 | 3 |
+| `games/tweet280/BLACKJCK` | 6 | 6 |
+| `games/tweet280/NIM357` | 6 | 5 |
+| `programs/MANDEL` | 6 | 4 |
+| `programs/SIEVE` | 6 | 6 |
+| `games/LIFE` | 4 | 5 |
+| `games/tweet140/HILO` | 5 | 3 |
+| `games/tweet140/LIGHTK` | 5 | 3 |
+| `games/tweet140/LIGHTR14` | 5 | 3 |
+| `games/tweet140/PIG` | 5 | 3 |
+| `games/tweet140/SKI` | 5 | 3 |
+| `games/tweet140/TRON` | 5 | 1 |
+| `games/tweet280/BRKOUT28` | 5 | 3 |
+| `games/tweet280/MAZE` | 5 | 2 |
+| `games/tweet280/SNAKE` | 5 | 5 |
+| `games/tweet140/NIM` | 4 | 2 |
+| `games/tweet140/REFLEX` | 4 | 4 |
+| `games/tweet140/RPS` | 4 | 1 |
+| `games/tweet280/DUEL` | 4 | 4 |
+| `games/tweet280/HANGMN28` | 4 | 3 |
+| `games/tweet280/KINGDOM` | 4 | 3 |
+| `games/tweet140/HURKLE` | 3 | 2 |
+| `games/tweet140/LANDER` | 3 | 1 |
+| `games/tweet280/COPTER` | 3 | 3 |
 
 [↑ Back to top](#b8script-benchmarks)

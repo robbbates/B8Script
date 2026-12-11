@@ -58,7 +58,7 @@ Twenty-four games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | File | Game | How to play |
 |---|---|---|
 | `HILO.B8S` | **Hi-Lo**: guess a number from 0 to 127 in seven tries. Each guess gets `<` (too low), `>` (too high) or `=`. A perfect binary search always wins. | Press a key, then type guesses and press Return. |
-| `HURKLE.B8S` | **Hurkle**: find it on a 10 × 10 grid in five guesses. Each miss points toward it; the final miss shows its place. | Press a key, then enter two digits: column, row. No Return. |
+| `HURKLE.B8S` | **Hurkle**: find it on a 10 × 10 grid in five guesses. Each miss points toward it; after the fifth, it shows where the Hurkle was. | Press a key, then enter two digits: column, row. No Return. |
 | `LANDER.B8S` | **Lunar Lander**, turn by turn, with tight fuel. Touch down slower than 5. | 0–9 burns that much fuel each turn. |
 | `NIM.B8S` | **Nim**: take 1–3 sticks, and whoever takes the last loses. The computer plays perfectly. | Press a key, then 1–3 each turn. |
 | `REFLEX.B8S` | **Reflex**: five rounds; hit a key the moment it says GO. Lowest total wins, and pressing early costs 999. | Press a key to start, then any key at GO. |

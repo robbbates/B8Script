@@ -12,7 +12,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | Game | 140 | Kind | You press |
 |---|---|---|---|
 | [Hi-Lo](#hi-lo) | 138 | Guessing | Digits, Return |
-| [Hurkle](#hurkle) | 135 | Guessing | Key, two digits (column, row) |
+| [Hurkle](#hurkle) | 139 | Guessing | Key, two digits (column, row) |
 | [Lander](#lander) | 134 | Physics, turn by turn | 0–9 |
 | [Nim](#nim) | 136 | Strategy against a perfect opponent | 1–3 |
 | [Reflex](#reflex) | 136 | Reaction time | Any key |
@@ -82,13 +82,15 @@ Press a key to start, then type guesses and press Return. The number is 0–127 
 ### Hurkle
 
 ```text
-"Key"$0 1(1+100/%;1?0=)10/x!y!5:(0?48-c!0?48-r!r@y@-:0=()(0<5~*78+'0)c@x@-:0=()(0>18~*69+'0)10'r@y@-c@x@-|0=\1-:0>)0=(x@#y@#0)("WIN"$0)
+"Key"$1:(1+100/%;1?0=)10/x!y!5:(10'0?:'48-x@-c!0?:'48-y@-r!r@:0=()(0<5~*78+'0)c@:0=()(0>18~*69+'0)r@c@|0=\1-:) (" WIN"$0)(10'"It's /x/y"$0)
 ```
 
-Press a key to start; the wait seeds the Hurkle's place. Then enter each guess as two digit keys, column then row, with no Return. A wrong guess gives N, S, E, W or a pair; north is a lower row number. After five misses it prints the hidden column and row as two digits. Find the Hurkle to win.
+Press a key to start; the wait seeds the Hurkle's place. Then enter each guess as two digit keys, column then row, with no Return; each guess is echoed on a line of its own. A wrong guess gets N, S, E, W or a pair right after it; north is a lower row number. A hit prints WIN; after five misses, `It's` and the hidden column and row.
 
 - The count runs while waiting, and is taken modulo 100 at every step, so it stays on the grid however long the wait; a count left to run would pass 32767, turn negative and (as `/` gives the remainder the dividend's sign) hide the Hurkle off the grid. One more division splits the count into its column and row.
-- Each direction is made from the sign of its coordinate difference; an equal coordinate prints nothing. The loop breaks on a hit, so tries left distinguish a win from five misses without another comparison.
+- Each guess is kept only as its difference from the Hurkle, so the hint and the hit test reuse it. Each direction comes from the sign of its difference, and a difference of 0 is dropped by the `)` of an empty block, as a false loop flag, so it prints nothing.
+- The loop breaks on a hit, so the guesses left are the win flag. The space in `) (` is the one that matters: written together, `)(` would be an else.
+- `/x/y` in the losing string prints the two variables, cheaper than `x@#y@#`.
 
 ### Lander
 
@@ -397,7 +399,6 @@ Games that would suit a tweet and aren't here yet:
 
 - **Minesweeper at 280,** with the flood fill that opens blank areas. The full-size game is `MINES.B8S`.
 - **Bagels (Fermi/Pico).** Guess a 3-digit code and learn how many digits are in the right place. Simon's replay trick stores the code for free.
-- **Hurkle.** Hi-Lo in 2D on a 10 × 10 grid, with hints like "NE".
 - **2048, Battleship, Sokoban.** Probably over 280 each, but untried.
 
 [↑ Back to top](#tweet-games)

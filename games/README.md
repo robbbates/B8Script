@@ -1,6 +1,6 @@
 # B8Script games
 
-Forty-six games for B8Script: twenty-three full-size ones, and twenty-three tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Forty-seven games for B8Script: twenty-four full-size ones, and twenty-three tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -38,6 +38,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `LIFE.B8S` | **Conway's Life** on a 32 × 16 grid. A demo, not a game. | Any key stops it. |
 | `LIGHTS.B8S` | **Lights Out**: pressing a light switches it and its neighbours; put them all out. Levels grow harder. | w a s d move, space presses, n gives a new puzzle, q quits. |
 | `MASTER.B8S` | **Mastermind**: break a code of four digits 1–6 in ten tries. | Type four digits per guess; y or n at the end. |
+| `MAZE3D.B8S` | **Maze 3D**: find your way out of a maze, seen in first person, in wireframe. A new maze every game, with a few loops, so keeping a hand on one wall need not get you out. | 1 (small) to 5 (large) picks the size at the start. i steps forward, k steps back, j turns left, l turns right, q quits. |
 | `MINES.B8S` | **Minesweeper**: 16 × 16 cells, 40 mines. The first cell you open is always safe. | w a s d move, space opens, f flags, q quits. |
 | `NIBBLE.B8S` | **Nibble**, a maze chase: eat every dot while four ghosts hunt you. A pill turns them blue for a while, and then you can eat them. Three lives, and one more at 10,000. | 1 (slow) to 5 (fast) picks the speed at the start. i j k l move (a turn can be pressed early and is taken when the way opens), q quits. |
 | `QUBIC.B8S` | **Qubic**: four in a row on a 4 × 4 × 4 cube, against a machine that blocks, forks and scores lines. | Type layer, row and column (1–4 each), then Return. |

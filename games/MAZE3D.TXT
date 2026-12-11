@@ -1,0 +1,234 @@
+"MAZE3D for B8Script. Find your way out of a maze, seen through your own eyes.";
+"Pick a size from 1 (8 x 5 cells) to 5 (39 x 11). You start in the top left corner;";
+"the exit is the cell farthest from there along the maze's paths, marked EXIT on the";
+"floor when you can see it. You can turn only 90 degrees at a time.";
+"Keys: i forward, k back (still facing the same way), j turn left, l turn right,";
+"q quits. Needs an 80 x 24 ANSI screen; the colour is optional.";
+
+"How to read the notes. ( a b -- c ) is a stack effect: what a word takes and leaves,";
+"the top of the stack on the right. [X ... ] defines word X; calling X runs its body.";
+"Every comment is a string that is dropped at once (the semicolon). The words that run";
+"on every frame or every step of the maze's making have no comments inside them: their";
+"notes come just before them.";
+
+"The plan in short:";
+"  1. The grid is a block of bytes on the heap, w bytes to a row. A cell is at an even";
+"     row and an even column, from 2 to 2v and 2 to 2u, for u x v cells; the bytes";
+"     between two cells are the wall between them; the bytes at odd rows and odd";
+"     columns are posts, always wall. Rows 1 and 2v+1 and columns 1 and 2u+1 are the";
+"     outer wall, and rows 0 and 2v+2 and columns 0 and 2u+2 a ring of 0s outside it.";
+"  2. A byte of 1 is solid: a wall, or a cell the maze has not reached yet. Anything";
+"     else is open: 0 an opened wall; while the maze is made, 2 to 5 a cell (the way";
+"     back to the cell it was reached from, plus 2) and 6 the start cell; once it is";
+"     made, 7 a cell.";
+"  3. Directions are 0 right, 1 up, 2 left, 3 down, as in Maze: the low two bits of";
+"     l i j k. Turning left adds 1, turning right adds 3, turning back adds 2. The";
+"     steps on the grid are +1, -w, -1 and +w, in a table of four cells at t.";
+"  4. The maze is made by the backtracker: from the cell it is at, the maker picks a";
+"     cell next to it that it has not reached, at random, opens the wall between and";
+"     goes there. With none left it goes back the way it came, which the cell's byte";
+"     tells it, so it needs no stack. It ends back at the start cell. Every cell is";
+"     reached once, so there is one way between any two cells. Then a few more walls";
+"     are opened at random, so that there are some loops and keeping a hand on one";
+"     wall need not get you out. Last, a breadth-first search from the start marks";
+"     every cell 7 as it reaches it; the last cell it reaches is the farthest from the";
+"     start, and that is the exit.";
+"  5. The view is drawn into a buffer of 21 rows of 48 bytes (46 columns, CR and LF),";
+"     then printed at the top left of the screen, so it is redrawn without a flicker.";
+"     It shows 5 cells ahead. The frame of depth d (its near side) is a rectangle";
+"     2H+1 rows high and 4H+3 columns wide, centred on row 10 and column 22, where H";
+"     is 10, 6, 3, 2, 1 and 0 for d = 0 to 5. A wall beside a cell is a sloping line";
+"     from one frame to the next, a slash and an underscore to a row, so it climbs 2";
+"     columns a row and looks square on a screen whose characters are twice as tall";
+"     as they are wide. An opening beside a cell shows the wall facing you across the";
+"     side passage; a wall ahead is the next frame's rectangle; and where a wall";
+"     beside you starts or ends there is a post, a vertical line.";
+
+"Hide the cursor while it runs (/` in a string hides it): delete the next line";
+"for a terminal that can't hide its cursor.";
+"/`"$
+
+"Y: ( -- )  set the colour of the walls   Z: ( -- )  the normal colour.";
+"   Without colour both do nothing.";
+[Y][Z]
+"Colour: delete the next line for a terminal without colour.";
+[Y"/[[36m"$][Z"/[[0m"$]
+
+"Variables";
+"  g  the grid   w  bytes in a row of it   u v  cells across and down   t  the steps";
+"  p  your cell (an address in the grid)   f  the way you face   s  steps taken";
+"  x  the exit cell   z  the size, 1 to 5   j  the heap's top before the grid";
+"  b  the view's buffer   q y  the byte or cell, and the step, that O and Q store";
+"  While the maze is made:  a  the maker's cell, then the search's   i  used by P";
+"     h  the search's next cell to look from: its queue runs from there to the heap's top";
+"  While the view is drawn:  c  the cell at depth d   h e  H at d and d+1";
+"     i n  a wall on the left and right at d   l o  the same at d-1";
+"  k  1 once you quit.";
+
+"Routines";
+
+"Math and random kits (docs/idioms.md)";
+"M: ( n d -- r )  the remainder of n / d, with n's sign";
+[M/%;]
+"K: ( -- key )  wait for a key, counting in r: the player's timing seeds the generator";
+0r!
+[K0 1(;1r^;1?:0=)]
+"R: ( n -- r )  a random number from 0 to n-1 (n from 1 to 256)";
+[Rr@75*74+:r!256/;255&%M]
+
+"D: ( dir -- step )  the step on the grid for a direction (its low two bits)";
+[D3&2*t@+@]
+
+"S: ( addr -- flag )  true if the byte there is solid";
+[S,1=]
+
+"The maker";
+
+"N: ( -- n )  how many of the cells next to a the maker has not reached yet. It";
+"   looks two steps away in each direction; the ring of 0s outside the outer wall";
+"   means a step off the edge finds no cell to reach.";
+[N0 4 1(1-:D2*a@+,1=%{-}:);]
+
+"P: ( i -- dir )  the direction of the i-th (from 0) of those cells, counting the";
+"   directions down from 3 as N does";
+[Pi!4 1(1-:D2*a@+,1=(1~i^0<0=0)(1 0))]
+
+"C: ( dir -- )  go that way from a: open the wall between, step to the next cell, and";
+"   mark it with the way back plus 2";
+[C:D:a@+0%.2*a^;2+3&2+a@.]
+
+"The view";
+
+"H: ( d -- H )  the half height of the frame at depth d: 10, 6, 3, 2, 1, 0";
+[H":63210"+,48-]
+
+"B: ( row col -- addr )  that place in the view's buffer";
+[B%48*+b@+]
+
+"O: ( n addr -- )  store the byte q at n places from addr, y apart";
+[O%1({q@%:y@+{.}}1-:);;]
+
+"Q: ( n addr -- )  store the cell q (two bytes) at n places from addr, y apart";
+[Q%1({q@%:y@+{!}}1-:);;]
+
+"E: ( -- )  fill the buffer with spaces, four cells (8224 is two spaces) a pass, then";
+"   put a CR LF (2573) at the end of each row";
+[Eb@126 1({:8224%!:2+8224%!:4+8224%!:6+8224%!8+}1-:);;b@46+21 1({:2573%!48+}1-:);;]
+
+"L: ( -- )  the wall on the left, from frame d to d+1: one row for each row the";
+"   frames differ by. 24412 is \_ and 12127 is _/ as two bytes, low byte first:";
+"   \_ on the rows above the middle, going down and right, and _/ on the rows";
+"   below, going up and right.";
+[L24412q!50y!h@e@-10h@-21h@2*-BQ 12127q!46~y!h@e@-10h@+20h@2*-BQ]
+
+"A: ( -- )  the wall on the right: _/ above and \_ below, going left";
+[A12127q!46y!h@e@-10h@-22h@2*+BQ 24412q!50~y!h@e@-10h@+23h@2*+BQ]
+
+"F: ( -- )  an opening on the left: the wall across the side passage, at frame d+1,";
+"   its top and bottom from frame d's side to d+1's, and its near edge";
+[F95q!1y!h@e@-2*1+:9e@-21h@2*-BO 10e@+21h@2*-BO 124q!48y!e@2*1+10e@-21e@2*-BO]
+
+"G: ( -- )  an opening on the right, the same";
+[G95q!1y!h@e@-2*1+:9e@-23e@2*+BO 10e@+23e@2*+BO 124q!48y!e@2*1+10e@-23e@2*+BO]
+
+"I: ( -- )  a post on the left at frame d   U: ( -- )  one on the right";
+[I124q!48y!h@2*1+10h@-21h@2*-BO]
+[U124q!48y!h@2*1+10h@-23h@2*+BO]
+
+"J: ( -- )  a wall ahead, at frame d+1: its top, its bottom and its two sides";
+[J95q!1y!e@4*3+9e@-21e@2*-BO e@4*1+10e@+22e@2*-BO 124q!48y!e@2*1+:10e@-21e@2*-BO 10e@-23e@2*+BO]
+
+"T: ( -- )  EXIT on the floor of the cell at depth d, as two cells: EX and IT";
+[T22597 11e@+20B! 21577 11e@+22B!]
+
+"V: ( -- )  draw the view from your cell into the buffer and print it. For each";
+"   depth d from 0, c is the cell there:";
+"   1. i and n are true where the walls on its left and right are solid.";
+"   2. Each side: its wall, or the wall across the opening if that is solid.";
+"   3. From depth 1 on, a post where a side wall starts or ends: on each side, unless";
+"      there is a wall both before and after the frame. It goes over the ends of";
+"      the lines that meet it.";
+"   4. EXIT if c is the exit.";
+"   5. A wall ahead is drawn, and ends the view; else the next cell, up to depth 4.";
+"   Then the buffer is printed, at the top left, four bytes a pass: $ would take its";
+"   slashes as escapes.";
+[V E p@c!0d!1(d@H h!d@1+H e!
+   c@f@1+D+S i! c@f@3+D+S n!
+   i@(L0)(c@f@D+f@1+D2*+S(F0)0)
+   n@(A0)(c@f@D+f@3+D2*+S(G0)0)
+   d@(l@i@&0=(I0)o@n@&0=(U0)0)
+   c@x@=(T0)
+   i@l!n@o!
+   c@f@D+S:(J0)0=(f@D2*c^;1d^5<0)(0 0))
+ 0 0"/~"$Y b@252 1({:,':1+,':2+,':3+,'4+}1-:);;Z]
+
+"W: ( -- )  the panel: which way you face and how many steps you have taken";
+[W4 50"/~Facing "$f@:0=(;"east"0)(:1-\;"north"0)(:2-\;"west"0)(;"south"0)$"/}"$
+ 5 50"/~Steps /s/}"$]
+
+"X: ( dir -- )  a step that way, if the wall that way is open: two bytes on, to the";
+"   next cell";
+[XD:p@+S(;0)(2*p^;1s^;0)]
+
+"Main program";
+
+"The buffer stays for every game; the heap's top after it is noted in j, and each";
+"game's grid and table go above it.";
+1008_b! 0_j!
+
+1(
+  "Title, and the size: a key from 1 to 5, which seeds the generator";
+  "/{MAZE3D/M/J/M/JFind your way out of a maze, seen through your own eyes."$
+  "/M/J/M/Ji forward, k back, j turn left, l turn right, q quit/M/J/M/J"$
+  "Size 1 (small) to 5 (large)? "$
+  1(K48-:z!0>z@6<&0=)
+  "u v from the size: the string holds them as characters, 48 more than each";
+  "85<7B9J:W;"z@2*+:2-,48-u!1-,48-v!
+  "/M/J/M/JMaking a /u by /v maze..."$
+
+  "The grid: release the last game's, then 2v+3 rows of w = 2u+3 bytes, all 1";
+  j@0_-_; 2u@*3+w! 0_g! 2v@*3+w@*1(1 1_.1-:);
+  "The ring of 0s: the top and bottom rows (c is the bottom row's start), then the";
+  "  first and last byte of every row";
+  g@2v@*2+w@*+c! w@1(1-:g@+0%.:c@+0%.:);
+  g@2v@*3+1({:0%.:w@+1-0%.w@+}1-:);;
+  "The steps: +1, -w, -1, +w";
+  8_t! 1t@! w@~t@2+! 1~t@4+! w@t@6+!
+
+  "Make the maze from the top left cell, marked 6. Each pass: N cells left next to";
+  "  a? Go to one at random. None? Go back the way the cell's byte says; at the start";
+  "  cell (6) the maze is done, and the pass leaves 0.";
+  g@w@2*+2+:a!6%.
+  1(N:(RPC1 0)(;a@,:6-(2-D2*a^;1 0)(;0 0)0))
+
+  "The loops: one wall in 12 cells, at random. Each pass picks a cell and the wall";
+  "  on its right or below it, and opens the wall if there is a cell beyond it.";
+  u@v@*12/;1+1({v@R2*2+w@*u@R2*2++g@+a!2R3*D:a@+%2*a@+,1>(0%.0)(;0)}1-:);
+
+  "The exit: the search starts with the start cell marked 7 and alone in the queue.";
+  "  Each pass takes the next cell from the queue into a, and puts every cell next to";
+  "  it that has an open wall between and is not marked yet, marked, at the end of the";
+  "  queue (2_! adds a cell to the heap). The queue runs out at the farthest cell.";
+  g@w@2*+2+:7%.2_!0_2-h!
+  1(h@@a!2h^;4 1(1-:D:a@+S0=%2*a@+:,7=0=%{&}%(:7%.2_!0)(;0):);h@0_-)
+  a@x!
+
+  "You: in the start cell, facing the way it opens (right, or else down)";
+  g@w@2*+2+p! p@1+S(3 0)(0 0)f! 0s!0k!
+
+  "The screen: the panel's lines that stay";
+  "/{"$ 1 50"/~MAZE3D"$ 2 50"/~Size /z: /u by /v"$
+  7 50"/~i  forward"$ 8 50"/~k  back"$ 9 50"/~j  turn left"$
+  10 50"/~l  turn right"$ 11 50"/~q  quit"$
+
+  "The game, a key a pass, until you are at the exit or quit";
+  1(V W
+    0?32|:105=(;f@X0)(:107-\;f@2+X0)(:106-\;1f^3&f!0)(:108-\;3f^3&f!0)(:113-\;1k!0)(;0)
+    p@x@-k@0=&)
+
+  V W k@(22 0"/~/}"$0)(22 0"/~You found the exit in /s steps!/}"$0)
+  23 0"/~Play again? (y//n) /}"$
+  1(K32|:q!121=q@110=|0=)
+  q@121=)
+
+"/{/|Bye./M/J"$

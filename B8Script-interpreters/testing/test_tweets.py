@@ -139,6 +139,15 @@ def mash(seed, keys, n):
 
 N = b'\0'
 TESTS = {'tweet140': [
+    # Hurkle: after 21 empty looks the target is column 3, row 2
+    ('HURKLE', 'find the Hurkle', N * 21 + b'k32', [b'32 WIN'], 'end'),
+    ('HURKLE', 'a hit on the fifth guess wins', N * 21 + b'k0009952232',
+     [b'22E\n32 WIN'], 'end'),
+    ('HURKLE', 'five misses reveal its place', N * 21 + b'k0009952233',
+     [b"00SE\n09NE\n95NW\n22E\n33N\nIt was 32"], 'end'),
+    # Hurkle: a long wait (past 32767 looks) still hides it on the grid
+    ('HURKLE', 'a long wait stays on the grid', N * 32790 + b'k0000000000',
+     [b"00SE\n00SE\n00SE\n00SE\n00SE\nIt was 29"], 'end'),
     # Hi-Lo: the key after three empty looks picks 4; binary search finds it
     ('HILO', 'binary search wins', b'\0\0\0k64\r32\r16\r8\r4\r', [b'64>', b'4= WIN'], 'end'),
     ('HILO', 'seven misses lose', b'k100\r50\r25\r12\r6\r3\r2\r', [b'2> was 1'], 'end'),

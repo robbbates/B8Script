@@ -64,6 +64,7 @@ KEYS = {
 d = 'games/tweet140'
 KEYS.update({
     d + '/HILO.B8S': ([], DIGITS),
+    d + '/HURKLE.B8S': ([], ['7 8 9', '4 5 6', '1 2 3', '. 0 .']),
     d + '/LANDER.B8S': ([], ['7 8 9', '4 5 6', '1 2 3', '. 0 .']),
     d + '/LIGHTS14.B8S': (['a b c d e', 'f g h i j', 'k l m n o', 'p q r s t', 'u v w x y'], []),
     d + '/LIGHTR14.B8S': (['a b c d e', 'f g h i j', 'k l m n o', 'p q r s t', 'u v w x y'], []),

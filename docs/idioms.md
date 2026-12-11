@@ -465,6 +465,7 @@ One pair of round brackets makes every structure: the flag before `(` decides wh
 | Do-while | `1( body flag)` |
 | While, test in the middle | `1( test 0=\ body 1)` |
 | If-else | `flag( then 0)( else 0)` |
+| If not zero, using the value up either way | `v:( uses v 0)()` |
 | Else-if | `a( A 0)( b( B 0)( C 0) 0)` |
 | Case ladder | `v :1=( ; one 0)( :2-\ ; two 0)( ; other 0)` |
 | Loop, else if it never ran or was left | `n@( body n@)( none 0)` |
@@ -481,6 +482,14 @@ k@32=( "space"$ 0)( "other"$ 0)
 ```
 
 A false flag skips the first block and enters the second; a true one runs the first, and its `0)` passes over the second. A `\` in the first block gives up on it and runs the second: `\` means "not this branch", not "past the whole if". Each arm starts from the same stack, so arms may take and leave values: `v@0<( 1~ 0)( 1 0)` leaves −1 or 1. The space matters: `0) (` ends one block and starts an ordinary one, which takes a flag.
+
+**If not zero, using the value up either way.** A `)` takes a flag, so an empty block can drop a value: when the value is 0, it is a false loop flag, and the block ends with nothing left behind. That makes an if on a value that eats the value whether or not the body runs, with no `;` and no second copy:
+
+```text
+r@:( 0<5~*78+' 0)()
+```
+
+Here r holds a difference, d. If d is not 0, the first block runs and turns it into S or N (here −1 × −5 + 78 is 83, `S`, and 0 + 78 is 78, `N`); its `0)` completes the block and passes over the empty one. If d is 0, the first block is skipped with that 0 still on the stack, the empty else runs, and its `)` takes the 0 as its loop flag. Either way d is gone. Without the trick it takes a drop that runs only on the zero path, `:( ... 0)(; 0)`, 2 bytes longer. Written the other way round, `:0=()( ... 0)`, it works the same and is also 2 bytes longer (GitHub Copilot found that form for HURKLE, which now uses the shorter one). Only a value of exactly 0 is dropped this way, since a nonzero flag at `)` would go round again.
 
 *The way before `)(`.* Programs written before the else keep the flag for a second test, which still works anywhere:
 

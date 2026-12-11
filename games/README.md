@@ -1,6 +1,6 @@
 # B8Script games
 
-Forty-seven games for B8Script: twenty-four full-size ones, and twenty-three tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Forty-eight games for B8Script: twenty-four full-size ones, and twenty-four tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -51,13 +51,14 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 
 ## Tiny games
 
-Twenty-three games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts.
+Twenty-four games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts.
 
 ### `tweet140/`: 140 characters, the classic tweet
 
 | File | Game | How to play |
 |---|---|---|
 | `HILO.B8S` | **Hi-Lo**: guess a number from 0 to 127 in seven tries. Each guess gets `<` (too low), `>` (too high) or `=`. A perfect binary search always wins. | Press a key, then type guesses and press Return. |
+| `HURKLE.B8S` | **Hurkle**: find it on a 10 × 10 grid in five guesses. Each miss points toward it; the final miss shows its place. | Press a key, then enter two digits: column, row. No Return. |
 | `LANDER.B8S` | **Lunar Lander**, turn by turn, with tight fuel. Touch down slower than 5. | 0–9 burns that much fuel each turn. |
 | `NIM.B8S` | **Nim**: take 1–3 sticks, and whoever takes the last loses. The computer plays perfectly. | Press a key, then 1–3 each turn. |
 | `REFLEX.B8S` | **Reflex**: five rounds; hit a key the moment it says GO. Lowest total wins, and pressing early costs 999. | Press a key to start, then any key at GO. |

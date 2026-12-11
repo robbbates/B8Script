@@ -1,8 +1,8 @@
 # Tweet games
 
-Twenty-three B8Script games, in two sizes:
+Twenty-four B8Script games, in two sizes:
 
-- **Tweet 140**: the classic tweet. Twelve games.
+- **Tweet 140**: the classic tweet. Thirteen games.
 - **Tweet 280**: the tweet since 2017. Eleven games that need the room.
 
 Each one is a complete program, with no line breaks and nothing left out. Paste it into a runner and play.
@@ -12,6 +12,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | Game | 140 | Kind | You press |
 |---|---|---|---|
 | [Hi-Lo](#hi-lo) | 138 | Guessing | Digits, Return |
+| [Hurkle](#hurkle) | 139 | Guessing | Key, two digits (column, row) |
 | [Lander](#lander) | 134 | Physics, turn by turn | 0–9 |
 | [Nim](#nim) | 136 | Strategy against a perfect opponent | 1–3 |
 | [Reflex](#reflex) | 136 | Reaction time | Any key |
@@ -63,7 +64,7 @@ These come up again and again.
 
 ## Tweet 140
 
-Ten games of at most 140 characters. Each title is just a name and the keys; the rules are here.
+Thirteen games of at most 140 characters. Each title is just a name and the keys; the rules are here.
 
 ### Hi-Lo
 
@@ -77,6 +78,17 @@ Press a key to start, then type guesses and press Return. The number is 0–127 
 - The seed loop masks with `127&` as it counts, so the secret is in range with no division.
 - The tries counter lives on the stack; the loop runs while tries are left and the guess is wrong.
 - **The answer is arithmetic, not a message.** `s@-:0<%0>-` is the sign of the guess minus the secret, −1, 0 or +1, and 61 more is the code of `<`, `=` or `>`. So the hint is printed with one `'` and no branch.
+
+### Hurkle
+
+```text
+"Key"$0 1(1+1?0=)100/%;h!h@10/x!y!5:(0?48-c!0?48-r!r@y@-:0=()(0<5~*78+'0)c@x@-:0=()(0>18~*69+'0)10'r@y@-c@x@-|0=\1-:0>)0=(x@#y@#0)("WIN"$0)
+```
+
+Press a key to start; the wait seeds the Hurkle's place. Then enter each guess as two digit keys, column then row, with no Return. A wrong guess gives N, S, E, W or a pair; north is a lower row number. After five misses it prints the hidden column and row as two digits. Find the Hurkle to win.
+
+- The count runs while waiting, then its remainder on division by 100 puts it on the grid. One more division splits that place into its column and row.
+- Each direction is made from the sign of its coordinate difference; an equal coordinate prints nothing. The loop breaks on a hit, so tries left distinguish a win from five misses without another comparison.
 
 ### Lander
 

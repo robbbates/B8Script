@@ -173,6 +173,22 @@ TESTS += [
 ]
 
 
+# MAZE3D: two mazes walked out by the shortest way (found by a search on the maze read
+# from the reference machine), and a walk into walls: after i, the cell ahead is a
+# wall, and so is the one behind the start, so only two of the four moves are made
+MAZE3D_1 = 'ijiiliijiilijiijilijijililijijiiiijijilijiji'
+MAZE3D_3 = 'ijiiliijijiiiliiiiililijijiijiliijililijilijilijijiijililiiiliiililii'
+
+TESTS += [
+    ('MAZE3D', 'size 1 walked out', b'1' + MAZE3D_1.encode() + b'n',
+     [b'Size 1: 8 by 5', b'You found the exit in 26 steps!', b'Bye.']),
+    ('MAZE3D', 'size 3 walked out', b'3' + MAZE3D_3.encode() + b'n',
+     [b'Size 3: 18 by 9', b'You found the exit in 43 steps!', b'Bye.']),
+    ('MAZE3D', 'walls hold', b'1iikkqn', [b'Steps 2\x1b[K\x1b[23;1H', b'Play again? (y/n)', b'Bye.']),
+    ('MAZE3D', 'size key must be 1 to 5', b'x9\0' + b'1qn',
+     [b'Size 1 (small) to 5 (large)?', b'Size 1: 8 by 5', b'Play again? (y/n)', b'Bye.']),
+]
+
 # Qubic, seed 1: two games against a simple player that takes a win, blocks a
 # line of three, and otherwise plays where it has most of its own lines
 QUBIC_LOST = '411 322 222 332 133 333 113 142'

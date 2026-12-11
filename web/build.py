@@ -50,6 +50,7 @@ KEYS = {
     'games/LIFE.B8S': ([], ['Spc']),
     'games/LIGHTS.B8S': (['. w .', 'a s d'], ['Spc', 'n q']),
     'games/MASTER.B8S': (['y', 'n'], ['1 2 3', '4 5 6', 'Bs . Ret']),
+    'games/MAZE3D.B8S': (['. i .', 'j k l'], ['1 2 3', '4 5', 'y n q']),
     'games/MINES.B8S': (['. w .', 'a s d'], ['Spc f', 'q']),
     'games/NIBBLE.B8S': (['. i .', 'j k l'], ['1 2 3', '4 5', 'y n q']),
     'games/QUBIC.B8S': ([], ['1 2', '3 4', 'Bs Ret']),

@@ -10,6 +10,7 @@
   - [Console kit](#console-kit)
   - [Strings kit](#strings-kit)
   - [Tables kit](#tables-kit)
+  - [Stack kit](#stack-kit)
   - [Files under CP/M](#files-under-cpm)
 - [Stack](#stack)
 - [Arithmetic, comparisons and flags](#arithmetic-comparisons-and-flags)
@@ -64,16 +65,18 @@ Every kit word has a standard letter, the one most programs already give it, so 
 | `L` | Console | New line | `( -- )` |
 | `M` | Math | Modulo | `( n d -- r )` |
 | `N` | Console | Read a number | `( -- n )` |
+| `O` | Stack | Pop from the heap stack | `( -- v )` |
 | `P` | CP/M files | Put a file name into an FCB | `( text fcb -- )` |
 | `Q` | Strings | Compare two texts | `( a b -- flag )` |
 | `R` | Random | Random number below n | `( n -- r )` |
 | `S` | Console | Print n spaces | `( n -- )` |
 | `T` | CP/M files | The file name on the command line | `( -- text )` |
+| `U` | Stack | Push onto the heap stack | `( v -- )` |
 | `W` | Strings | Where a character is in a list | `( c list -- i )` |
 | `X` | Math | Bitwise XOR | `( a b -- a^b )` |
 | `Y` | Console | Cursor to a row and column | `( row col -- )` |
 
-`E`, `G`, `O`, `U`, `V` and `Z` belong to no kit.
+`E`, `G`, `V` and `Z` belong to no kit.
 
 | Kit | Letters | Variables | Needs | Loads with |
 | --- | --- | --- | --- | --- |
@@ -82,9 +85,10 @@ Every kit word has a standard letter, the one most programs already give it, so 
 | [Console](#console-kit) | `L` `Y` `S` `N` `D` `H` | none | nothing (`H` needs `D`) | every kit |
 | [Strings](#strings-kit) | `Q` `W` | none | nothing | every kit |
 | [Tables](#tables-kit) | `F` | none | nothing | every kit |
+| [Stack](#stack-kit) | `U` `O` | `u` | nothing | every kit |
 | [CP/M files](#files-under-cpm) | `B` `C` `P` `T` | `b`, and `t` and `c` as scratch | a CP/M build on a Z80 or 8080 | every kit |
 
-**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Everything but the CP/M kit takes 16, and all six kits 20. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
+**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Everything but the CP/M kit takes 18, and all seven kits 22. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
 
 **Where the letters came from.** `M` is modulo in 20 programs, `R` random and `K` the seeding key wait in 19, `L` a new line in 19, and `Y` the cursor word in 12. `A` is absolute value in 4 programs, `I` minimum in IDOL, `X` XOR in LIGHTS, `D` and `H` the hex printers in MON and HEXDUMP, `S` spaces in SKI and COPTER, `B` and `C` the CP/M gateway and name helper in HEXDUMP and LEDIT, and `N` a number reader in 7 programs. The rest are new. HEXDUMP and LEDIT call the CP/M kit's `T` and `P` `A` and `N`, which clashed with absolute value and the number reader; the programs keep their own letters, and the kit has new ones.
 
@@ -181,6 +185,46 @@ A text ends at a `"` or at any byte below 32, so a string in the program (which 
 ```
 
 `100 300 320 500 900 5F v!` makes a table of five cells at v, and `v@i@:++@` reads cell i. That is CHESS's 100-character fill in about 25. The values ride on the data stack, so one call takes at most about 60 of them, fewer inside words and blocks. For bytes, or any data with no arithmetic to do, a string or the hex loader holds it in the program text instead (see [Memory and data layout](#memory-and-data-layout)).
+
+### Stack kit
+
+```text
+"Stack kit: U O. Needs nothing. Uses u.";
+"Set up: allocate n bytes for n/2 cells; u points at the top cell, so it starts";
+"  one cell below the block. 64_2-u! makes a stack of 32 cells.";
+64_2-u!
+"U: ( v -- )  push v onto the heap stack: one cell up, then store";
+[U2u^!]
+"O: ( -- v )  pop the top cell off the heap stack: fetch, then one cell down";
+[Ou@@2~u^;]
+```
+
+A third stack, as deep as the heap allows, for programs that need more room than the two built-in stacks give. `^` (add to a cell and fetch) does the pointer work, so push is `2u^!` and pop is `u@@2~u^;`; written in place, without the words, they cost no return entry at all. `u@@` reads the top without popping.
+
+What it can and can't move:
+
+- **Values parked across a call.** A `{ … }` that holds a value while a word recurses keeps it on the return stack for the whole call, at every level. `U … O` keeps it on the heap: TICTAC's `v@{TN;v@~T}v!` would be `v@UTN;v@~TOv!`, seven return entries fewer at its deepest.
+- **Not calls or blocks.** Every word call and every open block still takes a return entry: the kit can't deepen recursion as such. For that, turn the recursion into a loop with its own stack, as below.
+
+**Recursion as a loop with its own stack.** Push the first job, then loop: pop a job, do it, and push the jobs it leads to. A 0 pushed first marks the bottom, so the loop ends when it pops it and needs no depth count. A flood fill, counting the open cells (`.`) around cell 11 of a 10-wide map, with walls (`#`) all round:
+
+```text
+200_2-u!
+"###########..#.....##..#.##..##.....#..###########"g!
+0c! 0U g@11+U
+1( O:(
+     :,46=( :35%. 1c^;
+            :1+U :1-U :10+U 10-U 0)(
+          ; 0)
+   1 0)
+)
+c@#
+```
+
+It prints 19. Each popped cell that is still open is marked as a wall (so it is counted once), counted, and its four neighbours pushed; a cell that isn't open is dropped. However big the region, the built-in stacks never go past 4 cells each: the depth is all on the heap stack. Written as a recursive word, the same fill would take several return entries for every cell of the longest path.
+
+- **Size the block for the worst case.** There is no check: a push past the end writes over whatever follows on the heap. A fill can push up to four cells for every cell it opens, less the ones it pops, so give it room. Allocate the stack last, or release it with `_` when done.
+- **One stack, one variable.** For two at once, give the second its own variable and copy the words with that letter.
 
 ### Files under CP/M
 

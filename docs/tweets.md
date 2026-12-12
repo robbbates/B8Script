@@ -1,9 +1,9 @@
 # Tweet games
 
-Twenty-four B8Script games, in two sizes:
+Twenty-five B8Script games, in two sizes:
 
 - **Tweet 140**: the classic tweet. Thirteen games.
-- **Tweet 280**: the tweet since 2017. Eleven games that need the room.
+- **Tweet 280**: the tweet since 2017. Twelve games that need the room.
 
 Each one is a complete program, with no line breaks and nothing left out. Paste it into a runner and play.
 
@@ -38,6 +38,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Breakout](#breakout) | 264 | Real-time arcade | j, l |
 | [Hangman](#hangman) | 267 | Words | Letters |
 | [Maze](#maze) | 274 | A new maze every game | i j k l |
+| [Reverse](#reverse) | 275 | Puzzle | Any key, then 2–9 |
 
 Ski, Tron, Snake, Duel, Copter and Breakout are real-time. Tron, Snake, Duel, Breakout and Maze clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
 
@@ -391,6 +392,19 @@ A new 19 × 9 maze every game. You are `@`, in the top right cell; get out throu
 - **Edges cost one test.** A step off the left or right edge lands on an LF or a CR, which the walk treats as a wall. A step off the top or bottom would leave the buffer, so the walk takes the cell's byte only when the place is in rows 1 to 17.
 - **One table for the walk and the keys.** `D` takes the low two bits of a number and indexes the string `"Q'Oy"`, whose characters minus 80 are +1, −41, −1 and +41. The walk feeds it random bits for a half step; the game feeds it the key, as l, i, j and k have the low bits 0 to 3. A blocked move becomes a step of 0 (`32=&`), so moving and not moving are the same code, and a key that bumps a wall is counted like any other.
 - The walk works on addresses and the game on places in the buffer: the walk's stores need no `g@+`, and the place divided by 41 is the cursor's row and column.
+
+### Reverse
+
+```text
+[M/%;][K0 1(;1r^;1?:0=);][Rr@75*74+:r!256/;255&%M][V:g@+1-b!2/;g@a!1(a@,{b@,:a@.}b@.;1a^;1~b^;1-:);]"REVERSE 2-9. Key"$0r!K9_g!0i!1(i@:g@+%1+%.1i^;i@9<)20 1(8R2+V1-:);g@@513=(2V0)0m!1("/M/JMoves "$m@#32'1 0i!1(g@i@+,:48+'i@1+=&1i^;i@9<)\0?50-7&2+V1m^;1)" YOU WIN! Moves "$m@#
+```
+
+Press any key to start; its timing seeds the shuffle. Each turn shows the move count and digits 1–9. Press 2–9 to reverse that many digits from the left; any other key acts as a harmless length from 2 to 9. The game ends when the digits are in order.
+
+- The nine bytes on the heap start as 1–9. Twenty random reversals shuffle them, using the same `V` routine as the player's move. Twenty, not fewer, because n random flips can never leave the digits more than n flips from sorted: with 20, the hardest starts (9 or 10 flips) come up, and starts one or two moves from solved are rare.
+- **It cannot start solved.** A solved list begins with bytes 1 and 2, which read as the little-endian cell 513. If that first cell matches, the game reverses those two.
+- The list is checked while it is printed: each byte must equal its position plus 1. The count is incremented after each move.
+- `K` seeds the random generator from how long the start key takes; `R` draws from the high byte of its LCG state. `8R` gives a value from 0 to 7, so adding 2 makes each shuffle reversal 2–9.
 
 [↑ Back to top](#tweet-games)
 

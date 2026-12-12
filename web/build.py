@@ -60,7 +60,7 @@ KEYS = {
     'games/ROBOTS.B8S': (['q w e', 'a s d', 'z x c'], ['Spc t', 'Q']),
     'games/SUPERTRK.B8S': (['m j l', 'g p t', 'z h q'], DIGITS),
     'games/TETRIS.B8S': (['. w .', 'a s d'], ['Spc', 'q']),
-    'games/TRADER.B8S': (['b s', 'f t', 'q .'], DIGITS),
+    'games/MERCHANT.B8S': (['b s', 'f t', 'q .'], DIGITS),
     'games/WUMPUS.B8S': (['m', 's'], DIGITS),
 }
 d = 'games/tweet140'

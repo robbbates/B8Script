@@ -22,7 +22,7 @@ That's the entire language.
 
 ## ▶ Try it now: [play B8Script in your browser](https://robbbates.github.io/B8Script/web/b8script.html)
 
-**[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of over 50 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, a space trading game, and twenty-six that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
+**[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of over 50 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-six that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
 
 ## Where things are
 

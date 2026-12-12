@@ -634,7 +634,7 @@ v 1(
 
 | Name | Code | What it does |
 | --- | --- | --- |
-| Guard with an action | `p@0=:( "You have no potions."s! 0)\` | `:` makes two flags: `(` uses one to act, `\` the other to leave the word (DUNGEON, TRADER, IDOL) |
+| Guard with an action | `p@0=:( "You have no potions."s! 0)\` | `:` makes two flags: `(` uses one to act, `\` the other to leave the word (DUNGEON, MERCHANT, IDOL) |
 | Guard that returns a value | `:a!,13=:(n@%0)\` | Puts the result under the flag inside the block, then leaves (IDOL) |
 | Message, then leave the loop | `1<:(" you lose"$0)\` | The same shape at the top level (NIM) |
 | Priority ladder | `q@1~>:( q@m! 0)\ k@1~>:( k@m! 0)\` | Take a win, else a block, else fall through (QUBIC) |
@@ -733,7 +733,7 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | Neighbour offsets as text | `"345EGWXY"+,70-` | The offsets stored as characters plus a bias (MINES) |
 | Allocate and clear in one loop | `0_g!1024 1(0 1_.1-:);` | Takes the heap a byte at a time, storing 0 (TRON, SNAKE, DUEL) |
 | Two bytes in one store | `2573 2_!` | Allocates and stores CR and LF as one cell, 13 + 256 × 10, low byte first: the end of each row of a text buffer (MAZE in tweet280) |
-| Fixed-width records in a string | `"Sol     Vega    Rigel   "u!` and `%8*+` | The data stays in the program text (TRADER, IDOL, HANGMAN) |
+| Fixed-width records in a string | `"Lisbon  Tunis   Genoa   "u!` and `%8*+` | The data stays in the program text (MERCHANT, IDOL, HANGMAN) |
 | Several tables in one block | `996_v!`, then `v@356+`, `v@990+@` | One allocation for everything, addressed as v plus a constant (TINYBAS, IDOL) |
 | Use the heap top without allocating | `0_:p!e!` | Memory above the top still belongs to the program (TINYBAS; LEDIT keeps a whole text file there, with `0_:d!e!`) |
 | A small table in the variables | `[Q5/%6*+a+6+]` | The cells of `a` to `y` are 50 bytes in a row in every interpreter here: a grid with no allocation and no address to keep. The spec doesn't promise the layout (LIGHTR14, LIGHTK) |
@@ -834,7 +834,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Name | Code | What it does |
 | --- | --- | --- |
 | Number reader with no variable | `[N0 1(0?:13=\:'48-%10*+1);]` | The total rides on the stack; Return ends it (HILO) |
-| Number reader that ignores other keys | `[N 0n! 1( K :c!47> c@58<&( c@' n@10*c@48-+n! 0) c@13-) n@]` | Only digits echo; K stirs the random seed while waiting (TRADER, SUPERTRK) |
+| Number reader that ignores other keys | `[N 0n! 1( K :c!47> c@58<&( c@' n@10*c@48-+n! 0) c@13-) n@]` | Only digits echo; K stirs the random seed while waiting (MERCHANT, SUPERTRK) |
 | Number from a typed line | `[N 3~?a! 0n! 1( a@,48- :d! 1~> d@10<& :( n@10*d@+n! 1a^; 0) ) L n@]` | Walks the line until a non-digit (WUMPUS) |
 | A number, then a command letter | `t@,48- 32767&10<:h!( V n! 0)` then `t@,95&c! t@1+,13=x!` | h: a number came; c: the next character, in capitals; x: the line ends after it, so `5L` is a command and `5Lunch` isn't (LEDIT) |
 | Digits at a place in the text | `[V 0 1( t@,48-:32767&10<0=:{(;0)}\ %10*+ 1t^; 1)]` | `( -- n )`, leaving t just after the digits (LEDIT) |
@@ -909,7 +909,7 @@ B8Script has no random command; the games carry a two-word kit, the [Random kit]
 | Name | Code | Effect |
 | --- | --- | --- |
 | Seed from key timing | `0r! [K0 1(;1r^;1?:0=)]` | `( -- key )`: counts in r until a key comes |
-| Random 0 to n−1 | `[Rr@75*74+:r!256/;255&%M]` | `( n -- r )`; needs M (BATTLE, MINES, TRADER and most games) |
+| Random 0 to n−1 | `[Rr@75*74+:r!256/;255&%M]` | `( n -- r )`; needs M (BATTLE, MINES, MERCHANT and most games) |
 | Random, other constants | `[Rr@25173*13849+:r!256/;255&%/%;]` | The same shape, with the remainder inline (IDOL) |
 | A die | `6R1+` | 1 to 6 |
 

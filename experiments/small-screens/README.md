@@ -91,7 +91,7 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 | MON | 73 | no | no | 16 bytes a line | 8 bytes without the character column (30), or 4 with it | easy | |
 | WUMPUS | 72 | no | no | Text lines | Reword or split | easy | |
 | MASTER | 57 | no | no | Text lines | Reword or split | easy | |
-| TRADER | 54 | no | no | Text lines | Reword or split | easy | |
+| MERCHANT | 53 | no | no | Text lines | Reword or split | easy | |
 | NIM357 | 51 | no | no | Text lines (a tweet game) | Reword inside the tweet's limit | easy | |
 | MASTER28 | 39 | yes | no | Text lines (a tweet game) | Reword | easy | |
 | HANGMAN | 34 | yes | no | The status line under the gallows | Split it | easy | `\ _ \|` |

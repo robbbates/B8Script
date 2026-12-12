@@ -464,11 +464,11 @@ TESTS += [
     ('HANGMAN', 'hanged', b'xetaoinshrn', [b'Misses: 1 of 6     Tried: e', b'Misses: 6 of 6', b'Hanged! The word was abandon', b'Bye.']),
     ('HANGMAN', 'guessed', b'xeabndonn', [b'Misses: 1 of 6     Tried: abdeno', b'You got it!', b'Bye.']),
     ('CONNECT4', 'it wins', b'x111111122n', [b'I played 1. Your move (1-7): ', b'I played 6.', b'I win!', b'Bye.']),
-    # Space Trader, seed 1: food at Sol, sold at Vega
-    ('TRADER', 'a trade, a refuel', b'xb130\rt2s130\rfq',
-     [b'Day 1 of 40', b'Credits 320   Fuel 17/20   Hold 30/30', b'Day 3 of 40', b'Refuelled.',
-      b'Credits 1115  Fuel 20/20   Hold 0/30', b'GAME OVER on day 3', b'Final credits: 1115',
-      b'You made a profit of 615 credits.']),
+    # Merchant, seed 1: food at Lisbon, sold at Tunis
+    ('MERCHANT', 'a trade, more stores', b'xb130\rt2s130\rfq',
+     [b'Day 1 of 40', b'Ducats  320   Stores 17/20   Hold 30/30', b'Day 3 of 40', b'Stores filled.',
+      b'Ducats  1115  Stores 20/20   Hold 0/30', b'GAME OVER on day 3', b'Final ducats: 1115',
+      b'You made a profit of 615 ducats.']),
     # Super Star Trek, seed 1: one warp north-west finds a Klingon, which fires back
     ('SUPERTRK', 'phasers, shields', b'xj41\rxp50\rxz500\rxq',
      [b'Stardates  53', b'Energy     3000', b'Klingons   23', b'Condition  RED', b'Klingon at 4,3 hit for 25.',

@@ -33,12 +33,13 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `G2048.B8S` | **2048**: slide the tiles, and equal tiles merge. Make 2048, then keep going if you like. | w a s d slide, q quits. |
 | `GREED.B8S` | **Greed**: move across a field of digits. Each move eats as many cells as the digit you step on. | q w e / a d / z x c move in eight directions, h shows the legal ones, Q quits. |
 | `HANGMAN.B8S` | **Hangman**: guess the word a letter at a time; six misses and you hang. | a–z guess; y or n at the end. |
-| `IDOL.B8S` | **Idol**, a space trading game: trade among 64 star systems, fight or flee, take contracts, upgrade your ship, and find the six parts of an ancient idol. Games can be saved as a code. | Docked: c chart, m market, y shipyard, k contract, l pay the loan, f refuel, r repair, t trade for an idol part, v save code, ? help, q quit. In lists: w s move, Return jumps, b buys, x sells. |
+| `IDOL.B8S` | **Idol: Space Trader**: trade among 64 star systems, fight or flee, take contracts, upgrade your ship, and find the six parts of an ancient idol. Games can be saved as a code. | Docked: c chart, m market, y shipyard, k contract, l pay the loan, f refuel, r repair, t trade for an idol part, v save code, ? help, q quit. In lists: w s move, Return jumps, b buys, x sells. |
 | `KLONDIKE.B8S` | **Klondike** solitaire: build the four foundations up by suit, ace to king. Draw one or three. | d draws. A move is a source (w the waste, or 1–7 a pile) and then a destination (1–7 a pile, or f the foundation). q quits. |
 | `LIFE.B8S` | **Conway's Life** on a 32 × 16 grid. A demo, not a game. | Any key stops it. |
 | `LIGHTS.B8S` | **Lights Out**: pressing a light switches it and its neighbours; put them all out. Levels grow harder. | w a s d move, space presses, n gives a new puzzle, q quits. |
 | `MASTER.B8S` | **Mastermind**: break a code of four digits 1–6 in ten tries. | Type four digits per guess; y or n at the end. |
 | `MAZE3D.B8S` | **Maze 3D**: find your way out of a maze, seen in first person, in wireframe. A new maze every game, with a few loops, so keeping a hand on one wall need not get you out. | 1 (small) to 5 (large) picks the size at the start. i steps forward, k steps back, j turns left, l turns right, q quits. |
+| `MERCHANT.B8S` | **Merchant**: buy low, sail, sell high, among five ports from Lisbon to Smyrna in 40 days. Food, spices and luxuries; watch for pirates. | b buy, s sell, f stores, t travel, q quit. |
 | `MINES.B8S` | **Minesweeper**: 16 × 16 cells, 40 mines. The first cell you open is always safe. | w a s d move, space opens, f flags, q quits. |
 | `NIBBLE.B8S` | **Nibble**, a maze chase: eat every dot while four ghosts hunt you. A pill turns them blue for a while, and then you can eat them. Three lives, and one more at 10,000. | 1 (slow) to 5 (fast) picks the speed at the start. i j k l move (a turn can be pressed early and is taken when the way opens), q quits. |
 | `QUBIC.B8S` | **Qubic**: four in a row on a 4 × 4 × 4 cube, against a machine that blocks, forks and scores lines. | Type layer, row and column (1–4 each), then Return. |
@@ -46,7 +47,6 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `ROBOTS.B8S` | **Robots**: the robots step towards you each turn. Make them crash into each other. | q w e / a d / z x c move, s stays, space waits, t teleports, Q quits. |
 | `SUPERTRK.B8S` | **Super Star Trek**: 8 × 8 quadrants; destroy every Klingon before the stardates run out. | m move, j warp, l long-range scan, g map, p phasers, t torpedo, z shields, h help, q quit. |
 | `TETRIS.B8S` | **Tetris**. | a d move, w rotates, s moves down, space drops, q quits. |
-| `TRADER.B8S` | **Space Trader**: buy low, fly, sell high, among five planets in 40 days. | b buy, s sell, f refuel, t travel, q quit. |
 | `WUMPUS.B8S` | **Hunt the Wumpus**, after the 1973 original: 20 rooms on a dodecahedron. | m moves, s shoots, then type room numbers and press Return. |
 
 ## Tiny games

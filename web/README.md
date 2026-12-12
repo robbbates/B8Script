@@ -2,7 +2,7 @@
 
 [`b8script.html`](b8script.html) runs B8Script in a web browser, on a computer or a phone. It is one file with everything inside it: download it and open it, from disk or from any web server. No network is needed.
 
-Every game in [`games/`](../games/) and every program in [`programs/`](../programs/) is in its menu, with a line on how to play. **Open** runs any other `.B8S` or `.TXT` file, and **Edit** shows a program's text to change and run. The **?** button explains the rest.
+Every game in [`games/`](../games/) and every program in [`programs/`](../programs/) is in its menu, with a line on how to play. Each group lists its programs in alphabetical order, with TINYBAS first (`FIRST` in `build.py`), so a new program takes its place by name. **Open** runs any other `.B8S` or `.TXT` file, and **Edit** shows a program's text to change and run. The **?** button explains the rest.
 
 ## Keys
 

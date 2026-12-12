@@ -22,6 +22,8 @@ GROUPS = [
     ('Tiny games: 140 characters', 'games/tweet140', ('games/README.md', '### `tweet140/`')),
     ('Tiny games: 280 characters', 'games/tweet280', ('games/README.md', '### `tweet280/`')),
 ]
+# The menu lists each group's programs in alphabetical order, these first
+FIRST = ['programs/TINYBAS.B8S']
 # where the README says more than a line can
 HOW = {'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a range, XXXX: hh hh '
                            'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.'}
@@ -122,7 +124,8 @@ def build():
     for name, folder, (readme, heading) in GROUPS:
         rows = table(readme, heading)
         files = sorted(f for f in os.listdir(os.path.join(ROOT, folder)) if f.endswith('.B8S'))
-        order = [f for f in rows if f in files] + [f for f in files if f not in rows]
+        first = [p.split('/')[-1] for p in FIRST if p.rsplit('/', 1)[0] == folder]
+        order = [f for f in first if f in files] + [f for f in files if f not in first]
         items = []
         for f in order:
             pid = f'{folder}/{f}'

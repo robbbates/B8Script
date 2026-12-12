@@ -1,6 +1,6 @@
 # B8Script games
 
-Forty-eight games for B8Script: twenty-four full-size ones, and twenty-four tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Forty-nine games for B8Script: twenty-four full-size ones, and twenty-five tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -51,7 +51,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 
 ## Tiny games
 
-Twenty-four games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts.
+Twenty-five games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts.
 
 ### `tweet140/`: 140 characters, the classic tweet
 
@@ -86,10 +86,11 @@ Twenty-four games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `BRKOUT28.B8S` | **Breakout**: 96 bricks; keep the ball in play. The score is the bricks broken. | j left, l right. |
 | `HANGMN28.B8S` | **Hangman**: eight six-letter computer words, six misses allowed. | Press a key, then guess letters. |
 | `MAZE.B8S` | **Maze**: a new maze every game, made by a random walk. Start in the top right cell and get out through the gap at the bottom left. Making the maze takes a while on an 8-bit machine. | Press a key and wait, then i up, j left, k down, l right. |
+| `HOPPER.B8S` | **Hopper**: get across five lanes of traffic, from the bottom row to the top. Each crossing scores 1 and speeds the traffic up; a car on you ends the game. The sides wrap. | Press a key, then i up, j left, k down, l right. |
 
 ### Speed of the real-time tiny games
 
-Ski, Tron, Snake, Duel and Copter move one step per `99?` in their code: a wait of up to 99 ms for a key, so about ten steps a second. Breakout waits `250?`, about four steps a second, which keeps it playable but still a challenge. To change the speed, change that number: bigger is slower. Up to `99?` it costs nothing; a three-digit wait costs one character, which still fits every limit. Pressing a key ends a wait early, so a game runs a little faster while you press keys.
+Ski, Tron, Snake, Duel and Copter move one step per `99?` in their code: a wait of up to 99 ms for a key, so about ten steps a second. Breakout waits `250?`, about four steps a second, which keeps it playable but still a challenge. Hopper's wait is 320 / (score + 4) ms, 80 at the start and shorter after every crossing, and each lane moves once every 2 to 6 waits. To change the speed, change that number: bigger is slower. Up to `99?` it costs nothing; a three-digit wait costs one character, which still fits every limit. Pressing a key ends a wait early, so a game runs a little faster while you press keys.
 
 ## Two games to read
 

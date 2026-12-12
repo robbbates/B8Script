@@ -449,6 +449,8 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 | Shift left | `:+` | Repeat for more places |
 | Arithmetic shift right | `2/:0<&+` | Rounds down: −7 gives −4 |
 | Logical shift right | `2/:0<&+32767&` | FFFFh gives 7FFFh, 8000h gives 4000h |
+| Rotate left | `::0<-+` | 2v minus the sign flag: bit 15 comes round to bit 0. 8001h gives 0003h |
+| Rotate left n times | `[R:(%::0<-+%1-:);]` | `( v n -- v' )`. Left 15 is right 1, so this one word rotates both ways |
 | Low byte, high byte | `255&`, `256/;255&` |  |
 | Hex digit | `[D:9>7&+48+']` | Prints a value of 0–15 as one digit |
 | Print a cell in hex | `[H:4096~&4096/;15&D:3840&256/;D:240&16/;D15&D]` | Uses D; always four digits |
@@ -457,6 +459,7 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 | Hex constant by bytes | `3_h!` once, then ``h@:`3412;@`` | Pushes 1234h with no parsing |
 
 - **Why the shifts work.** `/` leaves the remainder with the dividend's sign, so adding a negative remainder turns truncation into rounding down.
+- **Why the rotate works.** `0<` is −1 when bit 15 is set, and subtracting −1 from 2v sets bit 0, which `:+` left clear, so nothing carries. A direct rotate right is about three times as long; for a fixed amount, rotate left by 16 minus it.
 - **Why D has no branch.** `9>` is all ones for A–F, so `7&` adds exactly the 7 that separates `9` from `A` in ASCII.
 - **H's top nibble** divides to −8…−1 on negative cells, which is why it is masked again with `15&`.
 - **P** folds case with `32|`, subtracts 39 more for `a`–`f`, and stops at the first value with a bit outside 0–15 (`16~&`). Parsing is slow, so keep the result in a variable inside loops.
@@ -489,6 +492,7 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 | Any key to 1–3 | `0?:'3&:0=-` | Low two bits, with 0 bumped to 1 (NIM) |
 | Opposite of a 0–3 direction | `2+3&` | Adding 2, mod 4, swaps up and down, left and right (FIFTEEN) |
 | Step from a 0–3 heading | `:1&63*1+%2&1%-*` | +1, +64, −1 or −64 on a 64-wide grid, with no table (TRON) |
+| Test bit 15 − x | `x@R0<`; `x@R1~>` for "clear" | Rotate the cell left by x, with R above, and read the sign: no `1<<x` loop. On a row drawn with bit 15 at the left, x is the column (HOPPER) |
 | A bit and its neighbours | `b@7* 2/; 31&` | Three adjacent bits centred on b; the edges fall off by themselves (LIGHTS) |
 | What changed | new old `X` | XOR (the word X, above) with the last drawn copy leaves only the bits to redraw (LIGHTS) |
 | Bit values from a string | ``"ABDHP`"+,64-`` | 1, 2, 4, 8, 16, 32 stored as printable letters (IDOL) |
@@ -935,6 +939,8 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | The key as the seed | `0?1(:25/%;QT1-:)` | The key's code picks the start, so the same key always gives the same puzzle, and a player can name one: LIGHTK presses as many cells as the code, which gives 50 boards from the printable keys (LIGHTK) |
 | Walk to a sentinel | `1( t@b@+,o@=0=\ d@t^; 1k^; 1)` | Border bytes match nothing, so the walk stops at the edge (REVERSI) |
 | Bounce | `d@~d!`, or `[Z:@~%!]` then `dZ` | Negate a velocity (BREAKOUT, BRKOUT28) |
+| Many speeds from one counter | `1t^%/%;0=` for row c | Row c moves when t is a multiple of c; t goes up once per row, 7 a frame, and 7 shares no factor with 2 to 6, so each row moves exactly every c frames (HOPPER) |
+| A lane in a cell | A set bit is a car; R moves it; drawing tests the top bit and doubles | Traffic both ways from one rotate word, and the collision test is the same rotate (HOPPER) |
 | Smooth motion | `x@4/;` | Positions in quarter cells, drawn in whole ones (COPTER) |
 | Capped gravity | `v@1+:3>(;3 0)` | Falling speeds up to a limit (COPTER) |
 | Flood fill without recursion | Sweep until nothing changes, or keep an explicit stack | Recursion can pass the 64 return-stack entries every build guarantees (MINES) |

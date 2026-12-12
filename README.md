@@ -7,6 +7,20 @@ A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruc
 [F :1>( :1-F* 0)] 7F#
 ```
 
+```
+0-9          literals
+:;%{}        stack
++-*/~        arithmetic
+&|           logic
+<=>          comparison
+A-Z[]()\     flow control
+a-z!@^,._    storage
+"$'#?        console
+`            machine code
+```
+
+That's the entire language.
+
 ## ▶ Try it now: [play B8Script in your browser](https://robbbates.github.io/B8Script/web/b8script.html)
 
 **[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of the 50 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, a space trading game, and twenty-six that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it.

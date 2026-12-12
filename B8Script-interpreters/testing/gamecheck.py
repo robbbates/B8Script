@@ -2,8 +2,8 @@
 NAME.TXT, on every build under DIR for a short while and compare what it
 prints with the reference interpreter.
 
-usage: gamecheck.py OUTDIR      (OUTDIR holds z80/, 8080/, 6502/, 6809/ from build.sh,
-                                 and win32/ from build_win32.sh)
+usage: gamecheck.py OUTDIR [NAME...] (OUTDIR holds CPU build folders. NAME restricts
+                                      the run; it includes matching tweet games.)
 
 The same keys are typed at each game. A run is cut off after a set amount of
 work, so only the output up to the shorter of the two runs is compared.
@@ -24,6 +24,16 @@ INP = b'y12345 nswe\rabc\r3\r7\r' * 20
 DOCS_ONLY = {'IDOL.TXT', 'MON.B8S', 'MON.TXT'}   # (MON shows memory, which differs: test_programs.py)
 LONG = {'IDOL.B8S': 10}     # a big game: more work before the cut-off, so it gets past its start
 out = sys.argv[1]
+want = {name.upper() for name in sys.argv[2:]}
+programs = sorted(glob.glob(f'{GAMES}/*.B8S') + glob.glob(f'{GAMES}/*.TXT') +
+                  glob.glob(f'{PROGS}/*.B8S') + glob.glob(f'{PROGS}/*.TXT'))
+if want:
+    programs += sorted(glob.glob(f'{GAMES}/tweet140/*.B8S') + glob.glob(f'{GAMES}/tweet140/*.TXT') +
+                       glob.glob(f'{GAMES}/tweet280/*.B8S') + glob.glob(f'{GAMES}/tweet280/*.TXT'))
+    programs = [g for g in programs
+                if os.path.splitext(os.path.basename(g))[0].upper() in want]
+    if not programs:
+        raise SystemExit('no matching programs')
 bad = 0
 for cpu in ('z80', '8080', '6502', '6809', 'win32'):
     for hexf in sorted(glob.glob(f'{out}/{cpu}/*.hex') + glob.glob(f'{out}/{cpu}/*.EXE')):
@@ -33,7 +43,7 @@ for cpu in ('z80', '8080', '6502', '6809', 'win32'):
             continue
         cpm = '-cpm' in name
         short = []
-        for g in sorted(glob.glob(f'{GAMES}/*.B8S') + glob.glob(f'{GAMES}/*.TXT') + glob.glob(f'{PROGS}/*.B8S') + glob.glob(f'{PROGS}/*.TXT')):
+        for g in programs:
             if os.path.basename(g) in DOCS_ONLY:
                 continue
             prog = open(g, 'rb').read()

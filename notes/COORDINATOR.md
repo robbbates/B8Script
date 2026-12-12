@@ -1,0 +1,56 @@
+# Coordinator notes
+
+Read this first when a new coordinating chat starts, then `notes/ROADMAP.md`. The coordinator is the chat Robb talks
+to between stages: it writes the stage prompts, checks each stage's pull request, lays out decisions for him, and
+records what he decides. **Updated 2026-12-12, at the end of the first coordinator chat.**
+
+## How the work runs
+
+- **A stage** is one session working from a prompt in `notes/prompts/NAME.md`, on a branch named for it, ending in a
+  pull request. A new program's prompt points at `docs/new-program.md` and gives only what differs: the design, what
+  is settled, what to test (CLAUDE.md, rule 3). Robb starts each stage and says when it is done.
+- **When handing Robb a stage, always say the model and effort:** Opus high for the spec and the interpreters; Opus
+  medium for a new game or program; Sonnet high for docs and mechanical work (renames, re-measuring, README rows).
+- **Stages run side by side** when their files don't meet. Two that both touch an interpreter, the web player or the
+  same doc wait for each other.
+- **When a stage's pull request is still open, push coordinator changes onto its branch**, so Robb merges one PR. Open
+  a coordinator PR only when none is open. Never push to a branch a session is still working on.
+- **Keep `notes/ROADMAP.md` current** after every stage: Running now, Next, the item it closes, and a Landed line.
+- **A landed stage's prompt is deleted** with the ROADMAP update; it stays in git.
+
+## Checking a pull request
+
+1. Read its body (the handoff) and its diff. Check it changes only what its prompt allows.
+2. Trust the results it reports when they ran on the final commit (CLAUDE.md, rule 3). Rerun only with a reason, and
+   say the reason: a test it didn't run, a merge that changes what was tested, a result that looks wrong.
+3. Run only the checks that prove the change, never broad runs for small ones.
+4. Lay out its open questions for Robb, then say plainly: "PR N is ready to merge", or "don't merge N yet, because ...".
+
+## Recording a decision
+
+- A language decision goes into the spec, `docs/b8script.md`, in the same PR that builds it, or under "Decided, not
+  built" in the ROADMAP until a stage builds it.
+- An idea decided or dropped is marked in its note and moved in the ROADMAP.
+- Record an answer at exactly the scope Robb gave it.
+
+## Talking with Robb
+
+- Ask every question that is ready in one message, two or three at a time when many wait. Each one short: the
+  problem, its table, "Recommendation:".
+- When he asks a question, answer it; don't plan or build unless he asks.
+- Start a fresh coordinator chat after about a dozen decisions or a day's work. Before it ends, bring "Where things
+  stand" up to date.
+
+## Tools here
+
+- `gh pr create` may be refused: open PRs with `gh api repos/robbbates/B8Script/pulls -f base=main -f head=BRANCH -f
+  title=... -f body=...`.
+- The clone is shallow: fetch a PR's head with `--depth=50` before merging or comparing.
+- The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
+  Setup); install them only when a check needs them.
+
+## Where things stand (2026-12-12)
+
+**Running:** nothing. **Next:** nothing planned; the Known list in the ROADMAP is open for picking.
+
+**Open for Robb:** nothing.

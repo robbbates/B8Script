@@ -2,7 +2,7 @@
 
 December 2026. What B8Script doesn't have, gap by gap: how a program gets by today, what has been decided, and what could still be done. Nothing here is decided unless it says so.
 
-What the rethink already added or settled (the `)(` else, the case ladder, `^` as add-and-fetch, `~` as negate, the counted-loop idiom, the documents split) is no longer listed: see PRs 51, 53 and 54 and the git history of this file. Maintenance items left over from it are in [followups.md](followups.md).
+What the rethink already added or settled (the `)(` else, the case ladder, `^` as add-and-fetch, `~` as negate, the counted-loop idiom, the documents split) is no longer listed: see PRs 51, 53 and 54 and the git history of this file. Maintenance items left over from it are in [ROADMAP.md](ROADMAP.md), under Known.
 
 The numbers come from `notes/corpus_stats.py` (run from the repository root) and the scans described under [Method](#method).
 
@@ -115,7 +115,7 @@ A native over would save about 2 characters at each variable site and 3 at each 
 
 ## Bits
 
-**XOR** is the Math kit's word `X`, `[X{:}%{:}%&{|}-]`, used by LIGHTS and NIM357; where a bit is known, an add or a subtract does the job (idioms.md, *Bits, bytes and hex*). A fast XOR in machine code is in [followups.md](followups.md). **NOT** of a value is `~1-` (2 uses), of a flag `0=` (528 uses). **Shifts:** left is `:+`, right is `/` by a power of two (`2/;` is fast in every build). All **settled** as idioms or kit words.
+**XOR** is the Math kit's word `X`, `[X{:}%{:}%&{|}-]`, used by LIGHTS and NIM357; where a bit is known, an add or a subtract does the job (idioms.md, *Bits, bytes and hex*). A fast XOR in machine code is in [ROADMAP.md](ROADMAP.md), under Known. **NOT** of a value is `~1-` (2 uses), of a flag `0=` (528 uses). **Shifts:** left is `:+`, right is `/` by a power of two (`2/;` is fast in every build). All **settled** as idioms or kit words.
 
 ## Data
 

@@ -27,7 +27,7 @@ A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruc
 | [`web/`](web/) | The web player: [`b8script.html`](web/b8script.html) runs B8Script and every game and program in a browser, on a computer or a phone. [Play it online](https://robbbates.github.io/B8Script/web/b8script.html), or download the one file and open it |
 | [`games/`](games/) | Fifty games, from Star Trek and Klondike to twenty-six that each fit in a tweet. Its README says how to run and play each one, and has two short games to read |
 | [`programs/`](programs/) | Programs that aren't games: Tiny BASIC, a memory monitor, the BYTE sieve benchmark, the digits of pi and the Mandelbrot set, and for CP/M a file viewer and a line editor. Its README also has short example programs |
-| [`experiments/`](experiments/) | Proofs of concept that work but aren't ready for general use, such as B8SCALC, a spreadsheet whose formulas are B8Script |
+| [`experiments/`](experiments/) | Proofs of concept that work but aren't ready for general use, such as B8SCALC, a spreadsheet whose formulas are B8Script, and a survey of how the programs fit small screens |
 | [`B8Script-interpreters/testing/`](B8Script-interpreters/testing/) | The reference interpreter, the test suite and emulator harnesses, which also run the games |
 | [`docs/tweets.md`](docs/tweets.md) | Twenty-six tiny games, each in a tweet: thirteen in 140 characters and thirteen in 280, with how each one fits |
 | [`editors/vscode-b8script/`](editors/vscode-b8script/) | Syntax highlighting for Visual Studio Code: words, variables, numbers, strings and their escapes, comments, and the command groups each in their own color |

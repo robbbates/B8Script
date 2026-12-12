@@ -185,9 +185,9 @@ TESTS = {'tweet140': [
     ('LIGHTK', 'upper case, stray keys', lightk(113)[0] + b' 0' + lightk(113)[1].upper() + b'0',
      [lightk(113)[2], lightk(113)[3]], 'end'),
 ], 'tweet280': [
-    # Reverse: seed 1 shuffles to 671425389; these seven flips sort it
-    ('REVERSE', 'solve seed 1', b'k2725243',
-     [b'Moves 0 671425389', b'YOU WIN! Moves 7'], 'end'),
+    # Reverse: seed 1 shuffles to 784239516; these eight flips sort it
+    ('REVERSE', 'solve seed 1', b'k69358245',
+     [b'Moves 0 784239516', b'YOU WIN! Moves 8'], 'end'),
     # Snake: the first food is next to the start, so it grows at once
     ('SNAKE', 'eat, grow, new food', N * 8 + b'.' + N * 4 + b',' + N * 30,
      [b'\x1b[1;2H*', b'\x1b[7;64H*', b'\x1b[1;2HO\x1b[1;1H \x1b[1;3HO\x1b[1;2H '], None),

@@ -38,7 +38,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Breakout](#breakout) | 264 | Real-time arcade | j, l |
 | [Hangman](#hangman) | 267 | Words | Letters |
 | [Maze](#maze) | 274 | A new maze every game | i j k l |
-| [Reverse](#reverse) | 274 | Puzzle | Any key, then 2–9 |
+| [Reverse](#reverse) | 275 | Puzzle | Any key, then 2–9 |
 
 Ski, Tron, Snake, Duel, Copter and Breakout are real-time. Tron, Snake, Duel, Breakout and Maze clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
 
@@ -396,12 +396,12 @@ A new 19 × 9 maze every game. You are `@`, in the top right cell; get out throu
 ### Reverse
 
 ```text
-[M/%;][K0 1(;1r^;1?:0=);][Rr@75*74+:r!256/;255&%M][V:g@+1-b!2/;g@a!1(a@,{b@,:a@.}b@.;1a^;1~b^;1-:);]"REVERSE 2-9. Key"$0r!K9_g!0i!1(i@:g@+%1+%.1i^;i@9<)8 1(8R2+V1-:);g@@513=(2V0)0m!1("/M/JMoves "$m@#32'1 0i!1(g@i@+,:48+'i@1+=&1i^;i@9<)\0?50-7&2+V1m^;1)" YOU WIN! Moves "$m@#
+[M/%;][K0 1(;1r^;1?:0=);][Rr@75*74+:r!256/;255&%M][V:g@+1-b!2/;g@a!1(a@,{b@,:a@.}b@.;1a^;1~b^;1-:);]"REVERSE 2-9. Key"$0r!K9_g!0i!1(i@:g@+%1+%.1i^;i@9<)20 1(8R2+V1-:);g@@513=(2V0)0m!1("/M/JMoves "$m@#32'1 0i!1(g@i@+,:48+'i@1+=&1i^;i@9<)\0?50-7&2+V1m^;1)" YOU WIN! Moves "$m@#
 ```
 
 Press any key to start; its timing seeds the shuffle. Each turn shows the move count and digits 1–9. Press 2–9 to reverse that many digits from the left; any other key acts as a harmless length from 2 to 9. The game ends when the digits are in order.
 
-- The nine bytes on the heap start as 1–9. Eight random reversals shuffle them, using the same `V` routine as the player's move.
+- The nine bytes on the heap start as 1–9. Twenty random reversals shuffle them, using the same `V` routine as the player's move. Twenty, not fewer, because n random flips can never leave the digits more than n flips from sorted: with 20, the hardest starts (9 or 10 flips) come up, and starts one or two moves from solved are rare.
 - **It cannot start solved.** A solved list begins with bytes 1 and 2, which read as the little-endian cell 513. If that first cell matches, the game reverses those two.
 - The list is checked while it is printed: each byte must equal its position plus 1. The count is incremented after each move.
 - `K` seeds the random generator from how long the start key takes; `R` draws from the high byte of its LCG state. `8R` gives a value from 0 to 7, so adding 2 makes each shuffle reversal 2–9.

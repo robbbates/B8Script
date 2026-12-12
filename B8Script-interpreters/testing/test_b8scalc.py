@@ -1,4 +1,4 @@
-"""Tests for B8SCALC, the spreadsheet in experiments/, on ref.py only.
+"""Tests for B8SCALC, the spreadsheet in experiments/b8scalc/, on ref.py only.
 
 usage: test_b8scalc.py
 
@@ -7,7 +7,7 @@ Scripted keys on a checked build, with the generic Z80 build's memory layout
 must be the .TXT stripped."""
 import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
-EXP = os.path.normpath(os.path.join(here, '..', '..', 'experiments'))
+EXP = os.path.normpath(os.path.join(here, '..', '..', 'experiments', 'b8scalc'))
 sys.path.insert(0, here)
 from ref import Ref
 

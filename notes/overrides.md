@@ -18,7 +18,7 @@ December 2026. An idea to stew on, not a decision. Nothing here is in the spec o
 
 ## Where it came from
 
-B8SCALC (`experiments/`), a spreadsheet whose formulas are B8Script, worked, but it was fragile:
+B8SCALC (`experiments/b8scalc/`), a spreadsheet whose formulas are B8Script, worked, but it was fragile:
 
 - A formula that consumes the stack below it, such as `+` on its own or `;`, eats the guard values the sheet puts under each formula. That stops a checked build and may crash an unchecked one.
 - Counting what a formula left took a guard-and-count loop of about 37,000 cycles per cell (Z80 base build).

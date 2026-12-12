@@ -56,10 +56,10 @@ Every printable character already has a job, so a gap closes in one of three way
 | Parameters | The stack, or `nV n!` | Open |
 | Leaving a word from inside blocks | The `E` idiom | Left as is: an idiom |
 | Code as values | Anonymous blocks and the eval word | Open |
-| Error catching and recovery | None: a checked build stops | Open: [overrides.md](overrides.md) |
+| Error catching and recovery | None: a checked build stops | Open: [system.md](system.md), [overrides.md](overrides.md) |
 | Hex loads need a hand count | `n_:x! `hex ;` | Left as is |
 | I/O ports | Machine code | Left as is |
-| System values | Per build, in implementing.md | Left as is |
+| System values | Per build, in implementing.md | Open: [system.md](system.md) |
 | Storage | CP/M kit, or machine code | Left as is: a kit |
 | Floating point | None | Not planned |
 
@@ -165,7 +165,7 @@ The 131 at depth 0 already leave the word; the 161 deeper ones are loop breaks t
 
 ## Errors
 
-**Lacks:** any way for a program to catch an error or recover from one. A checked build stops with a report; an unchecked build may crash. B8SCALC showed the cost: a formula that eats the stack below it, or divides by zero, ends the program. The options (an error-handler cell, a floor on the stacks, a depth value, CATCH and THROW, checking code before running it) and the `[` + punctuation override idea are in [overrides.md](overrides.md). **Open.**
+**Lacks:** any way for a program to catch an error or recover from one. A checked build stops with a report; an unchecked build may crash. B8SCALC showed the cost: a formula that eats the stack below it, or divides by zero, ends the program. The options (an error-handler cell, a floor on the stacks, a depth value, CATCH and THROW, checking code before running it) and the `[` + punctuation override idea are in [overrides.md](overrides.md). Simple recovery (restart, or clear the stacks and go to a handler) together with portable system values is in [system.md](system.md). **Open.**
 
 ## Machine and system
 
@@ -185,7 +185,7 @@ Only 10 loads in 2 files use it. **Left as is.**
 ### I/O ports, system values, storage, floating point
 
 - **I/O ports** (MINT reads and writes them): machine code, or a kit word per CPU. Left as is.
-- **System values** (heap limit, free memory, the break-off cell): per build, in each CPU's appendix in [implementing.md](../docs/implementing.md). Left as is.
+- **System values** (heap limit, free memory, the break-off cell): per build, in each CPU's appendix in [implementing.md](../docs/implementing.md). Reopened with error recovery: a table at the heap top, found with `0_`, is the leading idea in [system.md](system.md).
 - **Storage** (STABLE saves blocks): the CP/M files kit; elsewhere machine code or the OS. Left as is.
 - **Floating point** (STABLE, as an option): none; fixed point in hundredths is an idiom (B8SCALC). Not planned.
 

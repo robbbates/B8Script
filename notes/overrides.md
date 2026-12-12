@@ -24,7 +24,7 @@ B8SCALC (`experiments/b8scalc/`), a spreadsheet whose formulas are B8Script, wor
 - Counting what a formula left took a guard-and-count loop of about 37,000 cycles per cell (Z80 base build).
 - A divide by zero or an undefined word in a formula stops a checked build, with no way for the program to recover.
 
-That raised the general question of catching errors and resetting the stacks, which led here.
+That raised the general question of catching errors and resetting the stacks, which led here. A simpler path, restart or a handler with portable system values, is in [system.md](system.md).
 
 ## The four problems
 

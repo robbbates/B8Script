@@ -127,7 +127,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/HANGMAN` | 4 | 8 |
 | `games/tweet280/MASTER28` | 8 | 4 |
 | `games/MASTER` | 4 | 7 |
-| `games/TRADER` | 4 | 7 |
+| `games/MERCHANT` | 4 | 7 |
 | `games/tweet280/HOPPER` | 7 | 5 |
 | `games/tweet140/LIGHTS14` | 6 | 3 |
 | `games/tweet140/SIMON` | 6 | 3 |

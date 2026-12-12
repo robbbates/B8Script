@@ -87,6 +87,7 @@ KEYS.update({
     'games/tweet280/MASTER28.B8S': ([], ['1 2 3', '4 5 6', 'Bs . Ret']),
     'games/tweet280/MAZE.B8S': (['. i .', 'j k l'], []),
     'games/tweet280/NIM357.B8S': ([], ['1 2 3', '4 5 6', '7 . .']),
+    'games/tweet280/REVERSE.B8S': ([], DIGITS),
     'games/tweet280/SNAKE.B8S': ([','], ['.']),
     'games/tweet280/TICTAC.B8S': ([], ['1 2 3', '4 5 6', '7 8 9']),
 })

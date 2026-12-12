@@ -145,6 +145,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet280/BRKOUT28` | 5 | 3 |
 | `games/tweet280/MAZE` | 5 | 2 |
 | `games/tweet280/SNAKE` | 5 | 5 |
+| `games/tweet280/REVERSE` | 5 | 4 |
 | `games/tweet140/NIM` | 4 | 2 |
 | `games/tweet140/REFLEX` | 4 | 4 |
 | `games/tweet140/RPS` | 4 | 1 |

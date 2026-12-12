@@ -9,7 +9,7 @@ A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruc
 
 ## ▶ Try it now: [play B8Script in your browser](https://robbbates.github.io/B8Script/web/b8script.html)
 
-**[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of the 49 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, a space trading game, and twenty-five that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it.
+**[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of the 50 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, a space trading game, and twenty-six that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it.
 
 ## Where things are
 
@@ -25,11 +25,11 @@ A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruc
 | [`docs/new-program.md`](docs/new-program.md) | Writing a new game or program: what to read, the usual mistakes, where the files go, testing, and what else to update. It doubles as a prompt for an AI coding session |
 | [`B8Script-interpreters/`](B8Script-interpreters/) | Interpreters for the Z80, 8080, 6502 and 6809 (generic ROM images and CP/M .COM files) and for the Windows command shell (32-bit .EXE files), checked and unchecked, with and without a line editor, in three tiers for every CPU: small, base and fast (about twice as fast as small). Its README covers sizes, speed and building |
 | [`web/`](web/) | The web player: [`b8script.html`](web/b8script.html) runs B8Script and every game and program in a browser, on a computer or a phone. [Play it online](https://robbbates.github.io/B8Script/web/b8script.html), or download the one file and open it |
-| [`games/`](games/) | Forty-nine games, from Star Trek and Klondike to twenty-five that each fit in a tweet. Its README says how to run and play each one, and has two short games to read |
+| [`games/`](games/) | Fifty games, from Star Trek and Klondike to twenty-six that each fit in a tweet. Its README says how to run and play each one, and has two short games to read |
 | [`programs/`](programs/) | Programs that aren't games: Tiny BASIC, a memory monitor, the BYTE sieve benchmark, the digits of pi and the Mandelbrot set, and for CP/M a file viewer and a line editor. Its README also has short example programs |
 | [`experiments/`](experiments/) | Proofs of concept that work but aren't ready for general use, such as B8SCALC, a spreadsheet whose formulas are B8Script |
 | [`B8Script-interpreters/testing/`](B8Script-interpreters/testing/) | The reference interpreter, the test suite and emulator harnesses, which also run the games |
-| [`docs/tweets.md`](docs/tweets.md) | Twenty-five tiny games, each in a tweet: thirteen in 140 characters and twelve in 280, with how each one fits |
+| [`docs/tweets.md`](docs/tweets.md) | Twenty-six tiny games, each in a tweet: thirteen in 140 characters and thirteen in 280, with how each one fits |
 | [`editors/vscode-b8script/`](editors/vscode-b8script/) | Syntax highlighting for Visual Studio Code: words, variables, numbers, strings and their escapes, comments, and the command groups each in their own color |
 
 ## Licence

@@ -168,6 +168,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
   - the line lasts until the next `n~?`.
 
   The rest is implementation-defined, so that a platform's own line reader (a monitor's routine, say) can be used, as long as a key held by the break check comes first in the line (see [The break key](#the-break-key)): how Backspace is echoed, what Delete and other control keys do, whether a full line ends by itself, and whether the CR is echoed. `1~?` reads one character confirmed with CR. A key that arrives while no ? is running may be lost on machines without a UART; a one-byte UART keeps only the newest.
+- `?` **Ends redirected input with 0.** Where a build can take its input from a file or a pipe (its appendix says which do), `?` reads that input's bytes in place of keys. Every byte is data, 03h too: the break comes only from the keyboard or terminal (see [The break key](#the-break-key)). At the end of the input, and on every read after it, `0?` and `n?` give 0 at once, and `n~?` gives 0 in place of an address. A last line with no CR is still a line: `n~?` gives it, ended with CR as usual, and gives 0 on the next call. Neither 0 can come from a key or a line, so a filter's loop stops on it: `0?:('0?:);` copies its input to its output. A 00h byte in the input reads as the end. A program can't tell redirected input from keys, and doesn't need to.
 - `` ` `` **Two jobs, chosen by the next character.** A hex digit (`0`–`9`, `A`–`F` or `a`–`f`) loads bytes; anything else executes. Words `A`–`F` and variables `a`–`f` right after a grave count as hex, so to execute when one follows, put a space after the grave: `` x@` b@ ``.
 
 Besides digits, three characters look at the text after them: `"`, `[` and `` ` ``. And a false `(`, a false `)` and a true `\` look at the character after the `)` they end at, for an else.
@@ -338,6 +339,7 @@ Every build, checked or not, stops a running program on Ctrl-C (03h).
 
 - The key is polled at the true `)` loop-back and at every word call, which catches every endless loop, including [the goto idiom](idioms.md#words-and-code-as-data) (a word call). Endless recursion overflows the return stack anyway. An implementation may poll only every so often, for speed, as long as it polls at least once every 256 of those points.
 - A poll that reads a key other than Ctrl-C holds it for the next `?`, and a newer key replaces the held one. A program never sees Ctrl-C.
+- Only the keyboard or terminal breaks. When the input is a file or a pipe, its 03h bytes are data, which `?` gives the program like any other byte (see `?` under [Marked characters](#marked-characters)), and the break check never reads that input.
 - A checked build reports `B` with the place, which shows where an endless loop was spinning. What an unchecked build prints is implementation-defined.
 - An implementation may let a program turn the break key off, through a system address given in its appendix, so that the program reads Ctrl-C as an ordinary key (03h). Even then, Ctrl-C pressed twice in quick succession always breaks, so a runaway program can always be stopped.
 

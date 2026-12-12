@@ -13,8 +13,8 @@
 | `:` | Dup | `( a -- a a )` | | `$` | Print a string, with escapes | `( addr -- )` |
 | `;` | Drop | `( a -- )` | | `'` | Print a character | `( c -- )` |
 | `%` | Swap | `( a b -- b a )` | | `#` | Print signed decimal | `( n -- )` |
-| `{` | To the return stack | `( a -- )` R:`( -- a )` | | `?` | n>0: key in ≤n ms, or 0. 0: wait for a key | `( n -- c )` |
-| `}` | From the return stack | `( -- a )` R:`( a -- )` | | `n~?` | Read a line (ends in CR) | `( -n -- addr )` |
+| `{` | To the return stack | `( a -- )` R:`( -- a )` | | `?` | n>0: key in ≤n ms, or 0. 0: wait for a key. 0 at a redirected input's end | `( n -- c )` |
+| `}` | From the return stack | `( -- a )` R:`( a -- )` | | `n~?` | Read a line (ends in CR); 0 at the input's end | `( -n -- addr )` |
 | `(` | Enter if true, else skip | `( flag -- )` | | `[X` `]` | Define word X; return | |
 | `)` | Repeat if true | `( flag -- )` | | `[x` | Body's address into variable x | |
 | `)(` | Else / next case: runs if the block before didn't complete | `( -- )` | | `[ ` | Push the body's address | `( -- addr )` |

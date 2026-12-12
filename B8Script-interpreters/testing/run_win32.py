@@ -88,11 +88,24 @@ def windows_only(exe, checked, editor, verbose):
             r = Run(exe, b'1000?#', b'', timed=[(0, b'k')], hires=hires)
             o = r.run()
             ok(o == b'107' and r.waited < 5, f'a key ends a timed wait at once (timer: {hires})', r)
-        # input that is not a console: bytes from ReadFile, and the end of
-        # it ends the program; the break check does not read it
-        r = Run(exe, b'0?# 0i! 1( i@1+:i! 3000<) 0?# 9~?; 0?# 0?# "no"$', b'AB12\rC', console=False)
+        # input that is not a console: bytes from ReadFile; the break check
+        # does not read it. At its end, and after it, 0? and n? give 0 at
+        # once and n~? gives address 0; a last line with no CR is a line
+        r = Run(exe, b'0?# 0i! 1( i@1+:i! 3000<) 0?# 9~?; 0?# 0?# 0?# 500?# "no"$', b'AB12\rC', console=False)
         o = r.run()
-        ok(o == b'65661267' and r.ended == 'exit', 'input from a pipe', r)
+        ok(o == b'65661267000no' and r.ended == 'exit' and r.waited < 5, 'input from a pipe, to its end', r)
+        r = Run(exe, b'9~?:,#1+,# 9~?:,#:1+,#2+,# 9~?# 9~?#', b'ab\rcd', console=False)
+        o = r.run()
+        ok(o == b'ab9798cd991001300' and r.ended == 'exit', 'n~? at the end: a last line with no CR, then 0', r)
+        # a 03h in a pipe is data, not the break (Ctrl-C at the console
+        # still breaks: the tests above)
+        r = Run(exe, b'0?# 0?# 0?# "ok"$', b'A\x03B', console=False)
+        o = r.run()
+        ok(o == b'65366ok' and r.ended == 'exit', 'a 03h in a pipe is data', r)
+        # a filter: copy the input to the output, to its end
+        r = Run(exe, b'0?:(\'0?:);"."$', b'hi\x03\r\nyo', console=False)
+        o = r.run()
+        ok(o == b'hi\x03\r\nyo.' and r.ended == 'exit', 'a filter copies a pipe to its end', r)
         # the file named in quotes, and no file at all
         r = Run(exe, b'"q"$', b'', cmdline=b'"C:\\B8 dir\\B8S.EXE"  "PROG.B8S"')
         ok(r.run() == b'q' and r.ended == 'exit', 'a quoted command line', r)

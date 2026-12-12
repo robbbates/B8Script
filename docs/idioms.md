@@ -808,6 +808,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Read a line | `72~?a!` | The text at a ends with CR (13) |
 | One character, confirmed | `1~?` | Typed, then CR |
 | Quit on q | `1?113=\` | Inside a loop |
+| Filter: copy the input to the end | `0?:('0?:);` | With redirected input, `?` gives 0 at its end and the loop stops; the `;` drops that 0 |
 
 - **Use `0?` for keys and `n~?` for typed text**, which echoes and handles Backspace for you.
 - **i j k l are the arrow keys.** On a keyboard they sit like the arrows (or like w a s d), and their codes, 105 to 108, run in a row, so arithmetic on the key can stand in for four tests. Their low two bits are 1, 2, 3 and 0, all different, so `3&` turns i, j, k, l into 1, 2, 3, 0, and a four-character string indexed with `+,` gives each one's step, stored as a printable character with a bias: in Maze `"Q'Oy"` less 80 is +1 for l, −41 (a row up, on a grid 41 wide) for i, −1 for j and +41 for k. Every other key also lands on one of the four, which Maze can allow because a wall stops a wrong step; mask or test the key first where a stray step would matter.

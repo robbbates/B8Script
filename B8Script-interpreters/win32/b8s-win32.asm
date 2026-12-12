@@ -1180,7 +1180,9 @@ pdec:   xor     edx,edx
 ;
 ;  A running program reads the keyboard only through getk and pollk, which
 ;  between them give the break key its rules:
-;    - Ctrl-C stops the program;
+;    - Ctrl-C stops the program. Only the console's: when the input is a
+;      file or a pipe, getk gives its bytes as data, 03h too, and the
+;      break check, which only looks, never reads it;
 ;    - any other key that the break check reads is held at HELD for the
 ;      next '?', and a newer one takes its place;
 ;    - '?' (getk) takes the held key first;
@@ -1220,7 +1222,8 @@ putc:   pushad
 ; does nothing there). Anything else is passed over.
 ; Input that is not a console (a pipe or a file) is read a byte at a time
 ; with ReadFile, and only by a wait that is not just a look (a look would
-; eat the input); at its end the interpreter exits.
+; eat the input); at its end, and on every read after it, none comes: AL = 0
+; and the zero flag set, as for a wait that times out.
 waitk:  pushad
         xchg    eax,ebx                 ; EBX = the time
         push    1
@@ -1289,7 +1292,7 @@ waitk:  pushad
         push    dword [V(v_hin)]
         call    [V(iat_ReadFile)]
         cmp     dword [V(v_cnt)],0
-        je      exit                    ; the end of the input
+        je      .wk8                    ; the end of the input: none
         mov     al,[V(v_rec)]
         jmp     .wk9
 .wk8:   xor     eax,eax
@@ -1337,8 +1340,11 @@ getk:   xor     eax,eax
         jnz     .gk1
         dec     eax                     ; (-1: INFINITE)
 .gk1:   CALLP   waitk
-        jnz     pk1                     ; Ctrl-C? If not, that is the key
-gk9:    ret
+        jz      gk9                     ; none: a timeout, or the input's end
+        cmp     byte [V(v_iscon)],0
+        jne     pk1                     ; from the console: Ctrl-C? If not,
+        test    al,al                   ;   that is the key. From a file or a
+gk9:    ret                             ;   pipe every byte is data, 03h too
 ; pollk: the break check (see rpoll).
 pollk:  xor     eax,eax
         CALLP   waitk
@@ -1577,6 +1583,7 @@ line:   neg     bx                      ; the count (8000h for -32768)
         mov     edx,ARENA+LINEBUF
         xor     ecx,ecx                 ; getk waits for ever
 .ln2:   call    getk
+        jz      .ln6                    ; the input's end (or a 00h in it)
         cmp     al,13
         je      .ln5
         cmp     al,8
@@ -1593,6 +1600,11 @@ line:   neg     bx                      ; the count (8000h for -32768)
         jmp     .ln2
 .ln5:   mov     [edx],al                ; the CR
         mov     bx,LINEBUF
+        jmp     ebp
+.ln6:   mov     al,13                   ; the input's end: a last line with
+        cmp     dl,80h                  ;   no CR is a line,
+        jne     .ln5
+        xor     bx,bx                   ;   and with nothing read, address 0
         jmp     ebp
 
 ; =============================================================================
@@ -1852,9 +1864,11 @@ ic2:    mov     esi,ebx
         jmp     .ta2
 .ta3:   jmp     ed1
 
-; ekey: wait for a key
+; ekey: wait for a key. The editor ends at the end of its input
 ekey:   or      eax,-1
-        JMPP    waitk
+        CALLP   waitk
+        jz      exit
+        ret
 
 ; The command keys, and where each goes (after fin, which returns to the
 ; command; the command returns to edit, which is under it on the stack).

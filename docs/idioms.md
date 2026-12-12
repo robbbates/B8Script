@@ -11,6 +11,7 @@
   - [Strings kit](#strings-kit)
   - [Tables kit](#tables-kit)
   - [Stack kit](#stack-kit)
+  - [Locals kit](#locals-kit)
   - [Files under CP/M](#files-under-cpm)
 - [Stack](#stack)
 - [Arithmetic, comparisons and flags](#arithmetic-comparisons-and-flags)
@@ -72,11 +73,12 @@ Every kit word has a standard letter, the one most programs already give it, so 
 | `S` | Console | Print n spaces | `( n -- )` |
 | `T` | CP/M files | The file name on the command line | `( -- text )` |
 | `U` | Stack | Push onto the heap stack | `( v -- )` |
+| `V` | Locals | Make a variable local to the calling word | `( addr -- )` |
 | `W` | Strings | Where a character is in a list | `( c list -- i )` |
 | `X` | Math | Bitwise XOR | `( a b -- a^b )` |
 | `Y` | Console | Cursor to a row and column | `( row col -- )` |
 
-`E`, `G`, `V` and `Z` belong to no kit.
+`E`, `G` and `Z` belong to no kit.
 
 | Kit | Letters | Variables | Needs | Loads with |
 | --- | --- | --- | --- | --- |
@@ -86,9 +88,10 @@ Every kit word has a standard letter, the one most programs already give it, so 
 | [Strings](#strings-kit) | `Q` `W` | none | nothing | every kit |
 | [Tables](#tables-kit) | `F` | none | nothing | every kit |
 | [Stack](#stack-kit) | `U` `O` | `u` | nothing | every kit |
+| [Locals](#locals-kit) | `V` | none | nothing | every kit |
 | [CP/M files](#files-under-cpm) | `B` `C` `P` `T` | `b`, and `t` and `c` as scratch | a CP/M build on a Z80 or 8080 | every kit |
 
-**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Everything but the CP/M kit takes 18, and all seven kits 22. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
+**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Everything but the CP/M kit takes 19, and all eight kits 23. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
 
 **Where the letters came from.** `M` is modulo in 20 programs, `R` random and `K` the seeding key wait in 19, `L` a new line in 19, and `Y` the cursor word in 12. `A` is absolute value in 4 programs, `I` minimum in IDOL, `X` XOR in LIGHTS, `D` and `H` the hex printers in MON and HEXDUMP, `S` spaces in SKI and COPTER, `B` and `C` the CP/M gateway and name helper in HEXDUMP and LEDIT, and `N` a number reader in 7 programs. The rest are new. HEXDUMP and LEDIT call the CP/M kit's `T` and `P` `A` and `N`, which clashed with absolute value and the number reader; the programs keep their own letters, and the kit has new ones.
 
@@ -225,6 +228,50 @@ It prints 19. Each popped cell that is still open is marked as a wall (so it is 
 
 - **Size the block for the worst case.** There is no check: a push past the end writes over whatever follows on the heap. A fill can push up to four cells for every cell it opens, less the ones it pops, so give it room. Allocate the stack last, or release it with `_` when done.
 - **One stack, one variable.** For two at once, give the second its own variable and copy the words with that letter.
+
+### Locals kit
+
+```text
+"Locals kit: V. Needs nothing.";
+"V: ( addr -- )  make that variable local to the word that calls V. Its value";
+"  now is put back when the word returns, whichever way it leaves: its ], a \";
+"  at its own level, or E. Call V first in the body: [F nV n! ... ]";
+[V}%:@{{[ }}%!]{{]
+```
+
+The 26 variables are global, so a word that uses one as scratch breaks any caller that still needs it, and a recursive word overwrites its own value at every level. `xV` at the start of a word fixes both: x keeps its caller's value however the word ends. Each local costs two characters, and there's no restore code to write and no exit to miss.
+
+```text
+[F nV n! n@1>( n@1-F n@* 0)( 1 0)]
+7F#
+```
+
+That prints 5040: each F has its own n, so `n@*` after the recursive call still sees this level's value. Several locals are made one after another, `[K iVjV ... ]`, and are put back in reverse order.
+
+**How it works.** `]` jumps to whatever address is on top of the return stack, so V leaves its word a different address to return to. Inside V, with the variable's address on the data stack:
+
+| Step | Data stack | Return stack (top on the right) |
+| --- | --- | --- |
+| Called by `xV` in word W | `x` | `C B` (C: W's caller, B: the text after `xV`) |
+| `}%` | `B x` | `C` |
+| `:@{` | `B x` | `C old` |
+| `{` | `B` | `C old x` |
+| `[ }}%!]` pushes the address S of `}}%!]` | `B S` | `C old x` |
+| `{{` | | `C old x S B` |
+| `]` jumps to B | | `C old x S` |
+
+W runs on. When W's `]` returns, it jumps to S, where `}}%!` stores the old value back into x and `]` jumps to C, the real caller. With two locals the first restore returns into the second, so the chain unwinds by itself. V needs no variable of its own: the anonymous block holds the restore code, and pushes its address as V runs.
+
+**What it does and doesn't do.**
+
+- **Every way out restores.** W's own `]`, a `\` at W's own level, and the [exit idioms](#words-and-code-as-data) `[E};]` and `[E};1(}};{1-:);]` all end with a `]` that lands on the restore code.
+- **It's dynamic scope, not private names.** A word that W calls sees W's value of x, and can change it, until W returns. Every word that uses x as scratch should make it local itself. The value is put back when W returns, not when a callee does.
+- **It doesn't give more than 26 names.** A word that needs many cells can make one variable local and point it at a block, with numbered cells as in `[G:+g@+]` (IDOL).
+- **Call V before parking anything.** V sits on the return stack under the word's `{ }` values and block starts, which is fine as long as they balance, as they must anyway. A value parked before `xV` is buried under the restore entries.
+- **The word's own return address is no longer on top.** A word that reads it with `}` (to take inline data after its call, say) gets the restore address instead. Don't use V in such a word.
+- **Three return entries per local, for as long as the word runs.** Every build guarantees 64. A recursive word with two locals takes seven entries per level (two locals and its own return address), more inside blocks, so deep recursion runs out sooner.
+- **It costs speed.** Each local runs about 17 characters per call: the call to V, V's body and the restore. A hand-written `x@{ … }x!` runs about 4, but misses any exit that skips its `}x!`. In a hot inner word, prefer the stack.
+- **The restore code is in V's text.** Don't redefine V while a word that used it is still running.
 
 ### Files under CP/M
 
@@ -697,7 +744,7 @@ Executing `]` pops whatever address is on the return stack and jumps there, so c
 | Message as an address | `[Z 16 41Y $ E]`, `""Z` to clear | A word takes a string's address and prints it in a fixed place (KLONDIKE) |
 | Pending message | `s@( s@$ 0) "/}"$ 0s!` | s holds a message address or 0; the draw prints it once (DUNGEON) |
 | Output to screen or buffer | `[E o@0=:(%'0)\ o@. 1o^;]` | o is 0 for the screen, or the address of the next byte (IDOL) |
-| Save a variable around recursion | `v@{TN;0v@-T}v!` | The caller's value waits on the return stack (TICTAC) |
+| Save a variable around recursion | `v@{TN;0v@-T}v!` | The caller's value waits on the return stack (TICTAC). The [Locals kit](#locals-kit) does it for a whole word, on every way out |
 | Save the random state | `[Q r@{ ... }r!]` | A deterministic draw inside leaves the game's sequence untouched (IDOL) |
 | Neighbour chain | `[T:F:1-F:1+F:6-F6+F]` | Copy the base before each call; the last call consumes it (LIGHTS14) |
 | One mover for two players | `[S{D+1023&:64/"/~"$}':g@+:,%1%.]` | Both players share every line but the steering (DUEL) |
@@ -1040,7 +1087,7 @@ These are the slips that bite most, especially in the small games.
 | A variable escape in a stored message | `/x` reads x when the string is printed, so text copied into a buffer and shown later prints the later value; keep `#` for numbers there (IDOL) |
 | `&` and `\|` don't short-circuit | Both sides always run, so the second must be safe when the first is false (BATTLE) |
 | Do-while runs at least once | Test first, or use the copied-count form, when zero passes is possible (SUPERTRK) |
-| Words sharing scratch variables | Note which word uses which letter; prefer the stack inside reusable words (BATTLE, REVERSI, TINYBAS). A word that reuses a variable its caller still needs breaks the caller quietly: a key kept in z is lost if the number reader also uses z |
+| Words sharing scratch variables | Note which word uses which letter; prefer the stack inside reusable words (BATTLE, REVERSI, TINYBAS). A word that reuses a variable its caller still needs breaks the caller quietly: a key kept in z is lost if the number reader also uses z. A word that makes its scratch local with the [Locals kit](#locals-kit)'s `V` can't do that |
 | Divide by zero still runs on an unchecked build | Guard it yourself; never call R with 0 (TINYBAS, G2048) |
 | Values past 32767 wrap | Cap them, or keep two cells (KINGDOM, G2048) |
 | R's byte is one higher when the state is negative | Truncation toward zero; harmless, the result is still 0–255 (all games) |

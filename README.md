@@ -10,8 +10,7 @@ A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruc
 ```
 0-9          literals
 :;%{}        stack
-+-*/~        arithmetic
-&|           logic
++-*/~&|      math and logic
 <=>          comparison
 A-Z[]()\     flow control
 a-z!@^,._    storage

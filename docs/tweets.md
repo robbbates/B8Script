@@ -1,9 +1,9 @@
 # Tweet games
 
-Twenty-five B8Script games, in two sizes:
+Twenty-six B8Script games, in two sizes:
 
 - **Tweet 140**: the classic tweet. Thirteen games.
-- **Tweet 280**: the tweet since 2017. Twelve games that need the room.
+- **Tweet 280**: the tweet since 2017. Thirteen games that need the room.
 
 Each one is a complete program, with no line breaks and nothing left out. Paste it into a runner and play.
 
@@ -39,8 +39,9 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Hangman](#hangman) | 267 | Words | Letters |
 | [Maze](#maze) | 274 | A new maze every game | i j k l |
 | [Reverse](#reverse) | 275 | Puzzle | Any key, then 2–9 |
+| [Hopper](#hopper) | 273 | Real-time, cross the traffic | i j k l |
 
-Ski, Tron, Snake, Duel, Copter and Breakout are real-time. Tron, Snake, Duel, Breakout and Maze clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
+Ski, Tron, Snake, Duel, Copter, Breakout and Hopper are real-time. Tron, Snake, Duel, Breakout, Maze and Hopper clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
 
 ## The tricks that make them fit
 
@@ -48,7 +49,7 @@ These come up again and again.
 
 - **Randomness from the player.** No machine has a clock B8Script can read, but a person can't time a key to the millisecond. `0 1(1+1?0=)` counts while it waits for a key, and the count is the seed. Pig rolls its die this way on every key (the count runs 0–5 and wraps), so every roll is fresh.
 - **A generator you can replay.** `r@75*74+:r!256/;` is a linear congruential generator; its high byte is usable, but its low bit never changes, so the code always takes the high byte. Set `r` to the same seed and you get the same numbers again. Simon uses this to store nothing: it replays the sequence to show it, and again to check your answer.
-- **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's and Tron's scores, Pig's turns and Lights Out's presses all live there, and so do Maze's keys.
+- **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's and Tron's scores, Pig's turns and Lights Out's presses all live there, and so do Maze's keys and Hopper's score.
 - **Flags are −1.** A true flag is all ones, so it is arithmetic. `:106=%108=-` turns the keys j and l into −1 and +1 with no branch, and Hi-Lo's `:0<%0>-` turns a difference into its sign the same way. `flag 32&` is 32 or nothing; Lights Out gets the same from a cell that holds 0 or 1 with `32*`.
 - **Numbers inside the string.** `/h` in a string prints the variable h as `#` would, so Lander's status line is one string, `"/M/Jh/h v/v f/f ?"$`, with no `#` at all. It prints the value the variable has when the string is printed; a number worked out on the stack still needs `#`.
 - **The cursor place comes off the stack.** `/~` takes a row and a column, both from 0, from under the string's address, and a map index divided by the map's width leaves just those two, quotient then remainder. So `:64/"/~O"$` draws Tron's bike at its place in a 64-wide map. Snake and Duel do the same, Breakout divides by 32, Maze by 41, and Lights Out by 5, to put each of its 25 cells in a 5 × 5 square.
@@ -58,7 +59,10 @@ These come up again and again.
 - **`1:(` is a value and a true flag.** `(` needs a flag, and a nonzero count is one, so `4:(` starts a loop with 4 on the stack in three characters. Tic-tac-toe uses it three times.
 - **Allocate and clear in one go.** `0_g!` notes the heap top, then `1024 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Tron, Snake, Duel and Breakout use it, and Lights Out fills its grid with 1s the same way, `1 1_.`, so every light starts on.
 - **An unsigned bounds test.** `32767&30<` is true only for 0–29: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
-- **Hide the cursor while drawing.** Tron, Snake and Duel hide it with ``/` `` in their first string, so it doesn't sit beside the bike, and show it again with `/|` at the end.
+- **Hide the cursor while drawing.** Tron, Snake, Duel and Hopper hide it with ``/` `` in their first string, so it doesn't sit beside the bike, and show it again with `/|` at the end.
+- **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R.
+- **Test a bit by rotating it to the top.** With no shift, `1<<x` is a loop. Rotating the cell left by x brings bit 15 − x to the sign instead, where `0<` reads it; `1~>` (above −1) is "the bit is clear" in three characters. Hopper's collision test is `y@:+g@+@x@R1~>`, the frog's lane rotated by its column.
+- **Many speeds from one counter.** Hopper moves row c when its counter t is a multiple of c, and t goes up 1 for each of the 7 rows it draws, 7 a frame. 7 shares no factor with 2 to 6, so each row moves exactly every c frames, evenly, with no counter of its own.
 - **A negative number costs a character.** `-` always subtracts, and a negative number is the number and `~`: `1~` is −1. Subtracting beats adding a negative (`3-`, not `3~+`), and a flag that is only tested can be stored as 1 rather than `1~`. Two numbers in a row still need a space, `5 3~`. The stripper (`b8strip.py`) keeps exactly the spaces B8Script needs, and every game here is already in its stripped form. Beside each one is a `NAME.TXT`: the same code laid out with comments, which strips back to it.
 
 [↑ Back to top](#tweet-games)
@@ -246,7 +250,7 @@ Lights Out again, with the board picked by the key you press to start (`LIGHTK.B
 
 ## Tweet 280
 
-Eleven games that need more than 140 characters.
+Twelve games that need more than 140 characters.
 
 ### Snake
 
@@ -405,6 +409,24 @@ Press any key to start; its timing seeds the shuffle. Each turn shows the move c
 - **It cannot start solved.** A solved list begins with bytes 1 and 2, which read as the little-endian cell 513. If that first cell matches, the game reverses those two.
 - The list is checked while it is printed: each byte must equal its position plus 1. The count is incremented after each move.
 - `K` seeds the random generator from how long the start key takes; `R` draws from the high byte of its LCG state. `8R` gives a value from 0 to 7, so adding 2 makes each shuffle reversal 2–9.
+
+### Hopper
+
+```text
+[R:(%::0<-+%1-:);]"/{/`HOPPER ijkl"$0 1(1+1?0=)0 2_:2-g!!5 1(%75*74+:::+&2_!%1-:)&2_!7y!8x!0t!0 1(:4+320%/;?::106=%108=-x^15&x!:105=%107=-y^:8=y^;1=:6&y^;-7 1(:0"/~"$:::1&14*1+%1t^%/%;0=&%:+g@+:{@%R:}!16 1(%:0<29&32+':+%1-:);;1-:);y@x@"/~@"$y@:+g@+@x@R1~>)8 0"/~/|score "$#
+```
+
+Get the `@` across five lanes of traffic, from the bottom row to the top: i up, j left, k down, l right. The sides wrap. Each crossing scores 1, puts you back on the bottom row in the same column, and speeds the traffic up. A car on your cell ends the game, and the score is printed below the road. The title stays above the road; the key you press to start seeds the traffic.
+
+- **A lane is one cell.** A set bit is a car, and bit 15 is drawn at the left. The seven rows, from the goal to the start, are seven cells in the heap; the goal and start rows hold 0, so the same code draws them and moves them, and they stay empty.
+- **The traffic moves by rotating.** `R` rotates a cell left n times with `::0<-+` (see [Rotate a cell](#the-tricks-that-make-them-fit)). Even rows rotate 1 left, odd rows 15 left, which is 1 right, so the traffic runs both ways and every row is drawn the same way. Mirroring the odd rows, so that only left rotates are needed, would take a second drawing loop and a second collision test, which cost more than R.
+- **The collision is the same rotate.** Rotating the frog's lane left by its column puts its cell in the sign bit, so `R1~>` is "still alive", and the main loop's flag.
+- **Each row moves at its own speed.** Row c moves on frames where the counter t is a multiple of c, and t goes up 7 a frame, one per row drawn: rows 2 to 6 move every 2 to 6 frames, fastest at the top. Each frame is `320 / (score + 4)` ms, 80 at the start, so every crossing speeds the traffic up, and the wait never reaches 0.
+- **One pass per row.** The loop over the rows rotates each lane, stores it, keeps a copy and draws it at once, 16 cells, the top bit each time: cheaper than one loop to move and another to draw.
+- **The lanes come from the seed on the stack.** The key-timing count is stepped with `75*74+` and never stored, and each lane is v AND 2v, so cars come in runs, about four to a lane. Bit 0 of 2v is always clear, so bit 0 of every lane is too: every lane starts with a gap.
+- **Crossing is one flag.** `1=:6&y^;-` is true on the goal row: ANDed with 6 it adds 6 to y, back to the start, and taken from the score under it, it adds 1. A step down off the bottom row is taken back the same way, `:8=y^;`.
+- Moving right off the edge comes back on the left, as the traffic does, with `15&`.
+- A bot that looks two frames ahead crosses about every 15 frames at the start. A person has the frame time to react, and that shrinks with every crossing.
 
 [↑ Back to top](#tweet-games)
 

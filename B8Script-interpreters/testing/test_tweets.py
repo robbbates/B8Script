@@ -222,6 +222,13 @@ TESTS = {'tweet140': [
     *(('MAZE', what, keys, [end], 'end') for what, (keys, end) in (
         ('another maze', maze(N * 5 + b'k')),
         ('bumps count', maze(N * 9 + b'k', b'iil')))),
+    # Hopper: three crossings (found by a bot that looks two frames ahead), then
+    # it steps into the bottom lane and waits there to be hit
+    ('HOPPER', 'three crossings, then a car',
+     N * 7 + b'ki' + N * 5 + b'iiiii' + N * 5 + b'i' + N * 4 + b'ii' + N * 2 + b'iiiii' + N * 6 + b'iiii' + b'i' + N * 60,
+     [b'HOPPER ijkl', b'\x1b[9;1H\x1b[?25hscore 3'], 'end'),
+    ('HOPPER', 'straight up into a car', b'\0\0\0kiiiiii', [b'\x1b[7;9H@\x1b[9;1H\x1b[?25hscore 0'], 'end'),
+    ('HOPPER', 'k stops at the bottom, j wraps', b'\0\0\0kk' + b'j' * 9, [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
 ]}
 
 

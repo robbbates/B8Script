@@ -1573,7 +1573,7 @@ skip:   mov     ecx,esi
 
 ; n~?: Backspace takes the last character back (and is echoed as it is),
 ; CR ends (stored, not echoed), every other key is stored and echoed until
-; the line is full. The buffer is at offset 80h of the letter page, so DL
+; the line is full. Redirected input is not echoed. The buffer is at offset 80h of the letter page, so DL
 ; alone is the place in the line; BL is the DL of a full line.
 line:   neg     bx                      ; the count (8000h for -32768)
         cmp     bx,127
@@ -1592,7 +1592,9 @@ line:   neg     bx                      ; the count (8000h for -32768)
         je      .ln2                    ; full
         mov     [edx],al
         inc     edx
-.ln3:   CALLP   putc
+.ln3:   cmp     byte [V(v_iscon)],0
+        je      .ln2                    ; a file or a pipe: no echo
+        CALLP   putc
         jmp     .ln2
 .ln4:   dec     dl                      ; Backspace: one back, and echo it,
         js      .ln3                    ;   unless the line was empty (DL left

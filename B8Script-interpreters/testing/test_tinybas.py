@@ -21,7 +21,7 @@ a long RUN would eat the next command.)
 Memory is the same for every version: each is loaded where its heap top at
 the first prompt lands at the same address (the letter page is moved down out
 of the way), so a session that runs out of memory does so at the same line in
-every version. The bytes left for BASIC are 65024 minus that heap top.
+every version. The bytes left for BASIC are 57088 (the limit, DF00h) minus that heap top.
 
 With --z80, the sessions run on the Z80 builds and are compared with plain
 ref.py given the build's own layout, as run_tests.py does for TINYBAS: there
@@ -40,7 +40,7 @@ OPT = os.path.join(ROOT, 'experiments', 'tinybas-opt')
 STEPS = 400_000_000
 
 LET, LB, LIMIT = 0x1000, 0x1100, 0xFF00     # letter page, line buffer, heap limit
-TOP, TOP_OOM = 0xE000, 0xF400               # the heap top at the first prompt
+TOP, TOP_OOM = 0xC000, 0xD500               # the heap top at the first prompt (the limit is 0xDF00)
 
 
 class Tiny(Ref):

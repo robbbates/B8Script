@@ -91,6 +91,10 @@ CASES = [
     ('err_brk', b'[0 "no"$] [2 "E"$] 1( 1)', b'', [(0, CC)], 'c', None),
     ('err_lastchar', b'[0 ;; "H"$ 1 0 /] 1 0/', b'', [], 'c', None),
     ('err_unchecked', b'[0 "no"$] "x"$', b'', [], 'u', b'x'),
+    # a skip that failed, skipped again after [0 (base and fast builds cache skips)
+    ('err_skipagain', b'[G a@{] [0 ;; "E"$ 1c^ 3<( G 0)] 0c! "x"7+a! 0( 1 2', b'', [], 'c', b'EEE'),
+    ('err_skipagain2', b'[G a@{] [0 ;; "E"$ 1c^ 3<( G 0)] 0c! "x"7+a! 0( 1 ] 2)', b'', [], 'c', b'EEE'),
+    ('err_skipagain3', b'[G a@{] [0 ;; "E"$ 1c^ 3<( G 0)] 0c! "x"7+a! 0[ 1 ) 2]', b'', [], 'c', b'EEE'),
     ('err_depth', b'[0 ;; "/M"$ 0 0 1 0/] [A 1( 1 2 3 A] A', b'', [], 'c', None),
     # the newline escape
     ('newline', b'"a/;b/;"$ "/;"$', b'', [], 'b', b'a\r\nb\r\n\r\n'),

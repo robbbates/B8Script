@@ -11,23 +11,33 @@ before its last handler would start too late.
 A listing with no N1 has the whole-address table, which has no such rules,
 and so has the fast build (SPEED = 2), which dispatches through a full table.
 Every build: the three event stubs are consecutive and in one page (see
-chktab.py).
+chktab.py), and the image ends below the machine's routines (KEY, CONOUT and
+the console routines, from FF00h), which the assembler would let it run into.
 """
 import re, sys
 from chktab import stubs, report
+
+def ceiling(text, sym):
+    """What is wrong with the image's end: [] if nothing."""
+    top = min([0xFF00] + [sym[k] for k in ('KEY', 'CONOUT', 'EXIT', 'CONCLS', 'CONEOL', 'CONCUR', 'CONAT')
+                          if k in sym and sym[k] > sym.get('BASE', 0)])
+    end = max(int(m.group(1), 16) + len(m.group(2).split()) - 1
+              for m in re.finditer(r'^([0-9A-F]{4})\s+((?:[0-9A-F]{2} )+)', text, re.M))
+    return [f'the image ends at {end:04X}h, past {top - 1:04X}h: it runs into the machine\'s routines'] if end >= top else []
 
 def check(lst):
     text = open(lst, errors='replace').read()
     sym = {m.group(1): int(m.group(2), 16)
            for m in re.finditer(r'^([A-Z_0-9.]+):\s+([0-9A-F]{4}) DEFINED', text, re.M)}
     name = lst.split('/')[-1]
+    bad0 = stubs(sym) + ceiling(text, sym)
     if sym.get('FAST') == 1:        # the fast build dispatches through a full table: no rules
-        return report(name, stubs(sym), '(speed build: a full table, no layout rules)')
+        return report(name, bad0, '(speed build: a full table, no layout rules)')
     if 'N1' not in sym:
-        return report(name, stubs(sym), '(whole-address table: no layout rules)')
+        return report(name, bad0, '(whole-address table: no layout rules)')
     base, n1, n2 = sym['BASE'], sym['N1'], sym['N2']
     names = re.findall(r'^[0-9A-F]{4}\s+[0-9A-F]{2}\s.*\bDB\s+\((\w+)-1\)\s*&\s*0FFh', text, re.M | re.I)
-    bad = stubs(sym)
+    bad = bad0
     if len(names) != 32:
         bad.append(f'{len(names)} table entries found, not 32')
     if base % 512:

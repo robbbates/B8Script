@@ -1,0 +1,190 @@
+"TINY BASIC for B8Script, built for size (TBSIZE). It behaves exactly as programs/TINYBAS";
+"does, keystroke for keystroke: same statements, functions, messages, limits and output.";
+"Only the inside differs. Speed doesn't matter here: the fewest bytes in the stripped";
+"program, however slowly it runs.";
+"Statements: PRINT (or ?)  LET  IF..THEN  GOTO  GOSUB  RETURN  FOR..TO..STEP  NEXT";
+"  INPUT  REM  END  STOP  LIST [n]  RUN  NEW  BYE.  Several per line with : between.";
+"Errors: WHAT? (syntax)  HOW? (no such line, divide by 0, RETURN or NEXT without";
+"  GOSUB or FOR)  SORRY (out of memory or stack)  BREAK (Ctrl-B while running).";
+"K ( -- flag ): is the Break key down? Its note starts with ! so the stripped program";
+"  keeps it.";
+"! K tests Break key.";
+[K1?2=]
+
+
+"DESIGN. As TINYBAS: M reads a line (G), crunches it (T) and runs it, one statement at a";
+"time (S); a line starting with a number is stored (I) instead. What is gone is the";
+"character table: characters are tested where they are needed, and the statement";
+"handlers live in the keyword list itself.";
+"  The keyword list is one string of entries 'WORD handler]'. T matches a word up to its";
+"blank; L prints one up to its blank; S jumps to the handler after the blank, which ends";
+"with ] and so returns from S. Z walks to the nth entry by counting ]. The list's order";
+"gives the tokens, 80h + place: LET 128, PRINT 129, ... BYE 143, then THEN 144, TO 145,";
+"STEP 146, RND 147, ABS 148. These last five are never statements, so their handlers";
+"hold what S needs for the other characters: THEN's is WHAT? (any other character), TO's";
+"steps over a colon, STEP's is a digit's (store the line, or WHAT? when running), RND's";
+"is a CR's (next line, or stop).";
+"  The stored program is the same as TINYBAS's, byte for byte (number, length, crunched";
+"text, CR), so memory runs out at the same line given the same room.";
+
+"Memory. v is one block: v+0 variables A-Z, v+52 GOSUB stack (16 x c,t), v+116 FOR";
+"  stack (8 x var,limit,step,c,t), v+196 line buffer, v+276 INPUT buffer, v+356 the @";
+"  array, v+868 the operator stack (its bottom byte, 0, is the mark, there for good).";
+"Globals: t text pointer, c current line, r running, q stop (2: BYE), x error (1 WHAT?,";
+"  2 SORRY, 3 BREAK, 4 HOW?), g GOSUB pointer, f FOR pointer, b FOR stack base, k break";
+"  counter, s random seed, y operator stack (points at the top byte), p e the program,";
+"  w the keyword list.";
+"Temporaries: Q h; U d h m n; I a i j l u; L a j o; P n; H W a u; G a m n o;";
+"  T a h i j l m n o u; E d h i j l; Y and LET none of their own.";
+
+"A ( -- ) step over the character at t.  B ( -- ch ) the character at t.";
+"C ( ch -- f ) step over ch if it is next; f = -1 if so.  D ( ch -- f ) digit?";
+[A1t^;]
+[B t@,]
+[C B=:(A0)]
+[D :47>%58<&]
+"N ( -- n ) read a number at t.";
+[N 0BD(10*B48-+ABD)]
+"X ( n var -- ) store n at the address in var, which then moves on 2 (a stack push).";
+[X :{@! 2}^;]
+"Z ( list n -- addr ) the nth entry of the list: step past n ] characters.";
+[Z :( % :,93-(1+:,93-) 1+ % 1-:) ;]
+
+"Operator codes, as TINYBAS's: 0 the mark, 1 (, 2 RND(, 3 ABS(, 4 @(, 9-15 a relation";
+"  (8 + mask: 1 less, 2 equal, 4 greater, joined by |), 16 +, 17 -, 24 *, 25 divide,";
+"  32 unary minus. The priority is code | 7.";
+"O ( -- code ) the operator at t: a binary one's code, 8 for ), else 0. Looked up by";
+"  character - 41 in a string of code + 64 (@ is 0).";
+[O B41- :0<%21>|(0 0)(B"HXP@Q@Y@@@@@@@@@@@@IJL"+ 41-,64- 0)]
+"F ( ... -- ... ) pop the top operator and apply it: a chain of blocks, each passing to";
+"  the next with \ when the code is not its own. Divide by 0: HOW?, and 0 (no division,";
+"  so a checked build runs clean). RND as TINYBAS: s = s*25173 + 13849, 12 bits from its";
+"  middle, remainder by n, plus 1 (n = 0 gives the 12 bits plus 1). The last block, a";
+"  relation: a-b gives flags 1 2 4, & the code keeps the mask's, 0= 1+ makes 1 or 0.";
+[F y@,1~y^;
+ :16=(;+ 0)( :17-\;- 0)( :24-\;* 0)( :25-\;:(/; 0)(;;0 4x! 0) 0)( :32-\;~ 0)(
+ :2-\; s@25173*13849+:s! 16/;4095& %:(/%; 0)(; 0) 1+ 0)( :3-\;:0<(~ 0) 0)(
+ :4-\; 255&2*v@356++@ 0)( :8<0=\; 0)( {- :0<1&%:0=2&%0>4&||}&0=1+ 0)]
+"E ( -- n ) evaluate at t, as TINYBAS: operands on the data stack, operators on the byte";
+"  stack at y. Outer loop, one operand a pass: prefixes pushed (j: - 32, ( 1, RND 10,";
+"  ABS 11, @ 12, found by summing flags; & 39 is the code, bit 8 a ( to step over), then";
+"  number, variable, or WHAT? (0 stands in). Inner loop on operator d: first apply";
+"  those stacked at or above its priority (for ), code 8, that is down to an opener);";
+"  binary: join a second relation, push d, i = 1 for another operand; ): if an opener";
+"  is on top, step over ) and apply it, else the ) is not ours and ends it (@( targets).";
+"  Last, apply what is left (an opener left is WHAT?).";
+[E 1(
+   1( B40= B64=12*+ B45=32*+ B146>B137-*+ ~:j!( j@39&1y^. A j@8&(A 0) 0) j@)
+    "operand";
+   BD(N 0)( V:(@ 0)(1x! 0) 0)
+    "operators";
+   0i! 1( O:d!( 1( y@,7|d@7|<0= :l!(F 0) l@) 0)
+     d@8>( A d@16<( O:l! 8>l@16<&( d@l@|d! A 0) 0) d@1y^. 1i! 0)
+     d@8= y@,& :h!(A F 0) h@)
+ i@)
+ y@,( y@,8<(1x! 0) F y@,)]
+"V ( -- addr or 0 ) address of the variable or @(n) at t.";
+[V 0 B64=(; AA E 41C0=(1x! 0) 255&2*v@356++ 0)( B:64>%91<&(; B65-2*v@+ A 0) 0)]
+"Q ( n -- addr ) first line numbered n or more.  U ( src dst n -- ) overlap-safe move:";
+"  forward if dst < src, else from the end (h = -1).";
+[Q h!p@ :@h@<( :2+,+ :@h@<)]
+[U n!d!m! 1h! d@m@-0<0=( n@1-:m^;d^; 1~h! 0) n@( m@,d@. h@m^;h@d^; 1~n^)]
+"I ( -- ) store the typed line at t. u = number (1-32766 else HOW?), i = line length,";
+"  j = Q u. An old line u is removed (U moves the tail down). If the new line has text";
+"  (i > 4): SORRY if e + i + 4 reaches the limit 65024 (32768 added on both sides makes";
+"  the signed > unsigned), else U moves the tail up and the line is stored.";
+[I N:u! 1<u@32766>|:(4x! 0)\ t@:a!
+ :,13-(1+:,13-) a@-4+i! u@Q:j!
+ @u@=( j@2+,l! j@l@+ j@ e@4+j@l@+- U e@l@-e! 0)
+ i@4>( e@i@+32772+ 32255>(2x! 0)(
+   j@ j@i@+ e@4+j@- U i@e^; u@j@! i@j@2+. a@ j@3+ i@3- U 0) 0)]
+"J ( n -- ) GOTO: c = line n, t = its text, r = 1; else HOW?.";
+[J Q:@h@=( :c!3+t! 1r! 0)(;4x! 0)]
+"L ( -- ) LIST [n]. o is the last character printed. A token: a space first (unless o";
+"  is a space, : or (), its word, a space after unless the next is ( : CR or a blank.";
+[L 1 BD(;N 0) Q:j!
+ @32767-( j@@# 32' 3j^; 32o!
+   j@,13-( j@,:a! 127>(
+     o@32=o@58=|o@40=|0=(32' 0) w@a@128-Z 1(:,' 1+:,32-);
+     j@1+,:40=%:58=%:13=%32=|||0=(32' 0) 32o! 0)(
+     a@' a@o! 0)
+   1j^,13-)
+   1j^; 13'10'
+ j@@32767-)]
+"R ( -- ) print a string at t up to its quote (or CR), leaving t there.";
+[R 1( A B:34=%13=|0= :(B' 0))]
+"P ( -- ) PRINT. n = newline flag. Per item: a string, else E and #. ; or , (TAB) makes";
+"  the flag that the list goes on; n = not. Newline at the end if n.";
+[P 1n! B:58=%13=|0=(
+   B34=( R B34=(A 0) 0)( E x@(; 0)(# 0) 0)
+   59C 44C:(9' 0)| :0=n! B:58=%13=|0=&)
+ n@x@0=&(13'10' 0)]
+"Y ( -- ) INPUT: optional prompt; per variable: V, ? , G reads to v+276, T crunches, t";
+"  parked with {, E evaluates the typed text, } restores t. Repeats on a comma.";
+[Y B34=( R A 59C;44C; 0)
+ 1( V:0=(1x! 0):( "? "$ v@276+::G T t@{t! E}t! %! 0)(; 0) 44C x@0=&)]
+"H ( -- ) FOR: store the start value (with no variable, into z), drop an old entry for";
+"  the variable and those above (f = a). TO limit, STEP default 1; SORRY if full (f =";
+"  b + 80). Entry at f: var, limit, step, c, t. The body runs once: the test is in W.";
+[H V:0=(; 1x! z 0) u! 61C0=(1x! 0) E u@!
+ f@:a! b@-0>( 10~a^ @u@=(a@f! 0) a@b@-0>)
+ 145C0=(1x! 0) E 1 146C(; E 0) f@b@80+=(2x! 0)
+ u@fX %fX fX c@fX t@fX]
+"W ( -- ) NEXT [v]: drop entries above v's; none: HOW?. New value = v + step (^); new -";
+"  limit (negated for a negative step) not above 0: restore c, t (loop); else drop it.";
+[W V:u!( 1( f@b@-0> f@10-@u@-& :(10~f^; 0)) 0)
+ f@b@=(4x! 0) x@\ f@10-a!
+ a@4+@ a@@^ a@2+@- a@4+@0<(~ 0) 1<
+ ( a@6+@c! a@8+@t! 0)( a@f! 0)]
+"T ( buf -- ) crunch in place: m reads, n writes, o nonzero in a string (a quote flips";
+"  it with 1 o -, so after REM o = 2 copies the rest, quotes and all). l: 0 copy the";
+"  character, -1 drop it (a blank), else the token to store. ? is PRINT; otherwise the";
+"  list is searched: entry i at j, h and u walk word and line; a word that reaches its";
+"  blank matches (m = u, l = 128 + i). The search ends at a match or the list's quote.";
+[T :m!n! 0o!
+ 1( m@,:a! 13-(
+   0l! a@34=(1o@-o! 0)
+   o@a@34=|0=( a@32=(1~l! 1m^; 0)( a@63=(129l! 1m^; 0)(
+     0i! 1( w@i@Z:j!,34- l@0=& :( m@u! j@h!
+       1( h@,:u@,=%32-& :(1h^;1u^; 0))
+       h@,32=( u@m! i@128+l! 0) 1i^; 0)) 0) 0) 0)
+   l@0<0=( l@:0=(; a@ 1m^; 0) n@. 1n^; 0)
+   l@137=(2o! 0)
+ 0) a@13-)
+ 13n@.]
+"S ( -- ) run one statement: pick the entry (a token: its place, after stepping over";
+"  it; past BYE, THEN's. Else by flags: 16 THEN's, a CR 19, : 17, a digit 18, a letter";
+"  or @ 0, LET), find the blank after its word and jump to the handler.";
+[S B:127>( 128- A :15>(; 16 0) 0)(; 16 B13=3*- B58=- BD2*- B:63>%91<&16*+ 0)
+ w@%Z :,32-(1+:,32-) 1+{]
+"G ( buf -- ) read a line with echo. Delete or Backspace (8, 127): shorter, a removed quote";
+"  flips o, echo 8 32 8. Keys 32-126 under 72 long: quote flips o, a lowercase letter";
+"  outside a string is capitalised, stored and echoed. CR stores CR and ends.";
+[G m! 0n! 0o! 1( 0?:a!
+   8=a@127=|n@&( 1~n^; m@n@+,34=(o@0=o! 0) 8'32'8' 0)
+   a@31>a@127<&n@72<&( a@34=(o@0=o! 0) o@0=a@96>&a@123<&(32~a^; 0)
+   a@m@n@+. 1n^; a@' 0)
+ a@13-) 13m@n@+. 13'10']
+"M ( -- ) command loop: prompt >, G into v+196, T, t, r = 0, statements until an error";
+"  or a stop; then the message for x (the four strings are 7 bytes apart), IN line when";
+"  running, and reset x, r, g, f. Until BYE.";
+[M 1( 62' v@196+::G T t! 0r! 0q! 1( S x@q@|0=)
+ x@( [ "WHAT?""SORRY""BREAK""HOW?"] x@7*6-+$ r@(" IN "$ c@@# 0) 13'10' 0x! 0r! v@52+g! b@f! 0)
+ q@2-)]
+"START-UP. Allocate v. p = e = heap top; seed s; stacks g, b = f, y and its mark; the";
+"  sentinel (32767, length 4, CR) at p.";
+996_v! 0_:p!e! 12345s! 0k! 0x!
+v@52+g! v@116+:b!f! 0v@868+:y!.
+32767p@! 3332p@2+!
+"The keyword list (see DESIGN). Handlers by place: 0 LET (V, take =, E, store), 1 PRINT,";
+"  2 IF (E; false skips the line; THEN; a number is GOTO), 3 GOTO, 4 GOSUB (SORRY if g";
+"  reaches b; push c, t), 5 RETURN (HOW? if g is at its base), 6 FOR, 7 NEXT, 8 INPUT,";
+"  9 REM (skip to CR), 10 END and 11 STOP (q = 1, r = 0), 12 LIST, 13 RUN (clear A-Z,";
+"  reset g and f, c = first line, sentinel: q = 1), 14 NEW (e = p, new sentinel), 15";
+"  BYE (q = 2), 16-20 see DESIGN: 19, a CR: running, c = next line, the sentinel (1+";
+"  makes 32767 negative) ends, else t = its text and every 16th line K checks for Break;";
+"  typed: q = 1.";
+"LET V:0=(1x!0):(61C0=(1x!0)E%!0)(;0)]PRINT P]IF E0=(B13-(AB13-)0)144C;BD(NJ0)]GOTO EJ]GOSUB Eg@b@=(2x!0)x@(;0)(c@gXt@gXJ0)]RETURN g@v@52+=(4x!0)(4~g^:@c!2+@t!0)]FOR H]NEXT W]INPUT Y]REM B13-(AB13-)]END 1q!0r!]STOP 1q!0r!]LIST L]RUN 0a!1(0v@a@+!2a^52<)v@52+g!b@f!p@:c!@1+0<(1q!0)c@3+t!1r!]NEW p@e!32767p@!3332p@2+!1q!0r!]BYE 2q!]THEN 1x!]TO A]STEP r@0=(I1q!0)(1x!0)]RND r@(t@1+:c!@1+0<(1q!0r!0)q@0=(c@3+t!1k^15&0=(K(3x!0)0)0)0)(1q!0)]ABS ]"
+w!
+"TINY BASIC"$ 13'10'
+M

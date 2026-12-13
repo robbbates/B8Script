@@ -1,5 +1,9 @@
 # B8Script
 
+> **In development.** B8Script is heading for a 1.0 release and still changing: the language, the interpreters and
+> the programs may all change without notice until then. Try it, enjoy it, but don't count on today's version staying
+> the same.
+
 A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruction is one ASCII character, and the source text runs in place, with no compile step.
 
 ```

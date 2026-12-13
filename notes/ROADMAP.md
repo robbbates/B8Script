@@ -20,6 +20,22 @@ Nothing.
 - **An EVENTS tour program** for `programs/` and the web player: each event in turn, Ctrl-C with its "continue?" flag
   included.
 
+## Toward 1.0
+
+Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the freeze comes last.
+
+- **The C interpreter** and **the corpus stage** (in Next above).
+- **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
+  `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
+  same (`b8strip.py --same` for each program, tweets included): that is the whole test.
+- **A last pass through [rethink.md](rethink.md)**, with a final brainstorm for any hole not yet listed.
+- **The Objects kit:** dig into objects, messages, properties and methods as an idiom kit (a heap block per object, a
+  class table of anonymous blocks, a send word, about 40 bytes). An experiment first, in `experiments/`. Don't let
+  this one slip.
+- **Versioning:** decide how a version is carried (spec, interpreters, programs), what happens on a mismatch, and the
+  compatibility policy after 1.0.
+- **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
+
 ## Known
 
 Small items, none of them language changes.
@@ -47,6 +63,10 @@ Under discussion, nothing decided unless the note says so:
 - [rethink.md](rethink.md): what B8Script lacks, gap by gap.
 - [system.md](system.md): system values and error recovery.
 - [overrides.md](overrides.md): overridable commands and events, `[` + punctuation.
+- [ports.md](ports.md): where B8Script could go next.
+- **Kits expanded by `b8strip.py`:** a `.TXT` names the kits it uses in a comment, each kit lives in one file, and the
+  strip pastes it in. No interpreter bytes, no language change, and every program gets the same tested kit. Not
+  decided.
 
 ## Landed
 

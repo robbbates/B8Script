@@ -197,7 +197,7 @@ What the tests check:
 | `gamecheck.py` on all 16 builds: 55 programs each, against `ref.py` | all match |
 | `chktab.py` (Z80), `chktab6502.py`, `chkbr6502.py` | ok on every build; 0 bad branches |
 | `build_ev.sh` again into a clean folder | all 16 images identical to the tested ones |
-| `test_programs_ev.py` | TINYBAS-RESULT |
+| `test_programs_ev.py`: the five rewrites against the originals | PASS (each program run on its own) |
 | `bench.py` on the Z80 originals and copies (64 runs) and on every existing build (288 runs) | every output equal to `ref.py`'s |
 
 ### Across the corpus (estimated, not rewritten)

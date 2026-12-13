@@ -9,7 +9,8 @@ Nothing.
 
 ## Next
 
-No stage planned.
+- **Tiny BASIC, speed vs size** ([prompts/tinybas-opt.md](prompts/tinybas-opt.md)): two experimental rewrites of
+  TINYBAS, TBSPEED and TBSIZE, in `experiments/tinybas-opt/`, with a conformance check and a comparison. Opus, high.
 
 ## Known
 

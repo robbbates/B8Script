@@ -51,6 +51,6 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## Where things stand (2026-12-13)
 
-**Running:** nothing. **Next:** nothing planned.
+**Running:** nothing. **Next:** events, a trial (`notes/prompts/events-trial.md`).
 
-**Open for Robb:** nothing.
+**Open for Robb:** after the trial: adopt the events, the 2 KB picture, and whether to drop the unchecked builds.

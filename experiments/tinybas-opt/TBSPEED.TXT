@@ -26,14 +26,15 @@
 "  v+868 the operator stack, v+990 the keyword list, v+992 the BYE flag, v+994 the";
 "  memory limit. Everything is reached from w = v-130, so variable c is at w+2c.";
 "Tables (one cell per character code c, at +2c): h statements, o operands, z";
-"  operators, m variable addresses (V). d holds bytes: d+c is 1 for a digit, d+256+c";
+"  operators, k the character after a digit, m variable addresses (V). d holds bytes: d+c is 1 for a digit, d+256+c";
 "  the relation code of < = > (18 20 24, else 0), and the cells at d+512+2c the";
 "  address of the first keyword starting with c (0 if none). a holds the operator";
 "  handlers by operator code: a+code applies it, a+42+code applies what is left at";
-"  the end of an expression (where an opener is an error).";
-"Globals: t text pointer, c current line, r running, q stop, x error, g GOSUB pointer,";
-"  f FOR pointer, b FOR stack base, k break counter, s random seed, y operator stack";
-"  (it points at the top byte), p e the program, n the @ array (v+356).";
+"  the end of an expression (where an opener is an error), a+84+code closes a bracket.";
+"Globals: t text pointer, c current line, r running, x error (5: stop, which prints";
+"  nothing), g GOSUB pointer, f FOR pointer, b FOR stack base, s random seed, y operator";
+"  stack (it points at the top byte), p e the program, n the @ array (v+356), k the";
+"  table that goes on with a number (see E). The break counter is the cell at w+1126.";
 "Temporaries: i j l u v. Q j; I i j l u v; L i j l u v; P l; H W i u; R i; G i j l u;";
 "  T i j l u v, and it borrows o and z (saved and put back), as U borrows o z m.";
 "Operator codes, even so that a+code is a cell: 0 the bottom mark, 2 (, 4 RND(, 6 ABS(,";
@@ -46,14 +47,15 @@
 "  and apply it (a tail call into its handler).";
 [Y{]
 [F y@,a@+@1~y^;{]
-"E ( -- n ) evaluate at t. The bottom mark is pushed. Each pass of the outer loop reads";
-"  an operand: its handler (table o, given the character) pushes a prefix and returns 1";
-"  for another try, or pushes the value and returns 0. Then the operator's handler (table";
-"  z) stacks a binary operator and returns 1 for the next operand, or returns 0: the end.";
-"  Last, what is left is applied from the finishing half of a, and the mark popped.";
-[E 0 1y^.
-   1( 1( t@,::+o@+@Y) t@,:+z@+@Y)
-   y@,( y@,a@+42+@1~y^;Y y@,) 1~y^;]
+"E ( -- n ) evaluate at t: push the bottom mark, dispatch the first operand, pop the";
+"  mark. The rest is a chain of tail calls, with no loop, no flag and nothing skipped:";
+"  an operand's handler (table o, given the character) pushes a prefix and dispatches";
+"  the next operand, or pushes the value and dispatches the operator after it (table z;";
+"  after a digit, table k, which goes on with the number). An operator's handler";
+"  stacks a binary operator and dispatches the next operand, or ends: it dispatches the";
+"  top operator's finishing handler, which applies it and dispatches the next, down to";
+"  the mark's, a plain ], which returns to E.";
+[E 0 1y^.t@,::+o@+@Y 1~y^;]
 "V ( -- addr or 0 ) address of the variable or @(n) at t, from table m (a tail call).";
 [V t@,::+m@+@{]
 "N ( -- n ) read a number at t: a digit's byte in d is 1. 1t^, steps on and reads.";
@@ -92,8 +94,8 @@
          1j^ ,13-)
       1j^; 13'10'
       j@@32767-)]
-"R ( -- ) RUN: clear A-Z, reset g and f, c = first line (sentinel: q = 1), t, r = 1.";
-[R 0i!1(0w@130+i@+!2i^52<) w@182+g! b@f! p@:c! @1+0<(1q!0) c@3+t!1r!]
+"R ( -- ) RUN: clear A-Z, reset g and f, c = first line (sentinel: stop), t, r = 1.";
+[R 0i!1(0w@130+i@+!2i^52<) w@182+g! b@f! p@:c! @1+0<(5x!0) c@3+t!1r!]
 "P ( -- ) PRINT, as TINYBAS's P: l is the newline flag; : and CR end the list.";
 [P 1l! t@,:58=%13=|0=(
       t@,34=(1t^ ,:34=%13=|0=(t@,'1t^,:34=%13=|0=) t@,34=(1t^;0) 0)(E x@(;0)(#0) 0)
@@ -136,11 +138,12 @@
       u@13-)
    13j@. }z!}o!]
 "X ( -- ) run statements: dispatch the character at t through table h, until an error";
-"  or a stop. Colon and CR have handlers of their own, so there is no test between";
-"  statements: CR moves to the next line when running (see its handler).";
-[X 0q! 1( t@,::+h@+@Y x@q@|0=)]
-"O ( -- ) print the message for x (and IN line when running), reset x, r, g, f, y.";
-[O x@( x@1=("WHAT?"$0) x@2=("HOW?"$0) x@3=("SORRY"$0) x@4=("BREAK"$0)
+"  or a stop (both in x). Colon and CR have handlers of their own, so there is no test";
+"  between statements: CR moves to the next line when running (see its handler).";
+[X 1( t@,::+h@+@Y x@0=)]
+"O ( -- ) print the message for x (and IN line when running), reset x, r, g, f, y. A";
+"  stop (5) only sets x to 0.";
+[O x@:5=0=&:x!( x@1=("WHAT?"$0) x@2=("HOW?"$0) x@3=("SORRY"$0) x@4=("BREAK"$0)
       r@(" IN "$c@@#0) 13'10' 0x!0r! w@182+g! b@f! w@997+y! 0)]
 "G ( buf -- ) read a line with echo, as TINYBAS's G: i buffer, j length, l = 1 in a";
 "  string, u the key.";
@@ -153,78 +156,85 @@
 [M 0w@1122+! 1( 62' w@326+:G T w@326+t! 0r! X O w@1122+@0=)]
 "START-UP. The block v, then w = v-130 and n = v+356; the tables; p = e = the heap top;";
 "  limit 65024; seed s; stacks g, b = f, y; the sentinel (32767, length 4, CR) at p.";
-996_:130-w! 356+n! 512_h! 512_o! 512_z! 512_m! 1024_d! 84_a!
-0_:p!e! 65024w@1124+! 12345s! 0k!0x!0r!0q!
+"  The handler strings hold no blank they don't need: a blank is still dispatched.";
+998_:130-w! 356+n! 512_h! 512_o! 512_z! 512_k! 512_m! 1024_d! 100_a!
+0_:p!e! 65024w@1124+! 12345s! 0w@1126+! 0x!0r!
 w@182+g! w@246+:b!f! w@997+y!
 32767p@! 4p@2+. 13p@3+.
 "The keyword list for L, in token order: words ending in a blank.";
 "PRINT IF GOTO GOSUB RETURN FOR NEXT INPUT REM LET END STOP LIST RUN NEW BYE THEN TO STEP RND ABS "
 w@1120+!
 "Every entry first: statement WHAT?, operand WHAT? with 0 for the value, operator: the";
-"  end, V: 0. The bytes of d all 0.";
-";1x!]"u! ";1x!0 0]"v! "0]"j! ";0]"l!
-0i! 1( u@h@i@+! v@o@i@+! j@z@i@+! l@m@i@+! 0d@i@+! 0d@i@+512+! 2i^512<)
+"  end (dispatch the finishing handler of the top operator), after a digit: the";
+"  operator, V: 0. The bytes of d all 0.";
+";1x!]"u! ";1x!0 t@,:+z@+@{]"v! "y@,a@+42+@{]"j! ";t@,:+z@+@{]"l!
+0i! 1( u@h@i@+! v@o@i@+! j@z@i@+! l@k@i@+! ";0]"m@i@+! 0d@i@+! 0d@i@+512+! 2i^512<)
 "The keywords for S, grouped by first letter, in list order within a group (a match";
 "  is the first in list order, as in TINYBAS); each word's end letter is its token -";
 "  31: a PRINT, b IF ... u ABS. The cell at d+512+2c gets the first word starting with c.";
 "ABSu BYEp ENDk FORf GOTOc GOSUBd IFb INPUTh LETj LISTm NEXTg NEWo PRINTa RETURNe REMi RUNn RNDt STOPl STEPs THENq TOr "
 i! 1( i@,:+d@+512+:@0=(i@%!0)(;0) 1(i@,1i^;32-) i@,34-)
 "Letters: statement LET (address, =, E, store), operand its value, V its address.";
-":+w@+1t^,61=(1t^;0)(1x!0)E%!]"u! ":+w@+@1t^;0]"v! ":+w@+1t^;]"j!
+":+w@+1t^,61=(1t^;0)(1x!0)E%!]"u! ":+w@+@1t^,:+z@+@{]"v! ":+w@+1t^;]"j!
 65i! 1( u@i@:+h@+! v@i@:+o@+! j@i@:+m@+! 1i^91<)
 "@: statement LET to @(n), operand prefix 8, V the cell. 2t^ steps over @( unchecked.";
-";2t^;E t@,41=(1t^;0)(1x!0)255&:+n@+ t@,61=(1t^;0)(1x!0)E%!]"64:+h@+!
-";8 1y^.2t^;1]"64:+o@+!
+";2t^;E t@,41=(1t^;0)(1x!0)255&:+n@+t@,61=(1t^;0)(1x!0)E%!]"64:+h@+!
+";8 1y^.2t^,::+o@+@{]"64:+o@+!
 ";2t^;E t@,41=(1t^;0)(1x!0)255&:+n@+]"64:+m@+!
-"Digits: statement, I stores the line if not running, else WHAT?; operand, the number";
-"  read here (0, then times 10 plus each digit); d flags them.";
-";r@0=(I 1q!0)(1x!0)]"u! "0%1(48-%10*+1t^,:d@+,);0]"v!
-48i! 1( u@i@:+h@+! v@i@:+o@+! 1d@i@+. 1i^58<)
+"Digits: statement, I stores the line if not running (then stops), else WHAT?; operand,";
+"  the digit's value, then table k on the next character: a digit takes value times 10";
+"  plus it and goes on, anything else dispatches the operator. d flags the digits.";
+";r@0=(I x@:0=5&|x!0)(1x!0)]"u! "48-1t^,::+k@+@{]"v! "48-%10*+1t^,::+k@+@{]"j!
+48i! 1( u@i@:+h@+! v@i@:+o@+! j@i@:+k@+! 1d@i@+. 1i^58<)
 "Colon: step over it. CR: not running, stop; running, c = the next line, the sentinel";
 "  (1+ makes 32767 negative) stops; else t = its text, and every 16th line K looks for";
 "  Break (Ctrl-B: error 4).";
 ";1t^;]"58:+h@+!
-";r@0=:(1q!0)\ t@1+:c!@1+0<:(1q!0r!0)\ c@3+t! 1k^15&0=(K(4x!0)0)]"13:+h@+!
+";r@0=:(5x!0)\t@1+:c!@1+0<:(5x!0r!0)\c@3+t!1w@1126+^15&0=(K(4x!0)0)]"13:+h@+!
 "Operand prefixes: ( 2, unary minus 40, RND 4 and ABS 6 (which step over their ( too).";
-";2 1y^.1t^;1]"40:+o@+! ";40 1y^.1t^;1]"45:+o@+!
-";4 1y^.2t^;1]"147:+o@+! ";6 1y^.2t^;1]"148:+o@+!
-"Binary operators: apply those stacked at or above the group, push the code, return 1.";
-"1t^;y@,31>(F y@,31>)32 1y^.1]"43:+z@+!
-"1t^;y@,31>(F y@,31>)34 1y^.1]"45:+z@+!
-"1t^;y@,35>(F y@,35>)36 1y^.1]"42:+z@+!
-"1t^;y@,35>(F y@,35>)38 1y^.1]"47:+z@+!
+";2 1y^.1t^,::+o@+@{]"40:+o@+! ";40 1y^.1t^,::+o@+@{]"45:+o@+!
+";4 1y^.2t^,::+o@+@{]"147:+o@+! ";6 1y^.2t^,::+o@+@{]"148:+o@+!
+"Binary operators: apply those stacked at or above the group, push the code, dispatch";
+"  the next operand.";
+"1t^;y@,31>(F y@,31>)32 1y^.t@,::+o@+@{]"43:+z@+!
+"1t^;y@,31>(F y@,31>)34 1y^.t@,::+o@+@{]"45:+z@+!
+"1t^;y@,35>(F y@,35>)36 1y^.t@,::+o@+@{]"42:+z@+!
+"1t^;y@,35>(F y@,35>)38 1y^.t@,::+o@+@{]"47:+z@+!
 "Relations: the character's relation code from d, then the next one's ORed in (0 for";
 "  others), and t moves on by 1 if it was one; the code waits on the return stack";
 "  meanwhile.";
-"t@,d@+256+,1t^,d@+256+,:{|}0=1+t^;{y@,17>(F y@,17>)}1y^.1]"u!
+"t@,d@+256+,1t^,d@+256+,:{|}0=1+t^;{y@,17>(F y@,17>)}1y^.t@,::+o@+@{]"u!
 u@60:+z@+! u@61:+z@+! u@62:+z@+!
 18d@316+. 20d@317+. 24d@318+.
-"Closing bracket: apply down to an opener; none (the mark): the end, it is not ours;";
-"  else step over it, apply the opener and dispatch the next operator (a tail call).";
-"y@,8>(F y@,8>) 0 y@,0=\; 1t^;F t@,:+z@+@{]"41:+z@+!
-"Operator handlers by code (a+code), then the finishing ones (a+42+code): there an";
-"  opener left is error 1, and the rest are the same.";
+"Closing bracket: apply down to an opener, then dispatch on what is on top (a+84+code):";
+"  the mark means the bracket is not ours, so it ends; an opener, step over the bracket,";
+"  apply the opener and dispatch the next operator.";
+"y@,8>(F y@,8>)y@,a@+84+@{]"41:+z@+!
+"y@,a@+42+@{]"a@84+! "1t^;F t@,:+z@+@{]"u! u@a@86+! u@a@88+! u@a@90+! u@a@92+!
+"Operator handlers by code (a+code). Each relation subtracts and tests the sign: (a-b)";
+"  < 0 is less, as TINYBAS's flags have it (so 32767 < -1 is true there too). The";
+"  result is 1 or 0.";
 "]"a@2+! "Z]"a@4+! ":0<(~0)]"a@6+! "255&:+n@+@]"a@8+!
-"1x!]"a@44+! "1x!Z]"a@46+! "1x!:0<(~0)]"a@48+! "1x!255&:+n@+@]"a@50+!
-"Each relation subtracts and tests the sign: (a-b) < 0 is less, as TINYBAS's flags";
-"  have it (so 32767 < -1 is true there too). The result is 1 or 0.";
 "-0<~]"a@18+! "-0=~]"a@20+! "-1<~]"a@22+! "-0>~]"a@24+! "-0=1+]"a@26+! "-1~>~]"a@28+! ";;1]"a@30+!
 "+]"a@32+! "-]"a@34+! "*]"a@36+! ":(/;0)(;;0 2x!0)]"a@38+! "~]"a@40+!
-18i! 1( i@a@+@ i@a@+42+! 2i^41<)
+"Finishing handlers (a+42+code): the mark's returns; the others apply the operator (F)";
+"  and dispatch the next; an opener is error 1 first.";
+"]"a@42+! "F y@,a@+42+@{]"u! "1x!F y@,a@+42+@{]"v!
+44i! 1( v@i@a@+! 2i^51<) 60i! 1( u@i@a@+! 2i^83<)
 "Keyword statements, 128 + place: PRINT, IF (E; false skips the line; THEN; a number is";
 "  GOTO), GOTO, GOSUB, RETURN, FOR, NEXT, INPUT, REM, LET, END and STOP, LIST, RUN, NEW,";
 "  BYE. Each starts by dropping the character the dispatch gave it.";
 ";1t^;P]"128:+h@+!
-";1t^;E0=:(t@,13-(1t^,13-)0)\ t@,144=(1t^;0) t@,d@+,(N J 0)]"129:+h@+!
+";1t^;E0=:(t@,13-(1t^,13-)0)\t@,144=(1t^;0)t@,d@+,(N J 0)]"129:+h@+!
 ";1t^;E J]"130:+h@+!
-";1t^;E g@b@=(3x!0) x@(;0) x@0=(c@g@!t@g@2+!4g^;J 0)]"131:+h@+!
-";1t^; g@w@182+=(2x!0) x@0=(4~g^ @c! g@2+@t! 0)]"132:+h@+!
+";1t^;E g@b@=(3x!0)x@(;0)x@0=(c@g@!t@g@2+!4g^;J 0)]"131:+h@+!
+";1t^;g@w@182+=(2x!0)x@0=(4~g^@c!g@2+@t!0)]"132:+h@+!
 ";1t^;H]"133:+h@+! ";1t^;W]"134:+h@+! ";1t^;A]"135:+h@+!
 ";t@,13-(1t^,13-)]"136:+h@+!
-";1t^; V:0=(1x!0):(61C0=(1x!0)E%! 0 0);]"137:+h@+!
-";1q!0r!]":138:+h@+! 139:+h@+!
+";1t^;V:0=(1x!0):(61C0=(1x!0)E%!0 0);]"137:+h@+!
+";5x!0r!]":138:+h@+! 139:+h@+!
 ";1t^;L]"140:+h@+! ";R]"141:+h@+!
-";p@e! 32767p@! 4p@2+. 13p@3+. 1q!0r!]"142:+h@+!
-";1w@1122+! 1q!]"143:+h@+!
+";p@e!32767p@!4p@2+.13p@3+.5x!0r!]"142:+h@+!
+";1w@1122+!5x!]"143:+h@+!
 "TINY BASIC"$ 13'10'
 M

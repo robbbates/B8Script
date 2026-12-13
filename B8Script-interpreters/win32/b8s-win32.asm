@@ -38,6 +38,10 @@
 ;  without a word): see the console layer for the rules, the held key and
 ;  the break-off cell.
 ;
+;  Every build has the events, [0 error (checked builds only), [1 break, [2
+;  end and [3 idle (see "Events"); '/;' in a printed string, which prints CR
+;  LF; and the heap limit in the first heap cell at the start of every run.
+;
 ;  The console escapes of '$' (/{ /} /| /` /~) always send ANSI (VT100)
 ;  sequences: the output's console mode asks for them to be obeyed (see
 ;  the startup).
@@ -99,12 +103,16 @@
 ;                 holds 0000h, so calling it runs into the NUL at 0000h; the
 ;                 checked build sees that the IP is 0001h there and reports U.
 ;    0100h        the letter page: A-Z at +00h..+33h, a-z at +40h..+73h (a
-;                 word's cell is 64 bytes below its variable's), the held key
-;                 at +7Ah, the break-off cell at +7Bh, the heap pointer at +7Ch,
-;                 and the n~? line buffer at +80h..+FFh (127 characters and CR;
-;                 the editor's input line uses it too)
+;                 word's cell is 64 bytes below its variable's), the event
+;                 cells in the gaps ([0 at +3Eh; [1, [2 and [3 at +74h, +76h
+;                 and +78h), the held key at +7Ah, the break-off cell at +7Bh,
+;                 the heap pointer at +7Ch, and the n~? line buffer at
+;                 +80h..+FFh (127 characters and CR; the editor's input line
+;                 uses it too)
 ;    0200h        PROG: the program text, ending in NUL; the heap starts after
-;                 the NUL and may grow up to the heap limit, FF00h
+;                 the NUL and may grow up to the heap limit, FF00h. A run
+;                 starts with the limit in the heap's first cell (0_@ reads
+;                 it); the heap top stays where it is
 ;    FF00h-FFFFh  above the limit: not the program's (unused)
 ;  The stacks are outside the arena: the return stack is 112 entries below
 ;  RSTOP (in the image's uninitialised space below the arena) and the data
@@ -128,6 +136,10 @@ HELD    equ     LET+7Ah         ; a key read by the break check, held for the
 BRKOFF  equ     LET+7Bh         ; the break-off cell: a non-zero byte here
                                 ;   makes Ctrl-C a key like any other
 HEAP    equ     LET+7Ch         ; the heap pointer (a cell)
+EV0     equ     LET+3Eh         ; the event cells, in gaps of the letter page:
+EV1     equ     LET+74h         ;   the body's address, or 0 if the event is
+EV2     equ     LET+76h         ;   not set (a body is never in page zero, so
+EV3     equ     LET+78h         ;   the high byte alone says which)
 LINEBUF equ     LET+80h         ; the n~? line buffer
 PROG    equ     0200h           ; the program text
 HEAPLIM equ     0FFh            ; the heap limit, as a page: FF00h
@@ -259,14 +271,23 @@ tstart:
 %endmacro
 
 ; run0: start running at ESI. The heap starts after the stored program's
-; NUL. TOS is popped: the data stack is as the last line left it. (The
-; runner's startup runs on into it; in the editor builds it follows ^G.)
+; NUL, and its first cell gets the heap limit. TOS is popped: the data stack
+; is as the last line left it. (The runner's startup runs on into it; in the
+; editor builds it follows ^G, and each run starts with no event set.)
 %macro  RUN0CODE 0
 run0:   mov     edx,ARENA+PROG
 .st1:   inc     edx
         cmp     byte [edx-1],0
         jne     .st1
         mov     [ARENA+HEAP],dx
+        mov     word [edx],LIMIT        ; the heap limit, in the first heap cell
+%if EDITOR
+        xor     eax,eax                 ; (a runner's memory starts as zeros)
+        mov     [ARENA+EV0],ax          ; no event is set ...
+        mov     [ARENA+EV1],eax         ;   ([1 and [2)
+        mov     [ARENA+EV3],ax
+        mov     [V(v_evbad)],al         ; ... and nothing has gone wrong yet
+%endif
 %if CHECKED
         movzx   eax,dx                  ; '_' may not release below this
         mov     [V(v_npend)],eax
@@ -433,12 +454,14 @@ upper:  mov     edx,esi
 ; return stack ends here, and the true ')' comes to rpoll.
 ;
 ; The break key is looked at here, so at every word call and loop-back (and
-; block entry and '{'), but only one time in 256: V_PCNT counts them.
+; block entry and '{'), but only one time in 256: V_PCNT counts them. (The
+; fast build's own handlers come to rpcall. Ctrl-C with [1 set knows the
+; poll by its return address, rpnx: see evbrk.)
 rpush:  sub     edi,4
         mov     [edi],edx
 rpoll:  dec     byte [V(v_pcnt)]
         jnz     rpnx
-        call    pollk
+rpcall: call    pollk
 rpnx:   jmp     ebp
 
 %if FAST == 0
@@ -575,7 +598,12 @@ alloc1: movzx   edx,word [ARENA+HEAP]
         jb      %%pr0
         cmp     al,7Fh
         jb      pesc
-%%pr0:  and     al,0BFh
+%%pr0:  cmp     al,';'
+        jne     %%pr1
+        mov     al,13                   ; /; is CR LF
+        CALLP   putc
+        mov     al,10
+%%pr1:  and     al,0BFh
 prput:  CALLP   putc                    ; (/~ comes here with its 'H')
         jmp     %%pr
 %if CHECKED
@@ -839,19 +867,18 @@ h_alloc:ALLOCCODE
 
 ; '?' ( n -- c ) or ( -n -- addr )
 ;   n > 0: wait about n ms for a key; 0 if none came
-;   n = 0: wait for a key
+;   n = 0: wait for a key (and run [3 while none comes, if it is set)
 ;   n < 0: read a line of at most -n characters (127 at most), with echo
+; (Both are after the window: keyn and line.)
 h_key:  test    bh,bh
         js      line
-        movzx   ecx,bx                  ; the wait in ms (0: for ever)
-        call    getk
-        jmp     kt3
+        jmp     keyn
 
 ; '$' prints the string at TOS, decoding escapes: '/' plus a character from
-; 60h to 7Eh is one of the escapes at pesc; '/' plus any other character
-; clears that character's bit 6 (/M is CR, /? is DEL's '?'; '/' and '"'
-; have no bit 6, so // and /" give themselves). EBX itself steps along the
-; string. It is the last handler: it runs on past the window.
+; 60h to 7Eh is one of the escapes at pesc; '/;' prints CR LF; '/' plus any
+; other character clears that character's bit 6 (/M is CR, /? is DEL's '?';
+; '/' and '"' have no bit 6, so // and /" give themselves). EBX itself steps
+; along the string. It is the last handler: it runs on past the window.
 %if CHECKED
 ; (The checked build has the loop as a routine, prstr, which the report's
 ; texts use too. The address is kept at V_STR meanwhile, for a Q report: it
@@ -865,10 +892,9 @@ h_print:PRLOOPCODE
 
 
 ; '[' followed by a letter stores the body's address in that letter's cell:
-; uppercase is a word, lowercase a variable. Followed by a space it pushes
-; the body's address instead. Either way it then skips to the matching ']'.
-; (The unchecked build takes anything that is not a letter as the space; the
-; checked build stops on it with W.)
+; uppercase is a word, lowercase a variable. Followed by a digit 0-3 it
+; stores it in that event's cell, and followed by a space it pushes it
+; instead (evdef). Either way it then skips to the matching ']'.
 def1:   xor     eax,eax
         lodsb
         sub     al,'A'                  ; a letter gives 0-25 or 32-57:
@@ -878,13 +904,7 @@ def1:   xor     eax,eax
         jae     .nl
         mov     [ARENA+LET+edx*2],si
         jmp     short .sk
-.nl:
-%if CHECKED
-        cmp     dl,' '-'A'
-        jne     e_brack                 ; anything but a letter or a space
-%endif
-        push    ebx                     ; an anonymous block: its address
-        mov     ebx,esi
+.nl:    jmp     evdef                   ; (not a letter: see evdef)
 .sk:
 %if CHECKED
         dec     esi                     ; back onto the letter: skip finds its
@@ -1051,8 +1071,46 @@ e_quote:mov     esi,ebx                 ; an unclosed string: its address, one
         jmp     short error
 e_brack:mov     al,'W'                  ; bad character after [
 
-; error: the report, then the end. AL = the letter, ESI = one past the
-; place, EBX = TOS, and both stacks as the report is to show them:
+; error: AL = the letter, ESI = one past the place, EBX = TOS, and both
+; stacks as the report is to show them. With [0 set, the error is not B and
+; its place is not in [0's own text (from the body's first character up to
+; the byte after its ']', which skip finds again, as '[' found it), [0 runs
+; instead: both stacks are cleared, the place and the letter are pushed,
+; and only the end stub is on the return stack.
+error:  cmp     al,'B'
+        je      erep                    ; Ctrl-C is not an error [0 handles
+        movzx   edx,word [ARENA+EV0]
+        test    edx,edx
+        jz      erep                    ; no [0
+        push    eax
+        push    esi
+        lea     esi,[ARENA+edx-1]       ; skip from the digit, as '[' did
+        CALLP   skip
+        mov     ecx,esi                 ; ECX = just past [0's ']'
+        pop     esi
+        pop     eax
+        movzx   edx,word [ARENA+EV0]    ; EDX = the body
+        sub     ecx,edx                 ; CX = the end - the body
+        push    esi
+        dec     esi
+        sub     esi,edx                 ; SI = the place - the body
+        cmp     si,cx
+        pop     esi
+        jb      erep                    ; in its own text: the report
+        mov     esp,[V(v_dstop)]        ; both stacks cleared
+        mov     edi,RSTOP-4
+        mov     dword [edi],evste
+        dec     esi
+        mov     ebx,ARENA
+        mov     bx,si
+        push    ebx                     ; (the cell an empty stack holds)
+        push    ebx                     ; the place,
+        mov     bl,al                   ;   and the letter on top
+        mov     bh,0
+        lea     esi,[ARENA+edx]         ; the IP: the body
+        jmp     ebp
+
+; erep: the report, then the end ([2, if set). The report is:
 ;
 ;   Err X @ line,col
 ;   D:n: the top 8 cells at most, bottom to top
@@ -1061,7 +1119,7 @@ e_brack:mov     al,'W'                  ; bad character after [
 ; It goes to the standard error handle. (The letter is written into the
 ; text of the first line. The texts end at a quote; prstr prints them, and
 ; their CR LF are the bytes themselves.)
-error:  push    ebx                     ; now the whole data stack is in memory
+erep:   push    ebx                     ; now the whole data stack is in memory
         mov     [erlet],al
         push    -12                     ; STD_ERROR_HANDLE
         call    [V(iat_GetStdHandle)]
@@ -1136,9 +1194,9 @@ erlet:  db      'X @ ',22h
         CALLP   pmsg
         db      13,10,22h
  %if EDITOR
-        jmp     edit0                   ; back to the editor, stacks cleared
- %else
-        jmp     exit
+        jmp     evbad                   ; ([2, then) back to the editor, stacks
+ %else                                  ;   cleared
+        jmp     evend                   ; ([2, then) the end
  %endif
 %endif
 
@@ -1187,10 +1245,12 @@ pdec:   xor     edx,edx
 ;      next '?', and a newer one takes its place;
 ;    - '?' (getk) takes the held key first;
 ;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-;      key like any other, but two of them within about 250 ms still stop it.
+;      key like any other, but two of them within about 250 ms still stop it;
+;    - with [1 set (and the break key on) Ctrl-C waits for a second key in
+;      the same way, and then runs [1 (evbrk).
 ;  Both are called straight from a handler (or from rpoll), never from a
 ;  routine under one: the checked build's report counts on finding one
-;  return address above the data stack.
+;  return address above the data stack, and evbrk looks at that address.
 ; =============================================================================
 
 ; putc: WriteFile to the output handle (standard output; the checked
@@ -1301,32 +1361,24 @@ waitk:  pushad
         test    al,al
         ret
 
-; endprog: the inner loop read the NUL that ends the program. In the checked
-; build an IP of 0001h means the NUL at 0000h, where every undefined word's
-; cell points: U, with the call undone, so the place is the call itself.
-%if CHECKED
-endprog:cmp     si,1                    ; (ESI is in the arena)
-        jne     .ep1
-        mov     esi,[edi]
-        scasd
-        mov     al,'U'
-        jmp     error
-.ep1:
- %if EDITOR
-        jmp     edend
- %endif                                 ; (the runner: on into exit)
-%elif EDITOR
-endprog equ     edend
-%else
-endprog equ     exit
-%endif
-
-; exit: put the console's input mode back as it was, and leave.
-exit:   push    dword [V(v_mode)]
-        push    dword [V(v_hin)]
-        call    [V(iat_SetConsoleMode)]
-        push    0
-        call    [V(iat_ExitProcess)]
+; keyn: '?' with n >= 0 (h_key): getk waits up to n ms, or for ever. But 0?
+; with [3 set, at a console, waits 1 ms at a time: if no key came, the '?'
+; is left, with its 0 on the stack, to run again when [3's body returns.
+keyn:   movzx   ecx,bx                  ; the wait in ms (0: for ever)
+        jecxz   .kn1
+.kn0:   call    getk
+        jmp     kt3
+.kn1:   cmp     byte [ARENA+EV3+1],0
+        je      .kn0                    ; no [3
+        cmp     byte [V(v_iscon)],0
+        je      .kn0                    ; not a console: nothing to wait for
+        inc     ecx                     ; 1 ms
+        call    getk
+        jnz     kt3                     ; a key
+        dec     esi                     ; none: back on the '?' (TOS is its 0)
+        mov     edx,ARENA+EV3
+        mov     eax,evsti
+        jmp     evcall
 
 ; getk: a key for '?', waiting up to ECX ms (0: for ever); or AL = 0 and
 ; the zero flag if none came. A held key goes first, and is taken out.
@@ -1352,11 +1404,13 @@ pollk:  xor     eax,eax
         mov     [ARENA+HELD],al         ; held for the next '?'
 pk1:    cmp     al,3
         jne     gk9
-; ctlc: Ctrl-C has been read. If the break key is on, that is the end. If
-; the program has turned it off, wait about 250 ms for one more key: a
-; second Ctrl-C is the end too; any other key is held (the newest wins),
-; and the Ctrl-C goes to the program: returns AL = 3, zero flag clear.
-ctlc:   cmp     byte [ARENA+BRKOFF],0
+; ctlc: Ctrl-C has been read. If the break key is on and [1 is not set,
+; that is the end. If not, wait about 250 ms for one more key: a second
+; Ctrl-C is the end too; any other key is held (the newest wins). Then if
+; the program has turned the break key off, the Ctrl-C goes to the program:
+; returns AL = 3, zero flag clear. If not, [1 runs (evbrk).
+ctlc:   mov     al,[ARENA+BRKOFF]
+        or      al,[ARENA+EV1+1]
 .ct0:   jz      brk
         xor     eax,eax
         mov     al,250
@@ -1366,24 +1420,202 @@ ctlc:   cmp     byte [ARENA+BRKOFF],0
         test    al,al
         jz      .ct3
         mov     [ARENA+HELD],al
-.ct3:   mov     al,3
+.ct3:   cmp     byte [ARENA+BRKOFF],0
+        je      evbrk
+        mov     al,3
         test    al,al
         ret
 
 %if CHECKED=0
  %if EDITOR
-brk     equ     edit0                   ; the editor: back, both stacks cleared
+brk     equ     evbad                   ; the editor: [2, then back to the
+                                        ;   editor, both stacks cleared
  %else
-brk     equ     exit                    ; the runner stops without a word
+brk     equ     evend                   ; the runner stops without a word
+                                        ;   (after [2)
  %endif
 %else
-brk     equ     e_break                 ; the checked build reports B
+brk     equ     e_break                 ; the checked build reports B (then [2)
 %endif
+
+; =============================================================================
+;  Events
+;
+;    [d body]  gives the body to event d, 0-3 (def1); [d] clears it. [4 to
+;              [9: the checked build stops with W, the unchecked one takes
+;              them as '[ '.
+;    [0 error  checked builds (error): both stacks are cleared, ( addr code
+;              -- ) is pushed, and its ']' ends the program (running [2).
+;              Not for B. It stays set, but an error in its own text, from
+;              its first character up to its ']', is reported as usual.
+;    [1 break  Ctrl-C, at the break poll or while '?' waits, after the wait
+;              for a second key (ctlc, evbrk). Its ']' takes a flag: 0 ends
+;              the program (running [2), else it carries on.
+;    [2 end    every ending (evend): the NUL, '\' with no closer, a stop by
+;              Ctrl-C or an error (after its report). Both stacks are
+;              cleared first, and so are [1, [2 and the break-off cell
+;              (evfire). Its ']' ends the program.
+;    [3 idle   0? at a console, while no key comes (keyn). Its ']' goes back
+;              to the '?'. (Input that is not a console is never waited
+;              for: 0? reads a byte, or 0 at its end.)
+;
+;  While [1 or [3 runs its own cell is clear: the event behaves as unset,
+;  and the cell is put back when the body returns. A body is called with
+;  three entries on the return stack (evcall): where to carry on, the body
+;  (to put back), and a stub, one of three NUL bytes in the code. Its ']'
+;  returns to the stub; the inner loop reads the NUL and goes to endprog, as
+;  for any NUL, and endprog tells the stubs apart by the IP. [0 and [2 have
+;  only the end stub on the return stack: they never come back.
+;
+;  A body runs between commands: at the break poll, at an ending, or after a
+;  '?' has been left, with the IP back on the '?' and its count back on the
+;  stack, so that it runs again when the body returns.
+;
+;  The stubs share a page, as on the other CPUs (the build fails here if
+;  they don't), though endprog compares the whole address.
+; =============================================================================
+evstb:  db      0                       ; a break body returns here,
+evsti:  db      0                       ;   an idle body here,
+evste:  db      0                       ;   and an error or end body here
+        times   -(((evstb-tstart)>>8) != ((evste-tstart)>>8)) db 0
+evcell: db      EV0-LET, EV1-LET, EV2-LET, EV3-LET  ; (for evdef)
+
+; evdef: '[' and not a letter (from def1; EDX = the character - 'A'). A
+; digit 0-3 is an event: its cell gets the body's address, or 0 for '[d]',
+; with nothing in it. A space (or, in the unchecked build, anything else)
+; is an anonymous block: its address is pushed. The checked build stops on
+; anything else with W.
+evdef:  lea     ecx,[edx+'A'-'0']       ; a digit gives 0-9
+        cmp     cl,4
+        jb      .ed1
+%if CHECKED
+        cmp     dl,' '-'A'
+        jne     e_brack                 ; anything but a letter, 0-3 or a space
+%endif
+        push    ebx                     ; an anonymous block: its address
+        mov     ebx,esi
+        jmp     def1.sk
+.ed1:   movzx   ecx,cl
+        movzx   ecx,byte [evcell+ecx]   ; the event's cell
+        mov     eax,esi                 ; the body,
+        cmp     byte [esi],']'
+        jne     .ed2
+        xor     eax,eax                 ;   or 0 for an empty one
+.ed2:   mov     [ARENA+LET+ecx],ax
+        jmp     def1.sk
+
+; evbrk: Ctrl-C with [1 set (from ctlc). On the stack: where pollk or getk
+; was called from. From the poll (rpnx) the program carries on at the IP
+; when the body returns; from '?' the '?' runs again, with its count.
+evbrk:  cmp     byte [ARENA+HELD],3     ; a Ctrl-C that pollk held goes
+        jne     .eb1
+        mov     byte [ARENA+HELD],0
+.eb1:   pop     eax
+        cmp     eax,rpnx
+        je      .eb2                    ; the poll
+        dec     esi                     ; '?': back on it
+        cmp     eax,line.lnr
+        jne     .eb2
+        mov     ebx,[V(v_qtos)]         ; n~?: its count, as it was
+.eb2:   mov     edx,ARENA+EV1
+        mov     eax,evstb
+; evcall: run the body of the event whose cell is at EDX (it is set), and
+; come back to ESI, through the stub at EAX. TOS is kept.
+evcall: sub     edi,12
+        mov     [edi+8],esi             ; where to carry on,
+        movzx   esi,word [edx]
+        or      esi,ARENA
+        mov     [edi+4],esi             ; the body, to put back,
+        mov     [edi],eax               ; and the stub, on top
+        mov     word [edx],0            ; the cell is clear while it runs
+        jmp     ebp
+
+; endprog: the inner loop read a NUL. At one of the three stubs it is an
+; event body returning (evstub); anywhere else the program has ended
+; (EVNUL, which runs [2 first). In the checked build an IP of 0001h means
+; the NUL at 0000h, where every undefined word's cell points: U, with the
+; call undone, so the place is the call itself.
+endprog:lea     eax,[esi-(evstb+1)]
+        cmp     eax,2
+%if CHECKED
+        jbe     evstub
+        cmp     si,1                    ; (ESI is in the arena)
+        jne     EVNUL
+        mov     esi,[edi]
+        scasd
+        mov     al,'U'
+        jmp     error
+%else
+        ja      EVNUL
+%endif
+
+; evstub: a body has returned to a stub. EAX = 0 (break), 1 (idle) or 2
+; (end). On the return stack: the body, to put back in its cell, and then
+; where to carry on.
+evstub: cmp     al,2
+        je      EVNUL                   ; the end stub: the program has ended
+        mov     ecx,[edi]               ; the body,
+        mov     esi,[edi+4]             ;   and where to carry on
+        add     edi,8
+        test    al,al
+        jnz     .es1
+        mov     [ARENA+EV1],cx          ; break: [1 is put back, and its flag
+        test    bx,bx                   ;   taken: 0 is the end
+        pop     ebx
+        jz      EVNUL
+        jmp     ebp
+.es1:   mov     [ARENA+EV3],cx          ; idle: [3 is put back, and the '?'
+        jmp     ebp                     ;   runs again
+
+; The endings. Each runs [2 first if it is set (evfire), and goes on where
+; the build goes at the end once [2 is clear: the runner leaves (exit). The
+; editor goes back to its loop: through edend after an end (TOS joins the
+; stack), skend after an end inside skip (its return address goes), and
+; edit0 once there has been an error or a break in this run (V_EVBAD),
+; which clears both stacks and shows the cursor.
 %if EDITOR
-SKEND   equ     skend                   ; a program that ends goes back to the
-%else                                   ;   editor, also when it ends inside skip
-SKEND   equ     exit
+evbad:  mov     byte [V(v_evbad)],1     ; an error or a break (error, brk)
+evnul:  mov     eax,edend               ; an end: the NUL, a stub (endprog)
+        jmp     short evend
+evskp:  mov     eax,skend               ; an end inside skip (SKEND)
+evend:  cmp     byte [V(v_evbad)],0
+        je      .ee1
+        mov     eax,edit0
+.ee1:   cmp     byte [ARENA+EV2+1],0
+        jne     evfire
+        jmp     eax
+EVNUL   equ     evnul
+SKEND   equ     evskp
+%else
+evend:  cmp     byte [ARENA+EV2+1],0
+        je      exit
+EVNUL   equ     evend
+SKEND   equ     evend
 %endif
+; evfire: run [2. [1, [2 and the break-off cell are cleared first, so that a
+; Ctrl-C during it stops at once, and so are both stacks.
+evfire: movzx   esi,word [ARENA+EV2]
+        or      esi,ARENA               ; the IP: the body
+        xor     eax,eax
+        mov     [ARENA+EV1],eax         ; [1 and [2
+        mov     [ARENA+BRKOFF],al
+        mov     esp,[V(v_dstop)]
+        mov     ebx,esi                 ; (no TOS, but a cell in the arena)
+        mov     edi,RSTOP-4             ; only the end stub on the return
+        mov     dword [edi],evste       ;   stack
+%if CHECKED
+        push    -11                     ; STD_OUTPUT_HANDLE: after a report,
+        call    [V(iat_GetStdHandle)]   ;   back to standard output
+        mov     [V(v_outh)],eax
+%endif
+        jmp     ebp
+
+; exit: put the console's input mode back as it was, and leave.
+exit:   push    dword [V(v_mode)]
+        push    dword [V(v_hin)]
+        call    [V(iat_SetConsoleMode)]
+        push    0
+        call    [V(iat_ExitProcess)]
 
 ; skipstr: IP is inside a string; step past its closing quote. '/' escapes
 ; the next character, so '/"' does not end it. Leaves AL = 22h.
@@ -1574,8 +1806,10 @@ skip:   mov     ecx,esi
 ; n~?: Backspace takes the last character back (and is echoed as it is),
 ; CR ends (stored, not echoed), every other key is stored and echoed until
 ; the line is full. Redirected input is not echoed. The buffer is at offset 80h of the letter page, so DL
-; alone is the place in the line; BL is the DL of a full line.
-line:   neg     bx                      ; the count (8000h for -32768)
+; alone is the place in the line; BL is the DL of a full line. (V_QTOS keeps
+; TOS as it was, for a '?' that [1 leaves: see evbrk.)
+line:   mov     [V(v_qtos)],ebx
+        neg     bx                      ; the count (8000h for -32768)
         cmp     bx,127
         jbe     .ln1
         mov     bl,127
@@ -1583,7 +1817,7 @@ line:   neg     bx                      ; the count (8000h for -32768)
         mov     edx,ARENA+LINEBUF
         xor     ecx,ecx                 ; getk waits for ever
 .ln2:   call    getk
-        jz      .ln6                    ; the input's end (or a 00h in it)
+.lnr:   jz      .ln6                    ; the input's end (or a 00h in it)
         cmp     al,13
         je      .ln5
         cmp     al,8
@@ -2152,8 +2386,7 @@ fu%[i]: sub     edi,4
         NEXTF
 %assign i i+1
 %endrep
-fpoll:  call    pollk                   ; (one time in 256)
-        jmp     ebp
+fpoll   equ     rpcall                  ; (one time in 256)
 
 ; a-z: push the cell's address. In the unchecked build a variable followed
 ; by '@', '!' or '^' is fetched, stored or added to in the same step.
@@ -2588,10 +2821,14 @@ v_str:  resd    1               ; the address '$' prints from (checked Q)
 %if EDITOR
 v_edln: resd    1               ; the editor: the line ^E put in the input
 %endif
-v_rec:  resb    20              ; an INPUT_RECORD; ReadFile's byte. (Last:
-                                ;   only its first 15 bytes need be in reach)
+v_rec:  resb    20              ; an INPUT_RECORD; ReadFile's byte. (Last
+                                ;   in reach: only its first 15 bytes need be)
         times   -((v_rec+15-next) > 127) db 0   ; (an error if out of reach)
         times   -((next-iat) > 128) db 0
+v_qtos: resd    1               ; TOS at n~?, for a '?' that [1 leaves
+%if EDITOR
+v_evbad:resb    1               ; the editor: an error or a break in this run
+%endif
 %if QK
 v_tlen: resd    1               ; the program text's length, NUL included
         alignb  8

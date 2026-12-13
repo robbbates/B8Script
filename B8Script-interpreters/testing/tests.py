@@ -78,12 +78,12 @@ MC = {
     '8080': [('mcdouble', b'8_:d! `D1E129E5D5 ; 21 d@` #', b'', b'42')],
 }
 
-# Unchecked builds only. brack: anything but a letter after [ is taken as the
-# space, so each of these pushes an address. ignored: reserved bytes outside
+# Unchecked builds only. brack: anything but a letter or an event's digit (0 to 3)
+# after [ is taken as the space, so each of these pushes an address. ignored: reserved bytes outside
 # strings are ignored. div0: dividing by zero leaves two cells of no meaning,
 # and the stack stays balanced. (A checked build stops on all three.)
 LOOSE = [
-    ('brack', b'1 [@ 0#] ; # 2 [[ 0#] ; # 3 [{ 0#] ; # 4 [~ 0#] ; # 5 [^ 0#] ; # 6 [` 0#] ; # 7 [1 0#] ; # 8 [_ 0#] ; # 9 [\x7f 0#] ; # 1 [\xc1 0#] ; #', b''),
+    ('brack', b'1 [@ 0#] ; # 2 [[ 0#] ; # 3 [{ 0#] ; # 4 [~ 0#] ; # 5 [^ 0#] ; # 6 [` 0#] ; # 7 [5 0#] ; # 8 [_ 0#] ; # 9 [\x7f 0#] ; # 1 [\xc1 0#] ; #', b''),
     ('ignored8', b'1\x01\x7f\xc0 2\x80+\xff#', b''),
     ('div0', b'7 0/;; 7~ 0/;; 0 0/;; 5#', b''),
 ]

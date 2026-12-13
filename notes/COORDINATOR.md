@@ -51,6 +51,6 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## Where things stand (2026-12-13)
 
-**Running:** nothing. **Next:** Tiny BASIC fixes, round 2 (`notes/prompts/tinybas-fix2.md`).
+**Running:** nothing. **Next:** nothing planned.
 
 **Open for Robb:** nothing.

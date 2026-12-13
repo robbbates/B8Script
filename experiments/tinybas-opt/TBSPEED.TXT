@@ -13,8 +13,9 @@
 "  keeps it.";
 "! K tests Break key.";
 [K1?2=]
-"A ( -- n ): the memory limit, 57088 (DF00h). Lines are stored up to it.";
-"! A is the memory limit. Keep it below the heap limit (under CP/M, below the BDOS); on a smaller machine, lower it.";
+"A ( -- n ): the memory limit, 57088 (DF00h). Lines are stored up to it. Keep it below";
+"  the heap limit (under CP/M, below the BDOS); on a smaller machine, lower it.";
+"! A is memory limit.";
 [A57088]
 
 
@@ -30,7 +31,7 @@
 "Memory. v (only at startup) is the block TINYBAS has: v+0 variables A-Z, v+52 GOSUB";
 "  stack, v+116 FOR stack, v+196 line buffer, v+276 INPUT buffer, v+356 the @ array,";
 "  v+868 the operator stack, v+990 the keyword list, v+992 the BYE flag, v+994 spare,";
-"  v+996 the break counter, v+998 the GOTO cache's stale flag. Everything";
+"  v+996 spare, v+998 the GOTO cache's stale flag. Everything";
 "  is reached from w = v-130, so variable c is at w+2c.";
 "Tables (one cell per character code c, at +2c): h statements, o operands, z";
 "  operators, k the character after a digit, m variable addresses (V). d holds bytes: d+c is 1 for a digit, d+256+c";
@@ -40,9 +41,10 @@
 "  the end of an expression (where an opener is an error), a+84+code closes a bracket,";
 "  a+126 is J's miss and a+128 the break check.";
 "Globals: t text pointer, c current line, r running, x error (5: stop, which prints";
-"  nothing), g GOSUB pointer, f FOR pointer, b FOR stack base, s random seed, y operator";
-"  stack (it points at the top byte; the mark, 0, is at v+868 for good), p e the program, n the @ array (v+356), k the";
-"  table that goes on with a number (see E), and the GOTO cache after it (see J).";
+"  nothing), q break counter, g GOSUB pointer, f FOR pointer, b FOR stack base, s random";
+"  seed, y operator stack (it points at the top byte; the mark, 0, is at v+868 for good),";
+"  p e the program, n the @ array (v+356), k the table that goes on with a number (see";
+"  E), and the GOTO cache after it (see J).";
 "Temporaries: i j l u v. Q j; I i j l u v; L i j l u v; P l; H W i u; RUN i; G i j l u;";
 "  T i j l u v, and it borrows o and z (saved and put back), as U borrows o z m.";
 "Operator codes, even so that a+code is a cell: 0 the bottom mark, 2 (, 4 RND(, 6 ABS(,";
@@ -94,10 +96,13 @@
 "  A slot counts only if its number is n and its address isn't 0 (so GOTO 0 misses).";
 "  A change to the program sets the flag at w+1128, and the next J empties the cache";
 "  first (B). A miss runs the handler at a+126: Q looks the line up, and a line found";
-"  is filed. i j are J's.";
+"  is filed. :1+0>& makes 32767 (and n < 0) into 0 first, which no line has, so the";
+"  sentinel is never found or filed. A jump found either way counts on q, as a line";
+"  end does, and every 16th runs the break check at a+128, so BREAK stops a loop that";
+"  never ends a line. i j are J's.";
 "B ( -- ) empty the GOTO cache (the addresses are enough) and clear the flag.";
 [B 0w@1128+! k@1024+:512+i!1(0%:{!}2+:i@-);]
-[J w@1128+@(B 0) :j! 255&:+k@+512+:i! @j@=i@512+@&:(:c!3+t!1r!0)(;a@126+@Y 0)]
+[J w@1128+@(B 0) :j! 255&:+k@+512+:i! @j@=i@512+@&:(:c!3+t!1r!1q^15&0=(a@128+@Y0)0)(;a@126+@Y 0)]
 "L ( -- ) LIST [n], as TINYBAS's L: l is the last character printed; a token is spelt";
 "  from the keyword list at w+1120, with a space before and after as TINYBAS puts them.";
 [L 1 t@,d@+,(;N 0) Q :j!
@@ -158,10 +163,10 @@
 "  or a stop (both in x). Colon and CR have handlers of their own, so there is no test";
 "  between statements: CR moves to the next line when running (see its handler).";
 [X 1( t@,::+h@+@Y x@0=)]
-"O ( -- ) print the message for x (and IN line when running), reset x, r, f, y. A";
+"O ( -- ) print the message for x (and IN line when running), reset x, r, y. A";
 "  stop (5) only sets x to 0.";
 [O x@:5=0=&:x!( x@1=("WHAT?"$0) x@2=("HOW?"$0) x@3=("SORRY"$0) x@4=("BREAK"$0)
-      r@(" IN "$c@@#0) 13'10' 0x!0r! b@f! w@998+y! 0)]
+      r@(" IN "$c@@#0) 13'10' 0x!0r! w@998+y! 0)]
 "G ( buf -- ) read a line with echo, as TINYBAS's G: i buffer, j length, l = 1 in a";
 "  string, u the key.";
 [G i!0j!0l! 1( 0?:u!
@@ -170,14 +175,15 @@
          u@i@j@+. 1j^; u@' 0)
       u@13-) 13i@j@+. 13'10']
 "M ( -- ) command loop: prompt >, G into the line buffer, T, t, r = 0, X, O; until BYE.";
-"  Each typed line starts with c = 0 (the prompt's line) and the GOSUB stack empty, so a";
-"  RETURN to a typed line sets r = c = 0, and a RETURN typed with no GOSUB before it is HOW?.";
-[M 0w@1122+! 1( 62' w@326+:G T w@326+t! 0:r!c! w@182+g! X O w@1122+@0=)]
+"  Each typed line starts with c = 0 (the prompt's line) and the GOSUB and FOR stacks";
+"  empty, so a RETURN to a typed line sets r = c = 0, a RETURN typed with no GOSUB before";
+"  it is HOW?, and so is a NEXT typed with no FOR before it.";
+[M 0w@1122+! 1( 62' w@326+:G T w@326+t! 0:r!c! w@182+g! b@f! X O w@1122+@0=)]
 "START-UP. The block v, then w = v-130 and n = v+356; the tables; p = e = the heap top;";
 "  seed s; stacks g, b = f, y; the sentinel (32767, length 4, CR) at p.";
 "  The handler strings hold no blank they don't need: a blank is still dispatched.";
 1000_:130-w! 356+n! 512_h! 512_o! 512_z! 1536_k! 512_m! 1024_d! 130_a!
-0_:p!e! 12345s! 0w@1126+! 1w@1128+! 0x!0r!
+0_:p!e! 12345s! 0q! 1w@1128+! 0x!0r!
 w@182+g! w@246+:b!f! w@998+:y! 0%.
 32767p@! 4p@2+. 13p@3+.
 "The keyword list for L, in token order: words ending in a blank.";
@@ -209,7 +215,7 @@ i! 1( i@,:+d@+512+:@0=(i@%!0)(;0) 1(i@,1i^;32-) i@,34-)
 "  (1+ makes 32767 negative) stops; else t = its text, and every 16th line K looks for";
 "  Break (Ctrl-B: error 4), in a handler at a+128 so that the other 15 skip little.";
 ";1t^;]"58:+h@+!
-";r@0=:(5x!0)\t@1+:c!@1+0<:(5x!0r!0)\c@3+t!1w@1126+^15&0=(a@128+@Y0)]"13:+h@+!
+";r@0=:(5x!0)\t@1+:c!@1+0<:(5x!0r!0)\c@3+t!1q^15&0=(a@128+@Y0)]"13:+h@+!
 "K(4x!0)]"a@128+!
 "Operand prefixes: ( 2, unary minus 40, RND 4 and ABS 6 (which step over their ( too).";
 ";2 1y^.1t^,::+o@+@{]"40:+o@+! ";40 1y^.1t^,::+o@+@{]"45:+o@+!
@@ -247,7 +253,7 @@ u@60:+z@+! u@61:+z@+! u@62:+z@+!
 "]"a@42+! "F y@,a@+42+@{]"u! "1x!F y@,a@+42+@{]"v!
 44i! 1( v@i@a@+! 2i^51<) 60i! 1( u@i@a@+! 2i^83<)
 "The GOTO cache's miss (see J).";
-"j@Q:@j@=:(;:c!3+t!1r!j@i@!c@i@512+!0)(;;2x!0)]"a@126+!
+"j@:1+0>&Q:@j@=:(;:c!3+t!1r!j@i@!c@i@512+!1q^15&0=(a@128+@Y0)0)(;;2x!0)]"a@126+!
 "Keyword statements, 128 + place: PRINT, IF (E; false skips the line; THEN; a number is";
 "  GOTO), GOTO, GOSUB, RETURN, FOR, NEXT, INPUT, REM, LET, END and STOP, LIST, RUN, NEW,";
 "  BYE. Each starts by dropping the character the dispatch gave it. RETURN pops c, t, and";

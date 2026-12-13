@@ -1067,7 +1067,7 @@ Every character costs a byte of memory and a dispatch each time it runs, so the 
 | Keep hot constants in variables | A literal is read digit by digit each time it runs; `m@` is one fetch |
 | Keep comments out of hot code | A comment is a string that is skipped each pass; put notes before the word (all games) |
 | Strip finished programs | Keep only the spaces that separate: `12 34`, `5 3~`, `0 1(`, `1 1_.`, `0) (`, a load before a hex character (`b8strip.py`). Spaces and line breaks are read and dispatched each time they run, like any command |
-| Keep a note in a stripped program | `b8strip.py` keeps a comment whose text starts with `!`: `"! K tests Break key.";` |
+| Keep a note in a stripped program | `b8strip.py` keeps a comment whose text starts with `!`: `"! K tests Break key.";`. Only for a setting a user may need to change for their own machine, in one short line |
 | Tables beat if-chains | One multiply and fetch decide a character's class (TINYBAS) |
 | Jump through a table of handlers | `t@,::+h@+@Y` finds the handler for a character and calls it: no tests at all, and nothing skipped (TBSPEED, about 3 times as fast as TINYBAS) |
 | Move a rare branch into a word | Every byte of a skipped block costs time. `f@10-@u@-(D 0)` skips 3 bytes when the branch isn't taken, where the same loop written inline skipped 25 (TBSPEED) |

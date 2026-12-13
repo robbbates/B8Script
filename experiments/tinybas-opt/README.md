@@ -3,7 +3,7 @@
 Two rewrites of [`programs/TINYBAS`](../../programs/TINYBAS.TXT), the Palo Alto-style Tiny BASIC:
 
 - **TBSPEED** is built for speed alone. It runs BASIC programs about 3 times as fast and stores typed lines 6.6 times as fast.
-- **TBSIZE** is built for size alone. It is 2,502 bytes stripped, 36% smaller than TINYBAS's 3,904.
+- **TBSIZE** is built for size alone. It is 2,394 bytes stripped, 38% smaller than TINYBAS's 3,833.
 
 Both behave exactly as TINYBAS does, keystroke for keystroke: the same statements, functions, messages, limits, output, errors, LIST spacing, Ctrl-B and line editing. Only the insides differ. Neither replaces TINYBAS.
 
@@ -28,7 +28,7 @@ Both behave exactly as TINYBAS does, keystroke for keystroke: the same statement
 
 Run either version the same way you run TINYBAS, for example `python3 ref.py ../../experiments/tinybas-opt/TBSPEED.B8S` from `B8Script-interpreters/testing`.
 
-`B8Script-interpreters/testing/test_tinybas.py` holds the check. It types 17 scripted sessions into the original TINYBAS and into a version, then compares every byte of output. The sessions cover run_tests' session, PRINT and expressions, LIST and crunching, line editing, every error, FOR, GOSUB, the other statements, INPUT, Ctrl-B, running out of memory, RND(0), GOSUB and RETURN typed at the prompt, `RUN n`, the memory limit to the byte, and BYE.
+`B8Script-interpreters/testing/test_tinybas.py` holds the check. It types 19 scripted sessions into the original TINYBAS and into a version, then compares every byte of output. The sessions cover run_tests' session, PRINT and expressions, LIST and crunching, line editing, every error, FOR (and the FOR stack emptied at the prompt), GOSUB, the other statements, INPUT, Ctrl-B, Ctrl-B in a loop that never ends a line, running out of memory, line 32767 as a target, RND(0), GOSUB and RETURN typed at the prompt, `RUN n`, the memory limit to the byte, and BYE.
 
 ```bash
 python3 test_tinybas.py TBSPEED TBSIZE
@@ -75,19 +75,19 @@ Clock cycles on the Z80 generic builds, from `harness_z80.py`, in millions:
 
 | Version | Build | Startup | Entry | Sieve | Session | .B8S | Heap at startup | Free |
 |---|---|---|---|---|---|---|---|---|
-| TINYBAS | small | 2.18 | 76.76 | 611.2 | 59.7 | 3,904 | 2,020 | 17,627 |
-| | fast | 1.06 | 29.33 | 235.8 | 23.1 | | | |
-| TBSPEED | small | 5.37 | 11.66 | 203.8 | 23.9 | 4,804 | 5,738 | 13,009 |
-| | fast | 2.43 | 3.96 | 85.9 | 9.4 | | | |
-| TBSIZE | small | 3.74 | 587.18 | 13,756.4 | 487.1 | 2,502 | 996 | 20,053 |
-| | fast | 1.66 | 241.68 | 5,729.9 | 201.1 | | | |
+| TINYBAS | small | 2.18 | 76.77 | 614.0 | 57.0 | 3,833 | 2,020 | 17,698 |
+| | fast | 1.06 | 29.46 | 237.5 | 22.1 | | | |
+| TBSPEED | small | 5.37 | 11.67 | 205.2 | 23.2 | 4,741 | 5,738 | 13,072 |
+| | fast | 2.43 | 3.89 | 87.6 | 9.1 | | | |
+| TBSIZE | small | 3.73 | 574.94 | 13,777.0 | 449.7 | 2,394 | 996 | 20,161 |
+| | fast | 1.65 | 236.64 | 5,737.7 | 185.6 | | | |
 
-At 4 MHz the sieve takes 2.5 minutes on the small build with TINYBAS, 51 seconds with TBSPEED and 57 minutes with TBSIZE.
+At 4 MHz the sieve takes 2.6 minutes on the small build with TINYBAS, 51 seconds with TBSPEED and 57 minutes with TBSIZE.
 
 On the fast build, times move by a few percent with where the text happens to sit, because of the skip cache: one byte of padding moved TINYBAS's sieve by 3%. Compare the small build's figures.
 
-- **TBSPEED** runs the sieve 3.0 times as fast as TINYBAS on the small build and 2.7 times on the fast one. It stores typed lines 6.6 and 7.4 times as fast. Startup is slower, since it fills its tables (3.2 M more cycles on small, 0.8 seconds at 4 MHz). It leaves **4,618 fewer bytes for BASIC** (13,009 against 17,627): its tables take 3,718 more bytes of heap, and the program is 900 bytes longer.
-- **TBSIZE** is 1,402 bytes smaller and leaves **2,426 more bytes for BASIC**: it has no tables (its heap is the 996-byte block alone), and the program is shorter. It runs the sieve about 22 times as slowly as TINYBAS, and stores lines about 7.6 times as slowly.
+- **TBSPEED** runs the sieve 3.0 times as fast as TINYBAS on the small build and 2.7 times on the fast one. It stores typed lines 6.6 and 7.6 times as fast. Startup is slower, since it fills its tables (3.2 M more cycles on small, 0.8 seconds at 4 MHz). It leaves **4,626 fewer bytes for BASIC** (13,072 against 17,698): its tables take 3,718 more bytes of heap, and the program is 908 bytes longer.
+- **TBSIZE** is 1,439 bytes smaller and leaves **2,463 more bytes for BASIC**: it has no tables (its heap is the 996-byte block alone), and the program is shorter. It runs the sieve about 22 times as slowly as TINYBAS, and stores lines about 7.5 times as slowly.
 
 ## What gave the most
 
@@ -120,7 +120,7 @@ The character table and the code that builds it gave the most: about 1,100 bytes
 
 ## Stack depths
 
-Peak depths over the 17 sessions, measured as `stackdepth.py` does: the most data cells and return-stack entries in use at once, on `ref.py`.
+Peak depths over the 19 sessions, measured as `stackdepth.py` does: the most data cells and return-stack entries in use at once, on `ref.py`.
 
 | Version | Data stack | Return stack | Deepest session |
 |---|---|---|---|
@@ -284,17 +284,23 @@ TBSIZE:  :u!32767+3~>              12 bytes
 
 ## The fixes
 
-PR 88 found bugs that all three share. They are fixed in all three, the same way, so the versions still match TINYBAS keystroke for keystroke:
+PR 88 and PR 89 found bugs that all three share. They are fixed in all three, the same way, so the versions still match TINYBAS keystroke for keystroke:
 
-- **The memory limit is 57088 (DF00h),** at or below the heap limit of every generic build. It was 65024, past the Z80 builds' F000h. It sits in a word of its own near the top, with a note kept by `b8strip.py`: A in TINYBAS and TBSPEED, T in TBSIZE (all 26 letters were taken; TBSPEED's INPUT word moved from A to R, with RUN's code moved into its handler, and TBSIZE's crunch moved into G, its only caller). A machine with less memory, or CP/M with the BDOS lower, needs it lowered.
+- **The memory limit is 57088 (DF00h),** at or below the heap limit of every generic build. It was 65024, past the Z80 builds' F000h. It sits in a word of its own near the top, marked by a one-line note that `b8strip.py` keeps, `"! A is memory limit.";`, so that someone holding only the `.B8S` can find it: A in TINYBAS and TBSPEED, T in TBSIZE (all 26 letters were taken; TBSPEED's INPUT word moved from A to R, with RUN's code moved into its handler, and TBSIZE's crunch moved into G, its only caller). Keep it below the heap limit: a machine with less memory, or CP/M with the BDOS lower, needs it lowered. That explanation is an ordinary comment in the `.TXT`, which the strip drops. The only other note kept is K's, the Break key.
 - **RND(0)** gives HOW?, as dividing by 0 does, with no division done. It leaves 0, as a division by 0 does. A missing operand counts as 0, so `RND(` gives HOW?, as `1/` always has.
 - **A GOSUB typed at the prompt** comes back to the typed line. Each typed line now starts with the current line at 0 and the GOSUB stack empty, and RETURN sets the running flag from the line it returns to, so a RETURN to the typed line stops running there. A RETURN typed with no GOSUB before it on the same line is HOW?. Before, the RETURN left the running flag set with a stale current line, and the end of the typed line ran on into the line buffer.
 - **`RUN n`** starts at line n, as `GOTO n` does: HOW? if there is no line n. The number is worked out before A to Z are cleared. `RUN` alone starts at the first line.
+- **Line 32767 is never a target.** The end-of-program sentinel is numbered 32767, so `GOTO 32767`, `GOSUB 32767`, `IF … THEN 32767` and `RUN 32767` found it and ran on past it. All four go through one word, J, which now turns 32767 (and any n below 1) into 0 with `:1+0>&` before the search: no line is numbered 0, so the answer is HOW?, as for any missing line. In TBSPEED this is in the GOTO cache's miss handler only, so a cache hit pays nothing, and the sentinel is never filed.
+- **The FOR stack is emptied at every prompt**, as the GOSUB stack is. A FOR typed at the prompt left its entry, pointing into the line buffer, so a later NEXT (`FOR I=1 TO 3:? I:GOTO 110` with `110 END`, then `GOTO 100` with `100 NEXT I`) went back into whatever the buffer held, with the running flag set. Now that NEXT, typed or in the program, is HOW?. The reset moved from the error report into the command loop.
+- **Ctrl-B stops any loop that jumps.** The Break check ran only at the end of a line, so `10 GOTO 10` couldn't be stopped. Every jump through J (GOTO, GOSUB, `IF … THEN n`, `RUN n`) now counts on the same 1-in-16 counter as a line end, after it has set the new line, so BREAK reports the line jumped to, as at a line end. TBSPEED's counter moved from a cell in its block to the free variable q, which also makes each line end a little faster; the check costs its sieve 0.7% on the small build. TBSIZE's line end goes through J itself (the next line's number, then J, unless it is the sentinel's or the line was typed): J's check then serves both, 29 bytes fewer than keeping the line end's own, for 0.1% of its sieve.
 - **`FOR … STEP 0`** still loops for ever, as in Palo Alto Tiny BASIC.
 
 TINYBAS also runs clean on a checked build now, as the versions always have: dividing by 0 gives HOW? and 0 without dividing, and FOR with no variable stores its start value into h, a temporary, rather than address 0. And it took the free savings from TBSIZE (messages 7 bytes apart, the sentinel by the hex loader, the clear loop, the one-compare line test) and NEXT with `^` and its unwinding loop in a word from TBSPEED.
 
-One bug remains in all three: `GOTO 32767` (and `RUN 32767`, `GOSUB 32767`) finds the end-of-program sentinel, which is numbered 32767, and runs on past it.
+Two gaps remain in all three, left as they are (Robb, 2026-12-13):
+
+- **A loop on one line through NEXT can't be stopped**: `FOR I=1 TO 2 STEP 0:NEXT I` neither ends a line nor jumps, so Ctrl-B never stops it. Counting in NEXT too would close it, but at a cost in every loop.
+- **NEXT can still run a typed line with the running flag set** within that line: with `100 NEXT I`, typing `FOR I=1 TO 3:IF I=1 THEN 100` jumps to 100 (running), and NEXT returns into the typed line still running; when IF is false the end of the typed line is taken for a program line, and the bytes after it in the buffer as the next line's number. RETURN avoids this by setting the running flag from the line it returns to; NEXT doesn't.
 
 ## Ideas that would change behaviour
 

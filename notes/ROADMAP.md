@@ -9,10 +9,7 @@ Nothing.
 
 ## Next
 
-- **Tiny BASIC fixes, round 2** ([prompts/tinybas-fix2.md](prompts/tinybas-fix2.md)), in TINYBAS, TBSPEED and TBSIZE:
-  `!` notes only for per-machine settings (the memory-limit note cut to one line; CHESS's
-  marker becomes a comment); `GOTO 32767` is HOW?; the FOR stack emptied at each prompt; Break checked on
-  GOTO. Opus, medium.
+No stage planned.
 
 ## Known
 
@@ -40,6 +37,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-13: PR 90, Tiny BASIC fixes round 2 in all three versions: line 32767 is never a jump target, the FOR
+  stack is emptied at each prompt, Break is checked on jumps (TINYBAS 3,833 bytes). `!` notes only for per-machine
+  settings; CHESS's marker is an ordinary comment. Left as built (Robb): NEXT into a typed line within that line, and
+  a one-line `STEP 0` loop that Break can't stop.
 - 2026-12-13: PR 89, Tiny BASIC fixes in TINYBAS, TBSPEED and TBSIZE (memory limit 57088 in a word of its own,
   RND(0) is HOW?, direct GOSUB/RETURN, `RUN n`); TINYBAS runs clean on checked builds (3,793 → 3,904 bytes).
 - 2026-12-13: PR 88, Tiny BASIC rewritten two ways in `experiments/tinybas-opt/`: TBSPEED (sieve 3.0× as fast, 4,584

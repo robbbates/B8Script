@@ -121,6 +121,11 @@ Then:
 - **Tests:** move `test_events.py` into `B8Script-interpreters/testing/` against the real builds, add `/;` and the
   heap cell to the tests, then CLAUDE.md rule 3 for an interpreter change: the full run in the testing README, every
   CPU, every game, the layout and branch checks.
+- **Appendix F, the family** (`docs/b8script.md`): add rows to "Where B8Script improves" for events, error recovery
+  and clean exits on every ending, worded "as far as the members' published documentation shows" (MINT's README
+  documents no interrupt, error, break, idle or startup hooks). Note under "Where B8Script lacks" that MINT offers
+  more system values (carry, heap pointer, loop indexes, remainder, stack depth) where B8Script has the heap-limit
+  cell. A fair comparison, no bragging.
 - **Docs:** cheat sheet, tutorial if it fits, `docs/idioms.md` (the Random kit's K with idle, the cursor restored in
   `[2`, reading the heap limit), `notes/overrides.md` (events decided) and `notes/system.md` (error recovery by `[0`,
   the heap-limit cell decided; the rest still open).

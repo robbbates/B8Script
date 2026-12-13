@@ -134,8 +134,31 @@ that were already there. Command for command, a program that defines no events r
 
 ## Checked against unchecked
 
-CHECKED
+Measured on the existing builds, unchanged, with `bench.py`: the eight runs on every CPU the harnesses run (Z80,
+8080, both 6502s, 6809, Windows), small, base and fast, checked and unchecked: 288 runs, every one equal to
+`ref.py`'s output. The tables are in `checked-unchecked.md`, the counts in `checked-unchecked.json`.
 
+How much longer a checked build takes than an unchecked one, the range over the eight runs:
+
+| Tier | Z80 | 8080 | 6502 | 6502 zp | 6809 | Windows |
+|---|---|---|---|---|---|---|
+| small | 1.38–1.60× | 1.42–1.65× | 1.14–1.22× | 1.16–1.26× | 1.30–1.43× | 1.39–1.62× |
+| base | 1.55–1.93× | 1.58–2.00× | 1.26–1.51× | 1.29–1.54× | 1.46–1.88× | 1.68–1.94× |
+| fast | 1.83–2.55× | 1.91–2.79× | 1.36–1.72× | 1.41–1.85× | 2.05–2.93× | 2.70–3.28× |
+
+The small tier is the cost of checking alone. The unchecked base and fast builds also fuse a variable with the `@`,
+`!` or `^` after it, which a checked build can't do, so those rows are both together. On the Z80 the two were taken
+apart with scratch builds that leave the fusion out:
+
+| Tier | Checking alone | What fusion buys |
+|---|---|---|
+| small | 1.38–1.60× | (none) |
+| base | 1.42–1.64× | 1.09–1.20× |
+| fast | 1.78–2.42× | 1.03–1.09× |
+
+So the fused variables are a small part of what an unchecked build gains: 9–20% on base, 3–9% on fast. Nearly all of
+the gap is the checking itself. The 6502s pay least for it (its checks are cheap against its slow commands), the fast
+tiers most (their commands are so short that the per-character test is a large share of each).
 ## The programs
 
 `programs/` holds the five rewrites. Each is tested on `ref_events.py` by `test_programs_ev.py`, beside the original.
@@ -151,8 +174,9 @@ CHECKED
 What the tests check:
 
 - **TINYBAS:** all of `test_tinybas.py`'s sessions, checked and unchecked. Those without Ctrl-B print exactly what the
-  original prints. In those with Ctrl-B, Ctrl-C takes its place and the output is the original's, except a number
-  printed right after a BREAK (how far the loop got, which depends on when the key is seen). Then: Ctrl-C at the
+  original prints. In those with Ctrl-B, Ctrl-C takes its place, pressed a little after RUN, and the output is the
+  original's except the line a BREAK names and a number printed right after it (how far the loop got, which depends
+  on when the key is seen). Then: Ctrl-C at the
   prompt does nothing; one Ctrl-C stops a loop and the prompt works; two end Tiny BASIC.
 - **TETRIS:** `test_games.py`'s game prints exactly what the original prints; a Ctrl-C mid-game still ends with the
   cursor shown.
@@ -163,7 +187,18 @@ What the tests check:
 - **IDOL:** `test_games.py`'s 19 games print exactly what the original prints; Ctrl-C in a game shows the same save
   code as v, n carries on, y ends; Ctrl-C on the title stops at once.
 
-TESTS-RESULT
+## What was run, and the results
+
+| What | Result |
+|---|---|
+| `test_events.py` on `ref_events.py` (64 cases) | PASS |
+| `test_events.py` on the 8 Z80 builds: the cases, then `run_tests.py`'s whole suite (Tiny BASIC and the break tests included) | PASS on all 8 |
+| `test_events.py` on the 8 6502 builds (both interpreters), the same | PASS on all 8 |
+| `gamecheck.py` on all 16 builds: 55 programs each, against `ref.py` | all match |
+| `chktab.py` (Z80), `chktab6502.py`, `chkbr6502.py` | ok on every build; 0 bad branches |
+| `build_ev.sh` again into a clean folder | all 16 images identical to the tested ones |
+| `test_programs_ev.py` | TINYBAS-RESULT |
+| `bench.py` on the Z80 originals and copies (64 runs) and on every existing build (288 runs) | every output equal to `ref.py`'s |
 
 ### Across the corpus (estimated, not rewritten)
 

@@ -8,8 +8,8 @@ differently, and the outputs are compared. Then the new behaviour is checked:
 
   TINYBAS  every session of test_tinybas.py. Sessions without Ctrl-B give the original's
            output exactly. In sessions with Ctrl-B, Ctrl-C takes its place; the output must
-           be the original's, except a number printed right after a BREAK, which says how
-           far the loop got and so depends on when the key is seen. Then: Ctrl-C at the
+           be the original's, except the line a BREAK names and a number printed right after
+           it, which say how far the loop got and so depend on when the key is seen. Then: Ctrl-C at the
            prompt does nothing; two quick presses end Tiny BASIC.
   TETRIS   test_games.py's games; the cursor comes back (/|) when the game ends with q, and
            also when it is stopped by Ctrl-C.
@@ -72,12 +72,18 @@ def ev(prog, keys, checked=False, steps=200_000_000, **kw):
 
 # ---- Tiny BASIC -------------------------------------------------------------
 class TinyEv(RefEv):
-    """A Ctrl-C (3) next in the typed keys is pressed while the program runs: the next look
-    at the keyboard sees it, as a poll or as a key read."""
+    """A Ctrl-C (3) next in the typed keys is pressed while the program runs: a person presses
+    it some time after typing RUN, so the 300th look at the keyboard after the keys before it
+    are used sees it (at a prompt, the line read takes it at once, as a typed key)."""
+    WAIT = 300
+
     def look(self):
         k = super().look()
         if not k and self.inp and self.inp[0] == 3:
-            k = self.inp.pop(0)
+            self.waited = getattr(self, 'waited', 0) + 1
+            if self.waited >= self.WAIT:
+                self.waited = 0
+                k = self.inp.pop(0)
         return k
 
 
@@ -92,7 +98,9 @@ def tiny_ev(prog, keys, top, checked=False):
 
 
 def after_break(out):
-    """The output with each number printed just after a BREAK report hidden."""
+    """The output with what depends on when the key was seen hidden: the line a BREAK
+    names, and a number printed just after it."""
+    out = re.sub(rb'BREAK IN \d+', b'BREAK IN #', out)
     return re.sub(rb'(BREAK[^\r]*\r\n>[^\r]*\r\n) *-?\d+', rb'\1#', out)
 
 

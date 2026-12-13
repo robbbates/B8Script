@@ -11,7 +11,8 @@ Nothing.
 
 - **Events, a trial** ([prompts/events-trial.md](prompts/events-trial.md)): `[0` error, `[1` break, `[2` end, `[3` idle,
   built in copies of the Z80 and 6502 interpreters in `experiments/events/`, measured against the 2 KB goal, tried in
-  five programs; plus the speed cost of checking. Nothing in the spec or the real interpreters changes. Opus, high.
+  five programs; plus the speed cost of checking. The stage stops with the results; only on Robb's word does it make
+  the events permanent (spec, every interpreter, full test run). Opus, high.
 
 ## Known
 

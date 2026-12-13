@@ -2,10 +2,15 @@
 
 Read `CLAUDE.md` first. End with a pull request into `main`.
 
-Robb wants to see what events would do to B8Script **before committing to anything**. This is an experiment: build
-them in copies, measure, try them in programs, and report. **Nothing in `docs/b8script.md`,
-`B8Script-interpreters/z80/`, `6502/` or any other interpreter, `ref.py`, the web player or the programs changes.**
-Everything new goes in `experiments/events/`.
+Robb wants to see what events would do to B8Script **before committing to anything**. The stage runs in two phases:
+
+- **Phase A, the trial (parts 1–3 below):** build the events in copies, measure, try them in programs, and report.
+  **Nothing in `docs/b8script.md`, `B8Script-interpreters/z80/`, `6502/` or any other interpreter, `ref.py`, the web
+  player or the programs changes.** Everything new goes in `experiments/events/`.
+- **Then stop.** Give Robb the results in the chat: the size tables against 2 KB, the speed figures, the checked and
+  unchecked figures, the program rewrites, the tweet check, and anything awkward. Push phase A and open the pull
+  request, marked not ready to merge. **Wait for his answer.**
+- **Phase B, only if Robb says so:** make the events permanent (see "Phase B" below).
 
 ## The design (decided for the trial)
 
@@ -71,13 +76,32 @@ their own count-until-key loops used idle. **Tweets:** they stay as they are, bu
 whether the idle version would still fit its 140 or 280 limit (compute the size as `test_tweets.py` counts it; don't
 edit the tweet).
 
-## Report
+## Phase A report
 
 `experiments/events/README.md`: the design as built, the size tables, the speed figures, the checked and unchecked
 figures, the program rewrites with sizes, the corpus and tweet estimates, and anything in the design that turned out
 awkward. Add a row to `experiments/README.md`.
 
+## Phase B: make it permanent (only on Robb's word)
+
+He may adjust the design first; build what he settles.
+
+- **The spec** (`docs/b8script.md`): the `[`-digit form, the five events, the safe-moment and re-entry rules, what an
+  unchecked build has. `docs/implementing.md`: how each CPU does it, and the new sizes in its appendix.
+- **`ref.py`**, and the web player's interpreter.
+- **Every interpreter:** Z80, 8080, 6502 (both), 6809 and Windows, every tier, checked and unchecked, CP/M and editor
+  builds included. Rebuild the release images with `mkrel.py`.
+- **Tests:** move `test_events.py` into `B8Script-interpreters/testing/` against the real builds, then CLAUDE.md
+  rule 3 for an interpreter change: the full run in the testing README, every CPU, every game, the layout and branch
+  checks.
+- **Docs:** cheat sheet, tutorial if it fits, `docs/idioms.md` (the Random kit's K with idle, the cursor restored in
+  `[2`), `notes/overrides.md` and `notes/system.md` marked decided.
+- **The interpreter copies in `experiments/events/` go** (a replaced change leaves no trace). The README there becomes
+  a short record of the trial's figures, or goes if Robb prefers.
+- **The programs stay as they are** unless Robb says which rewrites to adopt. Dropping the unchecked builds is a
+  separate decision, not part of this stage.
+
 ## Handoff
 
-Follow CLAUDE.md rule 6. List what Robb needs to decide: adopt the events or not, the 2 KB picture, and drop unchecked
-or not.
+Follow CLAUDE.md rule 6, at the end of each phase. After phase A, list what Robb needs to decide: adopt the events or
+not (and any change to the design), the 2 KB picture, and drop unchecked or not.

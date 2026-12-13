@@ -215,6 +215,9 @@ def main_ref(names):
     sys.exit(1 if fails else 0)
 
 
+Z80_TICKS = 40_000_000_000      # TBSIZE is slow: some sessions pass the harness's 4 billion
+
+
 def main_z80(d, names):
     import harness_z80
     fails = 0
@@ -227,7 +230,7 @@ def main_z80(d, names):
             for name, keys in SESSIONS:
                 checked = base.endswith('-chk')
                 exp = Ref(prog, keys, checked=checked, **plat).run(STEPS)
-                r = harness_z80.Run(hexf, base + '.lst', prog, keys)
+                r = harness_z80.Run(hexf, base + '.lst', prog, keys, maxticks=Z80_TICKS)
                 got = r.run()
                 if got != exp:
                     bad += 1

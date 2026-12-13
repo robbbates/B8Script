@@ -27,6 +27,10 @@ SIEVE = (b'10 FOR K=1 TO 2\r20 FOR I=0 TO 255:@(I)=1:NEXT I\r30 C=0:S=0\r'
 SESSION = (b'10 FOR I=1 TO 5\r20 PRINT I*I;" ";\r30 NEXT I\r40 PRINT\r50 IF 3>2 THEN PRINT "YES"\r'
            b'60 GOSUB 100\r70 END\r100 PRINT "SUB",RND(1),ABS(-7)\r110 RETURN\rLIST\rRUN\r'
            b'200 LET A=7*(3+4)/2\r210 PRINT A,A-50,-A\rRUN 200\rBYE\r')
+MAXTICKS = 200_000_000_000     # TBSIZE's sieve takes far more than the harness's default
+# The interpreter polls for Ctrl-C as it runs, and the harness takes 20,000 empty polls in a
+# row as waiting for input. TBSIZE's sieve runs long enough without printing to pass that.
+harness_z80.IDLE = 2_000_000
 
 
 class Timed(harness_z80.Run):
@@ -54,14 +58,14 @@ def prompts_after(r, t):
 
 def measure(build, prog):
     hexf, lst = build + '.hex', build + '.lst'
-    r = Timed(hexf, lst, prog, SIEVE + b'RUN\r')
+    r = Timed(hexf, lst, prog, SIEVE + b'RUN\r', maxticks=MAXTICKS)
     out = r.run()
     startup = prompts_after(r, 0)
     crs = [t for t, c in r.keys if c == 13]
     entry = sum(prompts_after(r, t) - t for t in crs[:-1])
     sieve = prompts_after(r, crs[-1]) - crs[-1]
     result = out.split(b'RUN\r\n')[-1].split(b'\r\n')[0]
-    s = Timed(hexf, lst, prog, SESSION)
+    s = Timed(hexf, lst, prog, SESSION, maxticks=MAXTICKS)
     s.run()
     plat = harness_z80.plat(lst)
     ref = Ref(prog, b'', **plat)

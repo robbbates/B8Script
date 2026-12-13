@@ -11,6 +11,7 @@ This is the companion to the [spec](b8script.md) for anyone writing or porting a
 - [The skipper, step by step](#the-skipper-step-by-step)
 - [Host stacks](#host-stacks)
 - [Techniques](#techniques)
+- [Events, `/;` and the heap-limit cell](#events--and-the-heap-limit-cell)
 - [Speed tiers](#speed-tiers)
 - [Build options](#build-options)
 - [Environments](#environments)
@@ -155,6 +156,39 @@ These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are col
 - Keep the hot path (fetch, sort, dispatch) free of calls.
 - Make the number reader step back onto the digit and read the whole number at once; no number state survives between characters.
 - Poll the break key every 256 loop-backs and calls rather than every time, especially where a key check is an OS call (BDOS 6 under CP/M is slow).
+
+[↑ Back to top](#implementing-b8script)
+
+## Events, `/;` and the heap-limit cell
+
+Every interpreter here does the [events](b8script.md#events) the same way. Each appendix says where its cells are.
+
+**The cells.** Four 16-bit cells, one per event, in the gaps of the letter page. A body never starts in page zero, so a cell is set when its high byte isn't 0, and clearing it can clear that byte alone.
+
+**`[` and a digit.** The definition code already looks at the character after `[`. A digit 0 to 3 stores the body's address in that event's cell (0 for `[d]`, with nothing in it) and skips to the `]` as any definition does. A checked build stops with `W` on 4 to 9; an unchecked one takes them as `[` and a space. The skipper needs nothing: it never looks at the character after `[`.
+
+**How a body is run.** Three NUL bytes in the image are the stubs: one for break, one for idle, one for error and end. They are consecutive and in one page, and the layout checks see to it. A body is started with three entries on the return stack:
+1. where to carry on;
+2. the body, to put back in its cell;
+3. a stub, on top.
+
+The body's `]` returns to the stub. The inner loop reads the NUL there and goes to the end routine, as for any NUL, and the end routine tells a stub from the real end by the IP. The break stub puts `[1` back and takes the flag (0 ends the program); the idle stub puts `[3` back. Both then carry on. `[0` and `[2` push only the end stub: they never come back. While `[1` or `[3` runs, its cell is clear, which is all the re-entry rule needs.
+
+**Only from the inner loop.** A body starts only where the inner loop would read the next character: at the break poll (the same poll as the break key, one time in 256), at an ending, or after a `?` has been abandoned. When Ctrl-C or the idle event comes while `?` waits, the native routine is left first: the IP goes back onto the `?`, and the count it started with is put back on the stack (saved at the start of `?` where the routine counts in place), so the `?` runs again from the start when the body returns. Nothing is called from inside a native routine.
+
+**The break key.** Ctrl-C with `[1` set takes the path the break-off cell already had: wait about 250 ms for a second key. A second Ctrl-C stops the program; any other key is held. Then, if the break-off cell is set, the program reads key 3; if not, `[1` runs. The routine that finds the key tells a poll from a `?` by its return address.
+
+**Every ending goes to one routine.** The NUL at the end, `\` at the top, a stop by Ctrl-C, and the end of an error report all reach it. If `[2` is set, it clears `[2`, `[1` and the break-off cell, empties both stacks, and runs `[2` with the end stub. When that returns, `[2` is clear, and the program ends.
+
+**`[0`, in checked builds.** The test sits at the head of the error routine: the error is not `B`, `[0` is set, and the place lies outside `[0`'s own text. To find the end of that text, the routine runs the skipper from the body's start (in base and fast builds the skip cache usually has it). If all three hold, it empties both stacks, pushes the place and the letter, and runs `[0` with the end stub. `[0` stays set.
+
+**Two things the events change elsewhere.**
+- A program can now carry on after an error. So a skip that fails must leave nothing in the skip cache that could match: the program may skip from the same place again.
+- Starting a body pushes three return entries before the next stack check. The guard band below the return stack must take them.
+
+**`/;`.** In `$`, after a `/`, a `;` prints CR and then LF. This costs 9 to 11 bytes in the existing builds.
+
+**The heap-limit cell.** At the start of every run, the interpreter writes the heap limit as a cell at the heap top, without moving the heap pointer. Under CP/M the limit is the BDOS page, read from 0007h. An editor build writes it before every run it starts, and clears the four event cells then too, since a run starts with no event set.
 
 [↑ Back to top](#implementing-b8script)
 

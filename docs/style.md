@@ -50,7 +50,7 @@ Write and change the `.TXT`, and make the `.B8S` from it, never the other way. S
 - **Then sections**, each opened by a one-word comment: `"Routines";`, `"Main program";`.
 - **Say why, not what,** where the code is clear: `"one division gives both row and column"` helps; `"divide by 40"` doesn't.
 - **A slash in a comment** is an escape like any other, so write `//`, and a comment that ends in a slash ends in `//`.
-- **A note for the stripped program** starts with `!`, which `b8strip.py` keeps: `"! K tests Break key.";`.
+- **A note for the stripped program** starts with `!`, which `b8strip.py` keeps: `"! K tests Break key.";`. Keep one only to mark a setting a user may need to change for their own machine, so that someone holding only the `.B8S` can find it. Make it one short line, and put the explanation in an ordinary comment, which the strip drops. Every other comment is ordinary.
 
 [↑ Back to top](#b8script-style)
 

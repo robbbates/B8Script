@@ -4,7 +4,8 @@ usage: test_chess.py            (run by hand, like the other test scripts)
 
 CHESS.TXT keeps a perft word (it counts the leaves of the move tree to a depth) in a
 comment, so that it is in neither program's code. This takes CHESS.B8S up to its main
-program, adds that word, and checks:
+program (its last top-level block, the game loop, found by the skipper's rules), adds
+that word, and checks:
   - perft of five standard positions against the known counts, with promotion to a
     queen only (as the game plays it), so the counts are those of python-chess with
     the underpromotions left out;
@@ -19,13 +20,36 @@ sys.path.insert(0, here)
 from ref import Ref
 
 
+def main_program(b8s):
+    """Where the main program starts: the flag of the last block opened at the top
+    level, which is the game loop. Brackets are counted as the skipper counts them:
+    ( and [ open, ) and ] close, and strings (with their / escapes) are stepped over."""
+    depth, i, last = 0, 0, None
+    while i < len(b8s):
+        c = b8s[i:i + 1]
+        if c == b'"':
+            i += 1
+            while b8s[i:i + 1] != b'"':
+                i += 2 if b8s[i:i + 1] == b'/' else 1
+        elif c in b'([':
+            if depth == 0 and c == b'(':
+                last = i
+            depth += 1
+        elif c in b')]':
+            depth -= 1
+        i += 1
+    while b8s[last - 1:last].isdigit():
+        last -= 1
+    return last
+
+
 def program():
     """CHESS.B8S before its main program, with the perft word from CHESS.TXT."""
     b8s = open(os.path.join(GAMES, 'CHESS.B8S'), 'rb').read()
     txt = open(os.path.join(GAMES, 'CHESS.TXT'), 'rb').read()
     perft = re.search(rb'\[P 0_.*?;%0_-_;\]', txt, re.S).group(0)
     perft = re.sub(rb'";\s*"', b' ', perft)
-    return b8s[:b8s.index(b'"! Main program";')] + perft + b' '
+    return b8s[:main_program(b8s)] + perft + b' '
 
 
 def fen(f):

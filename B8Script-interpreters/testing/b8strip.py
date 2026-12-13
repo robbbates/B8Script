@@ -9,7 +9,10 @@ between the closing quote and the ';'. It pushes an address and drops it, so
 it does nothing, and taking it out changes nothing (unless a program works
 out addresses inside its own text, which none of the games does). A comment
 whose text starts with '!' is kept, as '"!text";': a note meant for the
-stripped program too (put it outside loops: it runs).
+stripped program too (put it outside loops: it runs). Use one only to mark a
+setting a user may need to change for their own machine, such as Tiny BASIC's
+Break key, so that someone holding only the stripped program can find it; keep
+it to one short line, and every other comment ordinary.
 
 White space is space, the other control characters and DEL. All of it goes,
 except one space wherever taking it out would join two things into something

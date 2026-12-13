@@ -10,7 +10,8 @@ Nothing.
 ## Next
 
 - **Tiny BASIC fixes, round 2** ([prompts/tinybas-fix2.md](prompts/tinybas-fix2.md)), in TINYBAS, TBSPEED and TBSIZE:
-  the memory-limit note cut to K's size; `GOTO 32767` is HOW?; the FOR stack emptied at each prompt; Break checked on
+  stripped programs keep no comments (`b8strip.py` drops `!` notes too; TINYBAS, TBSPEED,
+  TBSIZE and CHESS re-stripped); `GOTO 32767` is HOW?; the FOR stack emptied at each prompt; Break checked on
   GOTO. Opus, medium.
 
 ## Known

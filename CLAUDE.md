@@ -48,6 +48,8 @@ and the source text runs in place. This repository holds the spec, the interpret
 ## How Robb likes things
 
 - Start from what is fundamentally necessary, settle that, then look at options.
+- **The cost of a rewrite or rebuild is never a reason to avoid a change** that improves B8Script: rewriting
+  programs, regenerating files or rebuilding every interpreter is part of the job (Robb, 2026-12-13).
 - When there is a choice, explain the problem first, then the options with their trade-offs (a table works well), then
   a recommendation labelled "Recommendation:". Don't make his decisions for him. He is open to unconventional ideas.
 - Short, plain sentences. He wants to understand the reasoning, not just get the result.

@@ -38,6 +38,7 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 - Ask every question that is ready in one message, two or three at a time when many wait. Each one short: the
   problem, its table, "Recommendation:".
 - When he asks a question, answer it; don't plan or build unless he asks.
+- Never weigh the cost of a rewrite or rebuild against a change (CLAUDE.md).
 - Start a fresh coordinator chat after about a dozen decisions or a day's work. Before it ends, bring "Where things
   stand" up to date.
 

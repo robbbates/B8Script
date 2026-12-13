@@ -9,9 +9,10 @@ Nothing.
 
 ## Next
 
-- **Tiny BASIC fixes** ([prompts/tinybas-fix.md](prompts/tinybas-fix.md)): the bugs shared by TINYBAS, TBSPEED and
-  TBSIZE (memory limit 57088 on its own line, RND(0) is HOW?, direct-mode GOSUB/RETURN, `RUN n`); TINYBAS made
-  checked-clean, with PR 88's free savings. Opus, medium.
+- **Tiny BASIC fixes, round 2** ([prompts/tinybas-fix2.md](prompts/tinybas-fix2.md)), in TINYBAS, TBSPEED and TBSIZE:
+  `!` notes only for per-machine settings (the memory-limit note cut to one line; CHESS's
+  marker becomes a comment); `GOTO 32767` is HOW?; the FOR stack emptied at each prompt; Break checked on
+  GOTO. Opus, medium.
 
 ## Known
 
@@ -39,6 +40,8 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-13: PR 89, Tiny BASIC fixes in TINYBAS, TBSPEED and TBSIZE (memory limit 57088 in a word of its own,
+  RND(0) is HOW?, direct GOSUB/RETURN, `RUN n`); TINYBAS runs clean on checked builds (3,793 → 3,904 bytes).
 - 2026-12-13: PR 88, Tiny BASIC rewritten two ways in `experiments/tinybas-opt/`: TBSPEED (sieve 3.0× as fast, 4,584
   bytes less for BASIC) and TBSIZE (2,343 bytes, 38% smaller, about 22× as slow); `test_tinybas.py`; tricks in
   idioms.md.

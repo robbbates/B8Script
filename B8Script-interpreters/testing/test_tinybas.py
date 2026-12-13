@@ -7,10 +7,8 @@ The original, programs/TINYBAS.B8S, runs on ref.py and gives the expected output
 of each typed session below. Every other version (NAME: TBSPEED, TBSIZE, or a
 path to a .B8S or .TXT) must print exactly the same, keystroke for keystroke,
 both its .B8S and its .TXT. With no NAME the two versions in
-experiments/tinybas-opt/ are checked. The versions must run clean, checked and
-unchecked. The original's own checked run is reported, not required: its F
-still divides after it finds a divisor of 0, so a checked build stops with Z
-on 1/0, or on RND( with no operand.
+experiments/tinybas-opt/ are checked. Every version, the original too, must run
+clean on a checked ref.py and print there what it prints unchecked.
 
 Keys are typed as a person types them. 0? (the prompt and INPUT) reads the
 next key. 1? (the Break check, K, every 16th line run) sees no key, unless a
@@ -21,12 +19,17 @@ a long RUN would eat the next command.)
 Memory is the same for every version: each is loaded where its heap top at
 the first prompt lands at the same address (the letter page is moved down out
 of the way), so a session that runs out of memory does so at the same line in
-every version. The bytes left for BASIC are 65024 minus that heap top.
+every version. The bytes left for BASIC are 57088 (the limit, DF00h) minus
+that heap top. Two sessions put the heap top just below the limit: in 'limit'
+two 68-byte lines and the 4-byte sentinel fit; in 'limit2', one byte higher,
+the second line is SORRY. The original must show both, which pins its limit to
+DF00h.
 
 With --z80, the sessions run on the Z80 builds and are compared with plain
 ref.py given the build's own layout, as run_tests.py does for TINYBAS: there
 1? takes any waiting key, in both. There the memory session doesn't reach the
-limit: running out of memory is tested on ref.py, where the heap top is set.
+limit, nor do 'limit' and 'limit2': running out of memory is tested on ref.py,
+where the heap top is set.
 """
 import sys, os, re, glob
 here = os.path.dirname(os.path.abspath(__file__))
@@ -40,7 +43,10 @@ OPT = os.path.join(ROOT, 'experiments', 'tinybas-opt')
 STEPS = 400_000_000
 
 LET, LB, LIMIT = 0x1000, 0x1100, 0xFF00     # letter page, line buffer, heap limit
-TOP, TOP_OOM = 0xE000, 0xF400               # the heap top at the first prompt
+BASIC_LIMIT = 0xDF00                        # Tiny BASIC's memory limit, 57088
+TOP = 0xC000                                # the heap top at the first prompt
+TOPS = {'memory': BASIC_LIMIT - 0xA00,      # and in these sessions
+        'limit': BASIC_LIMIT - 141, 'limit2': BASIC_LIMIT - 140}
 
 
 class Tiny(Ref):
@@ -83,8 +89,9 @@ def run(prog, keys, checked=False, top=TOP):
     return out, r.error
 
 
-# Lines that fill memory: each stores 4 + 66 bytes.
+# Lines that fill memory: each stores 4 + 64 bytes.
 FILL = b''.join(b'%d REM %s\r' % (n, b'X' * 62) for n in range(1000, 1060))
+FILL2 = FILL[:2 * 72]                       # the first two
 
 SESSIONS = [
     # run_tests.py's session, as it is there
@@ -165,6 +172,24 @@ SESSIONS = [
     ('memory', b'10 PRINT "FIRST"\r' + FILL + b'LIST 1050\r20 PRINT "SECOND"\rRUN\r1000\r1001\r1002\r'
                b'1050 REM ' + b'Y' * 62 + b'\r1051 REM ' + b'Y' * 62 + b'\rLIST 1036\r'
                b'20 PRINT "SECOND"\rRUN\rNEW\r10 PRINT "EMPTY"\rRUN\r'),
+    # RND(0) is HOW?, as dividing by 0 is, and leaves 0
+    ('rnd0', b'? RND(0)\r? RND(1-1)+5\rA=RND(0)\r? A\rB=7/0\r? B\r? RND(\r? 1/\r? RND(1)\r'
+             b'10 X=3:X=RND(0)\r20 ? "NO"\rRUN\r? X\r10 X=RND(-5):? X\rRUN\r'),
+    # GOSUB and RETURN typed at the prompt, each followed by a statement
+    ('direct', b'10 PRINT "SUB";:RETURN\r20 PRINT "TWENTY"\r30 GOSUB 10:RETURN\r40 PRINT 1/0\r'
+               b'GOSUB 10:PRINT " BACK"\r? "NEXT"\rGOSUB 10\r? 2\rRETURN\r? 3\r'
+               b'GOSUB 30:? " X"\rGOSUB 30:GOSUB 10:? " Y"\rFOR I=1 TO 3:GOSUB 10:NEXT I:? " D"\r'
+               b'GOSUB 20\r? 4\rRETURN\r? 5\rGOSUB 40\r? 6\rGOSUB 99\r? 7\r'
+               b'50 GOSUB 10:END\rGOSUB 50\r? 8\rRETURN\r? 9\rRUN\r? 10\rRETURN\r? 11\r'
+               b'60 GOSUB 70:PRINT "BACK"\r70 RETURN\rGOSUB 60:? "AGAIN"\rIF 1 THEN GOSUB 10:? " IF"\r'),
+    # RUN n: as GOTO n; RUN alone starts at the first line
+    ('run', b'10 PRINT "TEN"\r20 PRINT "TWENTY"\r30 END\r35 GOTO 40\r40 RUN 20\r'
+            b'RUN\rRUN 20\rRUN 25\rRUN 30\rRUN 5\rRUN 10+10\rA=20:RUN A\r? A\rRUN 0\rRUN 1+\r'
+            b'RUN 35\rRUN:? "NOT"\rRUN 99:? "NOT"\rRUN 2*(5+5)\rRUN 40000\r'
+            b'NEW\rRUN\rRUN 10\r10 ? "A":RUN 20\r20 ? "B"\rRUN\rRUN 20:? "NOT"\r'),
+    # memory full at the limit, to the byte
+    ('limit', FILL2 + b'LIST\rRUN\r'),
+    ('limit2', FILL2 + b'LIST\rRUN\r'),
     ('bye', b'BYE\r'),
 ]
 
@@ -184,13 +209,17 @@ def main_ref(names):
     fails = 0
     exp = {}
     for name, keys in SESSIONS:
-        top = TOP_OOM if name == 'memory' else TOP
+        top = TOPS.get(name, TOP)
         out, err = run(orig, keys, top=top)
         chk, cerr = run(orig, keys, checked=True, top=top)
         exp[name] = out
         if chk != out or cerr:
-            print(f'  note: TINYBAS on a checked ref.py stops in {name}: error {cerr}, {chk[-50:]!r}')
-    print(f'TINYBAS: {len(SESSIONS)} sessions')
+            fails += 1
+            print(f'  FAIL TINYBAS on a checked ref.py, {name}: error {cerr}, {chk[-50:]!r}')
+    if b'SORRY' in exp['limit'] or exp['limit2'].count(b'SORRY') != 1:
+        fails += 1
+        print('  FAIL TINYBAS\'s memory limit is not 57088 (DF00h)')
+    print(f'TINYBAS: {len(SESSIONS)} sessions{"" if fails else ", clean on a checked ref.py"}')
     for f in versions(names):
         prog = open(f, 'rb').read()
         if f.endswith('.TXT'):
@@ -200,7 +229,7 @@ def main_ref(names):
                 print(f'  FAIL {os.path.basename(b)} is not {os.path.basename(f)} stripped')
         bad = 0
         for name, keys in SESSIONS:
-            top = TOP_OOM if name == 'memory' else TOP
+            top = TOPS.get(name, TOP)
             for checked in (False, True):
                 out, err = run(prog, keys, checked=checked, top=top)
                 if out != exp[name] or err:

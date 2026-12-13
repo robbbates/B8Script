@@ -3,7 +3,7 @@
 Two rewrites of [`programs/TINYBAS`](../../programs/TINYBAS.TXT), the Palo Alto-style Tiny BASIC:
 
 - **TBSPEED** is built for speed alone. It runs BASIC programs about 3 times as fast and stores typed lines 6.6 times as fast.
-- **TBSIZE** is built for size alone. It is 2,343 bytes stripped, 38% smaller than TINYBAS's 3,793.
+- **TBSIZE** is built for size alone. It is 2,502 bytes stripped, 36% smaller than TINYBAS's 3,904.
 
 Both behave exactly as TINYBAS does, keystroke for keystroke: the same statements, functions, messages, limits, output, errors, LIST spacing, Ctrl-B and line editing. Only the insides differ. Neither replaces TINYBAS.
 
@@ -21,14 +21,14 @@ Both behave exactly as TINYBAS does, keystroke for keystroke: the same statement
 - [Stack depths](#stack-depths)
 - [Tricks in TBSPEED](#tricks-in-tbspeed)
 - [Tricks in TBSIZE](#tricks-in-tbsize)
-- [Where TINYBAS isn't clean](#where-tinybas-isnt-clean)
+- [The fixes](#the-fixes)
 - [Ideas that would change behaviour](#ideas-that-would-change-behaviour)
 
 ## Running and testing
 
 Run either version the same way you run TINYBAS, for example `python3 ref.py ../../experiments/tinybas-opt/TBSPEED.B8S` from `B8Script-interpreters/testing`.
 
-`B8Script-interpreters/testing/test_tinybas.py` holds the check. It types 12 scripted sessions into the original TINYBAS and into a version, then compares every byte of output. The sessions cover run_tests' session, PRINT and expressions, LIST and crunching, line editing, every error, FOR, GOSUB, the other statements, INPUT, Ctrl-B, running out of memory, and BYE.
+`B8Script-interpreters/testing/test_tinybas.py` holds the check. It types 17 scripted sessions into the original TINYBAS and into a version, then compares every byte of output. The sessions cover run_tests' session, PRINT and expressions, LIST and crunching, line editing, every error, FOR, GOSUB, the other statements, INPUT, Ctrl-B, running out of memory, RND(0), GOSUB and RETURN typed at the prompt, `RUN n`, the memory limit to the byte, and BYE.
 
 ```bash
 python3 test_tinybas.py TBSPEED TBSIZE
@@ -38,7 +38,7 @@ python3 test_tinybas.py TBSPEED TBSIZE
 python3 test_tinybas.py --z80 out/z80 TBSPEED TBSIZE
 ```
 
-The first runs on `ref.py`. The original, run unchecked, is the oracle. Each version must match it both unchecked and on a checked `ref.py`, and its `.B8S` must equal what `b8strip.py` makes from its `.TXT`. The second compares each version with `ref.py` on every Z80 generic build in `out/z80` (small and fast, checked and unchecked). Both `.TXT` and `.B8S` are tested.
+The first runs on `ref.py`. The original is the oracle, and it must run clean on a checked `ref.py` too. Each version must match it both unchecked and on a checked `ref.py`, and its `.B8S` must equal what `b8strip.py` makes from its `.TXT`. The second compares each version with `ref.py` on every Z80 generic build in `out/z80` (small and fast, checked and unchecked). Both `.TXT` and `.B8S` are tested.
 
 ```bash
 python3 ../../experiments/tinybas-opt/measure.py out
@@ -54,7 +54,7 @@ Clock cycles on the Z80 generic builds, from `harness_z80.py`, in millions:
 - **entry:** typing the sieve's 14 lines, from each line's CR to the next prompt (crunching and storing), summed.
 - **sieve:** the sieve below (primes to 255, twice, with a GOSUB per prime), from the CR of RUN to the prompt after it.
 - **session:** run_tests.py's Tiny BASIC session, to its last character.
-- **free:** the bytes left for BASIC: the memory limit, 65024, minus the heap top at the first prompt.
+- **free:** the bytes left for BASIC: the memory limit, 57088, minus the heap top at the first prompt.
 
 ```text
 10 FOR K=1 TO 2
@@ -75,19 +75,23 @@ Clock cycles on the Z80 generic builds, from `harness_z80.py`, in millions:
 
 | Version | Build | Startup | Entry | Sieve | Session | .B8S | Heap at startup | Free |
 |---|---|---|---|---|---|---|---|---|
-| TINYBAS | small | 2.18 | 76.78 | 618.4 | 61.4 | 3,793 | 2,020 | 25,674 |
-| | fast | 1.06 | 29.49 | 236.1 | 23.9 | | | |
-| TBSPEED | small | 5.37 | 11.64 | 203.7 | 24.8 | 4,659 | 5,738 | 21,090 |
-| | fast | 2.43 | 3.91 | 85.9 | 9.7 | | | |
-| TBSIZE | small | 3.66 | 575.81 | 13,434.6 | 519.4 | 2,343 | 996 | 28,148 |
-| | fast | 1.62 | 237.01 | 5,600.2 | 214.6 | | | |
+| TINYBAS | small | 2.18 | 76.76 | 611.2 | 59.7 | 3,904 | 2,020 | 17,627 |
+| | fast | 1.06 | 29.33 | 235.8 | 23.1 | | | |
+| TBSPEED | small | 5.37 | 11.66 | 203.8 | 23.9 | 4,804 | 5,738 | 13,009 |
+| | fast | 2.43 | 3.96 | 85.9 | 9.4 | | | |
+| TBSIZE | small | 3.74 | 587.18 | 13,756.4 | 487.1 | 2,502 | 996 | 20,053 |
+| | fast | 1.66 | 241.68 | 5,729.9 | 201.1 | | | |
 
-At 4 MHz the sieve takes 2.6 minutes on the small build with TINYBAS, 51 seconds with TBSPEED and 56 minutes with TBSIZE.
+At 4 MHz the sieve takes 2.5 minutes on the small build with TINYBAS, 51 seconds with TBSPEED and 57 minutes with TBSIZE.
 
-- **TBSPEED** runs the sieve 3.0 times as fast as TINYBAS on the small build and 2.7 times on the fast one. It stores typed lines 6.6 and 7.5 times as fast. Startup is slower, since it fills its tables (3.2 M more cycles on small, 0.8 seconds at 4 MHz). It leaves **4,584 fewer bytes for BASIC** (21,090 against 25,674): its tables take 3,718 more bytes of heap, and the program is 866 bytes longer.
-- **TBSIZE** is 1,450 bytes smaller and leaves **2,474 more bytes for BASIC**: it has no tables (its heap is the 996-byte block alone), and the program is shorter. It runs the sieve about 22 times as slowly as TINYBAS, and stores lines about 7.5 times as slowly.
+On the fast build, times move by a few percent with where the text happens to sit, because of the skip cache: one byte of padding moved TINYBAS's sieve by 3%. Compare the small build's figures.
+
+- **TBSPEED** runs the sieve 3.0 times as fast as TINYBAS on the small build and 2.7 times on the fast one. It stores typed lines 6.6 and 7.4 times as fast. Startup is slower, since it fills its tables (3.2 M more cycles on small, 0.8 seconds at 4 MHz). It leaves **4,618 fewer bytes for BASIC** (13,009 against 17,627): its tables take 3,718 more bytes of heap, and the program is 900 bytes longer.
+- **TBSIZE** is 1,402 bytes smaller and leaves **2,426 more bytes for BASIC**: it has no tables (its heap is the 996-byte block alone), and the program is shorter. It runs the sieve about 22 times as slowly as TINYBAS, and stores lines about 7.6 times as slowly.
 
 ## What gave the most
+
+These steps were measured as the versions were built, before [the fixes](#the-fixes).
 
 **TBSPEED.** The sieve's cycles on the small build, step by step (each step is a commit):
 
@@ -116,13 +120,13 @@ The character table and the code that builds it gave the most: about 1,100 bytes
 
 ## Stack depths
 
-Peak depths over the 12 sessions, measured as `stackdepth.py` does: the most data cells and return-stack entries in use at once, on `ref.py`.
+Peak depths over the 17 sessions, measured as `stackdepth.py` does: the most data cells and return-stack entries in use at once, on `ref.py`.
 
 | Version | Data stack | Return stack | Deepest session |
 |---|---|---|---|
 | TINYBAS | 8 | 18 | input (return 18) |
 | TBSPEED | 8 | 22 | input (return 22) |
-| TBSIZE | 8 | 16 | input (return 16) |
+| TBSIZE | 8 | 15 | input (return 15) |
 
 All are well inside the 64 that every build holds. The `.TXT` and `.B8S` of each version give the same depths. In all three the return stack is deepest in the INPUT session, which reads and evaluates a line from inside a statement. TBSPEED's expressions are chains of tail calls, so their depth doesn't grow with their length.
 
@@ -157,17 +161,17 @@ With the operand and operator tables below, this took the sieve from 618 M to 27
 "d@+256+,1t^,d@+256+,:{|}0=1+t^;{ ... }"
 ```
 
-**NEXT with `^`.** `^` adds the step to the variable and leaves the new value in one go: 7 characters fewer to run than TINYBAS's.
+**NEXT with `^`.** `^` adds the step to the variable and leaves the new value in one go: 7 characters fewer to run. TINYBAS now does the same.
 
 ```text
-TINYBAS: @:@a@4+@+:{%!}
+before:  @:@a@4+@+:{%!}
 TBSPEED: 4+@i@@^
 ```
 
-**Move a rare branch out of the hot path.** NEXT drops FOR entries above its variable's, which is rare. TINYBAS writes that loop inline, so every NEXT skips 25 characters. TBSPEED moves it into the word D, so the skip is 3 characters:
+**Move a rare branch out of the hot path.** NEXT drops FOR entries above its variable's, which is rare. Written inline, that loop makes every NEXT skip 25 characters. TBSPEED moves it into the word D, so the skip is 3 characters. TINYBAS now does the same, in its word R; there it costs 7 bytes and saves 0.9% of the sieve on the small build.
 
 ```text
-TINYBAS: ( f@b@ -0> f@10-@u@-&( 10~f^ b@ -0> f@10-@u@-&) 0)
+before:  ( f@b@ -0> f@10-@u@-&( 10~f^ b@ -0> f@10-@u@-&) 0)
 TBSPEED: f@10-@u@-(D 0)
 ```
 
@@ -179,8 +183,8 @@ TBSPEED: f@10-@u@-(D 0)
 
 | Idea | Why not |
 |---|---|
-| GOTO searches from the current line when the target is ahead | TINYBAS's direct-mode GOSUB and RETURN leave the running flag set with a stale current line, so starting from it could find a different line. The gain on short programs is small anyway |
-| A false IF jumps to the CR by the line's length | The same stale-line problem; the gain is about 1% |
+| GOTO searches from the current line when the target is ahead | A GOSUB typed at the prompt left the running flag set with a stale current line, so starting from it could find a different line. That is fixed now (see [The fixes](#the-fixes)), but this hasn't been tried again. The gain on short programs is small anyway |
+| A false IF jumps to the CR by the line's length | The same stale-line problem, now fixed, and not tried again; the gain is about 1% |
 | One reduce table per operator group | The code to push can't wait on the return stack across tail calls, and a memory cell for it costs more than the skip it saves: equal on small, slower on fast |
 | Chain statements by tail calls | Saves only about 3 steps a statement |
 | A recursive-descent evaluator | 35 nested brackets in a 72-character line would need about 70 return-stack entries; TINYBAS's byte stack takes them. Behaviour would change |
@@ -218,10 +222,10 @@ A chain of tests on the code took 44 bytes more. The operator codes were chosen 
 
 **One reduce rule for `)` and the end.** The evaluator is a shunting yard. O gives a binary operator's code, and 8 for anything else, so a `)`, a comma or the end of the line reduces the stack with the same comparison as an operator of the lowest priority. Merging the two final reduces saved 10 bytes. Unary minus is code 26, in the `*` `/` group, which gives the same results as a group of its own and spares 6 empty list entries.
 
-**Messages 7 bytes apart.** The error codes are renumbered so that each message is found by arithmetic. `[ ` pushes the address of the first quote, and each message takes 7 bytes with its quotes, so message x starts 7x − 6 bytes on. HOW? is shorter, so it goes last.
+**Messages 7 bytes apart.** The error codes are renumbered so that each message is found by arithmetic. `[ ` pushes the address of the first quote, and each message takes 7 bytes with its quotes, so message x starts 7x − 6 bytes on. HOW? is shorter, so it goes last. TINYBAS now does the same.
 
 ```text
-TINYBAS: x@1=("WHAT?"$0) x@2=("HOW?"$0) x@3=("SORRY"$0) x@4=("BREAK"$0)     59 bytes
+before:  x@1=("WHAT?"$0) x@2=("HOW?"$0) x@3=("SORRY"$0) x@4=("BREAK"$0)     59 bytes
 TBSIZE:  [ "WHAT?""SORRY""BREAK""HOW?"]x@7*6-+$                              38 bytes
 ```
 
@@ -238,24 +242,24 @@ TBSIZE: :,93=z^;            4 bytes fewer
 
 **Short words for repeated phrases.** `[A1t^;]` steps the text pointer, `[Bt@,]` reads the character there, `[CB=:(A0)]` steps over a given character, `[WC0=(1x!0)]` expects one or gives WHAT?, `[L13'10']` ends a line. A phrase used 3 or more times is cheaper as a word; a word used once is cheaper inlined, by 4 bytes each.
 
-**Write a record with the hex loader.** NEW puts the end-of-program sentinel (32767, a length of 4, a CR) at p. The loader stores bytes from an address, so one load writes all three, low byte first. It also writes the platform's RET byte after them, into free memory, where it does no harm.
+**Write a record with the hex loader.** NEW puts the end-of-program sentinel (32767, a length of 4, a CR) at p. The loader stores bytes from an address, so one load writes all three, low byte first. It also writes the platform's RET byte after them, into free memory, where it does no harm. TINYBAS now does the same, at startup too.
 
 ```text
-TINYBAS: 32767p@!4p@2+.13p@3+.     21 bytes
+before:  32767p@!4p@2+.13p@3+.     21 bytes
 TBSIZE:  p@`FF7F040D;              12 bytes
 ```
 
-**A clear loop that counts by twos on the stack.** RUN sets A to Z to 0:
+**A clear loop that counts by twos on the stack.** RUN sets A to Z to 0. TINYBAS now does the same:
 
 ```text
-TINYBAS: 0a!1(0v@a@+!2a^52<)       19 bytes
+before:  0a!1(0v@a@+!2a^52<)       19 bytes
 TBSIZE:  52:(2-:v@+0%!:);           16 bytes
 ```
 
-**A range test with one compare.** A line number must be 1 to 32766. Adding 32767 wraps that range onto −32768 to −3 and sends every other value to −2 or above, so one compare tests both ends:
+**A range test with one compare.** A line number must be 1 to 32766. Adding 32767 wraps that range onto −32768 to −3 and sends every other value to −2 or above, so one compare tests both ends. TINYBAS now does the same:
 
 ```text
-TINYBAS: :u!1<u@32766>|            14 bytes
+before:  :u!1<u@32766>|            14 bytes
 TBSIZE:  :u!32767+3~>              12 bytes
 ```
 
@@ -278,26 +282,25 @@ TBSIZE:  :u!32767+3~>              12 bytes
 | Unary minus as 26 with the openers at 2, 4 and 6 | 26 & 6 isn't 0, so unary minus looked like an opener; the openers moved to 4, 5 and 6 and the test to `j@4&` |
 | Walking the keyword list from the top for each keyword | 4 bytes smaller, 10 times as slow to crunch |
 
-## Where TINYBAS isn't clean
+## The fixes
 
-TINYBAS stops with an error on a checked build. Both versions run clean on checked builds, and give the same output as TINYBAS does unchecked:
+PR 88 found bugs that all three share. They are fixed in all three, the same way, so the versions still match TINYBAS keystroke for keystroke:
 
-- **Dividing by 0.** TINYBAS sets HOW? and still divides. The versions skip the division and give 0 with HOW?.
-- **RND(0)** divides by 0 in TINYBAS; on `ref.py` that gives the random bits plus 1. The versions give the same without dividing. The spec leaves the result of dividing by 0 undefined, so RND(0) in TINYBAS differs between builds.
-- **FOR with no variable** stores at address 0 in TINYBAS before WHAT? stops it. The versions store into a spare cell that nothing reads.
+- **The memory limit is 57088 (DF00h),** at or below the heap limit of every generic build. It was 65024, past the Z80 builds' F000h. It sits in a word of its own near the top, with a note kept by `b8strip.py`: A in TINYBAS and TBSPEED, T in TBSIZE (all 26 letters were taken; TBSPEED's INPUT word moved from A to R, with RUN's code moved into its handler, and TBSIZE's crunch moved into G, its only caller). A machine with less memory, or CP/M with the BDOS lower, needs it lowered.
+- **RND(0)** gives HOW?, as dividing by 0 does, with no division done. It leaves 0, as a division by 0 does. A missing operand counts as 0, so `RND(` gives HOW?, as `1/` always has.
+- **A GOSUB typed at the prompt** comes back to the typed line. Each typed line now starts with the current line at 0 and the GOSUB stack empty, and RETURN sets the running flag from the line it returns to, so a RETURN to the typed line stops running there. A RETURN typed with no GOSUB before it on the same line is HOW?. Before, the RETURN left the running flag set with a stale current line, and the end of the typed line ran on into the line buffer.
+- **`RUN n`** starts at line n, as `GOTO n` does: HOW? if there is no line n. The number is worked out before A to Z are cleared. `RUN` alone starts at the first line.
+- **`FOR … STEP 0`** still loops for ever, as in Palo Alto Tiny BASIC.
 
-These are kept as TINYBAS has them, since the behaviour must match:
+TINYBAS also runs clean on a checked build now, as the versions always have: dividing by 0 gives HOW? and 0 without dividing, and FOR with no variable stores its start value into h, a temporary, rather than address 0. And it took the free savings from TBSIZE (messages 7 bytes apart, the sentinel by the hex loader, the clear loop, the one-compare line test) and NEXT with `^` and its unwinding loop in a word from TBSPEED.
 
-- **The memory limit is 65024,** past the Z80 heap limit of F000h (61440). A program that fills memory on a Z80 build writes past the heap limit, which the spec calls unsafe. The free bytes in the table count from 65024, as TINYBAS does.
-- **A direct-mode GOSUB and RETURN** leave the running flag set with a stale current line.
-- **`FOR … STEP 0`** loops for ever, and **RUN n** ignores n.
+One bug remains in all three: `GOTO 32767` (and `RUN 32767`, `GOSUB 32767`) finds the end-of-program sentinel, which is numbered 32767, and runs on past it.
 
 ## Ideas that would change behaviour
 
 | Idea | For | What it would save | Cost |
 |---|---|---|---|
-| GOTO searches from the current line when the target is ahead | TBSPEED | Little on short programs; more on long ones with forward jumps | Needs the stale current line after direct GOSUB and RETURN fixed first |
-| A false IF jumps to the CR by the line's length | TBSPEED | About 1% of the sieve | The same stale-line fix |
+| GOTO searches from the current line when the target is ahead | TBSPEED | Little on short programs; more on long ones with forward jumps | Possible now that the stale current line is fixed |
+| A false IF jumps to the CR by the line's length | TBSPEED | About 1% of the sieve | Possible now, as above |
 | Binary line numbers in the stored line | TBSPEED | Faster line lookup | Longer lines: memory runs out sooner |
 | A recursive-descent evaluator | TBSIZE | Probably a shorter evaluator (not measured) | Bracket depth limited by the return stack, below TINYBAS's |
-| A memory limit of F000h on the Z80 | All | Nothing in size; makes filling memory safe | Fewer free bytes on the Z80 than TINYBAS shows today |

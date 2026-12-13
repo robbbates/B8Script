@@ -10,7 +10,7 @@ Clock cycles from the harness (harness_z80.py), for each version:
   sieve     the sieve below: from the CR of RUN to the prompt after it
   session   run_tests.py's Tiny BASIC session, to its last character
 and sizes: the .B8S, the heap allocated at startup, and the bytes left for BASIC
-(65024, the memory limit, minus the heap top at the first prompt).
+(57088, the memory limit, DF00h, minus the heap top at the first prompt).
 """
 import sys, os
 here = os.path.dirname(os.path.abspath(__file__))
@@ -72,7 +72,7 @@ def measure(build, prog):
     ref.run(50_000_000)
     top = ref.r(ref.heapcell)
     return dict(startup=startup, entry=entry, sieve=sieve, session=s.outs[-1], result=result,
-                size=len(prog), heap=top - ref.progend, free=65024 - top)
+                size=len(prog), heap=top - ref.progend, free=57088 - top)
 
 
 def main():

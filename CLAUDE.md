@@ -32,7 +32,7 @@ and the source text runs in place. This repository holds the spec, the interpret
    - a docs-only change: nothing to run.
 4. **Every new program gets its peak stack depths measured** (`stackdepth.py NAME`) and listed in
    `docs/benchmarks.md` (Robb, 2026-12-11).
-5. **Work on a branch named for the stage**, commit in small steps with plain messages, and open a pull request into
+5. **Work on the branch the session is given** (a `claude/...` branch), commit in small steps with plain messages, and open a pull request into
    `main` at the end, with what was run and its results.
 6. **Keep a handoff** in the pull request's body: what is done, what is not, choices made, and open questions. The
    next session starts with no memory of this one.

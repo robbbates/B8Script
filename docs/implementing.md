@@ -198,7 +198,7 @@ The body's `]` returns to the stub. The inner loop reads the NUL there and goes 
 
 **What the Z80 does.** Its builds come in three tiers, set by the switch `SPEED` (the other CPUs have them too, below). **Small** (`SPEED = 0`) is tuned for size; **base** (`SPEED = 1`, the default) and **fast** (`SPEED = 2`) add speed:
 
-- **Base** adds the speed-ups that cost 180 to 230 bytes, to any of the eight builds:
+- **Base** adds the speed-ups that cost 180 to 240 bytes, to any of the eight builds:
   - **A skip cache.** Nearly every skip has happened before: a loop skips the same false block on every pass. So the end of each skip is remembered, in a 256-byte page of 64 entries found by the start's low byte, and the next skip from there is one lookup. Only skips that start in the program text are kept (the line buffer changes), and the cache is emptied whenever a run starts.
   - **A faster skip.** Two range tests rule out most characters (`*` to `Z`, and `^` and up) before the six that matter are tested.
   - **`*` in 8 rounds** when either operand is below 256, which most multiplications have.
@@ -295,16 +295,16 @@ Each build comes in the three tiers, in `B8Script-interpreters/z80/small/`, `bas
 
 | Build | File | Bytes: small, base, fast | Notes |
 |---|---|---|---|
-| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,223, 1,409, 4,608 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,270, 1,456, 4,608 |
-| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 850, 1,069, 4,608 | With `ANSI = 1`, 901, 1,120, 4,608 |
-| CP/M runner, checked | `B8S.COM` | 1,409, 1,594, 4,864 | `B8S PROG.B8S` |
-| CP/M runner, unchecked | `B8SU.COM` | 1,014, 1,251, 4,608 |  |
-| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 1,740, 1,944, none | The suggested standard under [Environments](#environments); see the interpreters README |
-| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,363, 1,587, none |  |
-| CP/M with the line editor, checked | `B8SE.COM` | 2,040, 2,225, none | `B8SE PROG.B8S`, or with no file |
-| The same, unchecked | `B8SUE.COM` | 1,641, 1,866, none |  |
+| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,545, 1,731, 4,864 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,592, 1,778, 4,864 |
+| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 1,118, 1,337, 4,864 | With `ANSI = 1`, 1,169, 1,388, 4,864 |
+| CP/M runner, checked | `B8S.COM` | 1,747, 1,932, 5,120 | `B8S PROG.B8S` |
+| CP/M runner, unchecked | `B8SU.COM` | 1,298, 1,535, 4,864 |  |
+| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 2,095, 2,290, none | The suggested standard under [Environments](#environments); see the interpreters README |
+| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,651, 1,875, none |  |
+| CP/M with the line editor, checked | `B8SE.COM` | 2,408, 2,593, none | `B8SE PROG.B8S`, or with no file |
+| The same, unchecked | `B8SUE.COM` | 1,941, 2,166, none |  |
 
-A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 180 to 230 bytes bigger than small and 1.1 to 1.6 times as fast; fast is about twice as fast as small, and has no editor (one can be added if there's enough interest). See [Speed tiers](#speed-tiers), [benchmarks.md](benchmarks.md) and the interpreters README.
+A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 180 to 240 bytes bigger than small and 1.1 to 1.6 times as fast; fast is about twice as fast as small, and has no editor (one can be added if there's enough interest). See [Speed tiers](#speed-tiers), [benchmarks.md](benchmarks.md) and the interpreters README.
 
 **Registers.** BC is the reading position, HL is TOS, SP is the data stack ((SP) is NOS), IY is the return-stack pointer. A and DE are scratch. In the CP/M builds and the fast builds IX holds the inner loop's address, so a handler ends with `JP (IX)`. The alternate registers are not used, so an interrupt routine may use them.
 
@@ -322,10 +322,16 @@ A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an
 | Heap pointer cell | 827Ch | 33404 | −32132 |
 | Break-off cell | 827Bh | 33403 | −32133 |
 | Held key | 827Ah | 33402 | −32134 |
+| Error event cell (`[0`) | 823Eh | 33342 | −32194 |
+| Break, end and idle event cells (`[1`, `[2`, `[3`) | 8274h, 8276h, 8278h | 33396, 33398, 33400 | −32140, −32138, −32136 |
+| Count `?` started with (`KCNT`) | 8234h | 33332 | −32204 |
+| Editor: a run stopped on an error or a break (`ENDERR`) | 827Eh | 33406 | −32130 |
 
-Under CP/M the pages sit after the image and the heap limit is the BDOS. The base and fast builds have the skip cache's page first, before the return stack. The break-off cell is at offset 7Bh of the letter page, which is the page below the program text: 097Bh (2427) in `B8SU.COM`, 0B7Bh (2939) in `B8S.COM`, 0C7Bh (3195) in `B8SUE.COM` and 0D7Bh (3451) in `B8SE.COM`; in the small builds 077Bh (1915) in `B8SUS.COM`, 097Bh in `B8SS.COM`, 0A7Bh (2683) in `B8SUSE.COM` and 0B7Bh in `B8SSE.COM`; in the fast builds 167Bh (5755) in `B8SUF.COM` and 177Bh (6011) in `B8SF.COM`. These move when the image changes size, so a program does better to work the address out. The letter page is the page below the text, and a string at the very start of a program lies 1 byte into the text, so a program that starts with `""134-` has the cell's address on the stack.
+Under CP/M the pages sit after the image and the heap limit is the BDOS. The base and fast builds have the skip cache's page first, before the return stack. The break-off cell is at offset 7Bh of the letter page, which is the page below the program text: 0A7Bh (2683) in `B8SU.COM`, 0C7Bh (3195) in `B8S.COM`, 0D7Bh (3451) in `B8SUE.COM` and 0F7Bh (3963) in `B8SE.COM`; in the small builds 097Bh (2427) in `B8SUS.COM`, 0A7Bh in `B8SS.COM`, 0B7Bh (2939) in `B8SUSE.COM` and 0D7Bh in `B8SSE.COM`; in the fast builds 177Bh (6011) in `B8SUF.COM` and 187Bh (6267) in `B8SF.COM`. These move when the image changes size, so a program does better to work the address out. The letter page is the page below the text, and a string at the very start of a program lies 1 byte into the text, so a program that starts with `""134-` has the cell's address on the stack.
 
 **The break key.** The keyboard is looked at on every word call, block entry, true `)` and `{`, one time in 256. A program that stores a non-zero byte in the break-off cell gets Ctrl-C as key 3; two within about 250 ms still stop it. An unchecked build prints nothing when it is stopped.
+
+**Events.** The event cells are in the letter page's gaps (see the map): `[0` at 823Eh, `[1` to `[3` at 8274h to 8278h. `KCNT` is the cell that also holds the saved return-stack pointer (`RSAVE`): while a `?` waits it keeps the count the `?` started with, so a `?` that Ctrl-C or the idle event leaves can run again. The three stubs are `EVSTB`, `EVSTI` and `EVSTE`; the assembler stops if they are not in one page. In an editor build `ENDERR` is set when a run stops on an error or a break, so that after `[2` has run the editor still goes back to its prompt as it did before, with both stacks cleared; the editor also clears the four cells and the flag before every run. The heap-limit cell is written at the start of every run: F000h in a generic build, the BDOS page in a CP/M build.
 
 **Console interface (generic build).** `KEY` returns a waiting key in A, or A = 0 if none is waiting, with the zero flag matching A. `CONOUT` prints A. Both must keep BC, DE, HL and IY. `EXIT` is jumped to when the program ends; in a build with the editor a program that ends goes back to the editor, and `LEAVE` is where ^X goes. `MSLOOP` sets the loop passes per millisecond for `n?`. The CP/M builds have no clock: they count 4 BDOS 6 calls a millisecond, which suits an RC2014 with RomWBW and ZPM3; on another machine, run `TIMING.B8S` and patch the count (see the interpreters README). `KEY` is also called while a program runs, for the break key, so it must not wait.
 
@@ -348,9 +354,20 @@ All four must keep BC and IY, and all but `CONAT` also HL. The flags may change.
 
 ## Appendix B: 8080
 
-Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (940, 1,150 and 4,608; with `ANSI = 1`, 994, 1,204 and 4,608), and checked, `b8s-8080-base-rom-0000.bin` (1,360, 1,526 and 4,864; 1,414, 1,580 and 4,864), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,139, 1,347 and 4,608), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,596, 1,756 and 4,864).
+Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (1,160, 1,370 and 4,864; with `ANSI = 1`, 1,214, 1,424 and 4,864), and checked, `b8s-8080-base-rom-0000.bin` (1,628, 1,794 and 5,120; 1,682, 1,848 and 5,120), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,370, 1,578 and 4,864), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,874, 2,034 and 5,120).
 
-The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY) and the contract are the Z80's (the break-off cell is 827Bh in the generic builds, 0A7Bh in `B8SU.COM` and 0B7Bh in `B8S.COM`; 087Bh and 0A7Bh in `B8SUS.COM` and `B8SS.COM`; 167Bh and 177Bh in `B8SUF.COM` and `B8SF.COM`; the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
+The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY) and the contract are the Z80's (the break-off cell is 827Bh in the generic builds, 0B7Bh in `B8SU.COM` and 0C7Bh in `B8S.COM`; 097Bh and 0B7Bh in `B8SUS.COM` and `B8SS.COM`; 177Bh and 187Bh in `B8SUF.COM` and `B8SF.COM`; the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
+
+The letter page differs from the Z80's in the gaps:
+
+| Item | Hex | Unsigned | Signed |
+|---|---|---|---|
+| Event cells `[0`, `[1`, `[2`, `[3` | 8238h, 823Ah, 823Ch, 823Eh | 33336, 33338, 33340, 33342 | −32200, −32198, −32196, −32194 |
+| Minus the program's end, for `_` (`NPEND`, checked build) | 8274h | 33396 | −32140 |
+| Where `$` prints from, for a report (`PSAVE`, checked build) | 8276h | 33398 | −32138 |
+| Count `?` started with (`KCNT`) | 8278h | 33400 | −32136 |
+
+**Events.** The four cells are in a row, so the cell of `[d` is 8238h + 2d; only a cell's high byte is looked at. `NPEND` and `PSAVE` moved up from 8238h and 823Ah to make room. `h_key` saves the count `?` started with in `KCNT`, so that a `?` left by Ctrl-C or the idle event runs again with it, even a count above 127 from `n~?`. In the small and base builds `evbrk` tells the three places it can be called from by the low bytes of their return addresses, and the assembler stops if two share one; the fast build compares whole addresses, and in its unchecked build, where a word call polls with TOS in DE, `evbrk` first moves it onto the stack. The heap-limit cell is written at the heap top at start-up: F000h in a generic build, the BDOS page in a CP/M build.
 
 [↑ Back to top](#implementing-b8script)
 
@@ -360,10 +377,10 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 | | `b8s-6502.asm` | `b8s-6502-zp.asm` |
 |---|---|---|
-| Bytes, small (unchecked, checked), `ANSI = 0` | 1,237 and 1,757 | 1,201 and 1,736 |
-| The same, `ANSI = 1` | 1,294 and 1,800 | 1,263 and 1,784 |
-| Base, `ANSI = 0` | 1,574 and 2,018 | 1,532 and 1,997 |
-| Fast, `ANSI = 0` | 7,736 and 5,516 | 7,250 and 5,089 |
+| Bytes, small (unchecked, checked), `ANSI = 0` | 1,470 and 2,039 | 1,464 and 2,045 |
+| The same, `ANSI = 1` | 1,527 and 2,082 | 1,526 and 2,093 |
+| Base, `ANSI = 0` | 1,815 and 2,311 | 1,801 and 2,312 |
+| Fast, `ANSI = 0` | 7,875 and 5,785 | 7,524 and 5,404 |
 | Data stack | Pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS at $02/$03 | Zero page $10–$EF, 112 cells, each cell two bytes side by side |
 | Return stack | Page 1 (the hardware stack), about 110 entries | Same |
 | Letter page | $0400 | $0400 |
@@ -373,8 +390,12 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 | Heap pointer cell | $047C | $047C |
 | Break-off cell | $047B (1147, the same signed) | Same |
 | Held key | $07 in zero page (unchecked), $047A (1146) (checked) | $047A (1146) |
+| Event cells `[0` to `[3` | Two planes, indexed by the event number: low bytes $043A–$043D (1082–1085), high bytes $0474–$0477 (1140–1143) | Four cells of two bytes, low byte first: $0438, $043A, $043C, $043E (1080, 1082, 1084, 1086) |
+| Program end for `_` (`PEND`, checked build) | $0438 (1080) | $047E (1150) |
 
 **The break key.** The keyboard is looked at on every word call, block entry and true `)`, one time in 256. The break-off cell works as on the Z80. An unchecked build prints nothing when it is stopped.
+
+**Events.** An event is set when its cell's high byte isn't 0; the unchecked startup clears the high bytes of `[1` to `[3`, the checked one the whole lower half of the letter page. `evbrk` tells the break poll from a `?` by the return address on the hardware stack, and the `?` saves its count where it already keeps it: on the data stack, with `n?` counting down a copy (in D0/D1 in `b8s-6502.asm`, under the top cell in the zero-page one) and `n~?` negating its count back. The base and fast builds' skip cache is cleared on a failed scan: `b8s-6502.asm` clears the entry's start, the zero-page one writes 0 over the start's high byte (and over entry 1's low byte for a skip below the program text). The heap-limit cell is written at the first byte after the program's NUL, 00h and then `HEAPLIM`, before the heap pointer is set there: `0_@` gives DF00h (base and fast) or E000h (small) in `b8s-6502.asm`, E000h in the zero-page one. The unchecked fast `b8s-6502.asm` image ends close to FF00h, where the machine's routines are (FEFBh with `ANSI = 1`, FEC2h with `ANSI = 0`), and nothing checks it at build time; keep it below.
 
 **The console escapes.** Switch `ANSI`: with `ANSI = 1` they send the ANSI sequences through `CONOUT`; with `ANSI = 0` (the default) they call four routines, by JSR, at addresses set by equates. All four must keep X, and may change A, Y and the flags.
 
@@ -396,7 +417,7 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 ## Appendix D: 6809
 
-Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,419; 1,468) and `b8s-6809-base-rom-unchecked-F000.bin` (1,071; 1,132); small, `b8s-6809-small-rom-F000.bin` (checked, 1,299; 1,348) and `b8s-6809-small-rom-unchecked-F000.bin` (909; 970); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,266; 4,315) and `b8s-6809-fast-rom-unchecked-E000.bin` (5,389; 5,450). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it.
+Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,653; 1,702) and `b8s-6809-base-rom-unchecked-F000.bin` (1,262; 1,323); small, `b8s-6809-small-rom-F000.bin` (checked, 1,530; 1,579) and `b8s-6809-small-rom-unchecked-F000.bin` (1,099; 1,160); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,500; 4,549) and `b8s-6809-fast-rom-unchecked-E000.bin` (5,580; 5,641). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it.
 
 | Item | Hex | Unsigned | Signed |
 |---|---|---|---|
@@ -410,10 +431,14 @@ Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, 
 | Heap pointer cell (little-endian) | 827Ch | 33404 | −32132 |
 | Break-off cell | 827Bh | 33403 | −32133 |
 | Held key | 8234h | 33332 | −32204 |
+| Error event cell (`[0`), big-endian | 823Eh | 33342 | −32194 |
+| Break, end and idle event cells (`[1`, `[2`, `[3`), big-endian | 8274h, 8276h, 8278h | 33396, 33398, 33400 | −32140, −32138, −32136 |
 
 **The return stack's guard band** (checked build). S is the hardware stack, so the 64 bytes between 8000h and the lowest allowed S, 8040h, take what a handler, the console routines and interrupts push while the return stack is full. The deepest point is inside the escapes of `$`: with all 96 entries in use, S at `CONOUT`'s entry can be as low as 802Ah (an ANSI `/~` printing a five-digit number), 802Ch (a variable escape) or 8030h (`#`). That leaves 42 bytes for `CONOUT` itself and any interrupts, more than three IRQ frames. A machine that needs more raises `RSLIM`, two bytes for each entry given up; the unchecked build has no guard band at all, since its return stack may use the whole page.
 
 **The break key.** The keyboard is looked at on every word call and true `)`, one time in 256. The break-off cell works as on the Z80. The unchecked build prints nothing when it is stopped.
+
+**Events.** The cells hold the body's address big-endian, as only the interpreter reads them; the checked startup clears them with the letter page, the unchecked one the three high bytes it uses (`[0` is stored there but never read). A body is started by setting Y to it and jumping to the inner loop with S as it was when the character began, so the native routine that found the event is left; the fast build starts it at `fnext`, and its word entries and `)` call `pk1`. The skip cache's key is cleared when a skip fails, which the base and fast builds pay 2 or 3 bytes for, since the program may go on after `[0` or `[2` and skip from there again. The heap-limit cell is stored at the first heap byte as a little-endian cell (`LDD #HEAPLIM` / `STD ,X`), without moving the heap top: F000h in the small builds, EF00h in base, DF00h in fast. In the unchecked small and base builds the event code sits ahead of the dispatch table, where the two 256-byte ranges keep their rules (17 bytes to spare in the second range in base, 5 in small).
 
 **The console escapes.** Switch `ANSI`: with `ANSI = 1` they send the ANSI sequences through `CONOUT`; with `ANSI = 0` (the default) they call four routines, by JSR, at addresses set by equates. All four may change A, B, X and CC, and must keep Y, U and DP.
 
@@ -440,10 +465,10 @@ Each comes in the three tiers. The table names the base files, in `B8Script-inte
 
 | Build | File | Bytes: small, base, fast | Notes |
 |---|---|---|---|
-| Runner, checked | `B8S.EXE` | 3,072, 3,072, 7,680 | `B8S PROG.B8S` |
-| Runner, unchecked | `B8SU.EXE` | 2,560, 2,560, 8,704 |  |
-| With the line editor, checked | `B8SE.EXE` | 3,584, 4,096, 8,192 | `B8SE PROG.B8S`, or with no file. The suggested standard under [Environments](#environments) |
-| The same, unchecked | `B8SUE.EXE` | 3,072, 3,584, 9,728 |  |
+| Runner, checked | `B8S.EXE` | 3,584, 3,584, 8,192 | `B8S PROG.B8S` |
+| Runner, unchecked | `B8SU.EXE` | 2,560, 3,072, 9,216 |  |
+| With the line editor, checked | `B8SE.EXE` | 4,096, 4,608, 8,704 | `B8SE PROG.B8S`, or with no file. The suggested standard under [Environments](#environments) |
+| The same, unchecked | `B8SUE.EXE` | 3,584, 3,584, 10,240 |  |
 
 The small ones, in `win32/small/`, have an S after `B8S` (`B8SS.EXE`, `B8SUS.EXE`, `B8SSE.EXE`, `B8SUSE.EXE`), and the fast ones, in `win32/fast/`, an F (`B8SF.EXE`, `B8SUF.EXE`, `B8SFE.EXE`, `B8SUFE.EXE`). The skip cache of base and fast is outside the 64 KB, so the memory map is the same in every tier.
 
@@ -456,6 +481,8 @@ The small ones, in `win32/small/`, have an S after `B8S` (`B8SS.EXE`, `B8SUS.EXE
 | Held key | 017Ah | 378 | 378 |
 | Break-off cell | 017Bh | 379 | 379 |
 | Heap pointer cell | 017Ch | 380 | 380 |
+| Error event cell (`[0`) | 013Eh | 318 | 318 |
+| Break, end and idle event cells (`[1`, `[2`, `[3`) | 0174h, 0176h, 0178h | 372, 374, 376 | 372, 374, 376 |
 | `n~?` line buffer (127 characters and CR) | 0180h | 384 | 384 |
 | Program text | 0200h | 512 | 512 |
 | Heap limit | FF00h | 65280 | −256 |
@@ -465,6 +492,8 @@ The stacks are outside the 64 KB. The data stack is the program's own Windows st
 **Console.** Output goes to standard output, and a checked build's report to standard error. Keys come from the console unechoed, Ctrl-C among them; when input is redirected, bytes are read from it instead, by `?`, `n~?` and the editor only, as the spec's redirected input (every byte data, 03h too; no echo from `n~?`; 0 at the end, and address 0 from `n~?`). `n?` gives the next byte at once, whatever n is. The editor ends at the end of its input. Whether the input is the console is asked once, at startup (GetConsoleMode). `n~?` is the plain line read of the generic builds. At startup the output's console mode is set to 7 (processed output, wrap at the end of a line, and virtual terminal processing), so the ANSI sequences that the console escapes send (and any others a program sends) work in the Windows 10 and later console as on a terminal. On older Windows, or when the output is redirected, the call fails and the bytes go out unchanged. The screen size is the console window's. The mode is left on at the end, which does no harm.
 
 **The break key.** The keyboard is looked at on every word call, block entry, true `)` and `{`, one time in 256. The break-off cell works as on the Z80. An unchecked build prints nothing when it is stopped.
+
+**Events.** Every build has `[1`, `[2` and `[3`, and the checked ones `[0`. The three stubs, `evstb`, `evsti` and `evste`, share a page, and the build fails if they don't (a `TIMES` with a negative count). Only a cell's high byte is looked at. `[3` runs only at a console: `0?` waits 1 ms at a time on the high-resolution timer (a plain wait to the tick on older Windows) and runs `[3` each time no key came, but on input that isn't a console `0?` reads a byte, or 0 at the end, and never waits, so there is no idle. A checked build sets its output back to standard output before `[2` runs, since the report switched it to standard error. In an editor build `V_EVBAD` records that a run stopped on an error or a break, so that after `[2` the editor shows the cursor and clears both stacks as before. At the start of every run (the runner's one, and each run the editor starts) the heap limit, FF00h, is written in the heap's first cell, so `0_@` reads it; an editor also clears the four event cells and `V_EVBAD` then, since a runner's memory starts as zeros.
 
 **Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms. So `n?` uses a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait, which ends on a key or when the timer is due, to about a millisecond. On older Windows the waits are plain ones, to the tick. The builds start on Windows Vista and later.
 

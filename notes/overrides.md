@@ -118,6 +118,12 @@ The `` ` `` means machine code here just as it does in the loader.
 
 ## Events on the digits
 
+**Decided for a trial (Robb, 2026-12-13):** `[0` error `( addr code -- )`, code on top; `[1` break, leaving a flag
+(0 ends the program, else it carries on); `[2` end, on every ending (normal, Ctrl-C, error); `[3` idle, during `0?`
+only; `[4`–`[9` reserved for machine-specific events. The error event replaces the error plan in
+[system.md](system.md); system values stay a separate question. The trial builds them in copies
+(`notes/prompts/events-trial.md`) before anything goes into the spec. The sketch below is the earlier thinking.
+
 The overrides take the punctuation names, so events need names of their own. The digits are free and can't be overridden: `[0`–`[9` as a numbered event table, like interrupt vectors. A first sketch:
 
 | Event | Called with | When its `]` is reached |

@@ -2,7 +2,7 @@
 
 Read this first when a new coordinating chat starts, then `notes/ROADMAP.md`. The coordinator is the chat Robb talks
 to between stages: it writes the stage prompts, checks each stage's pull request, lays out decisions for him, and
-records what he decides. **Updated 2026-12-12, at the end of the first coordinator chat.**
+records what he decides. **Updated 2026-12-13, at the end of the second coordinator chat.**
 
 ## How the work runs
 
@@ -17,6 +17,9 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
   a coordinator PR only when none is open. Never push to a branch a session is still working on.
 - **Keep `notes/ROADMAP.md` current** after every stage: Running now, Next, the item it closes, and a Landed line.
 - **A landed stage's prompt is deleted** with the ROADMAP update; it stays in git.
+- **After a new program lands, offer Robb a walk-through** of how it works: its design, its main words and the tricks
+  in it. He wants to understand what gets built, not only to have it. The same goes for any interpreter mechanism he
+  asks about (a "nerdy deep dive").
 
 ## Checking a pull request
 
@@ -52,11 +55,23 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## Where things stand (2026-12-13)
 
-**Running:** nothing. **Next:** the C interpreter (PR 94 holds its prompt), then the corpus stage, B8SCALC, REVERSI
-pondering and the EVENTS tour.
+B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Open for Robb:**
-- the break-off cell: drop it now that `[1` exists?
-- the trial's program rewrites in `experiments/events/programs/`: adopt which (TINYBAS on Ctrl-C, TETRIS, LIFE,
-  MASTER, IDOL), and keep or delete the folder;
-- fresh heap memory: say in the spec that it's undefined?
+**Running:** nothing.
+
+**Next:** the C interpreter (`notes/prompts/c-port.md`, Opus high), then the corpus stage, B8SCALC, REVERSI pondering
+and the EVENTS tour; and the 1.0 list.
+
+**Open for Robb** (laid out to him already, with recommendations):
+- fresh heap memory: say in the spec that it's undefined? (recommended: yes);
+- the trial's program rewrites in `experiments/events/programs/`: adopt which, then delete the folder? (recommended:
+  all five, in the corpus stage);
+- the break-off cell: drop it now that `[1` exists? (recommended: yes, in the corpus stage);
+- versioning for 1.0: Robb likes a **version cell**, and also a **build-type cell** (so B8SCALC can tell whether it
+  runs on a checked build), both beside the heap-limit cell. Design to settle in the next chat;
+- kits expanded by `b8strip.py` (an idea he hasn't answered yet).
+
+**Recent decisions worth knowing:** events, `/;` and the heap-limit cell are in the spec and every build (PR 93). All
+unchecked builds stay (they're always faster). Checked small and base runners must fit 2,048 bytes; exceptions: fast,
+Windows, editor builds, the 6502 base. No other escapes (repeat, number escapes and new console controls were
+weighed and dropped).

@@ -1,5 +1,9 @@
 # B8Script
 
+> **In development.** B8Script is heading for a 1.0 release and still changing: the language, the interpreters and
+> the programs may all change without notice until then. Try it, enjoy it, but don't count on today's version staying
+> the same.
+
 A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruction is one ASCII character, and the source text runs in place, with no compile step.
 
 ```
@@ -19,6 +23,31 @@ a-z!@^,._    storage
 ```
 
 That's the entire language.
+
+## What B8Script is, and why it exists
+
+**B8Script is a hobby project and a playground.** It started from VTL, the Very Tiny Language: a language for
+machines with 2 or 4 KB of RAM, whose interpreter is so small that most of the memory is left for the program. The
+smallest B8Script interpreter is under 900 bytes.
+
+It grew from there, and its author let it: games, a Tiny BASIC written in it, events, interpreters for five CPUs, a
+web player. Most of all it has been a place to explore how a handful of simple parts combine into something far more
+capable than any of them, and it keeps surprising its author that way.
+
+**What it's good for:** tiny vintage and homebrew computers, small microcontrollers and single-board computers, and
+the puzzle-like pleasure of writing very compact code.
+
+**What it isn't:** a language for production work. Be honest with yourself about what it costs:
+
+- **It's hard to read.** One character per instruction is dense. The commented `.TXT` version of every program and
+  the pretty-printer help, but only so far.
+- **Programs stay small.** 26 words and 26 variables are a real ceiling.
+- **Common needs are idioms you paste in** (hex, arrays, XOR and others), because every feature added to the
+  interpreter costs bytes on the smallest machines.
+- **Practical alternatives exist.** For real work on an 8-bit machine, BASIC is easier and Forth is far more capable.
+  Its closest relatives, such as MINT, offer more conveniences per byte. Appendix F of the spec compares them fairly.
+
+If you enjoy it, or find a use for it on some small machine, that's the best outcome it could have.
 
 ## ▶ Try it now: [play B8Script in your browser](https://robbbates.github.io/B8Script/web/b8script.html)
 

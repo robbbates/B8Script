@@ -84,22 +84,49 @@ awkward. Add a row to `experiments/README.md`.
 
 ## Phase B: make it permanent (only on Robb's word)
 
-He may adjust the design first; build what he settles.
+**Robb's decisions after phase A (2026-12-13).** Build exactly this:
 
-- **The spec** (`docs/b8script.md`): the `[`-digit form, the five events, the safe-moment and re-entry rules, what an
-  unchecked build has. `docs/implementing.md`: how each CPU does it, and the new sizes in its appendix.
+1. **Events: adopted**, as built in phase A, with two changes:
+   - **`[0` stays registered after it fires**, so a handler that recovers by calling back into the program is still
+     armed for the next error. (The re-entry rule still stops an error inside `[0` from looping.) `[2` stays one-shot.
+   - **`b8strip.py` knows that `[` takes one digit**, so it keeps no space after `[3` when the body starts with a digit.
+
+   The trial's other choices stand (cells in the letter page's gaps, the NUL return stub, `[1` using the 250 ms second
+   press, both stacks cleared before `[2`, `[4`–`[9` giving W on a checked build). Make the stub page a build check, as
+   phase A suggested.
+2. **A newline escape, `/;`**, prints CR LF. Every other escape stays as it is: the five console escapes keep their
+   characters, and nothing else is added (no repeat, no number escapes, no new console controls).
+3. **The heap limit in the first heap cell.** At the start of every run (every run from an editor too), the interpreter
+   writes the heap limit at the heap top without moving it, so `0_@` reads it. The heap limit is **the first address
+   the heap may not reach**. The spec says: read it before the first allocation, and kits that allocate when loaded
+   (the Stack kit) come after. Free memory is "bytes left": the limit minus `0_`, and can pass 32767 (compare
+   unsigned).
+   - **TINYBAS, TBSPEED and TBSIZE** read their limit from it instead of the hand-set word (`A`, or `T` in TBSIZE)
+     with its `!` note; the `.TXT` explains it. `test_tinybas.py` must still pass for all three.
+4. **The unchecked builds all stay.** Every unchecked build is faster than its checked twin, and the small ones serve
+   the tiniest machines.
+5. **2 KB.** The checked small and base runners stay at or under 2,048 bytes. Exceptions: the fast builds, Windows,
+   the editor builds (the Z80 CP/M editor build was over before events) and the 6502 base builds (Robb accepted them).
+   **The 6502 small builds:** squeeze them to fit. If they truly can't, report how far over they are; Robb accepts
+   that as an exception.
+
+Then:
+
+- **The spec** (`docs/b8script.md`): the `[`-digit form, the events, the safe-moment and re-entry rules, what an
+  unchecked build has, `/;`, and the heap-limit cell. `docs/implementing.md`: how each CPU does it, and the new sizes
+  in its appendix.
 - **`ref.py`**, and the web player's interpreter.
 - **Every interpreter:** Z80, 8080, 6502 (both), 6809 and Windows, every tier, checked and unchecked, CP/M and editor
   builds included. Rebuild the release images with `mkrel.py`.
-- **Tests:** move `test_events.py` into `B8Script-interpreters/testing/` against the real builds, then CLAUDE.md
-  rule 3 for an interpreter change: the full run in the testing README, every CPU, every game, the layout and branch
-  checks.
+- **Tests:** move `test_events.py` into `B8Script-interpreters/testing/` against the real builds, add `/;` and the
+  heap cell to the tests, then CLAUDE.md rule 3 for an interpreter change: the full run in the testing README, every
+  CPU, every game, the layout and branch checks.
 - **Docs:** cheat sheet, tutorial if it fits, `docs/idioms.md` (the Random kit's K with idle, the cursor restored in
-  `[2`), `notes/overrides.md` and `notes/system.md` marked decided.
-- **The interpreter copies in `experiments/events/` go** (a replaced change leaves no trace). The README there becomes
-  a short record of the trial's figures, or goes if Robb prefers.
-- **The programs stay as they are** unless Robb says which rewrites to adopt. Dropping the unchecked builds is a
-  separate decision, not part of this stage.
+  `[2`, reading the heap limit), `notes/overrides.md` (events decided) and `notes/system.md` (error recovery by `[0`,
+  the heap-limit cell decided; the rest still open).
+- **The interpreter copies in `experiments/events/` go** (a replaced change leaves no trace). Its README becomes a short
+  record of the trial's figures.
+- **Other programs stay as they are.** Using `/;` and the events across the corpus is a later stage.
 
 ## Handoff
 

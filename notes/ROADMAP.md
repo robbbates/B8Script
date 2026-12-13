@@ -5,14 +5,13 @@ or closed.
 
 ## Running now
 
-Nothing.
+- **Events, phase B** (PR 93, [prompts/events-trial.md](prompts/events-trial.md)): events adopted, the `/;` newline
+  escape, the heap limit in the first heap cell, in the spec and every interpreter; full test run.
 
 ## Next
 
-- **Events, a trial** ([prompts/events-trial.md](prompts/events-trial.md)): `[0` error, `[1` break, `[2` end, `[3` idle,
-  built in copies of the Z80 and 6502 interpreters in `experiments/events/`, measured against the 2 KB goal, tried in
-  five programs; plus the speed cost of checking. The stage stops with the results; only on Robb's word does it make
-  the events permanent (spec, every interpreter, full test run). Opus, high.
+- **Use `/;` and the events across the corpus**, after phase B: the newline escape where it saves bytes (about
+  188 bytes measured), idle in the Random kit's K, the cursor restored in `[2`.
 
 ## Known
 

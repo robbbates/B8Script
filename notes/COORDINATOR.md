@@ -52,6 +52,7 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## Where things stand (2026-12-13)
 
-**Running:** nothing. **Next:** events, a trial (`notes/prompts/events-trial.md`).
+**Running:** events phase B (PR 93). **Next:** `/;` and the events across the corpus.
 
-**Open for Robb:** after the trial: adopt the events, the 2 KB picture, and whether to drop the unchecked builds.
+**Open for Robb:** the break-off cell (drop it now that `[1` exists?); which of the trial's program rewrites to adopt
+(TINYBAS on Ctrl-C, TETRIS, LIFE, MASTER, IDOL).

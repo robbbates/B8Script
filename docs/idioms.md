@@ -465,6 +465,9 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | Default, then override | `1~ z@48> z@56<&( ; z@49-0) z@119=( ; 7 0)` | Push the default; each matching test drops it and pushes its own value (KLONDIKE, SUPERTRK) |
 | Count digits with flags | `1 z@9>- z@99>- z@999>- z@9999>-` | Each true flag is −1, so subtracting it adds one (G2048) |
 | Count matches | `0 0i! 1( ... a@= -1i^ 64<)` | The same subtract-the-flag trick tallies a loop (REVERSI) |
+| Count down on a match | `:,93=z^;` | Adds the flag, −1 or 0, to z: a walk that stops when z reaches 0 has passed z `]` characters (TBSIZE) |
+| Case number from flags | `16 c@13=3*- c@58=-` | Start from the default and subtract each test's flag times its offset: 19 for a CR, 17 for a colon, else 16, with no branch. The number picks a handler (TBSIZE) |
+| Clamp at 0 from above | `:0<&` | A value ANDed with its own sign flag: itself when negative, else 0 (TBSIZE) |
 | Weighted score, no branches | `c@H 100&+ c@Q 3000&+ c@X 2000&-` | `flag n&` gives n or 0 to add or subtract (REVERSI, QUBIC) |
 | Random tie-break | `8* 8R+` | Equal scores are ordered by chance; unequal ones never swap (REVERSI, QUBIC) |
 | Keys to −1, 0, +1 | `:106=%108=-` | j gives −1, l gives +1, anything else 0 (SKI, BRKOUT28); `:46=%44=-` gives −1 for `.` and +1 for `,`, to turn one way or the other (TRON, SNAKE, DUEL) |
@@ -476,6 +479,7 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | Toggle a flag | `f@0=f!`, or `1f@-f!` for a flag stored as 1 | (QUBIC, TINYBAS) |
 | Two-way range test | `c@47> c@58<&` | True for the digits 48–57 (most games) |
 | One-test range | `32767&30<` | Masking makes a negative large, so one compare checks 0–29 (BRKOUT28) |
+| One-test range by wrapping | `32767+3~>` | True outside 1–32766: adding 32767 wraps 1–32766 onto −32768 to −3, and every other value onto −2 and up (TBSIZE) |
 | Unsigned compare | `32768+` on both sides, then `<` | Flipping both sign bits turns the signed compare unsigned (TINYBAS). Adding 32768 flips bit 15 as XOR would: its carry falls off the top |
 | Numbers past 32767 | `y@9999>( 10000~y^; 1x^; 0)` | Keep x×10000+y in two cells and carry (G2048, IDOL money) |
 | Percentage in 16 bits | `s@5*7/;` | s×1000/1400 reduced so it never overflows (GREED) |
@@ -740,6 +744,9 @@ Executing `]` pops whatever address is on the return stack and jumps there, so c
 | More than 26 words | `[Z:+z@+@{]`, `[P:+z@+!]`, then `[ body] nP` and `nZ` | A table of anonymous blocks: P files routine n, Z runs it, and the routine's own `]` returns to Z's caller (IDOL, about 80 routines) |
 | Dispatch through a table | `[S B 4*z@+2+@{]` | Fetches a handler address and `{` it, so S's `]` jumps there (TINYBAS) |
 | Handlers as strings | `"1t^; P]"128 4*z@+2+!` | A code string ending in `]` is stored in a table slot; `:` lets two slots share one (TINYBAS) |
+| Code strings in one list | `[Zz!z@(:,93=z^;1+z@)]`, `[R "+]-]*]"%Z{]` | Z walks past n `]` characters; R runs entry n of the list, so `5 3 1R` leaves 2. No table to fill; an unused number is an empty entry, `]` (TBSIZE) |
+| Names and code in one list | `"ADD +]SUB -]MUL *]"w!`, `[Y w@%Z 1(:,32-%1+%){]` | Each entry is a name, a blank and its code. Y steps past the blank of entry n and jumps in, so `7 2 1Y` leaves 5; a matcher compares the same names up to their blank (TBSIZE keeps every statement handler after its keyword) |
+| A chain of tail calls | `"... t@,::+o@+@{]"` | Each handler ends by jumping to the handler for the next character, so its `]` returns to whoever started the chain: no loop and no test between steps (TBSPEED's expression evaluator) |
 | A state block instead of variables | `[G:+g@+]`, then `3G@` and `3G!` | Cell n of one block; saves letters and can be saved or cleared in a loop (IDOL) |
 | Message as an address | `[Z 16 41Y $ E]`, `""Z` to clear | A word takes a string's address and prints it in a fixed place (KLONDIKE) |
 | Pending message | `s@( s@$ 0) "/}"$ 0s!` | s holds a message address or 0; the draw prints it once (DUNGEON) |
@@ -839,6 +846,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Status line in one string | `"/~DUNGEON  Level /l  HP /h//20  Gold /g  Potions /p  Sword "$` | Placed, with four variables, in one `$`; `/h//20` prints h, then a slash (DUNGEON) |
 | A buffer as a string | `34b@6+.`, then `b@$` | Store a quote after the text and `$` prints it (HANGMN28, MAZE, IDOL) |
 | Rub out the last character | `8'32'8'` | BS, space, BS (TINYBAS) |
+| Messages a fixed distance apart | `[ "WHAT?""SORRY""BREAK""HOW?"]x@7*6-+$` | Prints message x, 1 to 4: `[ ` pushes the address of the first quote, and each message takes 7 bytes with its quotes, so the shortest goes last. 21 bytes fewer than four tests (TBSIZE) |
 | Grid lines by parity | `j@2M( cell line 0) j@2M0=( border line 0)` | One modulo picks the line (FIFTEEN, G2048) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -1032,6 +1040,7 @@ The grave does two jobs: followed by a hex digit it loads bytes, followed by any
 | Call it | ``21 d@` #`` | Prints 42 |
 | Build code over several lines | ``16_:x! `3E2A `3C ;`` | Each load overwrites the last RET |
 | Binary data, zero bytes included | `3_h!` then ``h@:`3412;@`` | Strings hold text; the loader holds everything else |
+| Write a record | ``p@`FF7F040D;`` | Stores the cell 32767 and the bytes 4 and 13 at p, low byte first: 12 bytes against 21 for `32767p@!4p@2+.13p@3+.`. The RET byte the loader adds lands after them, so leave room (TBSIZE) |
 
 - **Allocate one byte more than the code,** for the RET the loader writes after it.
 - **Save the start first** with `:` or `{` before the first load, and drop the final address with `;`.
@@ -1060,6 +1069,9 @@ Every character costs a byte of memory and a dispatch each time it runs, so the 
 | Strip finished programs | Keep only the spaces that separate: `12 34`, `5 3~`, `0 1(`, `1 1_.`, `0) (`, a load before a hex character (`b8strip.py`). Spaces and line breaks are read and dispatched each time they run, like any command |
 | Keep a note in a stripped program | `b8strip.py` keeps a comment whose text starts with `!`: `"! K tests Break key.";` |
 | Tables beat if-chains | One multiply and fetch decide a character's class (TINYBAS) |
+| Jump through a table of handlers | `t@,::+h@+@Y` finds the handler for a character and calls it: no tests at all, and nothing skipped (TBSPEED, about 3 times as fast as TINYBAS) |
+| Move a rare branch into a word | Every byte of a skipped block costs time. `f@10-@u@-(D 0)` skips 3 bytes when the branch isn't taken, where the same loop written inline skipped 25 (TBSPEED) |
+| Inline a word used once | A definition costs `[X`, `]` and a call: 4 bytes more than writing the body where it is used (TBSIZE) |
 | Store data as biased text | `"BCDLNVWX"+,77-` is shorter than code that builds the table |
 | Derive, don't store | Names, prices and maps redrawn from a seed shrink both memory and save codes (IDOL) |
 | Fast path first | Print to the screen with one `$`; copy a byte at a time only into a buffer (IDOL) |
@@ -1078,6 +1090,8 @@ These are the slips that bite most, especially in the small games.
 | `53~` is −53 | Two numbers in a row need a space: `5 3~` pushes 5 and −3 |
 | `~` is not NOT | `~` negates: NOT a flag with `0=`, NOT a value with `~1-` (see *NOT and negate*) |
 | `0) (` is not an else | Only `)(`, with nothing between, is an else; with a space the `(` takes a flag. A stripper must keep that space (`b8strip.py` does) |
+| A data string followed by `;` | `b8strip.py` takes a string whose address is dropped at once for a comment and removes it, even when code counts on its bytes being there. Hold such strings in an anonymous block, `[ "WHAT?""HOW?"]` (TBSIZE) |
+| A copied flag under the body | In `test :( body 0)` the copy of the flag sits on the stack while the body runs, so a body that takes values from below takes the flag instead. Keep the flag in a variable: `test :l!( body 0)l@` (TBSIZE) |
 | `\` in a then-part runs the else | In `a( x\ ... 0)( else 0)`, `\` hands over to the else, as a false flag would. To leave the then-part without the else, put the part that leaves in a block of its own: `a( 1( x\ ... 0) 0)( else 0)` |
 | Variables start with garbage | Store before you read; a checked build hides this by zeroing them |
 | `x#` prints an address | You meant `x@#` (tutorial) |
@@ -1154,6 +1168,7 @@ g@s@=( "/M/JGot it in /t tries!/M/J"$ 0)(
 - [programs/cpm/](../programs/cpm/): HEXDUMP and LEDIT, the sources of Files under CP/M
 - The kits: the words the programs already shared, with the Strings kit's Q and W, the Console kit's N and the Math kit's J written for this collection and tested in the reference interpreter
 - [games/](../games/): the commented .TXT sources of the 23 full-size games, their README, and the tweet-size games in tweet140 and tweet280
+- [experiments/tinybas-opt/](../experiments/tinybas-opt/): TBSPEED and TBSIZE, TINYBAS rewritten for speed and for size
 
 Code quoted from a program was checked against its source; rows that describe a pattern in words have no code to check.
 

@@ -9,8 +9,9 @@ Nothing.
 
 ## Next
 
-- **Tiny BASIC, speed vs size** ([prompts/tinybas-opt.md](prompts/tinybas-opt.md)): two experimental rewrites of
-  TINYBAS, TBSPEED and TBSIZE, in `experiments/tinybas-opt/`, with a conformance check and a comparison. Opus, high.
+- **Tiny BASIC fixes** ([prompts/tinybas-fix.md](prompts/tinybas-fix.md)): the bugs shared by TINYBAS, TBSPEED and
+  TBSIZE (memory limit 57088 on its own line, RND(0) is HOW?, direct-mode GOSUB/RETURN, `RUN n`); TINYBAS made
+  checked-clean, with PR 88's free savings. Opus, medium.
 
 ## Known
 
@@ -38,5 +39,8 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-13: PR 88, Tiny BASIC rewritten two ways in `experiments/tinybas-opt/`: TBSPEED (sieve 3.0× as fast, 4,584
+  bytes less for BASIC) and TBSIZE (2,343 bytes, 38% smaller, about 22× as slow); `test_tinybas.py`; tricks in
+  idioms.md.
 - 2026-12-12: PR 85, the rethink notes split (rethink.md covers only the gaps; system.md added). PR 84, the Locals kit
   (V) in idioms.md. PR 83, TRADER becomes MERCHANT; Idol is the Space Trader.

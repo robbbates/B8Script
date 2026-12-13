@@ -49,8 +49,8 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-12)
+## Where things stand (2026-12-13)
 
-**Running:** nothing. **Next:** nothing planned; the Known list in the ROADMAP is open for picking.
+**Running:** nothing. **Next:** the Tiny BASIC fixes (`notes/prompts/tinybas-fix.md`).
 
 **Open for Robb:** nothing.

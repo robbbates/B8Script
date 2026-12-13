@@ -38,6 +38,7 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 - Ask every question that is ready in one message, two or three at a time when many wait. Each one short: the
   problem, its table, "Recommendation:".
 - When he asks a question, answer it; don't plan or build unless he asks.
+- Never weigh the cost of a rewrite or rebuild against a change (CLAUDE.md).
 - Start a fresh coordinator chat after about a dozen decisions or a day's work. Before it ends, bring "Where things
   stand" up to date.
 
@@ -51,6 +52,11 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## Where things stand (2026-12-13)
 
-**Running:** nothing. **Next:** events, a trial (`notes/prompts/events-trial.md`).
+**Running:** nothing. **Next:** the C interpreter (PR 94 holds its prompt), then the corpus stage, B8SCALC, REVERSI
+pondering and the EVENTS tour.
 
-**Open for Robb:** after the trial: adopt the events, the 2 KB picture, and whether to drop the unchecked builds.
+**Open for Robb:**
+- the break-off cell: drop it now that `[1` exists?
+- the trial's program rewrites in `experiments/events/programs/`: adopt which (TINYBAS on Ctrl-C, TETRIS, LIFE,
+  MASTER, IDOL), and keep or delete the folder;
+- fresh heap memory: say in the spec that it's undefined?

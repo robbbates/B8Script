@@ -63,7 +63,9 @@ async function runSrc(page, src) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(URL);
   const n = await page.$$eval('#prog option', o => o.length);
-  ok(`the menu holds every program (${n})`, n === 5 + 22 + 12 + 11);         // programs, games, the tiny games
+  const count = d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.B8S')).length;
+  const all = count('programs') + count('games') + count('games/tweet140') + count('games/tweet280');
+  ok(`the menu holds every program (${n} of ${all})`, n === all);                // programs, games, the tiny games
 
   await page.selectOption('#prog', 'programs/MANDEL.B8S');
   await page.click('#run');
@@ -197,6 +199,36 @@ async function runSrc(page, src) {
   await until(page, /error B/, 2000);
   got = await screen(page);
   ok('Stop in a checked run: Err B with the place', /^Err B @ 1,[89]$/.test(got[1]), got.slice(0, 4).join('|'));
+
+  // the events: Ctrl-C and Break reach [1 (after the wait for a second key), two
+  // quick presses stop, Stop runs [2, and [3 runs while 0? waits
+  await runSrc(page, '[1 "<B>"$ 1] [2 "/;end"$] 1( 1)');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Control+c');
+  await page.waitForTimeout(400);
+  await page.locator('[data-act="brk"]').first().dispatchEvent('pointerdown');
+  await page.waitForTimeout(400);
+  ok('[1: Ctrl-C and Break run it, and the program carries on',
+     (await screen(page))[0] === '<B><B>' && /^Running/.test(await status(page)), (await screen(page))[0]);
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+c');
+  await until(page, /error B/, 2000);
+  got = await screen(page);
+  ok('[1: two quick Ctrl-Cs stop, and [2 runs after the report', got[1].startsWith('Err B') && got[5] === 'end',
+     got.slice(0, 6).join('|'));
+  await runSrc(page, '[2 "/;bye"$] 1( 1)');
+  await page.waitForTimeout(100);
+  await page.click('#stop');
+  await until(page, /error B/, 2000);
+  got = await screen(page);
+  ok('Stop runs [2', got[5] === 'bye', got.slice(0, 6).join('|'));
+  await runSrc(page, '0r! [3 1r!] 0?# " "$ r@#');
+  await page.waitForTimeout(300);
+  ok('[3 runs while 0? waits', /^Running/.test(await status(page)), await status(page));
+  await page.keyboard.press('k');
+  await until(page, /^Ended/, 2000);
+  got = await screen(page);
+  ok('[3: then the key ends the wait', got[0] === '107 1', got[0]);
 
   // a checked error, as ref.py reports it
   await runSrc(page, '1 2\n3 0/');

@@ -355,6 +355,25 @@ CHK_SESSIONS = {
     'variables start at 0 and words undefined': [R(b' q@# j@#'), R(b' 1 2 W "no"$'), R(b' [W 3#]W')],
 }
 
+# The events, the /; escape and the heap-limit cell, as a run started from
+# the editor has them: each run starts with no event set and the heap limit
+# in its first heap cell, and [2 runs when it ends.
+EV_SESSIONS = {
+    '[2 at the end of a run, and no event carried to the next': [
+        R(b' [2 "E"$] "a"$'), R(b' "b"$'), R(b'1 [2 "/;end"$] "x"$'), G, R(b' "y"$'), G],
+    'the stack after [2': [R(b' 1 2 [2 3]'), R(b' #'), R(b' 5 6'), R(b' [2]'), R(b' + #')],
+    'the heap limit in the first heap cell, every run': [
+        R(b' 0_@#'), R(b'1 0_@#'), G, R(b' 7_; 0_ 7- @#'), R(b'2 "abc"$'), G, R(b' 0_@ 0_ - #')],
+    '/; in a string': [R(b' "a/;b/;"$ 1#'), R(b'1 "x/;"$'), G],
+    '[3 and a key typed at once': [R(b' [3 "."$] 0?#') + b'k', R(b' 6#')],
+}
+EV_CHK_SESSIONS = {
+    '[0, and [2 after a report': [
+        R(b' [0 ;; "H"$] 1 0/ "no"$'), R(b' 7#'), R(b' 1 2 [2 "E"$] 3 0/'), R(b' 4#'),
+        R(b' [0 # 32\' #] 5 X'), R(b' 1 [0 ;; "R"$ 1 0/]8 1 0/'), R(b' 9 #')],
+    '[0 is not carried to the next run': [R(b' [0 "H"$]'), R(b' 1 0/'), R(b'1 [0 ;; "P"$]'), R(b'2 1 0/'), G, G],
+}
+
 # What can't be modelled: a key pressed while a program is busy. (steps, keys
 # by count of characters printed, the patterns that must follow each other in
 # the output; checked: None = every build, True or False = only those.)
@@ -379,6 +398,13 @@ TIMED = {
          rb'\x1b\[4;5H\x1b\[2;3H\.a$']),
     'the break key is on again for the next line': (
         None, [R(b' 1 %d.' % 0), R(b' 1("."$ 1)'), R(b' 8#')], [(60, b'\x03')], [rb'\.{10,}.* 8#\r\n8$']),
+}
+EV_TIMED = {
+    'Ctrl-C with [1 set runs it, and f = 0 ends the run with [2': (
+        None, [R(b' [1 "B"$ 0] [2 "E"$] 1("."$ 1)'), R(b' 8#')], [(40, b'\x03')], [rb'\.{10,}BE 8#\r\n8$']),
+    'Ctrl-C runs [2, then both stacks are cleared': (
+        None, [R(b' 5 [2 "E"$] 1("."$ 1)'), R(b' 8#')], [(40, b'\x03')],
+        [rb'\.{10,}(' + RPT % b'0' + rb')?E\x1b\[\?25h 8#\r\n8$']),
 }
 
 
@@ -435,6 +461,8 @@ def check_editor(base, verbose=True, target=None):
     todo += [(t, f, st) for t, (f, st) in CPM_SESSIONS.items()] if disk else [(t, None, st) for t, st in GEN_SESSIONS.items()]
     if checked:
         todo += [(t, None, st) for t, st in CHK_SESSIONS.items()]
+    todo += [(t, None, st) for t, st in EV_SESSIONS.items()]
+    todo += [(t, None, st) for t, st in EV_CHK_SESSIONS.items()] if checked else []
     for title, file, steps in todo:
         files = {} if file is None else prog(file)
         ed = Ed(sy, cpm, checked, dict(files), target)
@@ -457,7 +485,7 @@ def check_editor(base, verbose=True, target=None):
             if r.files != ed.files and got == exp:
                 print('     files:', {k: v[:40] for k, v in r.files.items()}, 'exp', {k: v[:40] for k, v in ed.files.items()})
         report(ok, title, r, got, exp)
-    for title, (only, steps, timed, pats) in TIMED.items():
+    for title, (only, steps, timed, pats) in list(TIMED.items()) + list(EV_TIMED.items()):
         if only is not None and only != checked:
             continue
         steps = [s.replace(b' 1 0.', b' 1 %d.' % (sy['LET'] + 0x7B)) for s in steps]

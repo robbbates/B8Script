@@ -1,6 +1,6 @@
 # B8Script Spec
 
-Nov 24, 2026 · @ROB8S
+Dec 13, 2026 · @ROB8S
 
 B8Script is a postfix stack language for 64 KB 8-bit computers. Every instruction is one ASCII character, and the source text runs directly, with no compile step.
 
@@ -24,6 +24,7 @@ This spec says what every implementation must do. The other documents:
 - [Memory, heap and machine code](#memory-heap-and-machine-code)
 - [Errors and checked builds](#errors-and-checked-builds)
 - [The break key](#the-break-key)
+- [Events](#events)
 - [The console](#the-console)
 - [Traps](#traps)
 - [Appendix F: The family](#appendix-f-the-family)
@@ -69,7 +70,8 @@ Inside a string, `/` and the character after it are an escape. Escapes are decod
 | Escape | Gives | Examples |
 |---|---|---|
 | `/@` to `/_` | Control codes 00h–1Fh: the character with bit 6 cleared | `/M` CR, `/J` LF, `/[` ESC |
-| `/` before 00h–3Fh | That character | `/"` = `"`, `//` = `/`, `/?` = `?` |
+| `/` before 00h–3Fh, but `;` | That character | `/"` = `"`, `//` = `/`, `/?` = `?` |
+| `/;` | A newline: CR LF, as `/M/J` | `"Done./;"$` |
 | `/DEL` | `?` (DEL with bit 6 cleared) | |
 | `/a` to `/z` | That variable's value, printed as `#` prints it: signed decimal, no space. It is read when the string is printed | `"Score: /s"$` |
 | `/{` | Clear the screen; the cursor goes to the top left | |
@@ -127,7 +129,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 | `(` `)` | Block start, block end | `( flag -- )` |
 | `)(` **†** | Else, next case: a `(` written directly after `)` | `( -- )` |
 | `\` **†** | Break if true | `( flag -- )` |
-| `[` **†** | Define: `[X` a word, `[x` a variable, `[ ` an anonymous block | `[ `: `( -- addr )` |
+| `[` **†** | Define: `[X` a word, `[x` a variable, `[ ` an anonymous block, `[0` to `[3` an event | `[ `: `( -- addr )` |
 | `]` **†** | Return |  |
 | `A`–`Z` **†** | Call that word |  |
 
@@ -156,7 +158,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 - `_` **Signed, and it does not negate.** A positive count allocates, a negative count releases, and `0_` just reads the heap top. One call moves the top by at most 32767 bytes; allocate more with two calls. Negate with `~`. See [Memory, heap and machine code](#memory-heap-and-machine-code).
 - `)(` **Takes no flag.** A `(` with nothing between it and the `)` before it is the next block: it runs only when the block before it did not complete (it was skipped, or left with `\`). With a space, `) (`, the `(` is an ordinary block start that takes a flag. See *Else* under [Control flow](#control-flow).
 - `\` **Exits the innermost block or word.** At `)` it continues after the block, and a block written directly after it, `)(`, runs: `\` gives up on this block and hands over to the next. At `]` it returns. Outside any block or word, it ends the program.
-- `[` **Looks at the next character.** An uppercase letter defines that word; a lowercase letter stores the body's address in that variable; a space pushes the body's address (an anonymous block). Either way it then skips to the matching `]`. Any other character is unsafe: a checked build stops with `W`. Executing `]` jumps to whatever address is on top of the return stack.
+- `[` **Looks at the next character.** An uppercase letter defines that word; a lowercase letter stores the body's address in that variable; a space pushes the body's address (an anonymous block); a digit 0 to 3 gives the body to that event (see [Events](#events)). Either way it then skips to the matching `]`. Any other character is unsafe, the digits 4 to 9 included (they are kept for machine events): a checked build stops with `W`. Executing `]` jumps to whatever address is on top of the return stack.
 - `A`–`Z` **Start undefined.** Calling a word that was never defined is unsafe: a checked build stops with `U`.
 - `"` **The address points into the program text.** An unclosed string runs on into memory (a checked build stops with `Q`).
 - `$` **Can take more than the address.** Each `/~` in the string takes a row and a column from under it: `r c"/~text"$` is `( row col addr -- )`. With too few cells that is a data stack underflow (a checked build stops with `s`). The `/a` to `/z` escapes read their variables as the string is printed, not when it was written.
@@ -208,7 +210,7 @@ What follows from that:
 
 **Definitions.** `[X body]` stores the address after `X` in word X's cell, then skips to the matching `]`. `X` pushes the address after the letter onto the return stack and jumps to the body; executing `]` pops an address and jumps to it. A definition must run before its word is called, and running it again redefines the word. Recursion works.
 
-`[x body]` does the same, but stores the address in variable x. `[ body]` pushes the address instead. Either address can be run by pushing it onto the return stack and executing `]`, as the eval word `[X{]` does: `x@X` (see [Words and code as data](idioms.md#words-and-code-as-data) in idioms.md).
+`[x body]` does the same, but stores the address in variable x. `[ body]` pushes the address instead. `[0 body]` to `[3 body]` give it to an event, and `[0]` to `[3]`, with nothing in them, clear it: see [Events](#events). Either address can be run by pushing it onto the return stack and executing `]`, as the eval word `[X{]` does: `x@X` (see [Words and code as data](idioms.md#words-and-code-as-data) in idioms.md).
 
 ### How skipping works
 
@@ -247,6 +249,8 @@ A flowchart of the skipper, and a worked example, are under [The skipper, step b
 
 **A skip may be remembered.** The text of a running program doesn't change, so an implementation may remember where a skip from each place ended, and the next time skip there at once (the base and fast builds of the interpreters here do: see [Speed tiers](implementing.md#speed-tiers)). A program that changes its own text while it runs may then be skipped by the old text: that is unsafe.
 
+The digit after `[` is passed over like any other character: an event's definition is skipped as a word's is.
+
 **The return stack is exposed.** It holds plain 16-bit addresses and values. `{` and `}` need not be balanced: `)` and `]` act on whatever is on top. That makes goto, eval and tail calls possible (see [Words and code as data](idioms.md#words-and-code-as-data) in idioms.md).
 
 [↑ Back to top](#b8script-spec)
@@ -255,7 +259,9 @@ A flowchart of the skipper, and a worked example, are under [The skipper, step b
 
 **Variables.** `a`–`z` are one cell each: `5x!` stores, `x@` fetches. Their starting values are undefined.
 
-**Heap.** `_` moves the heap top by a signed count and pushes the old top. The heap starts just past the program text. `n_` allocates n bytes and leaves the block's address; `0_` reads the heap top; a negative count releases. One call moves the top by at most 32767 bytes. Growing the heap past its limit, or releasing it below the program's end, is a heap collision: unsafe, and a checked build stops with `H`. The limit is implementation-defined (see the appendices in [implementing.md](implementing.md)). Marking and releasing are under [Memory and data](idioms.md#memory-and-data-layout) in idioms.md.
+**Heap.** `_` moves the heap top by a signed count and pushes the old top. The heap starts just past the program text. `n_` allocates n bytes and leaves the block's address; `0_` reads the heap top; a negative count releases. One call moves the top by at most 32767 bytes. Growing the heap past its limit, or releasing it below the program's end, is a heap collision: unsafe, and a checked build stops with `H`. The limit is implementation-defined (see the appendices in [implementing.md](implementing.md)), and a program can read it.
+
+**The heap limit is in the first heap cell.** At the start of every run (a run from a prompt or an editor too), the interpreter writes the heap limit in the cell at the heap top, without moving the top, so `0_@` reads it. The limit is the first address the heap may not reach. Read it before the first allocation, which may overwrite it: a kit that allocates as it loads (the Stack kit) comes after. The memory left is the limit minus `0_`, in bytes; it can pass 32767, so compare it unsigned. Marking and releasing are under [Memory and data](idioms.md#memory-and-data-layout) in idioms.md.
 
 **The grave (`` ` ``)** does two jobs, chosen by the next character.
 
@@ -280,7 +286,7 @@ B8Script comes in two kinds of build. An **unchecked** build checks nothing, for
 |---|---|
 | Required | Everything in this spec, for programs that stay inside it |
 | Implementation-defined | Stack sizes beyond the 64 data cells and 64 return-stack entries every build has, heap start and limit, memory layout, starting values of variables and words, how often the break key is polled, the `n~?` details listed under `?`, system addresses, the machine-code contract, and which environments a build offers |
-| Unsafe (anything may happen in an unchecked build) | Data or return stack underflow or overflow, heap collision, stores outside the program's space, changing the program's own text while it runs, calling an undefined word, unclosed strings, printing an address with no closing quote, `[` not followed by a letter or space, reserved bytes outside strings, dividing by zero, unbalanced or mismatched brackets, and anything machine code does |
+| Unsafe (anything may happen in an unchecked build) | Data or return stack underflow or overflow, heap collision, stores outside the program's space, changing the program's own text while it runs, calling an undefined word, unclosed strings, printing an address with no closing quote, `[` not followed by a letter, a space or a digit 0 to 3, reserved bytes outside strings, dividing by zero, unbalanced or mismatched brackets, and anything machine code does |
 
 ### What a checked build adds
 
@@ -305,7 +311,7 @@ B8Script comes in two kinds of build. An **unchecked** build checks nothing, for
 | `O` | Store with `!`, `^` or `.` outside the program's space |
 | `U` | Undefined word |
 | `Q` | Missing closing quote: an unclosed string, or `$` running into NUL |
-| `W` | `[` not followed by a letter or a space |
+| `W` | `[` not followed by a letter, a space or a digit 0 to 3 |
 | `X` | Reserved byte (80h–FFh) outside a string |
 | `Z` | Divide by zero |
 | `N` | Unbalanced or mismatched brackets |
@@ -327,7 +333,7 @@ R:1
 - **Line 3:** `R:` and the return stack's depth.
 - The report goes to the console, or the platform's error channel where it has one, never into a program's redirected output.
 
-**After an error or a break,** a one-shot build returns to the OS or monitor. A build with a prompt or editor returns there, with both stacks cleared and words and variables kept.
+**After an error or a break,** the end event `[2` runs if it is set (and a checked build's error first runs the error event `[0` if it is set: see [Events](#events)). Then a one-shot build returns to the OS or monitor. A build with a prompt or editor returns there, with both stacks cleared and words and variables kept.
 
 **No report at a normal end.** A program that ends normally prints nothing extra, so its output can be piped.
 
@@ -337,19 +343,45 @@ R:1
 
 Every build, checked or not, stops a running program on Ctrl-C (03h).
 
-- The key is polled at the true `)` loop-back and at every word call, which catches every endless loop, including [the goto idiom](idioms.md#words-and-code-as-data) (a word call). Endless recursion overflows the return stack anyway. An implementation may poll only every so often, for speed, as long as it polls at least once every 256 of those points.
+- The key is polled at the true `)` loop-back and at every word call, and read by `?` while it waits, which catches every endless loop, including [the goto idiom](idioms.md#words-and-code-as-data) (a word call). Endless recursion overflows the return stack anyway. An implementation may poll only every so often, for speed, as long as it polls at least once every 256 of those points.
 - A poll that reads a key other than Ctrl-C holds it for the next `?`, and a newer key replaces the held one. A program never sees Ctrl-C.
 - Only the keyboard or terminal breaks. When the input is a file or a pipe, its 03h bytes are data, which `?` gives the program like any other byte (see `?` under [Marked characters](#marked-characters)), and the break check never reads that input.
 - A checked build reports `B` with the place, which shows where an endless loop was spinning. What an unchecked build prints is implementation-defined.
+- A program can take the break key for itself with the break event `[1` (see [Events](#events)).
 - An implementation may let a program turn the break key off, through a system address given in its appendix, so that the program reads Ctrl-C as an ordinary key (03h). Even then, Ctrl-C pressed twice in quick succession always breaks, so a runaway program can always be stopped.
 
 How an interpreter keeps the host's stack safe across a stop is under [Host stacks](implementing.md#host-stacks) in implementing.md.
 
 [↑ Back to top](#b8script-spec)
 
+## Events
+
+An event is a routine the interpreter runs when something happens: an error, the break key, the program ending, or a wait for a key. `[` and a digit gives it its routine, as `[` and a letter defines a word: `[2 "/|"$]` gives the end event a body that shows the cursor. `[2]`, with nothing in it, clears it. Running a definition again replaces the routine.
+
+| Event | Runs when | Gets | When its `]` is reached |
+|---|---|---|---|
+| `[0` error | A checked build finds an error, other than `B`. Both stacks are cleared, then the place and the code are pushed | `( addr code -- )`: the address of the character that failed, and the error's letter on top | The program ends (running `[2`). To recover, the routine calls back into the program, whose stacks are now clean |
+| `[1` break | Ctrl-C, at the break poll or while `?` waits | nothing; it leaves `( -- f )` | f = 0: the program ends (running `[2`). Otherwise it carries on where it was |
+| `[2` end | Every ending: the end of the text, `\` at the top level, a stop by Ctrl-C, a stop by an error (after its report). Both stacks are cleared first | nothing | The program ends |
+| `[3` idle | Over and over while `0?` waits with no key. Only `0?`: not `n?`, which times real-time games, and not `n~?` | nothing | It goes back to waiting |
+
+`[4` to `[9` are kept for events a machine may add (timers, interrupts); a checked build stops with `W` on them.
+
+**Safe moments.** An event's routine runs between commands, never in the middle of one. The break event comes at the break poll (see [The break key](#the-break-key)) or while `?` waits; a `?` it interrupts runs again from the start, with the same count, when the routine carries on (a line being read starts again, empty). The idle event runs as if `?` had stopped waiting for a moment and then started again.
+
+**Re-entry.** While `[1` or `[3` runs, that same event behaves as if it were unset: a Ctrl-C in the break routine stops the program, and `0?` in the idle routine just waits. The routine is put back when its `]` is reached. `[2` is cleared when it runs, and so are `[1` and the break-off address (see [The break key](#the-break-key)), so a Ctrl-C during `[2` stops at once. `[0` stays set when it runs, so a program that recovers by calling back into itself is still covered for the next error; but an error in `[0`'s own text, from its first character to its `]`, doesn't run it again: the error is reported and the program ends.
+
+**The break key with `[1` set** works as it does with the break key turned off: the interpreter waits a moment (about a quarter of a second) for a second key. A second Ctrl-C stops the program, as two quick presses always do; any other key is held for the next `?`. Then `[1` runs. If the program has also turned the break key off, that wins: the program reads Ctrl-C as 03h, and `[1` doesn't run.
+
+**Unchecked builds** have `[1`, `[2` and `[3`. They accept `[0` but never run it, as they find no errors. On `[4` to `[9` they do what they do on any other character after `[`.
+
+A routine can use the stacks as any code can, but it starts with what was there: `[3` with the count of the `?` it interrupted on top, `[1` with whatever the program had when the key was seen. It must leave them as it found them (and `[1` its flag on top).
+
+[↑ Back to top](#b8script-spec)
+
 ## The console
 
-Output is a stream of bytes: `'`, `$` and `#` write to it, and a line ends with CR LF (`13'10'`, or `/M/J` in a string). Input is raw bytes from `?`. What special keys (arrows, function keys) send is implementation-defined; on an ANSI terminal the arrows send ESC `[` and a letter.
+Output is a stream of bytes: `'`, `$` and `#` write to it, and a line ends with CR LF (`13'10'`, or `/;` in a string). Input is raw bytes from `?`. What special keys (arrows, function keys) send is implementation-defined; on an ANSI terminal the arrows send ESC `[` and a letter.
 
 **Control codes.** These act on the cursor rather than print:
 
@@ -374,7 +406,7 @@ What the other control codes do (TAB and ESC among them) is implementation-defin
 
 For example, `"/{"$ 2 0"/~Score: /s/}"$` clears the screen, then writes the score at the start of row 2 and clears the rest of that line.
 
-- **Hiding the cursor.** A program that hides the cursor must show it again before it ends, or the cursor stays hidden after it. After a break or an error the program can't, so an environment that goes back to a prompt or editor should show the cursor again itself.
+- **Hiding the cursor.** A program that hides the cursor must show it again before it ends, or the cursor stays hidden after it. The end event can do it however the program ends, a break or an error included: `[2 "/|"$]`. A program that doesn't, can't after a break or an error, so an environment that goes back to a prompt or editor should show the cursor again itself.
 - **Rows and columns** run from 0 to one less than the screen's height and width. The cursor's place after `/~` with a row or column off the screen is undefined.
 - **How a build does it** is up to the build, and its appendix in [implementing.md](implementing.md) says (ANSI sequences, or the machine's own routines: see [Build options](implementing.md#build-options)).
 - **Screen size** is implementation-defined and given in the appendix; 80 × 24 is the usual. Programs that assume a size should say so.
@@ -401,7 +433,7 @@ Because a program's screen control is in the escapes and not in a terminal's cod
 - **The variable escape is for plain variables, read when printed.** `/x` prints the cell of variable x at the moment the string is printed, the same as `x@#`. It can't print an expression, a cell of an array or a value on the stack. A string printed later than it is built, or copied elsewhere and printed from there, prints the variable's value at that later time.
 - **Several `/~` in one string** each take a row and a column from under the string's address, in that order, the first pair nearest the address.
 - **A key ends a wait early.** `n?` returns as soon as a key comes, so a loop timed by `n?` runs faster while keys are pressed.
-- **System values live in the appendices.** Heap limit, free memory, the break-off address and similar values are per build (see [implementing.md](implementing.md)). A program that uses them is tied to that build.
+- **System values live in the appendices.** The break-off address and similar values are per build (see [implementing.md](implementing.md)). A program that uses them is tied to that build. The heap limit is the exception: `0_@` reads it at the start of a run, on every build.
 - **A checked run is not proof.** A checked build zeros variables, and an unchecked build does not. A program that reads a variable before storing to it can work on one and fail on the other. Test once on an unchecked build too.
 
 ### Don't rely on
@@ -414,7 +446,7 @@ These differ between builds or environments, so a portable program must not depe
 - how `n~?` echoes and treats keys other than Backspace and CR;
 - the result of dividing by 0;
 - what happens after the last column, what control codes other than CR, LF, BS and BEL do, the screen's size, where the cursor goes for a row or column off the screen, and what a terminal's own sequences (sent with `/[` or `27'`) do;
-- memory layout, the heap limit, and either stack holding more than 64 (data cells, or return-stack entries: a word call, a block entered and a value parked with `{` take one each).
+- memory layout, the heap limit's value (read it with `0_@`), and either stack holding more than 64 (data cells, or return-stack entries: a word call, a block entered and a value parked with `{` take one each).
 
 [↑ Back to top](#b8script-spec)
 
@@ -453,6 +485,9 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | A specification | One spec, with required, implementation-defined and unsafe behaviour separated, for Z80, 8080, 6502, 6809 and x86 builds that must print the same results | Mouse's book came closest. The others are defined by one implementation and its README |
 | Error checking | Checked builds stop with a code, the line and column, and both stacks | Mouse and STABLE have a trace. The others document no checks |
 | The break key | Every build stops on Ctrl-C, polled at loops and calls | Not specified in most members |
+| Events | Routines a program gives to four events: an error, the break key, the program ending and the wait for a key, each with `[` and a digit | As far as the members' published documentation shows, none has them: MINT's README documents no interrupt, error, break, idle or startup hooks |
+| Error recovery | In a checked build, the error event gets the place and the code with both stacks cleared, and can carry on by calling back into the program | As far as the members' documentation shows, an error stops the program, where any check exists |
+| Clean exits | The end event runs on every ending, a break or an error included, so a program can always show the cursor again or tidy the screen | As far as the members' documentation shows, nothing runs when a program stops |
 | The console | Escapes for clear, clear to end of line, cursor on and off and cursor placement; variables printed inside strings; timed key waits; a line reader | Text out and one key in, with screen control left to terminal codes |
 | Control flow | One bracket pair gives if, else, do-while and while, with a flag tested at each end, and `\` leaves early. The else, `)(`, costs no character and no state: it is the same brackets written together | Mouse loops with `( )` and leaves with `^`; STABLE has separate `( )` for if and `[ ]` for while; FALSE uses lambdas with `?` and `#` |
 | Arithmetic | Full 16-bit multiply, and divide that leaves the remainder too | MINT multiplies 8 by 8 bits and divides 16 by 8. FALSE divides without a remainder |
@@ -478,6 +513,7 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Parameters and locals | None: words share the 26 variables, and clobbering is the programmer's to avoid | Mouse passes parameters to macros |
 | Code as values | Anonymous blocks exist, but control flow doesn't use them | FALSE builds all its control flow on lambdas |
 | Leaving a word from inside a block | `\` leaves only the innermost block; see *Exit the caller from inside blocks* in [idioms.md](idioms.md#words-and-code-as-data) | Not checked for the other members |
+| System values | The heap-limit cell, read with `0_@` at the start of a run (the heap top and the remainder come from `0_` and `/` themselves) | MINT has more system variables: the carry, the heap pointer, loop indexes, the remainder and the stack depth |
 | Floating point | None | STABLE, as an option |
 | Storage | None of its own; machine code or the OS | STABLE saves blocks to a file |
 | Names | 26 words and 26 variables | The same limit across the family. Only Forth, outside it, has open-ended names |

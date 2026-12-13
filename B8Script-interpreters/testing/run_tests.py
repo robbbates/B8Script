@@ -14,6 +14,7 @@ import sys, os, re
 sys.path.insert(0, os.path.dirname(__file__))
 from ref import Ref
 from tests import SUITE, MC, ERRS, LOOSE, CHK
+from test_events import check_events
 
 def expected(prog, inp, cpm, retbyte, plat, checked=False):
     return Ref(prog, inp, cpm=cpm, retbyte=retbyte, checked=checked, **plat).run(50_000_000)
@@ -57,6 +58,7 @@ def check(runner, name, cpu, cpm, checked, retbyte, games=True, verbose=False, p
             elif verbose:
                 print('  ok', n, out[-40:])
     fails += check_break(runner, checked, plat.get('let', 0x8000) + 0x7B, verbose)
+    fails += check_events(runner, checked, plat, cpm, retbyte, verbose)
     print(f'{name}: {"PASS" if not fails else str(fails)+" FAILED"}')
     return fails
 

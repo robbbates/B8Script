@@ -10,8 +10,9 @@
 ;  CP/M; the line is kept only so that build.sh works):
 ;    CHECKED  0 = no checks (spec: an unchecked build checks nothing)
 ;             1 = a checked build: variables start at 0, words start
-;                 undefined, and every error in the spec's table stops the
-;                 program with the three-line report, then goes to EXIT:
+;                 undefined, and every error in the spec's table runs [0
+;                 if it is set, or else stops the program with the
+;                 three-line report and ends it (running [2):
 ;                   Err X @ line,col
 ;                   D:n: ... v v v      (n = depth, then the top 8 values)
 ;                   R:n
@@ -39,6 +40,10 @@
 ;  In every build Ctrl-C stops a running program (the unchecked build goes
 ;  to EXIT without a word): see the console layer below for the rules, the
 ;  held key and the break-off cell at 827Bh.
+;
+;  Every build has the events: [1 break, [2 end and [3 idle, and in the
+;  checked build [0 error (see "Events", after the console layer). Every
+;  run starts with the heap limit in the first heap cell, so 0_@ reads it.
 ;
 ;  Assembler: asm80, M6809 mode.
 ; =============================================================================
@@ -107,10 +112,13 @@ SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
 ;                 (a word cell is always 64 bytes below its variable), the
 ;                 heap pointer at +7Ch (= z10+), interpreter variables in the
 ;                 gaps, and the n~? line buffer at +80h..+FFh. The break-off
-;                 cell is at +7Bh (827Bh); +7Ah is free.
+;                 cell is at +7Bh (827Bh); the event cells at +3Eh ([0) and
+;                 +74h, +76h, +78h ([1, [2, [3); +7Ah is free.
 ;    8300h-       PROG, the program text, NUL-terminated; the heap starts
 ;                 after the NUL and grows to HEAPLIM*256 (F000h; EF00h
-;                 with base, DF00h in the fast build)
+;                 with base, DF00h in the fast build). Each run starts with
+;                 HEAPLIM*256 in the first heap cell (the heap top is not
+;                 moved), so 0_@ reads the limit.
 ;    EF00h-EFFFh  base: the skip cache (CPAGE), the page at the heap limit,
 ;                 which the heap never reaches. (Fast build: DF00h-DFFFh.)
 ;    F000h-       this image (ROM). The reset vector (FFFEh) must point to
@@ -173,6 +181,11 @@ PSAV    EQU     3Ch             ; checked: the address '$' prints from (big-
                                 ;   endian), put back on the stack for a Q
 BRKOFF  EQU     7Bh             ; the break-off cell (827Bh, z9+): 0 = the
                                 ;   break key is on
+EV0     EQU     3Eh             ; the event cells (big-endian): the body's
+EV1     EQU     74h             ;   address, or a high byte of 0 for none
+EV2     EQU     76h             ;   (no body is in page 0). [0 error in the
+EV3     EQU     78h             ;   gap after Z, [1 break, [2 end, [3 idle
+                                ;   in the gap after z
 LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 RSTOP   EQU     RSPAGE*256+100h ; empty return stack
 RSLIM   EQU     RSPAGE*256+40h  ; checked: S may go no lower between characters
@@ -241,6 +254,9 @@ sz:     CLR     ,X+
         IF      1-CHECKED
         CLR     <KEYBUF         ; no key held
         CLR     <BRKOFF         ; the break key is on
+        CLR     <EV1            ; no event set
+        CLR     <EV2
+        CLR     <EV3
         LDX     #PROG
         ENDIF
         TFR     X,Y             ; the reading position; the heap starts
@@ -249,6 +265,8 @@ sc:     LDA     ,X+             ;   after the program's NUL
         TFR     X,D
         STB     <HEAP           ; (little-endian)
         STA     <HEAP+1
+        LDD     #HEAPLIM        ; the heap limit in the first heap cell
+        STD     ,X              ;   (00h, then the page: little-endian)
         IF      CHECKED
         STX     <PEND           ; the heap may never go below this
         ENDIF
@@ -438,7 +456,7 @@ e_undef:LDA     #'U'            ; a word never defined (its cell is still 0)
 eall:   JMP     error
         ENDIF
 
-fin:    JMP     EXIT            ; the program has ended
+fin:    JMP     evend           ; the program has ended (or a body returned)
         IF      SBASEU
 lwu:    LEAY    1,Y             ; x^ (from lower: here, where the inner
         PSHU    X               ;   loop's short branches still reach fin)
@@ -489,9 +507,12 @@ rd1:    BSR     isdig
 ;      next '?', and a newer one takes its place;
 ;    - '?' (getk) takes the held key first;
 ;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-;      key like any other, but two of them within about 250 ms still stop it.
+;      key like any other, but two of them within about 250 ms still stop it;
+;    - with [1 set, Ctrl-C waits for a second key in the same way, and then
+;      runs [1 (evbrk), unless BRKOFF is set too: that wins.
 ;  On a break the unchecked build ends without a word (EXIT); the checked
-;  one reports B. All three keep B, X, Y and U.
+;  one reports B. Either then runs [2. All three keep B, X, Y and U, unless
+;  they start [1.
 ; =============================================================================
 ; pollk: the break check, at every word call and every true ')' loop-back.
 ; It looks at the keyboard only once in 256 calls.
@@ -509,13 +530,15 @@ getk:   LDA     <KEYBUF         ; a held key goes first, and is taken out of
         BNE     cc9
         JSR     KEY
         BEQ     cc9
-; ctlc: a key has been read. If it is Ctrl-C and the break key is on, that
-; is the end. If the program has turned it off, wait about 250 ms for one
-; more key: a second Ctrl-C is the end too; any other key is held (the
-; newest wins), and the Ctrl-C goes on: A = 3, zero flag clear.
+; ctlc: a key has been read. If it is Ctrl-C, the break key is on and [1
+; is not set, that is the end. Otherwise wait about 250 ms for one more key:
+; a second Ctrl-C is the end too; any other key is held (the newest wins).
+; Then with the break key off the Ctrl-C goes on: A = 3, zero flag clear;
+; with it on, [1 runs.
 ctlc:   CMPA    #3
         BNE     cc9
-        TST     <BRKOFF
+        LDA     <BRKOFF
+        ORA     <EV1            ; (the high byte: not 0 if [1 is set)
         BEQ     brk
         PSHS    X
         LDX     #250*MSLOOP
@@ -527,8 +550,10 @@ cc1:    JSR     KEY
 cc2:    CMPA    #3
         BEQ     brk
         STA     <KEYBUF
-cc3:    LDA     #3
-        PULS    X
+cc3:    PULS    X
+        TST     <BRKOFF
+        BEQ     evbrk           ; the break key is on: [1 is set
+        LDA     #3
 cc9:    RTS
         IF      1-CHECKED
 brk     EQU     fin             ; the unchecked build stops without a word;
@@ -538,16 +563,180 @@ brk     EQU     e_break         ;   the checked build reports B (the report
         ENDIF                   ;   takes S from SSAV, so the depth of the
                                 ;   calls here doesn't matter)
 
+; =============================================================================
+;  Events
+;
+;    [d body]  gives the body to event d, 0-3 (its cell holds the body's
+;              address); [d] clears it. [4 to [9: the checked build stops
+;              with W, the unchecked one takes them as '[ '.
+;    [0 error  checked builds: both stacks are cleared, ( addr code -- ) is
+;              pushed and the body runs; its ']' ends the program (running
+;              [2). Not for B, nor for an error in [0's own text, from its
+;              body up to its ']': those are reported. It stays set.
+;    [1 break  Ctrl-C, at the break poll or while '?' waits. Its ']' takes a
+;              flag: 0 ends the program (running [2), else it carries on.
+;    [2 end    every ending: the NUL, '\' with no closer, a stop by Ctrl-C or
+;              an error (after the report). Both stacks are cleared, and so
+;              are [1, [2 and the break-off cell, so a Ctrl-C during it
+;              stops at once.
+;    [3 idle   each millisecond that 0? waits with no key; its ']' goes back
+;              to the '?'.
+;
+;  A body runs only between characters: it is started by setting the IP to
+;  it and going to the inner loop, with the return stack as it was when
+;  the character began, so a native routine that started it is left. [1 and
+;  [3 push three entries on S: where to carry on, the body, and a stub, a
+;  NUL in this image (evstb, evsti). Their cell is clear while the body runs,
+;  so the event behaves as unset. The body's ']' returns to the stub, the
+;  inner loop reads the NUL and goes to fin, and evend tells the stubs
+;  apart by the IP: it puts the body back in its cell and carries on. [0 and
+;  [2 push only the end stub, evste: they never come back.
+;
+;  When [1 or [3 interrupts a '?', the IP goes back onto the '?' with its
+;  count still on top, so the '?' runs again from the start.
+; =============================================================================
+        IF      FAST
+NXT     EQU     fnext           ; the inner loop, where a body starts
+        ENDIF
+        IF      1-FAST
+NXT     EQU     next
+        ENDIF
 
+; evbrk: Ctrl-C with [1 set and the break key on (from ctlc; on S, what
+; ctlc returns to). A Ctrl-C that pollk held goes. From the break poll the
+; program carries on at the IP; from '?' (getk, at ktret or lnret) the '?'
+; runs again with its count: n~? has made it the most allowed, which is
+; made minus that again.
+evbrk:  LDA     <KEYBUF
+        CMPA    #3
+        BNE     eb1
+        CLR     <KEYBUF
+eb1:    PULS    X               ; where ctlc was to return to
+        LDD     #(evstb&0FFh)*256+EV1 ; [1, and the stub that puts it back
+        CMPX    #ktret
+        BEQ     evq             ; n? or 0?
+        CMPX    #lnret
+        BNE     evcall          ; the break poll
+        NEG     1,U             ; n~?
+; evq: from '?': the IP back on it, and its return to the inner loop dropped.
+evq:    LEAY    -1,Y
+        LEAS    2,S
+; evcall: run the body of [1 or [3 and come back to Y. A = the stub's low
+; byte, B = the event's cell; S as when the character began.
+evcall: PSHS    Y               ; where to carry on
+        LDX     #LET
+        ABX
+        LDY     ,X              ; the body,
+        CLR     ,X              ;   its cell clear while it runs
+        LDB     #evstb/256
+        EXG     A,B             ; D = the stub
+        PSHS    Y,D             ; the body (to put back), and the stub on top
+        JMP     NXT
+
+; kti: 0? has had no key for a millisecond (TOS = 0, X = 0; on S, the
+; return from '?' to the inner loop). With [3 set, it runs.
+kti:    TST     <EV3
+        LBEQ    kt1             ; no [3: wait on
+        LDD     #(evsti&0FFh)*256+EV3
+        BRA     evq
+
+; evend: every ending comes here, by fin: the NUL at the end of the text,
+; '\' with no closer, a stop by Ctrl-C (the unchecked build). A NUL that is
+; one of the stubs is a body of [1 or [3 returning.
+evend:  CMPY    #evstb+1
+        BEQ     evb
+        CMPY    #evsti+1
+        BNE     evx
+        PULS    D               ; idle: [3 back, and the '?' runs again
+        STD     <EV3
+        BRA     evr
+evb:    PULS    D               ; break: [1 back, and its flag
+        STD     <EV1
+        LDD     ,U++
+        BEQ     evx             ; 0: the end
+evr:    PULS    Y               ; where to carry on
+        JMP     NXT
+; evx: the end (also after an error's report). [2 runs if it is set, with
+; both stacks cleared; [1, [2 and the break-off cell are cleared first.
+evx:    TST     <EV2
+        LBEQ    EXIT
+        LDY     <EV2
+        CLR     <EV1
+        CLR     <EV2
+        CLR     <BRKOFF
+        LDU     #DSTOP
+evgo:   LDS     #RSTOP          ; a body that ends the program: S holds only
+        LDX     #evste          ;   the end stub
+        PSHS    X
+        JMP     NXT
+evstb:  FCB     0               ; a break body returns here,
+evsti:  FCB     0               ;   an idle body here,
+evste:  FCB     0               ;   an error or end body here: the end
+
+        IF      CHECKED
+; everr: an error (A = its letter, AT = the place, S fresh). With [0 set, not
+; a break, and the place outside [0's own text, [0 runs: both stacks are
+; cleared, then the place and the code pushed. Otherwise it returns, and
+; the report follows.
+everr:  CMPA    #'B'
+        BEQ     ev9
+        TST     <EV0
+        BEQ     ev9
+        PSHS    A
+        LDY     <EV0            ; [0's own text: from its body to past its ']'
+        JSR     skip
+        PULS    A
+        LDX     <AT
+        CMPX    <EV0
+        BLO     er2             ; the place is below it
+        PSHS    Y
+        CMPX    ,S++
+        BLO     ev9             ; the place is in it: the report
+er2:    LDU     #DSTOP
+        TFR     A,B
+        CLRA
+        PSHU    D,X             ; ( addr code -- )
+        LDY     <EV0
+        BRA     evgo
+ev9:    RTS
+        ENDIF
+
+; evdef: '[' and not a letter (from h_def: A = the character - 'A'). A digit
+; 0-3 is an event: its cell gets the body's address, or a high byte of 0
+; for '[d]'. Anything else is an anonymous block in the unchecked build;
+; the checked one takes a space as that, and stops with W on the rest.
+evdef:  ADDA    #'A'-'0'        ; a digit gives 0-9
+        CMPA    #4
+        BHS     evnd
+        ASLA                    ; the cell: EV0, or EV1-EV3 in a row
+        BNE     ed1
+        LDA     #EV0-EV1+2
+ed1:    ADDA    #EV1-2
+        LDX     #LET
+        LEAX    A,X
+        STY     ,X              ; the body,
+        LDB     ,Y
+        CMPB    #']'
+        BNE     ed2
+        CLR     ,X              ;   or none
+ed2:
+        IF      1-CHECKED
+        JMP     skip
+evnd:   PSHU    Y               ; an anonymous block: push its address
+        JMP     skip
+        ENDIF
+        IF      CHECKED
+        JMP     dsk             ; (the skip, which must end at ']')
+evnd:   JMP     def1            ; a space, or W
+        ENDIF
 
 ; hexc: if the character at IP is a hex digit (0-9, A-F, a-f), step over it
 ; and return its value in A with the carry set; otherwise leave the IP and
 ; return with the carry clear.
 ; (In the unchecked build it is here, ahead of the table, to leave room in
-; the two ranges after it; the checked build has it next to the grave, and
-; so does the unchecked base build, which needs its bytes there instead.)
-        IF      (1-CHECKED)*(1-QK)
-hexc:   BSR     isdig
+; the two ranges after it; the checked build has it next to the grave.)
+        IF      1-CHECKED
+hexc:   JSR     isdig           ; (the events are in the way)
         BLO     hv1             ; C = 1
         ANDA    #0DFh
         SUBA    #11h
@@ -572,8 +761,9 @@ hv9:    RTS
 ;  holds whole addresses and there are no rules about where handlers go.
 ;
 ;  The unchecked base build keeps to the same rules: its skip and udiv are
-;  out in the tail, and hexc comes into the first range, where the checked
-;  build has it. The fast build has no PTAB (see "The fast build").
+;  out in the tail. In every unchecked build hexc and the events are ahead
+;  of the table, out of the ranges. The fast build has no PTAB (see "The
+;  fast build").
 ; =============================================================================
         IF      (1-CHECKED)*(1-FAST)
 PGRET   EQU     (h_ret-PTAB)/256        ; 0 = first range, 1 = second
@@ -754,7 +944,7 @@ h_neg:  CLRA
 st0:    STD     ,U
         RTS
 
-        IF      CHECKED+QK
+        IF      CHECKED
 hexc:   JSR     isdig
         BLO     hv1             ; C = 1
         ANDA    #0DFh
@@ -786,11 +976,11 @@ h_break:LDD     ,U++
         BEQ     sk9             ; false: nothing to do
         BSR     skip
         ENDIF
-        IF      (1-CHECKED)*(1-QK)
+        IF      1-CHECKED
         BEQ     hx9             ; false: nothing to do (the grave's RTS)
         JSR     skip            ; (unchecked: in the tail)
         ENDIF
-        IF      QK
+        IF      CHECKED*QK
         BEQ     hv9             ; false: nothing to do (hexc's RTS)
         JSR     skip            ; (base: in the tail, with its cache)
         ENDIF
@@ -836,14 +1026,15 @@ els:    LDA     ,Y
 
 ; '[' followed by a letter stores the body's address in that letter's cell:
 ; uppercase is a word, lowercase a variable. Followed by a space it pushes
-; the body's address instead. Either way it then skips to the matching ']'.
-; (The unchecked build takes anything that is not a letter as the space; the
-; checked build stops on it.)
+; the body's address instead, and followed by a digit 0-3 it gives the body
+; to that event (evdef). Either way it then skips to the matching ']'.
+; (The unchecked build takes anything else as the space; the checked build
+; stops on it.)
         IF      CHECKED
-def1:   CMPA    #' '-'A'+256
+def1:   CMPA    #(' '-'0')&0FFh ; (from evdef: A = the character - '0')
         BEQ     def2
-        LEAY    -1,Y            ; anything but a letter or a space: W. The
-        STY     <AT             ;   place is that character, just read
+        LEAY    -1,Y            ; anything but a letter, a space or 0-3: W.
+        STY     <AT             ;   The place is that character, just read
         LDA     #'W'
 ejmp:   JMP     error           ; (H and N come here too)
         ENDIF
@@ -852,27 +1043,22 @@ h_def:  LDA     ,Y+
         TFR     A,B             ;   lands 64 bytes up
         ANDB    #0DFh           ; fold case
         CMPB    #26
-        IF      1-CHECKED
-        BHS     def2            ; not a letter
-        ENDIF
-        IF      CHECKED
-        BHS     def1
-        ENDIF
+        LBHS    evdef           ; not a letter: an event, or the rest
         JSR     cellx
         TFR     Y,D
         STB     ,X              ; little-endian
         STA     1,X
-        FCB     8Ch             ; (CMPX #: steps over the PSHU)
-def2:   PSHU    Y               ; an anonymous block: push its address
         IF      1-CHECKED
         JMP     skip            ; (in the tail; base's with its cache)
         ENDIF
         IF      CHECKED
+        FCB     8Ch             ; (CMPX #: steps over the PSHU)
+def2:   PSHU    Y               ; an anonymous block: push its address
         ; Checked: the skip must end at a ']' (A = 2), or for a false '(',
         ; which comes to opf, at a ')' (A = 0). Anything else stops with N.
         ENDIF
         IF      CHECKED*(1-QK)
-        BSR     skip
+dsk:    BSR     skip
         SUBA    #2
         FCB     8Ch             ; (CMPX #: steps over the BSR)
 opf:    BSR     skip
@@ -882,7 +1068,7 @@ opf:    BSR     skip
         BRA     ejmp
         ENDIF
         IF      CHECKED*QK
-        JSR     skip            ; (base: in the tail, with its cache)
+dsk:    JSR     skip            ; (base: in the tail, with its cache)
         SUBA    #2
         BRA     of1
 opf:    JSR     skip
@@ -961,13 +1147,13 @@ h_key:  LDX     ,U
         BMI     line
 kt1:    LDB     #MSLOOP         ; one millisecond, roughly
 kt2:    JSR     getk
-        BNE     kt3
+ktret:  BNE     kt3             ; (evbrk knows getk's return by ktret)
         DECB
         BNE     kt2
+        LEAX    ,X              ; 0? never counts down: it waits, and runs
+        LBEQ    kti             ;   [3 if it is set
         LEAX    -1,X
         BNE     kt1             ; A = 0 if the time ran out
-        LDX     ,U              ; 0?: the countdown from 0 took 65536 ms;
-        BEQ     kt1             ;   run it again, until a key comes
 kt3:    CLR     ,U
         STA     1,U
         RTS
@@ -984,7 +1170,7 @@ ln1:    NEG     1,U
         LDX     #LINEBUF
         CLRB
 ln2:    JSR     getk
-        BEQ     ln2
+lnret:  BEQ     ln2             ; (and this one by lnret)
         CMPA    #13
         BEQ     ln5
         CMPA    #8
@@ -1228,7 +1414,8 @@ e_quote:LDA     #'Q'            ; " or $ ran into the NUL
 ;     D:n:[ ...][ v]*  CR LF     (the top 8 cells, bottom to top, signed)
 ;     R:n CR LF
 ;
-;  and goes to EXIT. Line and column count from 1: the line is one more
+;  and goes to evx, the end. (everr first runs [0 instead, if it is set
+;  and takes the error.) Line and column count from 1: the line is one more
 ;  than the LFs between PROG and the place, the column the distance from the
 ;  last LF (or from PROG-1). A place below PROG is in the n~? line buffer:
 ;  line 0, column = its offset there + 1. Numbers other than the cells are
@@ -1240,6 +1427,7 @@ e_quote:LDA     #'Q'            ; " or $ ran into the NUL
 ;  (80F0h), below those bytes.
 ; =============================================================================
 error:  LDS     #RSREP
+        JSR     everr           ; [0, if it is set and takes this error
         TFR     A,B             ; the letter (pmsg and CONOUT keep B)
         BSR     pmsg
         FCB     13,10,"Err",' '+80h
@@ -1317,7 +1505,7 @@ sl9:    BSR     pmsg
         BSR     pdh
         BSR     pmsg
         FCB     13,10+80h
-        JMP     EXIT
+        JMP     evx             ; the end ([2)
 
 ; pdh: print D/2 (a depth: D is twice it), unsigned.
 pdh:    LSRA
@@ -1399,9 +1587,9 @@ dv1:    TST     ,S+
         BRA     negt            ; r's sign
 
 ; '$' prints the string at TOS, decoding escapes: '/' plus a character from
-; 60h to 7Eh is one of the escapes at pesc; '/' plus any other character
-; clears that character's bit 6 (/M is CR, '/' and DEL is '?'; '/', '"'
-; and '?' have no bit 6, so //, /" and /? give themselves). The address
+; 60h to 7Eh is one of the escapes at pesc; /; is CR LF; '/' plus any other
+; character clears that character's bit 6 (/M is CR, '/' and DEL is '?';
+; '/', '"' and '?' have no bit 6, so //, /" and /? give themselves). The address
 ; comes off the stack first, and Y walks the string (the IP waits on S), so
 ; that /~ finds its row and column on top, and an escape may use A, B, X
 ; and the routines.
@@ -1428,8 +1616,13 @@ pr0:    LDA     ,Y+
         BHS     pr2
         BSR     pesc
         BRA     pr0
-pr2:    ADDA    #60h            ; any other: bit 6 goes
-        ANDA    #0BFh
+pr2:    ADDA    #60h            ; any other: bit 6 goes,
+        CMPA    #';'            ;   but /; is CR LF
+        BNE     pr3
+        LDA     #13
+        BSR     putc
+        LDA     #10
+pr3:    ANDA    #0BFh
 pr1:    BSR     putc
         BRA     pr0
 pr9:    PULS    Y,PC
@@ -1641,8 +1834,9 @@ skip:   TFR     Y,D             ; the start: the cache's key
         ANDA    #2
         RTS
 ; The scan, which fills the entry (X is kept throughout). A scan that fails
-; ends the program, so an entry is never left half written for a later run
-; to find. Two range tests rule most characters out: ^ and up, and * to Z.
+; clears the entry's key, so that it is never found half written: the
+; program may go on in [0 or [2. Two range tests rule most characters out:
+; ^ and up, and * to Z.
 ; Only NUL " ( ) [ ] count. B counts the open levels.
 sks:    STY     ,X              ; the key
         LDB     #0FFh
@@ -1663,16 +1857,18 @@ sq1:    LDA     ,Y+
         BNE     sq1             ; the rest below '(': nothing
         ENDIF
         IF      QK*(1-CHECKED)
-        JMP     fin             ; NUL: the end of the program
+        CLR     ,X              ; NUL: the entry matches nothing, and it is
+        JMP     fin             ;   the end of the program
 sqq:    JSR     skipstr         ; step over the string
         BRA     sq1
         ENDIF
         IF      QK*CHECKED
-        DECA                    ; NUL: A = FFh, and the caller decides
-        RTS
+        DECA                    ; NUL: A = FFh, and the caller decides;
+sqf:    CLR     ,X              ;   the entry matches nothing (a key with a
+        RTS                     ;   high byte of 0)
 sqq:    JSR     skipstr         ; step over the string; A = FFh with the
         BCC     sq1             ;   carry set if it ran into the NUL
-        RTS
+        BRA     sqf
         ENDIF
         IF      QK
 sqb:    SUBA    #5Ch            ; [ -1, \ 0, ] 1
@@ -1796,7 +1992,7 @@ FHIGH   EQU     fign            ; (80h-FFh are ignored)
         ENDIF
         IF      FAST
 fnext:  NEXTF                   ; the startup comes here
-fnul:   JMP     EXIT            ; NUL: the end of the program
+fnul:   JMP     evend           ; NUL: the end of the program (or a body back)
 fign:   NEXTF                   ; 01h-20h and DEL (and 80h-FFh unchecked): nothing
 ; The thunks: the ordinary handler, then the dispatcher.
 ft_store:JSR    h_store         ; !

@@ -128,6 +128,8 @@ Every kit word has a standard letter, the one most programs already give it, so 
 [Rr@75*74+:r!256/;255&%M]
 ```
 
+- **With the idle event, K can go.** `[3 1r^;]` counts in r while any `0?` waits, so every plain `0?` stirs the seed as K does, and the program needs no K at all: `0r! [3 1r^;]` at the top, then `0?` wherever it waits for a key. A program that uses `[3` for something else keeps K.
+
 - **Call K before the first R,** on a title screen's "press a key": without a key wait, the numbers come out the same every run. Use K for every key wait in a game, and each wait stirs the seed again.
 - **R uses the high byte** of a linear congruential generator, `r × 75 + 74`, because its low bits repeat quickly. n must be 1 to 256; never 0 (a divide by zero).
 - **Good enough for games only:** there are 65,536 states, in 31 cycles. For a walk that must reach every state, see *A generator that reaches every state* under [Random numbers](#random-numbers).
@@ -790,6 +792,7 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | Fixed-width records in a string | `"Lisbon  Tunis   Genoa   "u!` and `%8*+` | The data stays in the program text (MERCHANT, IDOL, HANGMAN) |
 | Several tables in one block | `996_v!`, then `v@356+`, `v@990+@` | One allocation for everything, addressed as v plus a constant (TINYBAS, IDOL) |
 | Use the heap top without allocating | `0_:p!e!` | Memory above the top still belongs to the program (TINYBAS; LEDIT keeps a whole text file there, with `0_:d!e!`) |
+| The heap limit | `0_@m!` at the very start | The interpreter puts the heap limit in the first heap cell before the program runs: read it before the first `_` (and before a kit that allocates, such as Stack). The bytes free are `m@0_-`, which can pass 32767, so compare it unsigned (TINYBAS, TBSPEED, TBSIZE) |
 | A small table in the variables | `[Q5/%6*+a+6+]` | The cells of `a` to `y` are 50 bytes in a row in every interpreter here: a grid with no allocation and no address to keep. The spec doesn't promise the layout (LIGHTR14, LIGHTK) |
 | Stack in the heap | push `d@z@p@+! 2p^;`, pop `2~p^ z@+@:c!` | A flood fill with no recursion (MINES); TINYBAS keeps a byte stack the same way |
 | Swap two buffers | `g@h@g!h!` | Double-buffering for Life (LIFE) |
@@ -922,11 +925,12 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Several places in one string | `3 0 1 0"/~Top/~Next"$` | Each `/~` takes the next pair, the first nearest the string |
 | Hide the cursor | ``"/`"$`` | At the start of a game that redraws |
 | Show the cursor | `"/\|"$` | Before the program ends |
+| Show the cursor on every ending | `[2 "/\|"$]` | Once, at the top: the end event shows the cursor however the program ends, at the end of its text, by `\`, by Ctrl-C or by an error |
 | Cursor word | `[Y"/~"$]` | `( row col -- )`; `5 10Y"Hi"$` is one character shorter than `5 10"/~Hi"$`, so the word's 8 characters pay off after about eight places |
 
 - **Counted from 0.** Row 0 is the top line and column 0 the left edge; on an 80 × 24 screen the last cell is row 23, column 79.
 - **Order of the pairs.** `/~` takes the column from just under the string's address and the row from under that; a second `/~` takes the pair below those. So push the pairs for a string's places last first.
-- **A program that hides the cursor must show it again** before it ends.
+- **A program that hides the cursor must show it again** before it ends. `[2 "/|"$]` at the top does it on every ending, including a stop by Ctrl-C or an error.
 - **Draw to the edge with care.** What happens after the last column is implementation-defined; place the cursor yourself.
 - **More than the escapes.** Colours and the like need a terminal's own sequences, sent with `/[` or `27'`; they work only on that kind of terminal.
 
@@ -964,12 +968,13 @@ B8Script has no random command; the games carry a two-word kit, the [Random kit]
 | Name | Code | Effect |
 | --- | --- | --- |
 | Seed from key timing | `0r! [K0 1(;1r^;1?:0=)]` | `( -- key )`: counts in r until a key comes |
+| Seed from every key wait | `0r! [3 1r^;]` | The idle event counts in r while any `0?` waits, so `0?` does K's job |
 | Random 0 to n−1 | `[Rr@75*74+:r!256/;255&%M]` | `( n -- r )`; needs M (BATTLE, MINES, MERCHANT and most games) |
 | Random, other constants | `[Rr@25173*13849+:r!256/;255&%/%;]` | The same shape, with the remainder inline (IDOL) |
 | A die | `6R1+` | 1 to 6 |
 
 - **Use the high byte.** The low bits of a 16-bit LCG repeat quickly, so R takes `256/;255&` before the modulo.
-- **Call K before the first R.** A title screen's "press a key" is the natural place; without a key wait the numbers come out the same every run.
+- **Call K before the first R** (or `0?`, with the idle event counting). A title screen's "press a key" is the natural place; without a key wait the numbers come out the same every run.
 - **Good enough for games only:** there are just 65,536 states.
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -1110,7 +1115,7 @@ These are the slips that bite most, especially in the small games.
 | The last cell of the last row | Writing it can scroll some terminals; stop one column short (IDOL) |
 | A digit at the start of an editor line | It's taken as a line number; start the line with a space (tutorial) |
 | Stray keys as indexes | Mask them into range, or they write outside a table (LIGHTS14) |
-| System values differ by build | The heap limit, free memory and the break-off cell are in each CPU's appendix in [implementing.md](implementing.md); a program that uses them is tied to that build |
+| System values differ by build | The break-off cell is in each CPU's appendix in [implementing.md](implementing.md); a program that uses it is tied to that build. The heap limit is not: read it with `0_@` at the start (under [Memory and data layout](#memory-and-data-layout)) |
 | A kit letter used for something else | The [kit letters](#kit-letters) are a convention: a program that loads a kit must not define the same letter again |
 | Code rewritten in place runs wrongly on a fast build | The base and fast builds cache where skips end, by address, heap included; run the skip-cache flush (under [Words and code as data](#words-and-code-as-data)) after changing code and before running it (B8SCALC) |
 

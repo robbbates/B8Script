@@ -6,7 +6,8 @@
 ;  the repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
 ;  Spec: docs/b8script.md (2026-11-24). n~? does no more editing than
 ;        Backspace. Ctrl-C stops every build (see the console layer); the
-;        break-off cell is BRKOFF, $047B.
+;        break-off cell is BRKOFF, $047B. Every build has the events,
+;        [0 to [3 (see "Events"; an unchecked build never runs [0).
 ;
 ;  This is the smaller of the two 6502 interpreters. b8s-6502.asm keeps the
 ;  data stack in pages 2 and 3 (252 cells) and leaves zero page almost free;
@@ -27,7 +28,8 @@
 ;                   Err Z @ 3,4
 ;                   D:2: 5 0
 ;                   R:0
-;                 and then goes to EXIT.
+;                 and then ends (running [2 if it is set); or [0 runs
+;                 instead, if it is set (see "Events").
 ;    ANSI     what the console escapes of '$' (/{ /} /| /` /~) do:
 ;             1 = send ANSI (VT100) sequences through CONOUT
 ;             0 = call the machine's own routines CONCLS, CONEOL, CONCUR and
@@ -127,10 +129,13 @@ LN      EQU     0Ah             ; 0A-0B the line being reported
 ;    0400       LET  letter cells: A..Z at +00..+33, a..z at +40..+73 (a word
 ;               cell is 64 bytes below its variable), heap pointer at +7C,
 ;               the n~? line buffer at +80..+FF. The checked build's cells
-;               are in the gaps: RSV at +35, PEND at +38;
+;               are in the gaps: RSV at +35, PEND at +7E;
 ;               and every build's: the countdown CDOWN at +79, KEYBUF (the
-;               held key) at +7A, BRKOFF (the break-off cell) at +7B.
-;    0500       PROG the program text, NUL-terminated; the heap follows
+;               held key) at +7A, BRKOFF (the break-off cell) at +7B, and
+;               the four event cells at +38..+3F.
+;    0500       PROG the program text, NUL-terminated; the heap follows. At
+;               the start of a run the heap limit is written in the first
+;               heap cell, so that 0_@ reads it
 ;    E000       the interpreter (ROM). In the fast build its first two
 ;               pages are the dispatch table, and start is at E200
 ;
@@ -167,9 +172,18 @@ BRKOFF  EQU     LET+7Bh         ; the break-off cell: a program that stores a
                                 ;   non-zero byte here gets Ctrl-C as a key
 CDOWN   EQU     LET+79h         ; the break check's countdown (see pnext)
 RSV     EQU     LET+35h         ; checked: S as it was before this character
-PEND    EQU     LET+38h         ; checked: the program's end, where the heap
+PEND    EQU     LET+7Eh         ; checked: the program's end, where the heap
                                 ;   starts: it may not be released below it
 LINEBUF EQU     LET+80h         ; n~? text, ending in CR
+; The events: four cells, two bytes each, the address of the body of [0,
+; [1, [2 and [3. A cell is set when its high byte is not 0 (a body is never
+; in page zero); only the high bytes are tested. The checked startup clears
+; them with the rest of the lower half of the page; the unchecked one clears
+; the high bytes of [1, [2 and [3 (EV0 is never used there).
+EV0     EQU     LET+38h         ; [0 error (checked builds)
+EV1     EQU     LET+3Ah         ; [1 break
+EV2     EQU     LET+3Ch         ; [2 end
+EV3     EQU     LET+3Eh         ; [3 idle
 CPAGE   EQU     02h             ; (QK) the skip cache's page
 RSLIM   EQU     20h             ; lowest S allowed (checked build)
 MSLOOP  EQU     40              ; n? inner loop count for about 1 ms; tune it
@@ -722,19 +736,24 @@ stz:    STA     LET,Y
         BPL     stz
         ENDIF
         IF      QK
-        LDA     #0              ; an empty skip cache (a start of 0000h
-        TAY                     ;   matches no skip)
-skc:    STA     CPAGE*256,Y
-        INY
-        BNE     skc
+        JSR     rstipc          ; an empty skip cache, and IP at the start
         ENDIF
+        IF      1-QK
         JSR     rstip
+        ENDIF
 st1:    JSR     getc
         BNE     st1             ; IP ends just past the NUL
         IF      1-CHECKED
         STA     KEYBUF          ; (A = 0) no key held, the break key on
         STA     BRKOFF
+        STA     EV1+1           ; and no event is set
+        STA     EV2+1
+        STA     EV3+1
         ENDIF
+        STA     (IP),Y          ; (A = 0, Y = 0) the heap limit, in the
+        INY                     ;   first heap cell: the heap top does not
+        LDA     #HEAPLIM        ;   move
+        STA     (IP),Y
         LDA     IP
         STA     HEAP
         IF      CHECKED
@@ -754,13 +773,15 @@ st1:    JSR     getc
 ;  The break key. A running program reads the keyboard only through getk
 ;  (for '?') and pnext (the break check), which between them give the break
 ;  key its rules:
-;    - Ctrl-C (03h) stops the program: silently to EXIT in the unchecked
-;      build, with the report (B) in the checked one;
+;    - Ctrl-C (03h) stops the program: silently in the unchecked build,
+;      with the report (B) in the checked one (and then [2 runs, if set);
 ;    - any other key that the break check reads is held in KEYBUF for the
 ;      next '?', and a newer one takes its place;
 ;    - '?' (getk) takes the held key first;
 ;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-;      key like any other, but two of them within about 250 ms still stop it.
+;      key like any other, but two of them within about 250 ms still stop it;
+;    - with [1 set (and the break key on), Ctrl-C waits the same 250 ms for
+;      a second Ctrl-C, which stops it, and then runs [1 (evbrk).
 ;  KEY is the host's: a waiting key in A, or A = 0 with the zero flag set.
 ; -----------------------------------------------------------------------------
 ; pnext: the break check, then (falling through) next. A word call, a true
@@ -809,11 +830,11 @@ brkin:  CLC
 ; ---- handlers of ! " # $ % & ' ( : they must start in this page -------------
 
 ; '$' prints the string at TOS, decoding escapes: '/' plus a character from
-; 60h to 7Eh is one of the escapes at pesc; '/' plus any other character
-; clears that character's bit 6 (/M is CR, /? is DEL's '?'; '/' and '"' have
-; no bit 6, so // and /" give themselves). TOS walks along the string; the
-; checked build keeps the address on the hardware stack meanwhile, for a Q
-; report, and puts it back in TOS at the end (pq).
+; 60h to 7Eh is one of the escapes at pesc; /; is CR LF; '/' plus any other
+; character clears that character's bit 6 (/M is CR, /? is DEL's '?'; '/'
+; and '"' have no bit 6, so // and /" give themselves). TOS walks along the
+; string; the checked build keeps the address on the hardware stack
+; meanwhile, for a Q report, and puts it back in TOS at the end (pq).
         IF      CHECKED
 pq:     PLA
         STA     0,X
@@ -849,9 +870,14 @@ pr0:    JSR     tosget
         BNE     pr1
         JSR     tosget
         CMP     #60h
-        BCC     pr2
+        BCC     pr3
         CMP     #7Fh
         BCC     pesc0           ; 60h-7Eh, and the carry is clear
+pr3:    CMP     #';'
+        BNE     pr2
+        LDA     #13             ; /; is CR LF: the CR here, the LF below
+        JSR     CONOUT
+        LDA     #10
 pr2:    AND     #0BFh
 pr1:    JSR     CONOUT
         JMP     pr0
@@ -1023,7 +1049,7 @@ sk4:    DEC     T2
         RTS                     ; the closer at this level
 sk3:    INC     T2
         BNE     sk1
-endprog:JMP     EXIT
+endprog:JMP     evend           ; (every ending goes through evend)
         ENDIF
         IF      1-QK
 ; A false ( skips, at opf (out of the handlers' pages).
@@ -1182,7 +1208,7 @@ seta:   STA     0,X             ; TOS = A
 h_close:JSR     flag
         BEQ     rdrop
         IF      1-QK
-        BNE     ret1            ; always
+        JMP     ret1            ; (out of a branch's reach)
         ENDIF
         IF      QK
         JMP     closeq          ; (QK: see Speed-ups)
@@ -1193,23 +1219,31 @@ h_close:JSR     flag
 ;   n = 0: wait for a key
 ;   n < 0: read a line of at most -n characters, with echo. The buffer
 ;          holds 127 characters and the CR: a bigger count is taken as 127.
+; n? counts down a copy of n, in the scratch under the top cell, so that n
+; is still there if [1 breaks in and the '?' runs again (see evbrk).
 h_key:  LDA     1,X
         BMI     line
+        STA     0FFh,X
+        LDA     0,X
+        STA     0FEh,X
 kt1:    LDY     #MSLOOP         ; one millisecond, roughly
 kt2:    JSR     getk
-        BNE     seta
+ktret:  BNE     seta            ; (ktret: where getk returns to, for evbrk)
         DEY
         BNE     kt2
-        LDA     0,X             ; count the millisecond off:
+        LDA     0FEh,X          ; count the millisecond off:
         BNE     kt4
-        LDA     1,X
-        BEQ     kt1             ; 0? never counts down: it waits
-        DEC     1,X
-kt4:    DEC     0,X
+        LDA     0FFh,X
+        BEQ     kti             ; 0? never counts down: it waits, or idles
+        DEC     0FFh,X
+kt4:    DEC     0FEh,X
         BNE     kt1
-        LDA     1,X
+        LDA     0FFh,X
         BNE     kt1
         BEQ     seta            ; always: the time ran out, A = 0
+kti:    LDA     EV3+1           ; 0? found no key: with [3 set, it runs
+        BEQ     kt1
+        JMP     evidle
 
 ; ---- no handler starts between here and the next heading --------------------
 
@@ -1226,7 +1260,7 @@ ln1:    STA     T0
         BEQ     ln2             ; always
 ln3:    JSR     CONOUT
 ln2:    JSR     getk
-        BEQ     ln2
+lnret:  BEQ     ln2             ; (lnret: where getk returns to, for evbrk)
         CMP     #13
         BEQ     ln5
         CMP     #8
@@ -1362,13 +1396,7 @@ tg1:    RTS
         IF      CHECKED
 def1:   CPY     #' '-'A'+256
         BEQ     def2
-; W: anything but a letter or a space after [. The place is that character,
-; one past the [.
-        INC     PLACE
-        BNE     eb1
-        INC     PLACE+1
-eb1:    LDA     #'W'
-        JMP     error
+        JMP     evdef           ; a digit 0-3 is an event, else W
         ENDIF
 h_def:  JSR     getc
         SEC
@@ -1390,7 +1418,12 @@ h_def:  JSR     getc
         LDA     IP+1
         STA     LET+1,Y
         BNE     dsk             ; always: no program is in page zero
+        IF      CHECKED
 def2:   JSR     puship          ; an anonymous block: push its address
+        ENDIF
+        IF      1-CHECKED
+def2:   JMP     evdef           ; an event, or an anonymous block
+        ENDIF
 dsk:
         IF      CHECKED
         LDA     #')'            ; the wrong closer for [
@@ -1568,18 +1601,20 @@ lws:    JSR     incip           ; x!: the cell = TOS, and it is dropped
 ; program text are kept (the line buffer changes); the cache is emptied when
 ; the program starts. A program that changes its own text while it runs is
 ; not looked after. A miss writes the start into its entry at once, and
-; keeps the entry's place in the scratch under the top cell, $FE,X (1, which
+; keeps the entry's place in the scratch under the top cell, $FE,X (3, which
 ; no entry has, for a skip that is not kept), so that the end can go in when
-; the scan finds it. A scan that fails ends the program, and the next run
-; empties the cache, so a half-written entry is never found. (The checked
-; build: A holds the wrong closer on the way in, as at the checked skip above.)
+; the scan finds it. A scan that fails (skfail) clears the start's high byte,
+; so that the half-written entry is never found: the program may go on, by
+; [0, or run [2. (With 3 it clears entry 1's start's low byte, which no start
+; of entry 1 has: a miss, no more.) (The checked build: A holds the wrong
+; closer on the way in, as at the checked skip above.)
 skip:
         ENDIF
         IF      CHECKED*QK
         STA     T0
         ENDIF
         IF      QK
-        LDY     #1              ; (no entry)
+        LDY     #3              ; (no entry)
         LDA     IP+1
         CMP     #>PROG
         BCC     sks             ; below the program text: no cache
@@ -1604,7 +1639,7 @@ skm:    LDA     IP              ; a miss: the entry's start now, its end when
         STA     CPAGE*256,Y     ;   the scan has found it
         LDA     IP+1
         STA     CPAGE*256+1,Y
-sks:    STY     0FEh,X          ; the entry, or 1 for none
+sks:    STY     0FEh,X          ; the entry, or 3 for none
         LDY     #0
         STY     T2              ; depth
 ; The scan reads at IP+Y. Most characters are nothing to it, and two range
@@ -1627,10 +1662,14 @@ sq2:    CMP     #5Eh
         BCS     sq1             ; the rest below '(': nothing
         ENDIF
         IF      QK*(1-CHECKED)
-        JMP     EXIT            ; NUL: the end of the program
+; skfail: a scan that fails leaves no entry that can be found
+skfail: LDY     0FEh,X
+        LDA     #0
+        STA     CPAGE*256+1,Y
+        JMP     evend           ; NUL: the end of the program
         ENDIF
         IF      QK*CHECKED
-        JMP     sknul
+        JMP     skfail          ; NUL: see sknul
         ENDIF
         IF      QK
 sqw:    INC     IP+1            ; Y went round: on into the next page
@@ -1640,7 +1679,7 @@ sqq:    JSR     sqip            ; a string: step over it
         ENDIF
         IF      QK*CHECKED
         BNE     sqq1
-        JMP     sknul           ; the string ran into the end
+        JMP     skfail          ; the string ran into the end
 sqq1:
         ENDIF
         IF      QK
@@ -1658,13 +1697,13 @@ sqc:    DEC     T2              ; ) ]
         IF      QK*CHECKED
         CMP     T0
         BNE     sqc1
-        JMP     e_nest          ; the wrong kind
+        JMP     skfail          ; the wrong kind (T0 is not 0: N)
 sqc1:
         ENDIF
         IF      QK
         PHA
         LDY     0FEh,X          ; the entry, if the skip is kept
-        CPY     #1
+        CPY     #3
         BEQ     sq9
         LDA     IP
         SEC
@@ -2216,20 +2255,21 @@ sk4:    DEC     T2
 sk3:    INC     T2
         BNE     sk1
         ENDIF
+        IF      QK*CHECKED
+; skfail: a scan that fails leaves no entry that can be found (see skip,
+; QK), then is the end or N, as sknul has it
+skfail: LDY     0FEh,X
+        LDA     #0
+        STA     CPAGE*256+1,Y
+        ENDIF
         IF      CHECKED
 sknul:  LDA     T0
         BNE     e_nest          ; ( and [ stop with N
-        JMP     EXIT            ; \ ends the program
+        JMP     evend           ; \ ends the program
 e_nest: LDA     #'N'            ; a skip from ( or [ found the wrong closer
         JMP     error           ;   or the end: the place is the opener
         ENDIF
 
-        IF      1-CHECKED
-cbreak  EQU     endp            ; the unchecked build stops without a word
-        ENDIF
-        IF      CHECKED
-cbreak  EQU     e_break         ; the checked build reports B
-        ENDIF
 
         IF      1-QK
 ; opf: a false '(' skips to the matching ')' (h_open comes here through
@@ -2270,13 +2310,16 @@ chk3:   CMP     #3
         BEQ     ctlc
 gk9:    RTS
 
-; ctlc: Ctrl-C has been read. If the break key is on, that is the end. If
-; the program has turned it off, wait about 250 ms (about 250 times MSLOOP
+; ctlc: Ctrl-C has been read. If the break key is on and [1 is not set,
+; that is the end. Otherwise wait about 250 ms (about 250 times MSLOOP
 ; looks: T1 counts the 256s, T2 runs on from whatever it holds) for one more
 ; key: a second Ctrl-C is the end too; any other key is held (the newest
-; wins). Returns A = 03h with the zero flag clear. Keeps X and Y.
+; wins). Then, if the program has turned the break key off, it returns
+; A = 03h with the zero flag clear, keeping X and Y; if not, [1 runs
+; (evbrk).
 ctlc:   LDA     BRKOFF
-        BEQ     cbreak
+        ORA     EV1+1           ; neither the break-off cell nor [1 set:
+        BEQ     cbreak          ;   the end
         LDA     #CWAIT+1
         STA     T1
 ct2:    JSR     KEY
@@ -2289,9 +2332,203 @@ ct2:    JSR     KEY
 ct3:    CMP     #3
         BEQ     cbreak
         STA     KEYBUF
-ct9:    LDA     #3
+ct9:    LDA     BRKOFF          ; the break key on, so [1 is set: it runs
+        BEQ     evbrk
+        LDA     #3
+        RTS
+; cbreak: Ctrl-C stops the program: the unchecked build without a word, the
+; checked one with the report (B).
+        IF      1-CHECKED
+cbreak: JMP     endp
+        ENDIF
+        IF      CHECKED
+cbreak: JMP     e_break
+        ENDIF
+; =============================================================================
+;  Events (the spec's "Events")
+;
+;    [d body]  gives the body to event d, 0-3; [d] clears it. [4 to [9 are
+;              reserved: the checked build stops with W, the unchecked one
+;              takes them as '[ '.
+;    [0 error  checked builds: the stacks are cleared, ( addr code -- ) is
+;              pushed, and its ']' ends the program (running [2). Not B, nor
+;              an error whose place is in [0's own text. It stays set (see
+;              error). The unchecked build accepts it and never runs it.
+;    [1 break  Ctrl-C, at the break poll or while '?' waits. Its ']' takes a
+;              flag: 0 ends the program (running [2), else it carries on.
+;    [2 end    every ending: the NUL, '\' with no closer, a stop by Ctrl-C or
+;              an error. Both stacks are cleared first, and so are [1, [2 and
+;              the break-off cell, so a Ctrl-C during it stops at once.
+;    [3 idle   while 0? waits with no key; its ']' goes back to the '?'.
+;
+;  While the body of [1 or [3 runs its own cell is clear: the event behaves
+;  as unset; it is put back when the body returns. [2 is cleared when it
+;  runs. A body is called with three entries on the return stack: where to
+;  carry on, the body (to put back), and a stub, a NUL in this image. ']'
+;  reaches the NUL, the inner loop goes to endp as for any NUL (the fast
+;  build through fnul), and evend tells the stubs apart by the IP. [0 and [2
+;  push only the end stub: they never come back.
+;
+;  An event body runs between commands: at the break poll, at an ending, or
+;  after '?' has been abandoned, with the IP back on the '?' so that it runs
+;  again when the body returns.
+; =============================================================================
+; evidle: 0? found no key in a millisecond. With [3 set, the '?' is left
+; with its 0 on top, and runs again when the body returns.
+evidle: LDY     #EV3&0FFh
+        BNE     evq             ; always
+; evbrk: Ctrl-C with [1 set and the break key on (from ct9). On the stack:
+; where chk3 (from the break poll) or getk (from '?') was called from. From
+; the poll the program carries on at the IP; from '?' the '?' runs again,
+; with the same count (n~? starting empty).
+evbrk:  LDY     #EV1&0FFh
+        LDA     KEYBUF          ; a Ctrl-C that the poll held goes
+        EOR     #3
+        BNE     evb0
+        STA     KEYBUF
+evb0:   PLA                     ; the return address - 1, less ktret - 1
+        SEC
+        SBC     #(ktret-1)&0FFh
+        STA     T0
+        PLA
+        SBC     #(ktret-1)/256
+        BNE     evcall          ; from the poll (lnret is under 256 past ktret)
+        LDA     T0
+        BEQ     evq             ; n?: TOS is its count still
+        CMP     #lnret-ktret
+        BNE     evcall          ; from the poll
+        JSR     neg             ; n~?: minus the count again
+; evq: leave the '?' (Y = the event's cell): drop the step frame and put the
+; IP back on the '?', then call the body.
+evq:    PLA
+        PLA                     ; the step frame
+        LDA     IP
+        BNE     evq1
+        DEC     IP+1
+evq1:   DEC     IP              ; back on the '?'
+; evcall: run the body of [1 or [3 and come back. Y = its cell, the IP =
+; where to carry on. The data stack is kept.
+evcall: LDA     IP+1
+        PHA
+        LDA     IP
+        PHA                     ; where to carry on
+        JSR     ldip            ; IP = the body; A = its high byte
+        PHA
+        LDA     IP
+        PHA                     ; the body, to put back
+        LDA     #0
+        STA     LET+1,Y         ; its cell is clear while it runs
+        CPY     #EV3&0FFh       ; the carry: [3 (the stubs are 1 apart)
+        LDA     #evstb&0FFh
+        ADC     #0              ; the break stub or the idle stub
+        BNE     evgo            ; always
+
+
+; evend: every ending comes here (endp, skip, error). A NUL that was one of
+; the stubs is a body returning (step is the caller: its frame is on the
+; stack; in the fast build fnul pushes two bytes in its place).
+evend:  LDA     IP+1
+        CMP     #evstb/256
+        BNE     eve2
+        LDA     IP
+        SBC     #(evstb+1)&0FFh ; (the carry is set) 0: the break stub,
+        CMP     #2              ;   1: the idle stub
+        BCS     eve2            ; (the end stub is the end again)
+        ASL
+        ASL
+        ADC     #EV1&0FFh       ; EV1 or EV3
+        TAY
+        PLA
+        PLA                     ; the step frame
+        PLA
+        STA     LET,Y
+        PLA
+        STA     LET+1,Y         ; the body is back in its cell
+        CPY     #EV3&0FFh
+        BEQ     evr             ; idle: carry on
+        JSR     flag            ; break: the flag
+        BEQ     eve2            ;   0 ends the program, else it carries on
+evr:    PHA
+        PHA                     ; (a step frame for h_ret to drop)
+        JMP     h_ret           ; carry on where the body was called from
+; The end: run [2 if it is set, with both stacks cleared. [1, [2 and the
+; break-off cell are cleared, so a Ctrl-C now stops at once.
+eve2:   LDY     #EV2&0FFh
+        JSR     ldip            ; IP = [2's body
+        BNE     eve3
+        JMP     EXIT
+eve3:   LDA     #0
+        STA     EV1+1
+        STA     EV2+1
+        STA     BRKOFF
+        LDX     #DSE
+; evrst: X = the data stack as it is to be; clear the return stack and push
+; the end stub; run from the IP.
+evrst:  TXA
+        LDX     #0FFh
+        TXS
+        TAX
+        LDA     #evste&0FFh
+; evgo: push the stub (A = its low byte) and go.
+evgo:   TAY
+        LDA     #evstb/256
+        PHA
+        TYA
+        PHA
+        JMP     next
+; ldip: IP = the address in the event cell at LET+Y. Returns with A = its
+; high byte and the zero flag set if the cell is clear. Keeps X and Y.
+ldip:   LDA     LET,Y
+        STA     IP
+        LDA     LET+1,Y
+        STA     IP+1
         RTS
 
+
+; The stubs. The three must share a page: evend tests the page once, then
+; tells them apart by the IP's low byte (testing/chktab6502.py checks it).
+evstb:  DB      0               ; a break body returns here,
+evsti:  DB      0               ;   an idle body here,
+evste:  DB      0               ;   and an error or end body here: the end
+        IF      (evstb&0FF00h)-(evste&0FF00h)
+        .error  "the event stubs must share a page"
+        ENDIF
+
+
+; evdef: '[' and not a letter (Y = the character - 'A', the carry set). A
+; digit 0-3 is an event: its cell gets the body's address, or 0 for '[d]'
+; (only the high byte matters). Anything else is as before: a space (or, in
+; the unchecked build, anything) an anonymous block, else W.
+evdef:  TYA
+        ADC     #'A'-'0'-1      ; a digit gives 0-9
+        CMP     #4
+        BCS     evd3
+        ASL
+        ADC     #EV0&0FFh       ; the cell: EV0 + 2d
+        STA     T0
+        JSR     peek            ; the first character of the body (Y = 0)
+        EOR     #']'            ; 0 for an empty body: the cell is cleared
+        BEQ     evd1
+        LDA     IP+1
+evd1:   LDY     T0
+        STA     LET+1,Y
+        LDA     IP
+        STA     LET,Y
+        JMP     dsk             ; (skip to the matching ']')
+evd3:
+        IF      1-CHECKED
+        JSR     puship          ; an anonymous block: push its address
+        JMP     dsk
+        ENDIF
+        IF      CHECKED
+; W: anything but a letter, a space or 0-3 after [. The place is that
+; character, one past the [.
+        INC     PLACE
+        BNE     eb1
+        INC     PLACE+1
+eb1:    LDA     #'W'
+        DB      2Ch             ; (BIT abs: hides the next instruction;
+        ENDIF                   ;   on to e_break's JMP error)
         IF      CHECKED
 e_break:LDA     #'B'            ; Ctrl-C (the stacks as they stand)
         DB      2Ch             ; (BIT abs: hides the next instruction)
@@ -2316,7 +2553,6 @@ e_undef:PLA
         LDA     #'U'
         BNE     ejmp2           ; always
         ENDIF
-
 
 ; step: read one character and sort it by range.
 ;    00h          end of program
@@ -2375,7 +2611,7 @@ endp:                           ; the program has ended
         LDA     IP+1            ; IP in page zero: an undefined word
         BEQ     e_undef
         ENDIF
-        JMP     EXIT
+        JMP     evend           ; (every ending goes through evend)
 
 ; A-Z: call the word. The return address (the IP after the letter) goes on
 ; the return stack, and the IP becomes the address in the letter's cell.
@@ -2514,6 +2750,15 @@ peek:   LDY     #0
         LDA     (IP),Y
         RTS
 
+        IF      QK
+; rstipc: empty the skip cache (a start of 0000h matches no skip), then
+; rstip. (Here, not in startup: page 1 has no room.)
+rstipc: LDA     #0
+        TAY
+skc:    STA     CPAGE*256,Y
+        INY
+        BNE     skc
+        ENDIF
 ; rstip: point IP at the start of the program
 rstip:  LDA     #<PROG
         STA     IP
@@ -2526,8 +2771,14 @@ rstip:  LDA     #<PROG
 ;  Checked build: the error report
 ; =============================================================================
 
-; error: the report, then EXIT. A = the letter, PLACE = the place, X = the
-; data stack to show, RSV = S for the R: line. Nothing here relies on S: an
+; error: an error was found. A = the letter, PLACE = the place, X = the
+; data stack to show, RSV = S for the R: line.
+; First [0: if its cell is set, the error is not B, and the place is not in
+; [0's own text (from its body's first character to its ']': found by
+; skipping from the body, as at '['), the stacks are cleared, the place and
+; the code are pushed, and [0 runs instead of the report. It stays set.
+; (IP is free here: the program has stopped, and [0 sets it again.)
+; Otherwise the report, then evend (the end). Nothing here relies on S: an
 ; overflowed or underflowed hardware stack wraps inside its page, and only
 ; its depth is shown.
 ;   CR LF
@@ -2538,7 +2789,30 @@ rstip:  LDA     #<PROG
 ; and pops them again, so the stack is shown as it was. With the stack full
 ; (X = 0Eh) that reaches down to 0Ah, so nothing the report keeps is there.
 error:  PHA                     ; the letter
+        CMP     #'B'
+        BEQ     er1             ; Ctrl-C is not an error the program handles
+        LDY     #EV0&0FFh
+        JSR     ldip            ; IP = [0's body
+        BEQ     er1             ; no [0: the report
+        JSR     cmppl
+        BCC     er0             ; the place is before it: [0 runs
+        LDA     #')'            ; (the wrong closer for '[')
+        JSR     skip            ; IP = just past its ']'
+        JSR     cmppl
+        BCC     er1             ; the place is in [0's text: the report
+        LDY     #EV0&0FFh
+        JSR     ldip            ; the body again
+er0:    PLA
+        LDX     #DSE-4
+        STA     0,X             ; the code, on top
+        LDA     #0
+        STA     1,X
         LDA     PLACE
+        STA     2,X             ; and the place under it
+        LDA     PLACE+1
+        STA     3,X
+        JMP     evrst
+er1:    LDA     PLACE
         STA     P
         LDA     PLACE+1
         STA     P+1             ; (CO is the report's scratch from here on)
@@ -2599,7 +2873,7 @@ er5:    LDY     #M_RTN-MSG
         JSR     prnum8
         LDY     #M_NL-MSG
         JSR     prs
-        JMP     EXIT
+        JMP     evend           ; the end, after the report
 
 ; prnum: print the number A (low), Y (high), signed, keeping the data stack.
 ; prnum8: the same for A alone, 0-255.
@@ -2629,6 +2903,13 @@ M_RTN:  DB      13,10,'R',':'+80h
         ENDIF
 
         IF      CHECKED
+; cmppl: the carry clear if PLACE is below IP
+cmppl:  LDA     PLACE
+        CMP     IP
+        LDA     PLACE+1
+        SBC     IP+1
+        RTS
+
 ; lcol: the line (LN) and the column (CO) of the place at P, both from
 ; 1. A place below the program is in the n~? line buffer: line 0, and the
 ; column is the place in the buffer. Otherwise IP (free now: the program has
@@ -2692,6 +2973,10 @@ lc8:    RTS
 ;  The ordinary handlers that end at next or pnext go to fnext, the same
 ;  dispatcher. In the checked build NEXTF is JMP fnext, which checks the
 ;  stacks first, as next does in the other builds.
+;  The events need nothing of their own here: the entries that poll (a word
+;  call, a true ( and a true )) call fpoll, which goes to chk3 as pnext
+;  does; '?' and '[' are the ordinary handlers; and a NUL, the end of the
+;  text or an event's stub, goes through fnul to endp and evend.
 ;  Everything here is read-only: the image can be ROM, as the others are.
 ;  The table takes the image's first two pages (E000h-E1FFh); the code
 ;  starts after it.
@@ -4066,7 +4351,6 @@ fsu1:   LDA     (0,X)
         INX
         INX
         NEXTF
-fnul    EQU     EXIT            ; NUL: the end of the program
 fhi     EQU     fign            ; 80h-FFh: nothing
         ENDIF
         IF      FAST*CHECKED
@@ -4254,14 +4538,15 @@ fvz:    DEX                     ; z
         LDA     #>LET
         STA     1,X
         NEXTF
-; NUL: the end of the program, or an undefined word (see e_undef, which
-; takes a step frame off first: two bytes are pushed for it)
-fnul:   PHA
-        PHA
-        JMP     endp
 fhi     EQU     e_resv          ; 80h-FFh: reserved (X)
         ENDIF
         IF      FAST
+; NUL: the end of the program, an event's body returning to its stub (see
+; evend), or in the checked build an undefined word (see e_undef). Both take
+; a step frame off first: two bytes are pushed for it.
+fnul:   PHA
+        PHA
+        JMP     endp
 fign:   NEXTF                   ; 01h-20h and DEL: nothing
 ; the table: low bytes, then high bytes, each a page, in the image's first
 ; two pages (the code starts after them: see the ORG at start)

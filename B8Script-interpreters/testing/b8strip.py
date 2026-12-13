@@ -19,7 +19,9 @@ except one space wherever taking it out would join two things into something
 else. Only three characters look at the character after them, digits join
 into numbers, and ')(' is an else, so a space is kept:
   - between two digits: '12 34' is two numbers, '1234' one (and '5 3~' stays
-    so: the ~ negates the 3);
+    so: the ~ negates the 3). Not after the character right after a '[',
+    which is never part of a number: '[3 1r^;]' becomes '[31r^;]', the idle
+    event's body '1r^;';
   - after a '[' : '[ ' is an anonymous block, and '[' before a letter would
     define that letter;
   - after a grave with a hex character next: '` b' executes, '`b' would load
@@ -76,7 +78,7 @@ def strip(src):
                     continue
         if gap and out:
             p = out[-1]
-            if ((p in DIG and c in DIG) or p == OPEN
+            if ((p in DIG and c in DIG and not (len(out) > 1 and out[-2] == OPEN)) or p == OPEN
                     or (p == GRAVE and c in HEX) or (inhex and c in HEX)
                     or (p == RPAR and c == LPAR)):
                 out.append(32)

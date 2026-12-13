@@ -8,7 +8,10 @@ ref.py prints, byte for byte, and stop with the same error (if any):
   - Tiny BASIC's session from run_tests.py;
   - the programs' runs from test_programs.py (PI to 250 digits among them);
   - the scripted games of test_games.py (both versions) and test_tweets.py;
-  - every game and program, briefly, with gamecheck.py's keys.
+  - every game and program, briefly, with gamecheck.py's keys;
+  - the cases of test_events.py (the events, /; and the heap-limit cell),
+    with their timed keys, in ref.py's layout and in the page's (the
+    break-report's stack lines compared by shape, as there).
 It also checks that web/b8script.html was built from the sources as they are (web/build.py).
 The page itself (the screen, the keys) is checked by test_page.js."""
 import sys, os, json, base64, subprocess, glob
@@ -16,7 +19,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 from ref import Ref
 from tests import SUITE, LOOSE, CHK, ERRS
-import test_games, test_tweets, test_programs
+import test_games, test_tweets, test_programs, test_events
 
 ROOT = os.path.normpath(os.path.join(here, '..', '..'))
 verbose = '-v' in sys.argv
@@ -24,9 +27,11 @@ node = subprocess.Popen(['node', os.path.join(here, 'web_run.js')], stdin=subpro
                         stdout=subprocess.PIPE, text=True)
 
 
-def js(prog, inp, checked=False, play=False, steps=5_000_000):
+def js(prog, inp, checked=False, play=False, steps=5_000_000, timed=(), plat=None):
     q = dict(prog=base64.b64encode(prog).decode(), inp=base64.b64encode(inp).decode(),
-             checked=checked, play=play, steps=steps)
+             checked=checked, play=play, steps=steps, timed=[[n, list(k)] for n, k in timed])
+    if plat:
+        q['plat'] = plat
     node.stdin.write(json.dumps(q) + '\n')
     node.stdin.flush()
     a = json.loads(node.stdout.readline())
@@ -95,6 +100,27 @@ for g in sorted(glob.glob(f'{ROOT}/games/*.B8S') + glob.glob(f'{ROOT}/games/*.TX
         continue
     same(os.path.relpath(g, ROOT), open(g, 'rb').read(), INP, steps=3_000_000)
 section('every game and program, briefly')
+
+# The page's layout, as template.html gives it to b8s.js; ref.py's names for it
+PAGE = dict(progAt=0x0400, let=0x0100, linebuf=0x0200, heaplim=0xFF00)
+PAGE_REF = dict(prog_at=0x0400, let=0x0100, linebuf=0x0200, heaplim=0xFF00)
+for layout, plat, pref in (('', None, {}), (' (page layout)', PAGE, PAGE_REF)):
+    for n, p, i, t, which, _ in test_events.CASES:
+        for checked in ((False,) if which == 'u' else (True,) if which == 'c' else (False, True)):
+            name = f'events {n}' + (' (checked)' if checked else '') + layout
+            r = Ref(test_events.with_off(p, pref.get('let', 0x8000)), i, timed=t, checked=checked, **pref)
+            exp = test_events.norm(r.run(20_000_000))
+            out, err = js(test_events.with_off(p, pref.get('let', 0x8000)), i, checked, steps=20_000_000,
+                          timed=t, plat=plat)
+            got = test_events.norm(out)
+            ok = got == exp and err == r.error
+            count += 1
+            bad += not ok
+            if not ok:
+                print(f'FAIL  {name}: error {err} (ref {r.error})\n      got {got[-120:]!r}\n      exp {exp[-120:]!r}')
+            elif verbose:
+                print(f'ok    {name}: {got[-50:]!r}')
+section('the events, /; and the heap-limit cell')
 
 b = subprocess.run([sys.executable, os.path.join(ROOT, 'web', 'build.py'), '--check'], capture_output=True, text=True)
 print(b.stdout.strip())

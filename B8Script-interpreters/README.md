@@ -15,8 +15,8 @@ The Windows source takes its switches (`CHECKED`, `EDITOR`, `SPEED`) as NASM def
 `SPEED` picks one of three tiers, which every CPU has (see [Speed](#speed)):
 
 - **small** (`SPEED = 0`) is tuned for size: the smallest build of each CPU.
-- **base** (`SPEED = 1`, the default) adds the speed-ups that cost least: about 120 to 330 bytes more than small, for 1.1 to 1.6 times its speed.
-- **fast** (`SPEED = 2`) is base and everything else, size no object: 4 to 9 KB, and 1.7 to 4.6 times the speed of small. It is built for running benchmarks. It goes with every build except the Z80's line editor.
+- **base** (`SPEED = 1`, the default) adds the speed-ups that cost least: about 120 to 350 bytes more than small, for 1.1 to 1.6 times its speed.
+- **fast** (`SPEED = 2`) is base and everything else, size no object: 4 to 10 KB, and 1.7 to 4.6 times the speed of small. It is built for running benchmarks. It goes with every build except the Z80's line editor.
 
 `ANSI` decides what the console escapes of `$` (`/{` `/}` `/|` `` /` `` `/~`) do. With `ANSI = 1` they send ANSI (VT100) sequences through `CONOUT`. With `ANSI = 0` they call four routines of the machine's own (see the machine interface below). The generic builds default to `ANSI = 0`; the CP/M builds always send ANSI, whatever the switch says; the Windows builds always send ANSI, in the console mode they set.
 
@@ -46,55 +46,55 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked, `ANSI = 0` | Unchecked, `ANSI = 1` | Checked, `ANSI = 0` | Checked, `ANSI = 1` |
 |---|---|---|---|---|---|
-| Z80 | small | 850 | 901 | 1,223 | 1,270 |
-| Z80 | base | 1,069 | 1,120 | 1,409 | 1,456 |
-| Z80 | fast | 4,608 | 4,608 | 4,608 | 4,608 |
-| Z80 with the line editor | small | 1,363 | 1,413 | 1,740 | 1,786 |
-| Z80 with the line editor | base | 1,587 | 1,637 | 1,944 | 1,972 |
-| 8080 | small | 940 | 994 | 1,360 | 1,414 |
-| 8080 | base | 1,150 | 1,204 | 1,526 | 1,580 |
-| 8080 | fast | 4,608 | 4,608 | 4,864 | 4,864 |
-| 6502, stack in pages 2-3 | small | 1,237 | 1,294 | 1,757 | 1,800 |
-| 6502, stack in pages 2-3 | base | 1,574 | 1,631 | 2,018 | 2,061 |
-| 6502, stack in pages 2-3 | fast | 7,736 | 7,793 | 5,516 † | 5,559 † |
-| 6502, stack in zero page | small | 1,201 | 1,263 | 1,736 | 1,784 |
-| 6502, stack in zero page | base | 1,532 | 1,594 | 1,997 | 2,045 |
-| 6502, stack in zero page | fast | 7,250 | 7,312 | 5,089 † | 5,137 † |
-| 6809 | small | 909 | 970 | 1,299 | 1,348 |
-| 6809 | base | 1,071 | 1,132 | 1,419 | 1,468 |
-| 6809 | fast | 5,389 | 5,450 | 4,266 † | 4,315 † |
+| Z80 | small | 1,118 | 1,169 | 1,545 | 1,592 |
+| Z80 | base | 1,337 | 1,388 | 1,731 | 1,778 |
+| Z80 | fast | 4,864 | 4,864 | 4,864 | 4,864 |
+| Z80 with the line editor | small | 1,651 | 1,701 | 2,095 | 2,141 |
+| Z80 with the line editor | base | 1,875 | 1,925 | 2,290 | 2,327 |
+| 8080 | small | 1,160 | 1,214 | 1,628 | 1,682 |
+| 8080 | base | 1,370 | 1,424 | 1,794 | 1,848 |
+| 8080 | fast | 4,864 | 4,864 | 5,120 | 5,120 |
+| 6502, stack in pages 2-3 | small | 1,470 | 1,527 | 2,039 | 2,082 |
+| 6502, stack in pages 2-3 | base | 1,815 | 1,872 | 2,311 | 2,354 |
+| 6502, stack in pages 2-3 | fast | 7,875 | 7,932 | 5,785 † | 5,828 † |
+| 6502, stack in zero page | small | 1,464 | 1,526 | 2,045 | 2,093 |
+| 6502, stack in zero page | base | 1,801 | 1,863 | 2,312 | 2,360 |
+| 6502, stack in zero page | fast | 7,524 | 7,586 | 5,404 † | 5,452 † |
+| 6809 | small | 1,099 | 1,160 | 1,530 | 1,579 |
+| 6809 | base | 1,262 | 1,323 | 1,653 | 1,702 |
+| 6809 | fast | 5,580 | 5,641 | 4,500 † | 4,549 † |
 
 **CP/M .COM files** (always ANSI):
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,014 | 1,409 |
-| Z80 | base | 1,251 | 1,594 |
-| Z80 | fast | 4,608 | 4,864 |
-| Z80 with the line editor | small | 1,641 | 2,040 |
-| Z80 with the line editor | base | 1,866 | 2,225 |
-| 8080 | small | 1,139 | 1,596 |
-| 8080 | base | 1,347 | 1,756 |
-| 8080 | fast | 4,608 | 4,864 |
+| Z80 | small | 1,298 | 1,747 |
+| Z80 | base | 1,535 | 1,932 |
+| Z80 | fast | 4,864 | 5,120 |
+| Z80 with the line editor | small | 1,941 | 2,408 |
+| Z80 with the line editor | base | 2,166 | 2,593 |
+| 8080 | small | 1,370 | 1,874 |
+| 8080 | base | 1,578 | 2,034 |
+| 8080 | fast | 4,864 | 5,120 |
 
 **Windows .EXE files** (always ANSI):
 
 | Tier | | Unchecked | Checked | With the editor, unchecked | With the editor, checked |
 |---|---|---|---|---|---|
-| small | The file | 2,560 | 3,072 | 3,072 | 3,584 |
-| small | Code and table | 1,351 | 1,865 | 2,085 | 2,611 |
-| base | The file | 2,560 | 3,072 | 3,584 | 4,096 |
-| base | Code and table | 1,557 | 2,013 | 2,287 | 2,759 |
-| fast | The file | 8,704 | 7,680 † | 9,728 | 8,704 † |
-| fast | Code and tables | 7,759 | 6,579 † | 8,491 | 7,327 † |
+| small | The file | 2,560 | 3,584 | 3,584 | 4,096 |
+| small | Code and table | 1,675 | 2,281 | 2,425 | 3,059 |
+| base | The file | 3,072 | 3,584 | 3,584 | 4,608 |
+| base | Code and table | 1,881 | 2,429 | 2,635 | 3,207 |
+| fast | The file | 9,216 | 8,192 † | 10,240 | 8,704 † |
+| fast | Code and tables | 8,095 | 6,999 † | 8,851 | 7,771 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
-- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 325, 323, 103 and 89 bytes to spare before their next step up.
+- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 1, 419, 251 and 129 bytes to spare before their next step up.
 - The letter cells, stacks and line buffer are all in RAM, so they aren't counted.
 - The CP/M size is the .COM file, which includes the program loader.
-- Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key 60 to 80 (about 30 of them the break-off cell and its wait for a second Ctrl-C); a checked build's checks and report about 380 more; the line editor about 520 (generic) or 630 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
+- Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key 60 to 80 (about 30 of them the break-off cell and its wait for a second Ctrl-C); the events, `/;` and the heap-limit cell about 270 (unchecked) or 320 (checked); a checked build's checks and report about 430 more; the line editor about 530 (generic) or 640 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
 
@@ -146,22 +146,22 @@ CP/M has no clock a program can count on, so the CP/M builds time `n?` by counti
 
    | File | File offset | Address once loaded | Pages (CP/M 2.2 SAVE) | Last address (CP/M 3 SAVE) |
    |---|---|---|---|---|
-   | `z80/small/B8SS.COM` | 1D7h | 2D7h | 6 | 680h |
-   | `z80/small/B8SUS.COM` | 1D8h | 2D8h | 4 | 4F5h |
-   | `z80/small/B8SSE.COM` | 1D9h | 2D9h | 8 | 8F7h |
-   | `z80/small/B8SUSE.COM` | 1DAh | 2DAh | 7 | 768h |
-   | `z80/base/B8S.COM` | 1C1h | 2C1h | 7 | 739h |
-   | `z80/base/B8SU.COM` | 1BCh | 2BCh | 5 | 5E2h |
-   | `z80/base/B8SE.COM` | 1C3h | 2C3h | 9 | 9B0h |
-   | `z80/base/B8SUE.COM` | 1C3h | 2C3h | 8 | 849h |
-   | `z80/fast/B8SF.COM` | 18Fh | 28Fh | 19 | 13FFh |
-   | `z80/fast/B8SUF.COM` | 1A4h | 2A4h | 18 | 12FFh |
-   | `8080/small/B8SS.COM` | 1FAh | 2FAh | 7 | 73Bh |
-   | `8080/small/B8SUS.COM` | 1CCh | 2CCh | 5 | 572h |
-   | `8080/base/B8S.COM` | 1FBh | 2FBh | 7 | 7DBh |
-   | `8080/base/B8SU.COM` | 1CDh | 2CDh | 6 | 642h |
-   | `8080/fast/B8SF.COM` | 1A5h | 2A5h | 19 | 13FFh |
-   | `8080/fast/B8SUF.COM` | 179h | 279h | 18 | 12FFh |
+   | `z80/small/B8SS.COM` | 1D6h | 2D6h | 7 | 7D2h |
+   | `z80/small/B8SUS.COM` | 1E7h | 2E7h | 6 | 611h |
+   | `z80/small/B8SSE.COM` | 1D6h | 2D6h | 10 | A67h |
+   | `z80/small/B8SUSE.COM` | 1E7h | 2E7h | 8 | 894h |
+   | `z80/base/B8S.COM` | 1C0h | 2C0h | 8 | 88Bh |
+   | `z80/base/B8SU.COM` | 1C6h | 2C6h | 6 | 6FEh |
+   | `z80/base/B8SE.COM` | 1C0h | 2C0h | 11 | B20h |
+   | `z80/base/B8SUE.COM` | 1D0h | 2D0h | 9 | 975h |
+   | `z80/fast/B8SF.COM` | 18Eh | 28Eh | 20 | 14FFh |
+   | `z80/fast/B8SUF.COM` | 1AEh | 2AEh | 19 | 13FFh |
+   | `8080/small/B8SS.COM` | 1FDh | 2FDh | 8 | 851h |
+   | `8080/small/B8SUS.COM` | 1D2h | 2D2h | 6 | 659h |
+   | `8080/base/B8S.COM` | 1FEh | 2FEh | 8 | 8F1h |
+   | `8080/base/B8SU.COM` | 1D3h | 2D3h | 7 | 729h |
+   | `8080/fast/B8SF.COM` | 1A8h | 2A8h | 20 | 14FFh |
+   | `8080/fast/B8SUF.COM` | 17Fh | 27Fh | 19 | 13FFh |
 
    These move when the code changes: `testing/patchinfo.py` prints the table for the current builds.
 3. **Patch it**, in hex (8 is `08`, 12 is `0C`). Use **either** a hex editor on a PC **or** the CP/M tools on the machine itself; you need only one of the three ways below.
@@ -169,25 +169,25 @@ CP/M has no clock a program can count on, so the CP/M builds time `n?` by counti
    - **Or on CP/M 2.2, with DDT**, for the Z80's `B8S.COM`:
      ```
      A>DDT B8S.COM
-     -S2CE
-     02CE 04 08
-     02CF xx .
+     -S2C0
+     02C0 04 08
+     02C1 xx .
      -G0
-     A>SAVE 7 B8S.COM
+     A>SAVE 8 B8S.COM
      ```
      `S` shows the byte and takes the new one; `.` ends; `G0` leaves DDT; `SAVE` takes the page count from the table.
    - **Or on CP/M 3 or ZPM3**, where SAVE is a program run first, then the debugger (SAVE waits, and when the debugger exits it asks where to save memory, before anything is cleared):
      ```
      A>SAVE
      A>SID B8S.COM
-     #S2CE
-     02CE 04 08
-     02CF xx .
+     #S2C0
+     02C0 04 08
+     02C1 xx .
      #G0
      Enter file (type RETURN to exit): B8S.COM
      Delete B8S.COM? Y
      Beginning hex address 100
-     Ending hex address 738
+     Ending hex address 88B
      ```
      ZSID, DDTZ (which RomWBW ships) and DDT work the same way: any debugger that loads the file at 0100h and leaves with `G0`, which is the exit SAVE waits for. Its prompt may differ; `?` lists a debugger's commands.
 4. **Check.** Run `TIMING.B8S` again: step 1 should now take about 10 seconds.
@@ -348,7 +348,7 @@ A command key ends the line too, and takes what was typed before it as its argum
 - A program that is stopped, by an error or by Ctrl-C, prints its report and comes back to the editor, with both stacks empty.
 - A line typed at the editor is line 0 in the report; the column is the place in the line.
 
-In the small builds the editor adds 520 bytes to the unchecked generic build and 629 to the CP/M one (523 and 634 to the checked ones); in base it adds 514 and 629 (549 and 634).
+In the small builds the editor adds 533 bytes to the unchecked generic build and 643 to the CP/M one (550 and 661 to the checked ones); in base it adds 538 and 631 (559 and 661).
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
 
@@ -439,7 +439,7 @@ R:0
 | Data stack | pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS in zero page | zero page $10-$EF, 112 cells, each cell two bytes side by side |
 | Zero page used | $00-$09 ($07 is the held key in the unchecked build, and with $06 the place of the character being run in the checked one) | $00, $01, $04-$06, $08, $09, and the stack ($0E-$0F are scratch when it is full). A checked build's report also uses $02, $03, $0A and $0B, after the program has stopped |
 | Dispatch table (small and base) | whole addresses (64 bytes) | one byte each (32 bytes), with the layout rules above |
-| Size, small (`ANSI = 0`) | 1,233 / 1,742 checked | 1,192 / 1,719 checked |
+| Size, small (`ANSI = 0`) | 1,470 / 2,039 checked | 1,464 / 2,045 checked |
 
 The zero-page one is smaller because a cell that holds an address is used as the pointer where it lies (`(0,X)`), a drop is two `INX`, and the 16-bit operators work a byte at a time through one short routine called twice. Machine code written for one needs changing for the other: see the contracts below.
 
@@ -450,8 +450,8 @@ The zero-page one is smaller because a cell that holds an address is used as the
 Every source builds in three tiers, set by `SPEED`. They come from the same source, pass the same tests and run any program the same way, with the same machine interface but for the differences named below; [Speed tiers](../docs/implementing.md#speed-tiers) in implementing.md says what each idea does and why, and [benchmarks.md](../docs/benchmarks.md) what it is worth.
 
 - **small** (`SPEED = 0`) is tuned for size. Its files are in each CPU's `small/`.
-- **base** (`SPEED = 1`, the default) adds the speed-ups that cost least, about 120 to 330 bytes, and is 1.1 to 1.6 times as fast as small. It goes with every build. Its files are in each CPU's `base/`.
-- **fast** (`SPEED = 2`) is base and everything else, size no object: 4 to 9 KB, 1.7 to 3 times as fast as small on the 8-bit CPUs and 2.7 to 4.6 times on Windows. It is built for running benchmarks. It goes with every build except the Z80's line editor; Windows has fast editor builds. Its files are in each CPU's `fast/`.
+- **base** (`SPEED = 1`, the default) adds the speed-ups that cost least, about 120 to 350 bytes, and is 1.1 to 1.6 times as fast as small. It goes with every build. Its files are in each CPU's `base/`.
+- **fast** (`SPEED = 2`) is base and everything else, size no object: 4 to 10 KB, 1.7 to 3 times as fast as small on the 8-bit CPUs and 2.7 to 4.6 times on Windows. It is built for running benchmarks. It goes with every build except the Z80's line editor; Windows has fast editor builds. Its files are in each CPU's `fast/`.
 
 **What base adds:**
 

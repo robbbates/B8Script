@@ -297,10 +297,10 @@ PR 88 and PR 89 found bugs that all three share. They are fixed in all three, th
 
 TINYBAS also runs clean on a checked build now, as the versions always have: dividing by 0 gives HOW? and 0 without dividing, and FOR with no variable stores its start value into h, a temporary, rather than address 0. And it took the free savings from TBSIZE (messages 7 bytes apart, the sentinel by the hex loader, the clear loop, the one-compare line test) and NEXT with `^` and its unwinding loop in a word from TBSPEED.
 
-Two gaps remain in all three, left for a decision:
+Two gaps remain in all three, left as they are (Robb, 2026-12-13):
 
-- **A loop on one line through NEXT can't be stopped**: `FOR I=1 TO 2 STEP 0:NEXT I` neither ends a line nor jumps, so Ctrl-B never stops it. Counting in NEXT too would close it, at a cost in every loop.
-- **NEXT can still run a typed line with the running flag set** within that line: with `100 NEXT I`, typing `FOR I=1 TO 3:IF I=1 THEN 100` jumps to 100 (running), and NEXT returns into the typed line still running; when IF is false the end of the typed line is taken for a program line, and the bytes after it in the buffer as the next line's number. RETURN avoids this by setting the running flag from the line it returns to; NEXT could do the same.
+- **A loop on one line through NEXT can't be stopped**: `FOR I=1 TO 2 STEP 0:NEXT I` neither ends a line nor jumps, so Ctrl-B never stops it. Counting in NEXT too would close it, but at a cost in every loop.
+- **NEXT can still run a typed line with the running flag set** within that line: with `100 NEXT I`, typing `FOR I=1 TO 3:IF I=1 THEN 100` jumps to 100 (running), and NEXT returns into the typed line still running; when IF is false the end of the typed line is taken for a program line, and the bytes after it in the buffer as the next line's number. RETURN avoids this by setting the running flag from the line it returns to; NEXT doesn't.
 
 ## Ideas that would change behaviour
 

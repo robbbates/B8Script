@@ -3,7 +3,7 @@
 Two rewrites of [`programs/TINYBAS`](../../programs/TINYBAS.TXT), the Palo Alto-style Tiny BASIC:
 
 - **TBSPEED** is built for speed alone. It runs BASIC programs about 3 times as fast and stores typed lines 6.6 times as fast.
-- **TBSIZE** is built for size alone. It is 2,343 bytes stripped, 38% smaller than TINYBAS's 3,793.
+- **TBSIZE** is built for size alone. It is 2,502 bytes stripped, 36% smaller than TINYBAS's 3,904.
 
 Both behave exactly as TINYBAS does, keystroke for keystroke: the same statements, functions, messages, limits, output, errors, LIST spacing, Ctrl-B and line editing. Only the insides differ. Neither replaces TINYBAS.
 
@@ -54,7 +54,7 @@ Clock cycles on the Z80 generic builds, from `harness_z80.py`, in millions:
 - **entry:** typing the sieve's 14 lines, from each line's CR to the next prompt (crunching and storing), summed.
 - **sieve:** the sieve below (primes to 255, twice, with a GOSUB per prime), from the CR of RUN to the prompt after it.
 - **session:** run_tests.py's Tiny BASIC session, to its last character.
-- **free:** the bytes left for BASIC: the memory limit, 65024, minus the heap top at the first prompt.
+- **free:** the bytes left for BASIC: the memory limit, 57088, minus the heap top at the first prompt.
 
 ```text
 10 FOR K=1 TO 2
@@ -75,17 +75,19 @@ Clock cycles on the Z80 generic builds, from `harness_z80.py`, in millions:
 
 | Version | Build | Startup | Entry | Sieve | Session | .B8S | Heap at startup | Free |
 |---|---|---|---|---|---|---|---|---|
-| TINYBAS | small | 2.18 | 76.78 | 618.4 | 61.4 | 3,793 | 2,020 | 25,674 |
-| | fast | 1.06 | 29.49 | 236.1 | 23.9 | | | |
-| TBSPEED | small | 5.37 | 11.64 | 203.7 | 24.8 | 4,659 | 5,738 | 21,090 |
-| | fast | 2.43 | 3.91 | 85.9 | 9.7 | | | |
-| TBSIZE | small | 3.66 | 575.81 | 13,434.6 | 519.4 | 2,343 | 996 | 28,148 |
-| | fast | 1.62 | 237.01 | 5,600.2 | 214.6 | | | |
+| TINYBAS | small | 2.18 | 76.76 | 611.2 | 59.7 | 3,904 | 2,020 | 17,627 |
+| | fast | 1.06 | 29.33 | 235.8 | 23.1 | | | |
+| TBSPEED | small | 5.37 | 11.66 | 203.8 | 23.9 | 4,804 | 5,738 | 13,009 |
+| | fast | 2.43 | 3.96 | 85.9 | 9.4 | | | |
+| TBSIZE | small | 3.74 | 587.18 | 13,756.4 | 487.1 | 2,502 | 996 | 20,053 |
+| | fast | 1.66 | 241.68 | 5,729.9 | 201.1 | | | |
 
-At 4 MHz the sieve takes 2.6 minutes on the small build with TINYBAS, 51 seconds with TBSPEED and 56 minutes with TBSIZE.
+At 4 MHz the sieve takes 2.5 minutes on the small build with TINYBAS, 51 seconds with TBSPEED and 57 minutes with TBSIZE.
 
-- **TBSPEED** runs the sieve 3.0 times as fast as TINYBAS on the small build and 2.7 times on the fast one. It stores typed lines 6.6 and 7.5 times as fast. Startup is slower, since it fills its tables (3.2 M more cycles on small, 0.8 seconds at 4 MHz). It leaves **4,584 fewer bytes for BASIC** (21,090 against 25,674): its tables take 3,718 more bytes of heap, and the program is 866 bytes longer.
-- **TBSIZE** is 1,450 bytes smaller and leaves **2,474 more bytes for BASIC**: it has no tables (its heap is the 996-byte block alone), and the program is shorter. It runs the sieve about 22 times as slowly as TINYBAS, and stores lines about 7.5 times as slowly.
+On the fast build, times move by a few percent with where the text happens to sit, because of the skip cache: one byte of padding moved TINYBAS's sieve by 3%. Compare the small build's figures.
+
+- **TBSPEED** runs the sieve 3.0 times as fast as TINYBAS on the small build and 2.7 times on the fast one. It stores typed lines 6.6 and 7.4 times as fast. Startup is slower, since it fills its tables (3.2 M more cycles on small, 0.8 seconds at 4 MHz). It leaves **4,618 fewer bytes for BASIC** (13,009 against 17,627): its tables take 3,718 more bytes of heap, and the program is 900 bytes longer.
+- **TBSIZE** is 1,402 bytes smaller and leaves **2,426 more bytes for BASIC**: it has no tables (its heap is the 996-byte block alone), and the program is shorter. It runs the sieve about 22 times as slowly as TINYBAS, and stores lines about 7.6 times as slowly.
 
 ## What gave the most
 
@@ -124,7 +126,7 @@ Peak depths over the 17 sessions, measured as `stackdepth.py` does: the most dat
 |---|---|---|---|
 | TINYBAS | 8 | 18 | input (return 18) |
 | TBSPEED | 8 | 22 | input (return 22) |
-| TBSIZE | 8 | 16 | input (return 16) |
+| TBSIZE | 8 | 15 | input (return 15) |
 
 All are well inside the 64 that every build holds. The `.TXT` and `.B8S` of each version give the same depths. In all three the return stack is deepest in the INPUT session, which reads and evaluates a line from inside a statement. TBSPEED's expressions are chains of tail calls, so their depth doesn't grow with their length.
 

@@ -9,9 +9,7 @@ Nothing.
 
 ## Next
 
-- **Tiny BASIC fixes** ([prompts/tinybas-fix.md](prompts/tinybas-fix.md)): the bugs shared by TINYBAS, TBSPEED and
-  TBSIZE (memory limit 57088 on its own line, RND(0) is HOW?, direct-mode GOSUB/RETURN, `RUN n`); TINYBAS made
-  checked-clean, with PR 88's free savings. Opus, medium.
+No stage planned.
 
 ## Known
 
@@ -22,6 +20,7 @@ Small items, none of them language changes.
 | **Speed ratios** | Not re-measured since PR 54 (`^`/`~`) and PR 53 (case ladder); [benchmarks.md](../docs/benchmarks.md) says so. Re-measure when convenient |
 | **6809 fast build size** | Fusing `^` with each variable (PR 54) added about 702 bytes to the 6809 fast builds (the 6502 fast +260, the Windows fast .EXEs +512 to +1024). Decide whether the fusion is worth it there, or fuse less |
 | **8080 fast checked build, `ANSI = 0`** | One page bigger (4,608 → 4,864) since the case ladder: the ladder's separate drop (`fs_brk`, 12 bytes) overshoots the table's page boundary by 4. Either share the drop with the false `)` again (costs that build's false `)` a `JM`) or find 4 bytes elsewhere |
+| **TINYBAS follow-ups (PR 89)** | Found, not fixed, in all three versions: `GOTO 32767` (and GOSUB, THEN, RUN) runs past the sentinel; a FOR typed at the prompt that jumps into the program leaves the running flag set when NEXT returns; Ctrl-B can't stop `10 GOTO 10` (Break is checked only at line ends). Also: the memory limit's `!` note costs about 115 bytes in the stripped TINYBAS. Robb to decide |
 | **IDOL save codes** | Codes saved before PR 54 no longer load: the save scrambling changed from XOR to `r − v` (both undo themselves) |
 | **A fast XOR in machine code** | For XOR-heavy programs (XOR sprites, xorshift, CRCs), the Math kit's `X` word costs about 10 dispatches. On the Z80 and 8080 the same job is 11 bytes of machine code, checked in a Z80 emulator, not yet inside the interpreter: `12_:x! `D1E1C17DA96F7CA867E5D5 ;  [Xx@`]` (pop the return address, pop b and a, XOR the bytes, push the result, push the return address). Other CPUs need their own bytes |
 
@@ -39,6 +38,8 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-13: PR 89, Tiny BASIC fixes in TINYBAS, TBSPEED and TBSIZE (memory limit 57088 in a word of its own,
+  RND(0) is HOW?, direct GOSUB/RETURN, `RUN n`); TINYBAS runs clean on checked builds (3,793 → 3,904 bytes).
 - 2026-12-13: PR 88, Tiny BASIC rewritten two ways in `experiments/tinybas-opt/`: TBSPEED (sieve 3.0× as fast, 4,584
   bytes less for BASIC) and TBSIZE (2,343 bytes, 38% smaller, about 22× as slow); `test_tinybas.py`; tricks in
   idioms.md.

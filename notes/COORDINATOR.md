@@ -6,8 +6,8 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## How the work runs
 
-- **A stage** is one session working from a prompt in `notes/prompts/NAME.md`, on a branch named for it, ending in a
-  pull request. A new program's prompt points at `docs/new-program.md` and gives only what differs: the design, what
+- **A stage** is one session working from a prompt in `notes/prompts/NAME.md`, ending in a pull request. Don't name
+  its branch: a session can push only to the `claude/...` branch it is given. A new program's prompt points at `docs/new-program.md` and gives only what differs: the design, what
   is settled, what to test (CLAUDE.md, rule 3). Robb starts each stage and says when it is done.
 - **When handing Robb a stage, always say the model and effort:** Opus high for the spec and the interpreters; Opus
   medium for a new game or program; Sonnet high for docs and mechanical work (renames, re-measuring, README rows).
@@ -51,6 +51,6 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## Where things stand (2026-12-13)
 
-**Running:** nothing. **Next:** the Tiny BASIC fixes (`notes/prompts/tinybas-fix.md`).
+**Running:** nothing. **Next:** nothing planned.
 
-**Open for Robb:** nothing.
+**Open for Robb:** the TINYBAS follow-ups from PR 89 (ROADMAP, Known).

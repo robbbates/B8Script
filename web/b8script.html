@@ -170,7 +170,7 @@ body.touch #keys, body.showkeys #keys { display: block; }
            spellcheck="false" enterkeyhint="enter" aria-label="Keyboard">
   </main>
   <div class="side" id="right">
-    <div class="gen"><button data-key="8" data-rep>⌫</button><button data-key="13">⏎</button><button data-act="brk" title="Ctrl-C: stop the program">Break</button></div>
+    <div class="gen"><button data-key="8" data-rep>⌫</button><button data-key="13">⏎</button><button data-act="brk" title="Ctrl-C: the break key">Break</button></div>
     <div class="pk" id="pkr" aria-label="This program's keys"></div>
   </div>
 </div>
@@ -187,7 +187,7 @@ body.touch #keys, body.showkeys #keys { display: block; }
     <button data-key="8" data-rep>⌫</button>
     <button data-key="13">⏎</button>
     <button data-act="pad" id="padb" title="Show this program's keys">Pad</button>
-    <button data-act="brk" title="Ctrl-C: stop the program">Break</button>
+    <button data-act="brk" title="Ctrl-C: the break key">Break</button>
   </div>
 </nav>
 </div>
@@ -274,7 +274,8 @@ body.touch #keys, body.showkeys #keys { display: block; }
     <p>Pick a program, then press <b>Run</b>. Everything it prints shows on the screen, and what you type goes to it.</p>
     <h2>Keys</h2>
     <ul>
-      <li><b>Ctrl-C</b>, or <b>Stop</b> or <b>Break</b>, stops a program. The program never sees Ctrl-C.</li>
+      <li><b>Ctrl-C</b>, or <b>Break</b>, is the break key: it stops a program, unless the program takes it for itself (with the break event <code>[1</code>, or by turning the break key off). Two quick presses always stop it.</li>
+      <li><b>Stop</b> stops a program at once, as two quick presses of Ctrl-C do. Its end event <code>[2</code> still runs; Stop again stops that too.</li>
       <li>The arrow keys send Esc <code>[</code> and a letter (<code>A</code> up, <code>B</code> down, <code>C</code> right, <code>D</code> left), as on an ANSI terminal.</li>
       <li>Pasting types the text, so a BASIC program can be pasted into Tiny BASIC.</li>
     </ul>
@@ -314,16 +315,30 @@ body.touch #keys, body.showkeys #keys { display: block; }
 //   live  (the page): ? waits for real. A wait is not done in a loop; step()
 //         throws WAIT and leaves the ? to run again, so the page can give the
 //         browser its turn and come back when a key comes or the time is up.
+//         The wait for a second Ctrl-C (about 250 ms) is done the same way.
 //   test  (test_web.py): input is a list of keys, as in ref.py. 0? (or a line)
 //         with no keys left ends the run; n? with none left returns 0.
 //         With play set, any ? with no keys left ends the run (test_games.py).
 // Output is bytes, the same bytes ref.py prints: the console escapes are ANSI.
+//
+// The keyboard, as in ref.py: typed keys (inp) are read only by ?; pressed
+// keys (pressed, and timed ones, given as ref.py's timed list) are what the
+// break poll looks at. The page types every key but Ctrl-C, and presses
+// Ctrl-C, so the break poll sees it and typing ahead is never lost.
+//
+// The events: [0 error, [1 break, [2 end, [3 idle, as ref.py has them. A body
+// of [1 or [3 returns to a stub, a NUL byte at STUB_BRK or STUB_IDLE, below
+// the letter page; [0 and [2 return to STUB_END.
 'use strict';
 
 const CR = 13;
-const STOP = { stop: true };                 // the program ended
+const STOP = { stop: true };                 // the program ends: [2 runs
+const BREAK = { brk: true };                 // a stop by the break key: B, then [2
+const HALT = { halt: true };                 // the run stops here, [2 or not (test: no keys left)
 const WAIT = { wait: true };                 // a ? is waiting (live mode)
 const DS_MAX = 250, RS_MAX = 120;            // as in ref.py: so that a runaway ends
+const STUB_BRK = 0x0010, STUB_IDLE = 0x0011, STUB_END = 0x0012;
+const SECOND = 250;                          // ms to wait for a second Ctrl-C
 const isDig = c => c >= 48 && c <= 57;
 const isHex = c => isDig(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102);
 
@@ -347,18 +362,26 @@ class B8 {
     this.m[this.progAt + prog.length] = 0;
     this.ip = this.progAt;
     this.heapcell = this.let + 0x7C;
+    this.brkoff = this.let + 0x7B;           // the break-off cell
     this.progend = this.progAt + prog.length + 1;
     this.w(this.heapcell, this.progend);
+    this.w(this.progend, this.heaplim);      // the heap limit, in the first heap cell
     this.undef = new Set();
     if (this.checked) for (let c = 0x41; c <= 0x5A; c++) this.undef.add(c);
     this.at = this.progAt;
     this.ds = [];
     this.rs = [];
-    this.inp = Array.from(o.inp || []);      // keys not yet read
+    this.inp = Array.from(o.inp || []);      // typed keys not yet read
+    this.timed = (o.timed || []).map(([n, k]) => [n, Array.from(typeof k === 'number' ? [k] : k)]);
+    this.pressed = [];                       // pressed keys, for the next look
+    this.keybuf = 0;                         // a key held for the next ?
+    this.ev = [0, 0, 0, 0];                  // the event cells
+    this.pend = null;                        // live: waiting for a second Ctrl-C {until, poll}
     this.out = [];
     this.outLimit = Infinity;
     this.steps = 0;                          // steps run, for the page's 8-bit pace
-    this.error = null;                      // the letter of a checked build's error
+    this.left = 0;
+    this.error = null;                       // the letter of a checked build's error
     this.ended = false;
     this.why = '';                           // why the run ended, for the page
     this.waitAt = -1;                        // the ? that is waiting, and till when
@@ -425,23 +448,84 @@ class B8 {
     }
   }
 
-  // keys
-  haveKey() { return this.inp.length > 0; }
-  key() { return this.inp.shift(); }
-  noKey() {               // a ? found no key: wait (live) or end (test)
+  // ---- the keyboard (see ref.py) ----------------------------------------
+  // The page: type a key (for ?), or press one (Ctrl-C, for the break poll).
+  type(k) { this.inp.push(k); }
+  press(k) { this.pressed.push(k); }
+  hasInput() { return this.inp.length > 0 || this.pressed.length > 0; }
+  // When the page must come back: a timed ? or the wait for a second Ctrl-C.
+  get wake() { return this.pend ? this.pend.until : this.waitAt >= 0 ? this.waitUntil : Infinity; }
+
+  noKey() {               // a ? found no key: wait (live) or stop the run (test)
     if (this.live) throw WAIT;
-    this.why = 'input'; throw STOP;
+    this.why = 'input'; throw HALT;
+  }
+
+  look() {                // one look at the keyboard: a pressed key, or 0
+    while (this.timed.length && this.out.length >= this.timed[0][0]) this.pressed.push(...this.timed.shift()[1]);
+    return this.pressed.length ? this.pressed.shift() : 0;
+  }
+
+  // Ctrl-C was read. 'key' (the break key is off: 3 goes to the program) or
+  // 'event' ([1 is to run); BREAK to stop. Live, with no second key yet, it
+  // starts the wait for one: at the poll it returns 'wait', in a ? it throws
+  // WAIT (the ? runs again and finishes it in getk).
+  ctlc(poll) {
+    if (!this.m[this.brkoff] && !this.ev[1]) throw BREAK;
+    const second = this.look() || (this.inp.length ? this.inp.shift() : 0);
+    if (!second && this.live) {
+      this.pend = { until: this.now() + SECOND, poll };
+      if (poll) return 'wait';
+      throw WAIT;
+    }
+    return this.ctlcEnd(second);
+  }
+  ctlcWait() {            // live: the wait for a second key goes on
+    const second = this.look() || (this.inp.length ? this.inp.shift() : 0);
+    if (!second && this.now() < this.pend.until) throw WAIT;
+    this.pend = null;
+    return this.ctlcEnd(second);
+  }
+  ctlcEnd(second) {
+    if (second === 3) throw BREAK;
+    if (second) this.keybuf = second;
+    if (this.m[this.brkoff]) return 'key';
+    if (this.keybuf === 3) this.keybuf = 0;
+    return 'event';
+  }
+
+  poll() {                // the break poll, between commands; the IP is the next character
+    const k = this.look();
+    if (!k) return;
+    this.keybuf = k;
+    if (k === 3 && this.ctlc(true) === 'event') this.call(1, this.ip, STUB_BRK);
+  }
+
+  getk() {                // a key for ?, or 0; 3 only with the break key off; null when [1 started
+    let k;
+    if (this.pend) k = this.ctlcWait() === 'key' ? 3 : null;
+    else {
+      k = this.keybuf;
+      this.keybuf = 0;
+      if (!k) k = this.look();
+      if (!k && this.inp.length) k = this.inp.shift();
+      if (k === 3) k = this.ctlc(false) === 'key' ? 3 : null;
+    }
+    if (k === null) { this.line = null; this.waitAt = -1; }   // the ? runs again from the start
+    return k;
   }
 
   // n~?: Backspace takes one back and is echoed; CR ends the line, stored and not
-  // echoed; any other key is stored and echoed while there is room.
+  // echoed; any other key is stored and echoed while there is room. null when
+  // [1 was started.
   readline(n) {
     n = Math.min(n, 127);
     if (!this.line) this.line = [];
     const buf = this.line;
     for (;;) {
-      if (!this.haveKey()) this.noKey();
-      const c = this.key();
+      const c = this.getk();
+      if (c === null) return null;
+      if (c === 0) this.noKey();
       if (c === CR) break;
       if (c === 8) { if (buf.length) { buf.pop(); this.emit(8); } }
       else if (buf.length < n) { buf.push(c); this.emit(c); }
@@ -450,6 +534,39 @@ class B8 {
     this.m.set(buf, this.lb);
     this.line = null;
     return this.lb;
+  }
+
+  // ---- events -------------------------------------------------------------
+  call(n, resume, stub) { // run event n's body, coming back to resume ([1 and [3)
+    const body = this.ev[n];
+    this.ev[n] = 0;
+    this.rs.push(resume, body, stub);
+    this.ip = body;
+  }
+
+  fireEnd() {
+    const body = this.ev[2];
+    if (!body) return false;
+    this.ev[1] = this.ev[2] = 0;
+    this.m[this.brkoff] = 0;
+    this.ds = []; this.rs = [STUB_END];
+    this.ip = body;
+    this.pend = null; this.line = null; this.waitAt = -1;
+    return true;
+  }
+
+  fireError(e) {          // [0: not for a break, nor for an error in [0's own text
+    const body = this.ev[0];
+    if (!(this.checked && body && e.code !== 'B')) return false;
+    const ip = this.ip, at = this.at;
+    this.ip = body;
+    this.skip(91);                                  // to just past [0's ]
+    const end = this.ip;
+    this.ip = ip; this.at = at;
+    if (body <= e.place && e.place < end) return false;
+    this.ds = [e.place & 0xFFFF, e.code.charCodeAt(0)]; this.rs = [STUB_END];
+    this.ip = body;
+    return true;
   }
 
   linecol(place) {
@@ -483,44 +600,122 @@ class B8 {
   // more are waiting in out: the page sets it to pace output to a serial line),
   // 'wait', 'end' or 'error'.
   run(n = 5000000) {
-    try {
-      for (let i = 0; i < n; i++) {
-        this.at = this.ip;
-        this.steps++;
-        this.step();
-        if (this.checked && this.ds.length > DS_MAX) throw new Err('S', this.at);
-        if (this.checked && this.rs.length > RS_MAX) throw new Err('R', this.at);
-        if (this.out.length >= this.outLimit) return 'out';
+    this.left = n;
+    for (;;) {
+      try {
+        return this.loop();
+      } catch (e) {
+        if (e === WAIT) { this.ip = this.at; return 'wait'; }
+        const st = this.ending(e);
+        if (st) return st;
       }
-      return 'run';
-    } catch (e) {
-      if (e === WAIT) { this.ip = this.at; return 'wait'; }
-      return this.finish(e);
     }
   }
 
-  finish(e) {
-    this.ended = true;
+  loop() {
+    while (this.left > 0) {
+      this.left--;
+      this.at = this.ip;
+      if (this.pend && this.pend.poll) {          // live: Ctrl-C at a poll, waiting for a second key
+        if (this.ctlcWait() === 'event') this.call(1, this.ip, STUB_BRK);
+        this.at = this.ip;
+      }
+      this.steps++;
+      this.step();
+      if (this.checked && this.ds.length > DS_MAX) throw new Err('S', this.at);
+      if (this.checked && this.rs.length > RS_MAX) throw new Err('R', this.at);
+      if (this.out.length >= this.outLimit) return 'out';
+    }
+    return 'run';
+  }
+
+  // Something stopped the program: [0 or [2 may take over (null: it carries on).
+  ending(e) {
     if (e instanceof Err) {
+      if (this.fireError(e)) return null;
       this.error = e.code;
       this.report(e.code, e.place);
-      return 'error';
-    }
-    if (e === STOP) return 'end';
-    throw e;
+    } else if (e === BREAK) {
+      this.why = 'break';
+      if (this.checked) { this.error = 'B'; this.report('B', this.at); }   // the place: where it was seen
+    } else if (e === HALT) return this.finish();
+    else if (e !== STOP) throw e;
+    return this.fireEnd() ? null : this.finish();
   }
 
-  // The break key (Ctrl-C), from the page: a checked build reports B at the
-  // character about to run; an unchecked one just stops.
+  finish() {
+    this.ended = true;
+    return this.error ? 'error' : 'end';
+  }
+
+  // The page's Stop: a stop by the break key, at once ([1 doesn't run; [2
+  // does, and a Stop while it runs stops it). Returns as run() does.
   brk() {
-    if (this.ended) return;
-    if (this.checked) this.finish(new Err('B', this.ip));
-    else { this.ended = true; this.why = 'break'; }
+    if (this.ended) return this.error ? 'error' : 'end';
+    this.pend = null;
+    this.at = this.ip;
+    return this.ending(BREAK) || 'run';
   }
 
   storeOk(a, n) { return !this.checked || (this.let <= a && a + n <= this.heaplim); }
 
   step() {
+    const ip = this.ip;
+    if (ip === STUB_BRK || ip === STUB_IDLE) {    // a body of [1 or [3 returns here
+      this.ip = ip + 1;
+      this.ev[ip === STUB_BRK ? 1 : 3] = this.rpop();
+      if (ip === STUB_BRK && !this.pop()) { this.why = 'break'; throw STOP; }
+      this.ip = this.rpop();
+      return;
+    }
+    const c = this.m[ip];
+    if (c === 91) return this.define();
+    if (c === 63) return this.keyCmd();
+    const rs = this.rs.length;
+    this.command();
+    // the break polls: a word call, {, a block entered, a true )
+    if ((c >= 65 && c <= 90) || c === 123 || ((c === 40 || c === 92) && this.rs.length > rs)
+        || (c === 41 && this.rs.length === rs && this.ip !== ip + 1)) this.poll();
+  }
+
+  define() {              // [ and a digit 0-3 gives the body to an event, or clears it ([d])
+    const n = this.m[(this.ip + 1) & 0xFFFF];
+    if (n >= 0x30 && n <= 0x33) {
+      this.ip += 2;
+      this.ev[n - 0x30] = this.m[this.ip] === 0x5D ? 0 : this.ip;
+      this.skip(91);
+      return;
+    }
+    this.command();
+  }
+
+  // ? : the count stays on the stack until the ? is done, so that a wait can
+  // run the ? again, and so that [1 and [3 find it there.
+  keyCmd() {
+    this.ip = (this.at + 1) & 0xFFFF;
+    const n = B8.s(this.top());
+    if (n < 0) {
+      const l = this.readline(-n);
+      if (l === null) this.call(1, this.at, STUB_BRK);
+      else { this.pop(); this.push(l); }
+      return;
+    }
+    const k = this.getk();
+    if (k === null) { this.call(1, this.at, STUB_BRK); return; }
+    if (k || n > 0) {
+      if (!k && this.live) {                     // n?: wait by the clock
+        const t = this.now();
+        if (this.waitAt !== this.at) { this.waitAt = this.at; this.waitUntil = t + n; }
+        if (t < this.waitUntil) throw WAIT;
+      }
+      this.waitAt = -1; this.pop(); this.push(k);
+      return;
+    }
+    if (this.ev[3]) { this.call(3, this.at, STUB_IDLE); return; }   // 0? and no key
+    this.noKey();
+  }
+
+  command() {             // one command, as the spec has it apart from the events
     let c = this.ch();
     if (c === 0) throw STOP;
     if (c >= 128 && this.checked) throw new Err('X', this.at);
@@ -622,7 +817,7 @@ class B8 {
       case 91: {                                                                  // [
         const n = this.ch();
         if ((n | 0x20) >= 0x61 && (n | 0x20) <= 0x7A) { this.w(this.cell(n), this.ip); this.undef.delete(n); }
-        else if (n !== 32 && this.checked) throw new Err('W', this.ip - 1);
+        else if (n !== 32 && this.checked) throw new Err('W', this.ip - 1);   // [4 to [9 too
         else this.push(this.ip);
         this.skip(c);
         break;
@@ -640,6 +835,7 @@ class B8 {
           if (k === 47) {
             k = this.m[a & 0xFFFF]; a++;
             if (k >= 0x60 && k <= 0x7E) { this.escape(k); continue; }
+            if (k === 0x3B) { this.emit(CR); k = 10; }   // /; : the newline, CR LF
             k &= 0xBF;
           } else if (k === 0 && this.checked) throw new Err('Q', this.at);
           this.emit(k);
@@ -649,28 +845,6 @@ class B8 {
       }
       case 39: this.emit(this.pop()); break;                                      // '
       case 35: this.pnum(this.pop()); break;                                      // #
-      case 63: {                                                                  // ?
-        // The count stays on the stack until the ? is done, so that a wait can
-        // run the ? again.
-        const n = B8.s(this.top());
-        if (n === 0) {
-          if (!this.haveKey()) this.noKey();
-          this.pop(); this.push(this.key());
-        } else if (n > 0) {
-          if (this.haveKey()) { this.waitAt = -1; this.pop(); this.push(this.key()); }
-          else if (!this.live) { this.pop(); this.push(0); }
-          else {
-            const t = this.now();
-            if (this.waitAt !== this.at) { this.waitAt = this.at; this.waitUntil = t + n; }
-            if (t < this.waitUntil) throw WAIT;
-            this.waitAt = -1; this.pop(); this.push(0);
-          }
-        } else {
-          const l = this.readline(-n);
-          this.pop(); this.push(l);
-        }
-        break;
-      }
       case 96: {                                                                  // `
         if (isHex(this.m[this.ip])) {
           a = this.pop();
@@ -685,7 +859,7 @@ class B8 {
           }
           this.m[a & 0xFFFF] = this.retbyte;
           this.push(a);
-        } else { this.why = 'mc'; throw STOP; }    // no CPU here to run machine code
+        } else { this.why = 'mc'; throw HALT; }    // no CPU here to run machine code
         break;
       }
     }
@@ -695,7 +869,7 @@ class B8 {
 // In play mode (test_games.py's Play), a ? with no keys left ends the run.
 class Play extends B8 {
   step() {
-    if (this.m[this.ip] === 63 && !this.inp.length) { this.why = 'input'; throw STOP; }
+    if (this.m[this.ip] === 63 && !this.inp.length) { this.why = 'input'; throw HALT; }
     super.step();
   }
 }
@@ -944,12 +1118,12 @@ function tick() {
     now = performance.now();
     let wake = cpuWake;
     if (line.q.length) wake = Math.min(wake, line.next);
-    if (!result && line.q.length < 2 && core.waitAt >= 0) wake = Math.min(wake, core.waitUntil);
+    if (!result && line.q.length < 2) wake = Math.min(wake, core.wake);   // a timed ?, or the wait for a second Ctrl-C
     if (wake === Infinity) { status(core.line ? 'Waiting for a line' : 'Waiting for a key'); return; }
     if (now >= end) { kick(); return; }
     const d = wake - now;
     if (d > 2) { status('Running'); timer = setTimeout(kick, d - 1); return; }
-    while (performance.now() < wake && !core.inp.length) { /* a short wait: spin */ }
+    while (performance.now() < wake && !core.hasInput()) { /* a short wait: spin */ }
   }
 }
 function done(st) {
@@ -961,12 +1135,12 @@ function done(st) {
   else status('Ended after ' + t);
 }
 function halt() {
-  // the break key: the program stops at once, and what the line still holds
-  // (a byte or two, and a checked build's report) goes out
+  // Stop: the program stops at once (its end event [2 may still run), and
+  // what the line still holds (a byte or two, and a checked build's report) goes out
   if (core && !result) {
     core.brk();
     flush(performance.now());
-    result = core.error ? 'error' : 'end';
+    if (core.ended) result = core.error ? 'error' : 'end';
     kick();
   }
 }
@@ -981,9 +1155,9 @@ function send(codes, opts = {}) {
       setCtrl(false);
       if ((k >= 64 && k < 128) || k === 32) k &= 31;
     }
-    if (k === 3) { halt(); return; }             // Ctrl-C: the break key
+    if (k === 3) { core.press(3); continue; }    // Ctrl-C: the break key, for the break poll
     if (opts.repeat && core.inp.length) return;  // a held key doesn't pile up
-    if (core.inp.length < (opts.paste ? 65536 : 64)) core.inp.push(k);
+    if (core.inp.length < (opts.paste ? 65536 : 64)) core.type(k);
   }
   kick();
 }
@@ -1081,7 +1255,7 @@ function wire(b) {
     if (act === 'ctrl') { setCtrl(!ctrl); return; }
     if (act === 'menu') { document.body.classList.toggle('menu'); return; }
     if (act === 'pad') { setPad(!document.body.classList.contains('pad')); return; }
-    if (act === 'brk') { halt(); return; }
+    if (act === 'brk') { send([3]); return; }
     const codes = b.dataset.seq ? [27, 91, b.dataset.seq.charCodeAt(0)] : [+b.dataset.key];
     send(codes);
     if (b.dataset.rep !== undefined) {

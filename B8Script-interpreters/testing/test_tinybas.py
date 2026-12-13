@@ -19,11 +19,13 @@ a long RUN would eat the next command.)
 Memory is the same for every version: each is loaded where its heap top at
 the first prompt lands at the same address (the letter page is moved down out
 of the way), so a session that runs out of memory does so at the same line in
-every version. The bytes left for BASIC are 57088 (the limit, DF00h) minus
-that heap top. Two sessions put the heap top just below the limit: in 'limit'
-two 68-byte lines and the 4-byte sentinel fit; in 'limit2', one byte higher,
-the second line is SORRY. The original must show both, which pins its limit to
-DF00h.
+every version. Tiny BASIC's memory limit is the heap limit, which it reads
+from the first heap cell at start-up: DF00h here, so the bytes left for BASIC
+are 57088 minus that heap top. Two sessions put the heap top just below the
+limit: in 'limit' two 68-byte lines and the 4-byte sentinel fit; in 'limit2',
+one byte higher, the second line is SORRY. 'limit_low' and 'limit2_low' do the
+same with the heap limit at BF00h. Every version must show all four, which
+pins its limit to the heap limit.
 
 With --z80, the sessions run on the Z80 builds and are compared with plain
 ref.py given the build's own layout, as run_tests.py does for TINYBAS: there
@@ -42,11 +44,12 @@ ORIG = os.path.join(ROOT, 'programs', 'TINYBAS.B8S')
 OPT = os.path.join(ROOT, 'experiments', 'tinybas-opt')
 STEPS = 400_000_000
 
-LET, LB, LIMIT = 0x1000, 0x1100, 0xFF00     # letter page, line buffer, heap limit
-BASIC_LIMIT = 0xDF00                        # Tiny BASIC's memory limit, 57088
+LET, LB, LIMIT = 0x1000, 0x1100, 0xDF00     # letter page, line buffer, heap limit
+LOW = 0xBF00                                # the heap limit in the _low sessions
 TOP = 0xC000                                # the heap top at the first prompt
-TOPS = {'memory': BASIC_LIMIT - 0xA00,      # and in these sessions
-        'limit': BASIC_LIMIT - 141, 'limit2': BASIC_LIMIT - 140}
+TOPS = {'memory': LIMIT - 0xA00,            # and in these sessions
+        'limit': LIMIT - 141, 'limit2': LIMIT - 140,
+        'limit_low': LOW - 141, 'limit2_low': LOW - 140}
 
 
 class Tiny(Ref):
@@ -71,20 +74,20 @@ class Tiny(Ref):
         super().step()
 
 
-def heaptop(prog, prog_at):
-    r = Ref(prog, b'', prog_at=prog_at, let=LET, linebuf=LB, heaplim=LIMIT)
+def heaptop(prog, prog_at, lim=LIMIT):
+    r = Ref(prog, b'', prog_at=prog_at, let=LET, linebuf=LB, heaplim=lim)
     r.run(STEPS)
     return r.r(r.heapcell)
 
 
-def place(prog, top):
+def place(prog, top, lim=LIMIT):
     """Where to load prog so that its heap top at the first prompt is top."""
     base = 0x2000
-    return base + top - heaptop(prog, base)
+    return base + top - heaptop(prog, base, lim)
 
 
-def run(prog, keys, checked=False, top=TOP):
-    r = Tiny(prog, keys, prog_at=place(prog, top), let=LET, linebuf=LB, heaplim=LIMIT, checked=checked)
+def run(prog, keys, checked=False, top=TOP, lim=LIMIT):
+    r = Tiny(prog, keys, prog_at=place(prog, top, lim), let=LET, linebuf=LB, heaplim=lim, checked=checked)
     out = r.run(STEPS)
     return out, r.error
 
@@ -202,6 +205,8 @@ SESSIONS = [
     # memory full at the limit, to the byte
     ('limit', FILL2 + b'LIST\rRUN\r'),
     ('limit2', FILL2 + b'LIST\rRUN\r'),
+    ('limit_low', FILL2 + b'LIST\rRUN\r'),
+    ('limit2_low', FILL2 + b'LIST\rRUN\r'),
     ('bye', b'BYE\r'),
 ]
 
@@ -221,16 +226,17 @@ def main_ref(names):
     fails = 0
     exp = {}
     for name, keys in SESSIONS:
-        top = TOPS.get(name, TOP)
-        out, err = run(orig, keys, top=top)
-        chk, cerr = run(orig, keys, checked=True, top=top)
+        top, lim = TOPS.get(name, TOP), LOW if name.endswith('_low') else LIMIT
+        out, err = run(orig, keys, top=top, lim=lim)
+        chk, cerr = run(orig, keys, checked=True, top=top, lim=lim)
         exp[name] = out
         if chk != out or cerr:
             fails += 1
             print(f'  FAIL TINYBAS on a checked ref.py, {name}: error {cerr}, {chk[-50:]!r}')
-    if b'SORRY' in exp['limit'] or exp['limit2'].count(b'SORRY') != 1:
-        fails += 1
-        print('  FAIL TINYBAS\'s memory limit is not 57088 (DF00h)')
+    for low in ('', '_low'):
+        if b'SORRY' in exp['limit' + low] or exp['limit2' + low].count(b'SORRY') != 1:
+            fails += 1
+            print(f'  FAIL TINYBAS\'s memory limit is not the heap limit (limit{low})')
     print(f'TINYBAS: {len(SESSIONS)} sessions{"" if fails else ", clean on a checked ref.py"}')
     for f in versions(names):
         prog = open(f, 'rb').read()
@@ -241,9 +247,9 @@ def main_ref(names):
                 print(f'  FAIL {os.path.basename(b)} is not {os.path.basename(f)} stripped')
         bad = 0
         for name, keys in SESSIONS:
-            top = TOPS.get(name, TOP)
+            top, lim = TOPS.get(name, TOP), LOW if name.endswith('_low') else LIMIT
             for checked in (False, True):
-                out, err = run(prog, keys, checked=checked, top=top)
+                out, err = run(prog, keys, checked=checked, top=top, lim=lim)
                 if out != exp[name] or err:
                     bad += 1
                     d = next((i for i in range(min(len(out), len(exp[name]))) if out[i] != exp[name][i]),

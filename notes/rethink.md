@@ -75,7 +75,7 @@ Every printable character already has a job, so a gap closes in one of three way
 
 ### Character literals
 
-**Lacks:** `'A` (Mouse, FALSE). **Today:** the code. Codes compared with `=` `<` `>` appear 371 times in 39 files, codes emitted with `'` 83 times: the commonest unreadable thing in the corpus.
+**Lacks:** `'A` (Mouse, FALSE). **Today:** the code. Codes compared with `=` `<` `>` appear 370 times in 39 files, codes emitted with `'` 83 times: the commonest unreadable thing in the corpus.
 
 **Decided:** left as is. A literal form would be a look-ahead after some character, like the old negative prefix that `~` removed.
 
@@ -87,7 +87,7 @@ Every printable character already has a job, so a gap closes in one of three way
 
 ### Negative literals
 
-**Lacks:** a literal of its own. `5~` is a number then a negate: one more dispatch where it runs. 202 negative literals in the corpus (143 of them `1~`). **Settled** when `~` replaced the negative prefix, which removed 107 forced spaces and the look-ahead from every interpreter.
+**Lacks:** a literal of its own. `5~` is a number then a negate: one more dispatch where it runs. 203 negative literals in the corpus (143 of them `1~`). **Settled** when `~` replaced the negative prefix, which removed 107 forced spaces and the look-ahead from every interpreter.
 
 ### The free string escapes
 
@@ -161,7 +161,7 @@ The 131 at depth 0 already leave the word; the 161 deeper ones are loop breaks t
 
 ### Code as values
 
-**Lacks:** control flow built on code values (FALSE builds everything from lambdas). **Today:** anonymous blocks `[ body]` push an address, and the eval word `[X{]` runs one; only IDOL uses them (77 blocks, a table of event routines). Nothing in the kits takes a block as an argument. **Open.**
+**Lacks:** control flow built on code values (FALSE builds everything from lambdas). **Today:** anonymous blocks `[ body]` push an address, and the eval word `[X{]` runs one; IDOL uses them for a table of event routines, and TINYBAS uses one to find its messages, which sit a fixed distance apart. Nothing in the kits takes a block as an argument. **Open.**
 
 ## Errors
 
@@ -191,55 +191,55 @@ Only 10 loads in 2 files use it. **Left as is.**
 
 ## Corpus data
 
-From `notes/corpus_stats.py`, 12 December 2026: 57 files, 50,404 characters of code with each string counted as one character, 71,626 bytes.
+From `notes/corpus_stats.py`, 13 December 2026: 57 files, 50,341 characters of code with each string counted as one character, 71,649 bytes.
 
 ### Commands
 
 | Command | Uses | % | Files |
 |---|---|---|---|
-| digits | 14,128 | 28.0 | 57 |
-| `a`–`z` | 6,346 | 12.6 | 56 |
-| `@` | 4,594 | 9.1 | 56 |
-| `A`–`Z` call | 3,275 | 6.5 | 50 |
-| `+` | 2,147 | 4.3 | 57 |
+| digits | 14,107 | 28.0 | 57 |
+| `a`–`z` | 6,328 | 12.6 | 56 |
+| `@` | 4,576 | 9.1 | 56 |
+| `A`–`Z` call | 3,280 | 6.5 | 50 |
+| `+` | 2,141 | 4.3 | 57 |
 | `(` `)` | 2,051 each | 4.1 | 57 |
-| `!` | 2,050 | 4.1 | 56 |
-| `:` | 1,901 | 3.8 | 57 |
-| `=` | 1,127 | 2.2 | 54 |
-| `;` | 1,096 | 2.2 | 57 |
+| `!` | 2,042 | 4.1 | 56 |
+| `:` | 1,902 | 3.8 | 57 |
+| `=` | 1,125 | 2.2 | 54 |
+| `;` | 1,102 | 2.2 | 57 |
 | `"` | 1,023 | 2.0 | 57 |
-| `-` | 840 | 1.7 | 56 |
-| `$` | 756 | 1.5 | 56 |
+| `-` | 839 | 1.7 | 56 |
+| `$` | 753 | 1.5 | 56 |
 | `,` | 682 | 1.4 | 43 |
-| `]` | 622 | 1.2 | 50 |
-| `<` | 590 | 1.2 | 52 |
-| `[X` define | 545 | 1.1 | 50 |
+| `]` | 624 | 1.2 | 50 |
+| `<` | 587 | 1.2 | 52 |
+| `[X` define | 546 | 1.1 | 50 |
 | `%` | 531 | 1.1 | 55 |
-| `^` | 529 | 1.0 | 48 |
-| `&` | 496 | 1.0 | 54 |
-| `*` | 438 | 0.9 | 50 |
+| `^` | 530 | 1.1 | 48 |
+| `&` | 498 | 1.0 | 54 |
+| `*` | 439 | 0.9 | 50 |
 | `>` | 355 | 0.7 | 43 |
 | `\` | 315 | 0.6 | 39 |
-| `.` | 303 | 0.6 | 40 |
-| `'` | 277 | 0.5 | 51 |
+| `.` | 301 | 0.6 | 40 |
+| `'` | 277 | 0.6 | 51 |
 | `/` | 217 | 0.4 | 48 |
-| `~` after a number | 202 | 0.4 | 38 |
+| `~` after a number | 203 | 0.4 | 38 |
 | `_` | 185 | 0.4 | 43 |
-| `\|` | 166 | 0.3 | 33 |
-| `{` `}` | 118 / 116 | 0.2 | 25 |
+| `\|` | 165 | 0.3 | 33 |
+| `{` `}` | 117 / 115 | 0.2 | 25 |
 | `?` | 110 | 0.2 | 56 |
 | `#` | 98 | 0.2 | 34 |
-| `[ ` anonymous | 77 | 0.2 | 1 (IDOL) |
+| `[ ` anonymous | 78 | 0.2 | 2 (IDOL, TINYBAS) |
 | `~` negate | 32 | 0.1 | 13 |
-| `` ` `` load / execute | 10 / 5 | 0.0 | 2 / 3 |
+| `` ` `` load / execute | 11 / 5 | 0.0 | 3 / 3 |
 
 ### Idioms that stand in for a missing feature
 
 | Idiom | Stands in for | Uses | Files |
 |---|---|---|---|
-| `0=` | NOT of a flag | 528 | 52 |
-| Character code compared (`NN=` `NN<` `NN>`) | Character literals | 371 | 39 |
-| `N~` (143 of them `1~`) | Negative literals | 202 | 38 |
+| `0=` | NOT of a flag | 529 | 52 |
+| Character code compared (`NN=` `NN<` `NN>`) | Character literals | 370 | 39 |
+| `N~` (143 of them `1~`) | Negative literals | 203 | 38 |
 | `/;` quotient only | Divide without the remainder | 121 | 40 |
 | `1-:` | Counted loops | 99 | 37 |
 | Character code emitted (`NN'`) | Character literals | 83 | 29 |

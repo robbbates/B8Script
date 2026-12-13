@@ -305,7 +305,11 @@ class Ref:
             return False
         ip, at = self.ip, self.at
         self.ip = body
-        self.skip(0x5B)                             # to just past [0's ]
+        try:
+            self.skip(0x5B)                         # to just past [0's ]
+        except Err:                                 # its text no longer balances
+            self.ip, self.at = ip, at
+            return False
         end, self.ip, self.at = self.ip, ip, at
         if body <= e.place < end:
             return False

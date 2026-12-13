@@ -67,8 +67,10 @@ for mod, args in suites:
 
 if not want or 'TINYBAS' in want:
     # Tiny BASIC is played only in run_tests.py, on the CPU builds: the same
-    # BASIC program here, on ref.py
-    ref.Ref(files['programs/TINYBAS'],
+    # BASIC program here, on ref.py with keys typed as test_tinybas.py types them
+    # (the Break check sees no key, so it doesn't take one of the next command's)
+    from test_tinybas import Tiny
+    Tiny(files['programs/TINYBAS'],
             b'10 FOR I=1 TO 5\r20 PRINT I*I;" ";\r30 NEXT I\r40 PRINT\r50 IF 3>2 THEN PRINT "YES"\r'
             b'60 GOSUB 100\r70 END\r100 PRINT "SUB",RND(1),ABS(-7)\r110 RETURN\rLIST\rRUN\r'
             b'200 LET A=7*(3+4)/2\r210 PRINT A,A-50,-A\rRUN 200\rBYE\r').run(200_000_000)

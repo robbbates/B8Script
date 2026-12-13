@@ -181,6 +181,7 @@ NPEND   EQU     LET+74h         ; gap after z: minus the address of the program'
                                 ;   '_';
 PSAVE   EQU     LET+76h         ;   the checked build: the address '$' prints
                                 ;   from, for a report;
+KCNT    EQU     LET+78h         ;   the count '?' started with (for evbrk);
 KEYBUF  EQU     LET+7Ah         ;   a key read by the break check and held for
                                 ;   the next '?' (0: none);
 BRKOFF  EQU     LET+7Bh         ;   the break-off cell: a program that stores a
@@ -977,7 +978,8 @@ h_cfetch:MOV    L,M             ;   as late as the unchecked one does: see
 ;   n = 0: wait for a key
 ;   n < 0: read a line of at most -n characters, with echo. The buffer
 ;          holds 127 characters and the CR: a bigger count is taken as 127.
-h_key:  MOV     A,H
+h_key:  SHLD    KCNT            ; (if [1 stops the wait, the '?' runs again
+        MOV     A,H             ;   with this count: evbrk)
         ORA     A
         JM      line
 kt1:    MVI     E,MSLOOP        ; one millisecond, roughly
@@ -2269,13 +2271,13 @@ ct3:    LDA     BRKOFF
 
 ; evbrk: Ctrl-C with [1 set and the break key on (from ctlc). On the stack:
 ; where pollk or getk was called from. From the poll the program carries on
-; at the IP. From '?' the '?' runs again: n? with what is left of its count,
-; n~? from the start, with TOS minus its count again.
+; at the IP. From '?' the '?' runs again from the start, with the count it
+; started with (KCNT) as TOS.
 evbrk:  XTHL                    ; HL = the return address, TOS on the stack
         IF      1-FAST
         MOV     A,L             ; (the three return addresses differ in their
         CPI     ktret&0FFh      ;   low bytes: see the test below)
-        JZ      evbq            ; n?: TOS is what is left of the count
+        JZ      evbq            ; n?
         CPI     lnret&0FFh
         JNZ     evb2            ; the poll
         ENDIF
@@ -2291,7 +2293,7 @@ evf1:   MOV     A,L
         JNZ     evf2
         MOV     A,H
         CPI     lnret/256
-        JZ      evfl
+        JZ      evbq
 evf2:
         ENDIF
         IF      FAST*(1-CHECKED)
@@ -2311,14 +2313,10 @@ evf2:
         ENDIF
         IF      FAST
         JMP     evb2
-evfl:
         ENDIF
-        MVI     A,80h           ; n~?: TOS = minus the count (D = 80h + the
-        SUB     D               ;   count)
-        MOV     L,A
-        MVI     H,0FFh
+evbq:   LHLD    KCNT            ; n? or n~?: TOS = the count it started with,
         XTHL
-evbq:   DCX     B               ; back on the '?'
+        DCX     B               ;   and the IP back on the '?'
 evb2:   LXI     H,KEYBUF        ; a Ctrl-C that pollk held goes
         MOV     A,M
         SUI     3

@@ -132,7 +132,8 @@ SESSIONS = [
                b'40 NEXT J\rRUN\r40 PRINT 1:FOOD\rRUN\r40 ?(\rRUN\r40 ? 2:? 1/0:? 3\rRUN\r'
                b'40 GOSUB 40\rRUN\r40 FORI=1TO2:FORJ=1TO2:FORK=1TO2:FORL=1TO2:FORM=1TO2:FORN=1TO2\r'
                b'41 FORO=1TO2:FORP=1TO2:FORQ=1TO2\rRUN\r40\r41\r\x02RUN\r\x02\r'),
-    # FOR and NEXT: nesting, unwinding, negative STEP, the depth limit
+    # FOR and NEXT: nesting, unwinding, negative STEP, the depth limit; the FOR stack is
+    # emptied at every prompt, so a NEXT typed or reached after the prompt finds no FOR
     ('for', b'10 FOR I=1 TO 3\r20 FOR J=I TO 3\r30 PRINT I*10+J;" ";\r40 NEXT J\r50 NEXT I\r60 PRINT\r'
             b'70 FOR K=10 TO 1 STEP -3:PRINT K;:NEXT K\r80 PRINT\r90 FOR K=5 TO 1:PRINT K:NEXT\r'
             b'100 FOR I=1 TO 2\r103 FOR J=1 TO 5:PRINT I;J;" ";:IF J=2 THEN GOTO 109\r106 NEXT J\r'
@@ -145,7 +146,9 @@ SESSIONS = [
             b'NEW\r10 FOR A=1 TO 2\r11 FOR B=1 TO 2\r12 FOR C=1 TO 2\r13 FOR D=1 TO 2\r14 FOR E=1 TO 2\r'
             b'15 FOR F=1 TO 2\r16 FOR G=1 TO 2\r17 FOR H=1 TO 2\r18 PRINT "EIGHT"\r19 FOR I=1 TO 2\r'
             b'20 PRINT "NINE"\rRUN\rFOR Q=1 TO 3:? Q;:NEXT Q\rFOR Q=1 TO 3\rNEXT Q\rNEXT Q\r'
-            b'NEW\r10 FOR I=1 TO 3\r20 NEXT X\rRUN\r20 NEXT\rRUN\r'),
+            b'NEW\r10 FOR I=1 TO 3\r20 NEXT X\rRUN\r20 NEXT\rRUN\r'
+            b'NEW\r10 FOR I=1 TO 3:? I;\r20 END\r30 NEXT I\rRUN\rNEXT I\rGOTO 30\r'
+            b'100 NEXT I\r110 ? "END"\rFOR I=1 TO 3:GOTO 100\rFOR I=1 TO 3:? I;:GOTO 110\rGOTO 100\r? "OK"\r'),
     # GOSUB and RETURN, to the depth limit
     ('gosub', b'10 N=0\r20 GOSUB 100\r30 PRINT "BACK",N\r40 END\r100 N=N+1\r110 IF N<20 THEN GOSUB 100\r'
               b'120 RETURN\rRUN\r110 IF N<16 THEN GOSUB 100\rRUN\r110 IF N<17 THEN GOSUB 100\rRUN\r'
@@ -168,10 +171,19 @@ SESSIONS = [
     # BREAK: Ctrl-B while running, and a long running program
     ('break', b'10 I=0\r20 I=I+1\r30 GOTO 20\rRUN\r\x02? I\rRUN\r\x02? I\r'
               b'NEW\r10 FOR I=1 TO 100\r20 S=S+I\r30 NEXT I\r40 PRINT S\rS=0\rRUN\r'),
+    # BREAK stops a loop that never ends a line: GOTO, IF THEN, RUN n and GOSUB count, as line ends do
+    ('break2', b'10 GOTO 10\rRUN\r\x02? "A"\rGOTO 10\r\x02? "B"\r10 IF 1 THEN 10\rRUN\r\x02? "C"\r'
+               b'10 RUN 10\rRUN\r\x02? "D"\r10 A=A+1:GOTO 10\rRUN\r\x02? A\rGOTO 10\r\x02? A\r'
+               b'10 A=A+1:IF A<5 THEN 10\r20 GOTO 30\r30 A=A+1:GOTO 20\rRUN\r\x02? A\r'
+               b'NEW\r10 GOSUB 20:GOTO 10\r20 RETURN\rRUN\r\x02? "E"\r'),
     # running out of memory: SORRY, and what is left still runs
     ('memory', b'10 PRINT "FIRST"\r' + FILL + b'LIST 1050\r20 PRINT "SECOND"\rRUN\r1000\r1001\r1002\r'
                b'1050 REM ' + b'Y' * 62 + b'\r1051 REM ' + b'Y' * 62 + b'\rLIST 1036\r'
                b'20 PRINT "SECOND"\rRUN\rNEW\r10 PRINT "EMPTY"\rRUN\r'),
+    # line 32767 is the end-of-program sentinel, never a target: HOW?, as for any missing line
+    ('sentinel', b'GOTO 32767\rGOSUB 32767\rRUN 32767\rIF 1 THEN 32767\r10 PRINT "TEN"\rGOTO 32767\r'
+                 b'20 GOTO 32767\rRUN\r20 GOSUB 32767\rRUN\r20 IF 1 THEN 32767\rRUN\r20 RUN 32767\rRUN\r'
+                 b'20 GOTO 32766\r32766 PRINT "LAST"\rRUN\rGOTO 32766\r20 GOTO 32767-1+1\rRUN\rLIST\r? "OK"\r'),
     # RND(0) is HOW?, as dividing by 0 is, and leaves 0
     ('rnd0', b'? RND(0)\r? RND(1-1)+5\rA=RND(0)\r? A\rB=7/0\r? B\r? RND(\r? 1/\r? RND(1)\r'
              b'10 X=3:X=RND(0)\r20 ? "NO"\rRUN\r? X\r10 X=RND(-5):? X\rRUN\r'),

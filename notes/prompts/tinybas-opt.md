@@ -69,7 +69,16 @@ the harness):
 Put a table in the README with all three versions side by side, and a short account of which changes gave the most in
 each version.
 
+## Recording the tricks
+
+Learning tricks is half the point of this stage. Keep a list as you go, not at the end.
+
+- **In the README**, a "Tricks" section: each trick in a line or two, with a before-and-after snippet and what it saved
+  (bytes, or cycles on the compute-heavy run). Include tricks that were tried and didn't pay, and say why.
+- **In `docs/idioms.md`**, add each trick that would help other programs, under the right heading in that file's
+  style, with TBSPEED or TBSIZE as its source. Leave out tricks that only make sense inside a BASIC interpreter.
+
 ## Handoff
 
-Follow CLAUDE.md rule 6. List the open questions: behaviour changes that would pay off, and any idea that should flow
-back into `TINYBAS` or into `docs/idioms.md`.
+Follow CLAUDE.md rule 6. List the open questions: behaviour changes that would pay off, and any trick that should flow
+back into `TINYBAS`.

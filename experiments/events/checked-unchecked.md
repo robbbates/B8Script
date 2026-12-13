@@ -5,9 +5,9 @@ How much slower is a checked build than an unchecked one? A cell is the checked 
 ## How it was measured
 
 - The builds are the generic ones (not CP/M, no editor), built unchanged from the repository with `build.sh` and `build_win32.sh`.
-- `bench.py` runs the eight standard runs on each build: SIEVE for one iteration (`1`), PI for 100 digits, MANDEL, the Tiny BASIC session from `run_tests.py`, and scripted play of ROBOTS ("wave 2"), REVERSI ("you win as X"), QUBIC ("you win") and TETRIS ("two pieces, quit"). The key sequences are the ones in `test_games.py`.
+- The eight standard runs on each build: SIEVE for one iteration (`1`), PI for 100 digits, MANDEL, the Tiny BASIC session from `run_tests.py`, and scripted play of ROBOTS ("wave 2"), REVERSI ("you win as X"), QUBIC ("you win") and TETRIS ("two pieces, quit"). The key sequences are the ones in `test_games.py`.
 - The counts are clock ticks on the Z80 and 8080, cycles from py65 on the 6502 (both builds), cycles from the harness's datasheet counter on the 6809, and instructions in Unicorn on Windows. The Windows count moves in steps of 10,000 instructions, which is under 0.1% of the shortest run.
-- Every run's output was compared with `ref.py`'s, byte for byte, and each run ended by exiting. All 288 runs matched. Raw counts are in `checked-unchecked.json`.
+- Every run's output was compared with `ref.py`'s, byte for byte, and each run ended by exiting. All 288 runs matched.
 - The harness's own trapped routines (key, console, exit) cost nothing in the count. This is the same for checked and unchecked builds.
 - Windows: B8SS, B8S, B8SF are checked (small, base, fast); B8SUS, B8SU, B8SUF are unchecked.
 - The game counts are larger than the stale Z80 column of `docs/benchmarks.md` (ROBOTS 527 million ticks here against 8.2 million there): these runs play the whole of each `test_games.py` sequence, and the doc's sequences aren't recorded. SIEVE, PI and MANDEL agree with the doc. Ratios don't depend on it.

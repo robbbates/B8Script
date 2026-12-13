@@ -52,7 +52,11 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## Where things stand (2026-12-13)
 
-**Running:** events phase B (PR 93). **Next:** `/;` and the events across the corpus.
+**Running:** nothing. **Next:** the C interpreter (PR 94 holds its prompt), then the corpus stage, B8SCALC, REVERSI
+pondering and the EVENTS tour.
 
-**Open for Robb:** the break-off cell (drop it now that `[1` exists?); which of the trial's program rewrites to adopt
-(TINYBAS on Ctrl-C, TETRIS, LIFE, MASTER, IDOL).
+**Open for Robb:**
+- the break-off cell: drop it now that `[1` exists?
+- the trial's program rewrites in `experiments/events/programs/`: adopt which (TINYBAS on Ctrl-C, TETRIS, LIFE,
+  MASTER, IDOL), and keep or delete the folder;
+- fresh heap memory: say in the spec that it's undefined?

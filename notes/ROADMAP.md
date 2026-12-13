@@ -5,13 +5,20 @@ or closed.
 
 ## Running now
 
-- **Events, phase B** (PR 93, [prompts/events-trial.md](prompts/events-trial.md)): events adopted, the `/;` newline
-  escape, the heap limit in the first heap cell, in the spec and every interpreter; full test run.
+Nothing.
 
 ## Next
 
-- **Use `/;` and the events across the corpus**, after phase B: the newline escape where it saves bytes (about
-  188 bytes measured), idle in the Random kit's K, the cursor restored in `[2`.
+- **The C interpreter** ([prompts/c-port.md](prompts/c-port.md), PR 94): a portable, embeddable C99 core and a `b8s`
+  runner, tested against `ref.py`. The first new port ([ports.md](ports.md)). Opus, high.
+- **Use `/;` and the events across the corpus:** the newline escape where it saves bytes (about 188 bytes measured),
+  idle in the Random kit's K, the cursor restored in `[2`, and whichever of the trial's rewrites Robb adopts
+  (`experiments/events/programs/`).
+- **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build;
+  measure how much of the guard-and-count check can go.
+- **REVERSI pondering:** the search runs in idle slices on the player's time.
+- **An EVENTS tour program** for `programs/` and the web player: each event in turn, Ctrl-C with its "continue?" flag
+  included.
 
 ## Known
 
@@ -22,6 +29,10 @@ Small items, none of them language changes.
 | **Speed ratios** | Not re-measured since PR 54 (`^`/`~`) and PR 53 (case ladder); [benchmarks.md](../docs/benchmarks.md) says so. Re-measure when convenient |
 | **6809 fast build size** | Fusing `^` with each variable (PR 54) added about 702 bytes to the 6809 fast builds (the 6502 fast +260, the Windows fast .EXEs +512 to +1024). Decide whether the fusion is worth it there, or fuse less |
 | **8080 fast checked build, `ANSI = 0`** | One page bigger (4,608 → 4,864) since the case ladder: the ladder's separate drop (`fs_brk`, 12 bytes) overshoots the table's page boundary by 4. Either share the drop with the false `)` again (costs that build's false `)` a `JM`) or find 4 bytes elsewhere |
+| **Storage in implementing.md** | Docs only: a Storage section. Every build can load by paste and save by printing; optional storage routines a porter supplies, used by ^R and ^W when present |
+| **Editor builds for the 8080, 6502 and 6809** | Only the Z80 and Windows have them. For later, if there's call |
+| **Fresh heap memory** | From PR 93: the spec doesn't say what memory past the program holds at the start. RPS reads its table uncleared and now sees the heap-limit cell. Say in the spec that it's undefined? Robb to decide |
+| **Return stack and events** | From PR 93: an event call pushes three entries, so a full return stack can overrun by three, and checked builds don't catch that case |
 | **IDOL save codes** | Codes saved before PR 54 no longer load: the save scrambling changed from XOR to `r − v` (both undo themselves) |
 | **A fast XOR in machine code** | For XOR-heavy programs (XOR sprites, xorshift, CRCs), the Math kit's `X` word costs about 10 dispatches. On the Z80 and 8080 the same job is 11 bytes of machine code, checked in a Z80 emulator, not yet inside the interpreter: `12_:x! `D1E1C17DA96F7CA867E5D5 ;  [Xx@`]` (pop the return address, pop b and a, XOR the bytes, push the result, push the return address). Other CPUs need their own bytes |
 
@@ -39,6 +50,11 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-13: PR 93, events (`[0` error, `[1` break, `[2` end, `[3` idle), the `/;` newline escape and the heap limit
+  in the first heap cell, in the spec, `ref.py`, the web player and every interpreter; every checked small and base
+  runner fits 2,048 bytes (the 6502 base builds excepted). TINYBAS reads its limit (3,821 bytes). The trial's record is
+  `experiments/events/README.md`.
+- 2026-12-13: PR 92, the events trial's prompt. PR 91, the corpus rescanned in rethink.md.
 - 2026-12-13: PR 90, Tiny BASIC fixes round 2 in all three versions: line 32767 is never a jump target, the FOR
   stack is emptied at each prompt, Break is checked on jumps (TINYBAS 3,833 bytes). `!` notes only for per-machine
   settings; CHESS's marker is an ordinary comment. Left as built (Robb): NEXT into a typed line within that line, and

@@ -1,6 +1,6 @@
 # B8Script Spec
 
-Nov 24, 2026 · @ROB8S
+Dec 13, 2026 · @ROB8S
 
 B8Script is a postfix stack language for 64 KB 8-bit computers. Every instruction is one ASCII character, and the source text runs directly, with no compile step.
 

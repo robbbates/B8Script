@@ -1601,18 +1601,20 @@ lws:    JSR     incip           ; x!: the cell = TOS, and it is dropped
 ; program text are kept (the line buffer changes); the cache is emptied when
 ; the program starts. A program that changes its own text while it runs is
 ; not looked after. A miss writes the start into its entry at once, and
-; keeps the entry's place in the scratch under the top cell, $FE,X (1, which
+; keeps the entry's place in the scratch under the top cell, $FE,X (3, which
 ; no entry has, for a skip that is not kept), so that the end can go in when
-; the scan finds it. A scan that fails ends the program, and the next run
-; empties the cache, so a half-written entry is never found. (The checked
-; build: A holds the wrong closer on the way in, as at the checked skip above.)
+; the scan finds it. A scan that fails (skfail) clears the start's high byte,
+; so that the half-written entry is never found: the program may go on, by
+; [0, or run [2. (With 3 it clears entry 1's start's low byte, which no start
+; of entry 1 has: a miss, no more.) (The checked build: A holds the wrong
+; closer on the way in, as at the checked skip above.)
 skip:
         ENDIF
         IF      CHECKED*QK
         STA     T0
         ENDIF
         IF      QK
-        LDY     #1              ; (no entry)
+        LDY     #3              ; (no entry)
         LDA     IP+1
         CMP     #>PROG
         BCC     sks             ; below the program text: no cache
@@ -1637,7 +1639,7 @@ skm:    LDA     IP              ; a miss: the entry's start now, its end when
         STA     CPAGE*256,Y     ;   the scan has found it
         LDA     IP+1
         STA     CPAGE*256+1,Y
-sks:    STY     0FEh,X          ; the entry, or 1 for none
+sks:    STY     0FEh,X          ; the entry, or 3 for none
         LDY     #0
         STY     T2              ; depth
 ; The scan reads at IP+Y. Most characters are nothing to it, and two range
@@ -1660,10 +1662,14 @@ sq2:    CMP     #5Eh
         BCS     sq1             ; the rest below '(': nothing
         ENDIF
         IF      QK*(1-CHECKED)
+; skfail: a scan that fails leaves no entry that can be found
+skfail: LDY     0FEh,X
+        LDA     #0
+        STA     CPAGE*256+1,Y
         JMP     evend           ; NUL: the end of the program
         ENDIF
         IF      QK*CHECKED
-        JMP     sknul
+        JMP     skfail          ; NUL: see sknul
         ENDIF
         IF      QK
 sqw:    INC     IP+1            ; Y went round: on into the next page
@@ -1673,7 +1679,7 @@ sqq:    JSR     sqip            ; a string: step over it
         ENDIF
         IF      QK*CHECKED
         BNE     sqq1
-        JMP     sknul           ; the string ran into the end
+        JMP     skfail          ; the string ran into the end
 sqq1:
         ENDIF
         IF      QK
@@ -1691,13 +1697,13 @@ sqc:    DEC     T2              ; ) ]
         IF      QK*CHECKED
         CMP     T0
         BNE     sqc1
-        JMP     e_nest          ; the wrong kind
+        JMP     skfail          ; the wrong kind (T0 is not 0: N)
 sqc1:
         ENDIF
         IF      QK
         PHA
         LDY     0FEh,X          ; the entry, if the skip is kept
-        CPY     #1
+        CPY     #3
         BEQ     sq9
         LDA     IP
         SEC
@@ -2248,6 +2254,13 @@ sk4:    DEC     T2
         RTS                     ; the closer at this level
 sk3:    INC     T2
         BNE     sk1
+        ENDIF
+        IF      QK*CHECKED
+; skfail: a scan that fails leaves no entry that can be found (see skip,
+; QK), then is the end or N, as sknul has it
+skfail: LDY     0FEh,X
+        LDA     #0
+        STA     CPAGE*256+1,Y
         ENDIF
         IF      CHECKED
 sknul:  LDA     T0

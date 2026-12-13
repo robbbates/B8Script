@@ -10,8 +10,8 @@ Nothing.
 ## Next
 
 - **Tiny BASIC fixes, round 2** ([prompts/tinybas-fix2.md](prompts/tinybas-fix2.md)), in TINYBAS, TBSPEED and TBSIZE:
-  stripped programs keep no comments (`b8strip.py` drops `!` notes too; TINYBAS, TBSPEED,
-  TBSIZE and CHESS re-stripped); `GOTO 32767` is HOW?; the FOR stack emptied at each prompt; Break checked on
+  `!` notes only for per-machine settings (the memory-limit note cut to one line; CHESS's
+  marker becomes a comment); `GOTO 32767` is HOW?; the FOR stack emptied at each prompt; Break checked on
   GOTO. Opus, medium.
 
 ## Known

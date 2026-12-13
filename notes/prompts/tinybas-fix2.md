@@ -5,22 +5,22 @@ Read `CLAUDE.md` first. End with a pull request into `main`.
 PR 89 fixed the first set of bugs that TINYBAS, TBSPEED and TBSIZE share, and found three more. Robb has decided as
 follows. Part 2 goes into all three programs: `programs/TINYBAS` and `experiments/tinybas-opt/` TBSPEED and TBSIZE.
 
-## 1. Stripped programs keep no comments
+## 1. `!` notes are only for per-machine settings
 
-Robb: stripped versions shouldn't have comments. Today `b8strip.py` keeps any comment whose text starts with `!`. That
-ends, everywhere:
+`b8strip.py` keeps a comment whose text starts with `!`. Robb's rule: a stripped program keeps a note **only to mark a
+setting a user may need to change for their own machine**, such as Tiny BASIC's Break key `K`. That's why the feature
+exists: someone holding only the `.B8S` can find the setting. Every other comment goes.
 
-- **`b8strip.py`** drops every comment, `!` or not. Update its docstring, and `b8pretty.py` where it treats `!`
-  comments specially.
-- **Re-strip** every `.B8S` that kept a note: `programs/TINYBAS` (K and the memory limit), TBSPEED and TBSIZE (the
-  same two), and `games/CHESS` (`"! Main program";`). In each `.TXT` the note stays as an ordinary comment. The
-  memory limit's carries the full explanation: keep it below the heap limit, below the BDOS under CP/M, and lower it
-  on a smaller machine. The experiments README says the same.
-- **`test_chess.py`** splits CHESS at `"! Main program";` to add its test words. Find the split another way that
-  holds when CHESS changes, for example the end of the last word definition.
-- **Docs:** `docs/style.md` says instead that a stripped program keeps no comments: every note lives in the `.TXT`.
-  Remove the `!` note from `docs/idioms.md` ("Keep a note in a stripped program") and the
-  testing README's `b8strip.py` row.
+- **The memory-limit note** in TINYBAS, TBSPEED and TBSIZE becomes one short line in the style of K's,
+  `"! K tests Break key.";`: for example `"! A is memory limit.";`, with the word's actual letter in each program.
+  The full explanation (below the heap limit, below the BDOS under CP/M, lower it on a smaller machine) moves into the
+  `.TXT` as an ordinary comment, which the strip drops, and into the experiments README.
+- **K's note stays** as it is, in all three.
+- **CHESS's `"! Main program";`** isn't a setting: it's a marker for `test_chess.py`. Make it an ordinary comment and
+  re-strip CHESS. `test_chess.py` splits CHESS there to add its test words, so find the split another way that holds
+  when CHESS changes, for example the end of the last word definition.
+- **Docs:** say the rule where the feature is described: `b8strip.py`'s docstring, `docs/style.md`, `docs/idioms.md`
+  ("Keep a note in a stripped program") and the testing README's `b8strip.py` row. The stripper itself doesn't change.
 
 ## 2. Fix the three bugs PR 89 found
 

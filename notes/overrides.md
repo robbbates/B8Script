@@ -1,6 +1,7 @@
 # Overridable commands, and events: `[` + punctuation
 
-December 2026. An idea to stew on, not a decision. Nothing here is in the spec or the interpreters.
+December 2026. The overrides are an idea to stew on, not a decision; nothing about them is in the spec or the
+interpreters. The events on the digits are decided and in the spec (see [Events on the digits](#events-on-the-digits)).
 
 **Contents**
 
@@ -118,34 +119,15 @@ The `` ` `` means machine code here just as it does in the loader.
 
 ## Events on the digits
 
-**Decided for a trial (Robb, 2026-12-13):** `[0` error `( addr code -- )`, code on top; `[1` break, leaving a flag
-(0 ends the program, else it carries on); `[2` end, on every ending (normal, Ctrl-C, error); `[3` idle, during `0?`
-only; `[4`–`[9` reserved for machine-specific events. The error event replaces the error plan in
-[system.md](system.md); system values stay a separate question. The trial builds them in copies
-(`notes/prompts/events-trial.md`) before anything goes into the spec. The sketch below is the earlier thinking.
+**Decided (Robb, 2026-12-13), and in the spec:** see [Events](../docs/b8script.md#events) in `docs/b8script.md`.
+`[0` error `( addr code -- )`, checked builds only, staying set when it runs; `[1` break, leaving a flag (0 ends the
+program, else it carries on); `[2` end, on every ending; `[3` idle, while `0?` waits; `[4`–`[9` reserved for
+machine events. The error event's `]` ends the program; a program recovers by calling back into itself from the
+routine. The trial's figures are in `experiments/events/`.
 
-The overrides take the punctuation names, so events need names of their own. The digits are free and can't be overridden: `[0`–`[9` as a numbered event table, like interrupt vectors. A first sketch:
-
-| Event | Called with | When its `]` is reached |
-|---|---|---|
-| `[0` Error (checked builds) | `( code addr -- )`, where addr is the character that failed | See the decision below |
-| `[1` Break key | nothing | Carries on where the program was interrupted. Two quick presses still stop it |
-| `[2` Timer, every n ms (n in a system cell) | nothing | Carries on |
-| `[3` End of the program | nothing | The program ends |
-| `[4` Idle, while `?` waits for a key | nothing | Goes back to waiting |
-| `[5`–`[9` | Machine-specific: interrupts, serial receive, the B8SIC's IRQs | |
-
-**What the error event's `]` should do:**
-
-| | Gain | Cost |
-|---|---|---|
-| End the program (or go back to the editor) | Simple; a custom report | No recovery |
-| Carry on after the failing character | Recovery | Dangerous after an underflow |
-| Like a catch: stacks restored to their depths when `[0` was defined, carrying on after its `]` | A real try-and-retry, with no new syntax | A loop if the error repeats every time |
-
-**Re-entry:** while an event routine runs, its own event takes the default behaviour. An error inside `[0` gets the normal report.
-
-**Overrides cover some events already:** `[/` with a safe divide handles divide by zero, and `[?` can watch for keys.
+The overrides take the punctuation names; the digits are free and can't be overridden, so events and overrides don't
+compete for characters. **Overrides cover some events already:** `[/` with a safe divide would handle divide by zero
+without `[0`, and `[?` could watch for keys.
 
 ## The brainstorm, character by character
 
@@ -189,8 +171,7 @@ The first pass, before the override idea. It treated every character as a named 
 3. **Do native routines call overrides?** Never (simple and safe), or output through an overridden `'` (one override redirects everything, but it tangles the stacks on the Z80 and 8080). Recommended: never, plus a kit.
 4. **Binding to machine code.** Body calls only, or also `` addr [c`] `` (about 15 bytes more, native speed). Recommended: both.
 5. **The skipper.** Ban `( ) [ ] "` after `[`, or step over the character after `[`. Recommended: step over it.
-6. **Events on the digits:** which ones, and what the error event's `]` does. Recommended: settle overrides first, keep the digits for events, and give the error event the catch behaviour.
-7. **Which builds.** Overrides everywhere; the error event in checked builds only.
+6. **Which builds.** Overrides everywhere. (The events are decided: see above.)
 
 ## Separate: the skip cache covers the heap
 

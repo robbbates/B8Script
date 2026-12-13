@@ -1,6 +1,16 @@
 # System values and error recovery
 
-December 2026. A brainstorm to come back to, not a decision. Nothing here is in the spec or the interpreters.
+December 2026. A brainstorm to come back to. Two parts are decided (Robb, 2026-12-13) and in the spec:
+
+- **Error recovery is the error event, `[0`** (see [Events](../docs/b8script.md#events)): on an error a checked build
+  clears both stacks, pushes the place and the code, and runs `[0`'s routine; its `]` ends the program, and a program
+  recovers by calling back into itself. `[0` stays set, so it covers the next error too. The break key reaches the
+  program through `[1`, on every build. This is R3 below, with the event as the handler's home.
+- **The heap limit is in the first heap cell** (see the Heap paragraph of the spec's Memory section): at the start of
+  every run the interpreter writes it at the heap top, without moving the top, so `0_@` reads it. This is option F
+  below with a single slot, a value; there is no slot count.
+
+The rest (other system values, a table of more slots, restart) is still open.
 
 **Contents**
 
@@ -134,10 +144,12 @@ R2 and the heap-top table fit together: the restart rewrites the table, and the 
 
 ## Open decisions
 
-1. **Finding the values:** the heap-top table (F), or `32768_` (E), or another. Leaning: F.
-2. **Slot kinds:** values and addresses mixed, or addresses only. Leaning: mixed.
-3. **Slot 0 as the count**, so a build without the table can say so. Leaning: yes.
-4. **On an error:** R2 restart, or R3 jump to a handler. Leaning: R3, since R2 falls out of it.
-5. **The error's code and place written into the table on a restart.** Leaning: yes.
-6. **The break key into the handler, on every build.** Leaning: yes.
-7. **Which slots** go in the first version (the screen size and tick slots need each build to know them).
+Decided: the heap limit as the first heap cell (F, one value); on an error, R3 through the `[0` event; the break key
+through `[1` on every build. Still open:
+
+1. **More system values,** and how a program finds them once the first heap cell holds the heap limit: more cells
+   after it (a table), `32768_` (E), or another way.
+2. **Slot kinds,** if there are more: values and addresses mixed, or addresses only. Leaning: mixed.
+3. **A slot count,** so a program can tell how many there are. The heap-limit cell has none.
+4. **Restart (R2)** as well as `[0`.
+5. **Which values** would come next (the screen size and tick slots need each build to know them).

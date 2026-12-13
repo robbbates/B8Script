@@ -51,10 +51,10 @@ Two numbers next to each other need a space between them: `12 34` is two numbers
 
 ## 2. Printing
 
-`"` starts and ends a piece of text, a **string**, and `$` prints it. `/M/J` inside a string starts a new line.
+`"` starts and ends a piece of text, a **string**, and `$` prints it. `/;` inside a string starts a new line.
 
 ```text
-"Hello, world!/M/J"$
+"Hello, world!/;"$
 "The answer is "$ 6 7*#
 ```
 
@@ -99,7 +99,7 @@ This prints `7`: "7, into x, store", then "x, fetch, print". The letter alone gi
 `^` adds to a variable and leaves the new value: `1i^` adds 1 to i. Drop the value with `;` when you don't need it.
 
 ```text
-100m! 25~m^; "You have /m coins./M/J"$
+100m! 25~m^; "You have /m coins./;"$
 ```
 
 This prints `You have 75 coins.`: inside a string, a slash and a variable's letter print its value. (That's why a real slash is `//`.)
@@ -166,7 +166,7 @@ This prints `49`: S squares a number. A word takes what it needs from the stack 
 [L13'10'] "one"$ L "two"$ L
 ```
 
-L prints a new line (13 and 10 are the codes that `/M/J` stands for). Many programs need the same few words, such as L, so [idioms.md](idioms.md#kits) keeps them as **kits**: blocks of words to paste at the top of a program, each with a standard letter. The game below uses five of them.
+L prints a new line (13 and 10 are the codes that `/;` stands for). Many programs need the same few words, such as L, so [idioms.md](idioms.md#kits) keeps them as **kits**: blocks of words to paste at the top of a program, each with a standard letter. The game below uses five of them.
 
 [↑ Back to top](#b8script-tutorial)
 
@@ -191,7 +191,7 @@ To read a number, the Console kit's N takes digits until another key, such as Re
 
 ```text
 [N0 1(0?:48<{:57>}|\:'48-%10*+1);]
-"Pick a number: "$ N "/M/JDouble that is "$ :+#
+"Pick a number: "$ N "/;Double that is "$ :+#
 ```
 
 Type 21 and Return, and it prints `Double that is 42`. You don't need to follow how N works yet; [idioms.md](idioms.md#input) takes a reader like it apart.
@@ -258,6 +258,6 @@ Ideas to make it yours: a range of 1 to 999 (change three numbers), or a limit o
 - [idioms.md](idioms.md): the kits, and short pieces of B8Script for jobs the language has no command for, from stack shuffles to screen drawing. Its [Exercises](idioms.md#exercises) are more practice.
 - [style.md](style.md): how to lay out a program so that it reads well.
 - [games/](../games/): forty-seven games, each with a commented `.TXT` source that explains it. `/{` clears the screen and `/~` puts the cursor anywhere: the console escapes are in the [spec](b8script.md#the-console).
-- [b8script.md](b8script.md): the spec, for exactly what each character does.
+- [b8script.md](b8script.md): the spec, for exactly what each character does. Its [Events](b8script.md#events) let a program act when it ends, when Ctrl-C is pressed, on an error, or while it waits for a key: `[2 "Bye!"$]` at the top prints Bye! however the program stops.
 
 [↑ Back to top](#b8script-tutorial)

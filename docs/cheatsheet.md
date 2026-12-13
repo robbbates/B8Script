@@ -23,11 +23,13 @@
 
 Space, control characters and DEL are ignored; NUL ends the program. Two numbers need a space: `5 3~`. `) (` with a space is **not** an else.
 
+**Events** ([all the rules](b8script.md#events)): `[0 …]` runs on an error `( addr code -- )` (checked builds); `[1 …]` on Ctrl-C, and leaves a flag (0 ends the program); `[2 …]` at every ending; `[3 …]` over and over while `0?` waits. `[2]` clears one. **The heap limit** is in the first heap cell at the start of a run: `0_@`.
+
 **String escapes** (inside `"…"`, decoded by `$`)
 
 | Escape | Gives | | Escape | Gives |
 |---|---|---|---|---|
-| `/M/J` | New line (CR LF) | | `/{` | Clear the screen, cursor home |
+| `/;` | New line (CR LF, as `/M/J`) | | `/{` | Clear the screen, cursor home |
 | `//` `/"` | A slash, a quote | | `/}` | Clear to the end of the line |
 | `/@`–`/_` | Control codes 00h–1Fh (`/[` ESC) | | `/~` | Cursor to row, col: `r c"/~"$` |
 | `/a`–`/z` | That variable, as `#` prints it | | `/\|` `` /` `` | Show, hide the cursor |
@@ -36,7 +38,7 @@ Space, control characters and DEL are ignored; NUL ends the program. Two numbers
 
 | | | | | | |
 |---|---|---|---|---|---|
-| `S` `s` | Data stack over, underflow | `H` | Heap past its limit | `W` | `[` not before a letter or space |
+| `S` `s` | Data stack over, underflow | `H` | Heap past its limit | `W` | `[` not before a letter, space or 0–3 |
 | `R` `r` | Return stack over, underflow | `O` | Store outside the program | `X` | Byte 80h–FFh outside a string |
 | `U` | Undefined word | `Q` | Missing closing quote | `Z` | Divide by zero |
 | `N` | Brackets unbalanced or mismatched | `B` | Break key (Ctrl-C) | | |

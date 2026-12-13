@@ -51,7 +51,6 @@ records what he decides. **Updated 2026-12-12, at the end of the first coordinat
 
 ## Where things stand (2026-12-13)
 
-**Running:** nothing. **Next:** nothing planned.
+**Running:** nothing. **Next:** the Tiny BASIC fixes (`notes/prompts/tinybas-fix.md`).
 
-**Open for Robb:** the TINYBAS follow-ups from PR 88 (ROADMAP, Known): which bugs to fix, and whether the
-checked-clean fixes and savings flow back into TINYBAS.
+**Open for Robb:** nothing.

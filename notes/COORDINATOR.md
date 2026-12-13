@@ -67,7 +67,8 @@ and the EVENTS tour; and the 1.0 list.
 - the trial's program rewrites in `experiments/events/programs/`: adopt which, then delete the folder? (recommended:
   all five, in the corpus stage);
 - the break-off cell: drop it now that `[1` exists? (recommended: yes, in the corpus stage);
-- versioning for 1.0 (options given in the chat; to be settled);
+- versioning for 1.0: Robb likes a **version cell**, and also a **build-type cell** (so B8SCALC can tell whether it
+  runs on a checked build), both beside the heap-limit cell. Design to settle in the next chat;
 - kits expanded by `b8strip.py` (an idea he hasn't answered yet).
 
 **Recent decisions worth knowing:** events, `/;` and the heap-limit cell are in the spec and every build (PR 93). All

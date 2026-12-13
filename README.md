@@ -24,6 +24,31 @@ a-z!@^,._    storage
 
 That's the entire language.
 
+## What B8Script is, and why it exists
+
+**B8Script is a hobby project and a playground.** It started from VTL, the Very Tiny Language: a language for
+machines with 2 or 4 KB of RAM, whose interpreter is so small that most of the memory is left for the program. The
+smallest B8Script interpreter is under 900 bytes.
+
+It grew from there, and its author let it: games, a Tiny BASIC written in it, events, interpreters for five CPUs, a
+web player. Most of all it has been a place to explore how a handful of simple parts combine into something far more
+capable than any of them, and it keeps surprising its author that way.
+
+**What it's good for:** tiny vintage and homebrew computers, small microcontrollers and single-board computers, and
+the puzzle-like pleasure of writing very compact code.
+
+**What it isn't:** a language for production work. Be honest with yourself about what it costs:
+
+- **It's hard to read.** One character per instruction is dense. The commented `.TXT` version of every program and
+  the pretty-printer help, but only so far.
+- **Programs stay small.** 26 words and 26 variables are a real ceiling.
+- **Common needs are idioms you paste in** (hex, arrays, XOR and others), because every feature added to the
+  interpreter costs bytes on the smallest machines.
+- **Practical alternatives exist.** For real work on an 8-bit machine, BASIC is easier and Forth is far more capable.
+  Its closest relatives, such as MINT, offer more conveniences per byte. Appendix F of the spec compares them fairly.
+
+If you enjoy it, or find a use for it on some small machine, that's the best outcome it could have.
+
 ## ▶ Try it now: [play B8Script in your browser](https://robbbates.github.io/B8Script/web/b8script.html)
 
 **[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of over 50 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-six that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**

@@ -33,7 +33,8 @@ Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the 
   class table of anonymous blocks, a send word, about 40 bytes). An experiment first, in `experiments/`. Don't let
   this one slip.
 - **Versioning:** decide how a version is carried (spec, interpreters, programs), what happens on a mismatch, and the
-  compatibility policy after 1.0.
+  compatibility policy after 1.0. Robb likes a version cell and a build-type cell (checked or not) beside the
+  heap-limit cell; the design is still to settle.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known

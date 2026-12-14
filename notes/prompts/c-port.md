@@ -26,7 +26,10 @@ with its own appendix in `docs/implementing.md`.
   - read the time in milliseconds, for `n?`;
   - optionally, the console routines for a screen without ANSI, as the `ANSI = 0` builds have.
 
-  The core offers: initialise, load a program, run it, and run for at most n steps then return. The last is so a host
+  The core offers: initialise, load a program, run it, and run for at most n steps then return. It also offers
+  `b8s_break()`, which the host calls when the break key is pressed (a signal, a 03h byte on a serial port, a key):
+  it sets a flag the core checks wherever the assembly builds check the break key (Robb, 2026-12-14). The core never
+  treats a 03h from the key callback as break by itself. The last is so a host
   with its own main loop (a microcontroller, or WebAssembly later) can share time with it.
 - **`CHECKED`** as a compile-time switch, giving checked and unchecked builds as on every other target. One speed
   tier: a plain dispatch (a `switch`, or a table of handlers, whichever measures faster). No skip cache unless it is
@@ -71,10 +74,12 @@ Every result must equal `ref.py`'s. The existing interpreters aren't touched, so
 
 - Running from flash on 2 KB parts (the ATmega328P).
 - WebAssembly, and replacing the web player's JavaScript interpreter.
-- Microcontroller I/O (pins and ports) from B8Script. Machine code through `` ` `` has no meaning in C: the core
-  reports it as unsupported, and the spec's appendix for C says so.
+- Microcontroller I/O (pins and ports) from B8Script. Machine code through `` ` `` means "the host's own code" in
+  C (Robb, 2026-12-14): the host may register an optional callback, which `` ` `` calls with the address. With no
+  callback, a checked build stops with an error and an unchecked build does nothing. The `b8s` runner registers none.
+  The appendix for C says so.
 
 ## Handoff
 
-Follow CLAUDE.md rule 6. List the choices made (dispatch style, memory map, how `` ` `` is treated), what wasn't
+Follow CLAUDE.md rule 6. List the choices made (dispatch style, memory map, the error code for `` ` `` with no callback), what wasn't
 built or tested, and anything in the spec the C build found unclear.

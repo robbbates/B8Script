@@ -50,6 +50,7 @@ python3 b8pretty.py ../../games/MASTER.B8S ../../games/MASTER.SYM   # a program 
 python3 test_pretty.py                             # b8pretty.py on every program
 python3 sizes.py out/z80                           # bytes per variant
 python3 stackdepth.py [NAME...]                    # how deep each program's stacks go (the table in docs/benchmarks.md)
+python3 bench.py out/z80/b8s-z80-small-gen ...      # the speed runs on each build named: clock cycles (docs/benchmarks.md)
 python3 mkrel.py                                   # copy out/ to the .bin, .COM and .lst files
 ```
 
@@ -93,6 +94,7 @@ python3 mkrel.py                                   # copy out/ to the .bin, .COM
 | `b8strip.py` | Strips a program of comments and white space (but keeps a comment that starts with `!`, a note kept only to mark a setting a user may need to change for their own machine), keeping a space only where B8Script needs one (`b8strip.py ../../games/NAME.TXT ../../games/NAME.B8S` after editing a game). `--same A B` checks that two files hold the same code |
 | `b8pretty.py` | The stripper in reverse: lists a program (`.B8S` or `.TXT`) as infix pseudo-code, one statement a line, with the source each line came from beside it, so the source column read top to bottom is the whole program. It works the program through symbolically, with expressions on the stack, and counts each word's stack effect. An optional names file (`NAME.SYM`, beside the program) names the variables and words, and can give a word's stack effect where the count goes wrong; `games/MASTER.SYM` is an example. Its header says how it works and what it can't follow |
 | `test_pretty.py` | Checks that `b8pretty.py`'s listing of every program covers it exactly, and that each names file names only letters its program uses. As notes, it compares the counted stack effects with the ones the `.TXT` comments give, and counts the places it shows as `?` (`-v` lists them). Under a second |
+| `bench.py` | Runs the benchmark set (`run_c.py`'s list: SIEVE, PI, MANDEL, Tiny BASIC and four games' scripted play) on each build named, generic 8-bit builds or Windows .EXEs, and prints the clock cycles (instructions on Windows) of each run. A run counts only if it printed exactly what `ref.py` did. The tiers' ratios in docs/benchmarks.md and the README's Speed section come from it. `--json FILE` writes the counts, `--runs` picks runs, `-j` runs that many at once |
 | `stackdepth.py` | Runs every program's scripted play (the tweet, game, program and chess tests, and Tiny BASIC's) on `ref.py` and prints, as a Markdown table, the deepest each program's data and return stacks get. The table is under Stack depth in docs/benchmarks.md. With NAMEs, only those programs; the whole corpus takes about three minutes |
 | `mkrel.py` | Copies the builds in `out/` to the `.bin`, `.COM`, `.EXE` and `.lst` files in each CPU's `small/`, `base/` and `fast/` folders, under the names `../README.md` gives (`B8S.COM`, `b8s-z80-base-rom-0000.bin` and so on) |
 | `patchinfo.py` | Where n?'s timing count sits in each CP/M .COM, to patch it for a machine whose BDOS is faster or slower (see `../TIMING.B8S`) |

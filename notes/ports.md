@@ -1,9 +1,9 @@
 # Ports: where B8Script could go next
 
-December 2026. A survey to choose from, not a plan. The first pick is the C interpreter
-([prompts/c-port.md](prompts/c-port.md)).
+December 2026. A survey to choose from, not a plan. The first pick, the C interpreter, is done
+(`B8Script-interpreters/c/`, Appendix G of [implementing.md](../docs/implementing.md#appendix-g-c)).
 
-B8Script runs today on the Z80, 8080, 6502, 6809 and 32-bit x86 (Windows). Three things decide how easy another target
+B8Script runs today on the Z80, 8080, 6502, 6809 and 32-bit x86 (Windows), and in C. Three things decide how easy another target
 is:
 
 1. **Whether an existing interpreter core runs on it.** A new machine with one of those CPUs is mostly console and
@@ -36,17 +36,22 @@ is:
 | 68000 | Amiga, Atari ST, early Macintosh | Moderate | Large communities, but a 32-bit CPU strays from "64 KB, 8-bit" |
 | 1802 | COSMAC Elf, Membership Card | Hard: an unusual instruction set and no real stack | A small, devoted community |
 
-## Microcontrollers and modern machines: the C interpreter
+## Microcontrollers and modern machines: the C interpreter (done)
 
-One portable C interpreter covers most of them at once, with `ref.py` as its oracle:
+One portable C interpreter covers most of them at once, with `ref.py` as its oracle. It is built and tested:
 
-- Raspberry Pi Pico (RP2040, RP2350) and ESP32: very large communities and plenty of RAM.
-- Arduino (ATmega328P): 2 KB of RAM, so programs would have to run from flash. A later step.
-- Linux, macOS and Windows terminals, and the web through WebAssembly.
+- Linux, macOS and Windows terminals: the `b8s` runner. Tested on Linux; the Windows build compiles but hasn't been
+  run on Windows.
+- Raspberry Pi Pico (RP2040, RP2350) and ESP32: the Arduino example builds for the Pico; not yet run on a board.
+
+Still to do:
+
+- Arduino (ATmega328P): 2 KB of RAM, so programs would have to run from flash.
+- The web through WebAssembly.
 
 ## Suggested order
 
-1. The C interpreter.
+1. The C interpreter (done).
 2. Agon Light and the Commander X16: the easiest new machines, with ASCII keyboards.
 3. The C64 and the ZX Spectrum: the largest audiences, once the keyboard characters have a good answer.
 4. The Color Computer, MSX and the BBC Micro: easy wins on existing cores.

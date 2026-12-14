@@ -2,7 +2,7 @@
 
 Dec 8, 2026 · @ROB8S
 
-This is the companion to the [spec](b8script.md) for anyone writing or porting an interpreter: what the spec demands of an implementation, the techniques the existing interpreters use, the environments around an interpreter, and an appendix per CPU. The speed measurements are in [benchmarks.md](benchmarks.md).
+This is the companion to the [spec](b8script.md) for anyone writing or porting an interpreter: what the spec demands of an implementation, the techniques the existing interpreters use, the environments around an interpreter, and an appendix per CPU, and one for the portable C interpreter. The speed measurements are in [benchmarks.md](benchmarks.md).
 
 **Contents**
 
@@ -20,6 +20,7 @@ This is the companion to the [spec](b8script.md) for anyone writing or porting a
 - [Appendix C: 6502](#appendix-c-6502)
 - [Appendix D: 6809](#appendix-d-6809)
 - [Appendix E: Windows (32-bit x86)](#appendix-e-windows-32-bit-x86)
+- [Appendix G: C](#appendix-g-c)
 
 None of the techniques here are required: the spec says what a program sees, and an implementation may get there any way it likes.
 
@@ -219,6 +220,8 @@ The body's `]` returns to the stub. The inner loop reads the NUL there and goes 
 - the 6809's and x86's small `)` already reads its block start in place;
 - each CPU has a table of its own form: two pages of low and high bytes on the Z80, 8080 and 6502, and whole addresses on the 6809 and x86.
 
+The C interpreter (Appendix G) has one tier: a `switch` for its dispatch, which gcc makes into a jump table, and a skip cache.
+
 What each of these is worth, measured, is in [benchmarks.md](benchmarks.md).
 
 [↑ Back to top](#implementing-b8script)
@@ -232,6 +235,7 @@ An implementation may offer its variants as assembly switches. The existing sour
 - `ANSI = 1` sends ANSI (VT100) sequences: ESC `[H` ESC `[J` for `/{`, ESC `[K` for `/}`, ESC `[?25h` and ESC `[?25l` for `/|` and `` /` ``, and ESC `[` row+1 `;` col+1 `H` for `/~`.
 - `ANSI = 0` calls four routines of the machine's own instead: clear the screen, clear to the end of the line, cursor on or off, and cursor to a row and column. Each appendix gives their interface.
 - The generic builds default to `ANSI = 0`; the CP/M builds always send ANSI; the Windows builds send ANSI, which the console understands in the mode they set (Appendix E).
+- The C interpreter has no `ANSI` switch: it sends ANSI unless the host gives it the four routines as callbacks (Appendix G). Its one compile-time switch is `CHECKED`.
 
 [↑ Back to top](#implementing-b8script)
 
@@ -498,5 +502,101 @@ The stacks are outside the 64 KB. The data stack is the program's own Windows st
 **Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms. So `n?` uses a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait, which ends on a key or when the timer is due, to about a millisecond. On older Windows the waits are plain ones, to the tick. The builds start on Windows Vista and later.
 
 **Machine-code contract.** The code is 32-bit x86, entered by CALL: the return address is on top of the stack, and the data cells are above it, one 32-bit slot each with the cell in the low 16 bits. EBX holds the code's own address (00410000h plus its B8Script address). The code may change EAX, EBX, ECX, EDX and the flags, and may push and pop. It must keep ESI, EDI and EBP, and leave the direction flag clear. It returns with RET (C3h), which the loader writes; the slot then on top of the stack becomes the new TOS. Only the low 16 bits of a slot count: the interpreter sets the rest itself after the call.
+
+[↑ Back to top](#implementing-b8script)
+
+## Appendix G: C
+
+Source: `B8Script-interpreters/c/`. The core is `src/b8s.c` and `src/b8s.h`, in C99, with no dynamic allocation and nothing from the C library but `<stdint.h>`, `<stddef.h>` and `<string.h>` (it calls `memcpy` and `memset`). The host supplies the console through callbacks, so the same core runs in the command-line runner, `main.c`, and on a microcontroller. It is lettered G because F is the spec's own appendix, [The family](b8script.md#appendix-f-the-family). It is tested on Linux; the Windows runner and the microcontroller example are compiled but haven't been run (see below).
+
+**Builds**
+
+| Build | File | Notes |
+|---|---|---|
+| Runner, checked | `b8s` (`b8s.exe` on Windows) | `b8s PROG.B8S`. For POSIX terminals (Linux, macOS, the BSDs) and the Windows console |
+| Runner, unchecked | `b8su` |  |
+| The core | `src/b8s.c`, `src/b8s.h` | To build into a program of one's own; see *Embedding* below |
+| Arduino example | `examples/B8SSerial/` | Tiny BASIC over the serial port, for the Raspberry Pi Pico or the ESP32 |
+
+`make` in `c/` builds the two runners with `cc`; on Windows, MinGW's gcc builds them from the same files. The folder is also an Arduino library (`library.properties`): the Arduino tools compile only `src/`.
+
+**Switches.** One, set when `b8s.c` is compiled: `CHECKED` (`-DCHECKED=1`, the default, or `0`). A checked build stops on every error in the spec's table with the report; an unchecked one has no checks. There is one speed tier. Its dispatch is a `switch` on the character, which measured as fast as a table of 37 handler functions (0.90 to 1.03 times the table's time on the benchmark set), and it has a skip cache, which pays: 1.0 to 1.2 times fewer instructions (figures in [benchmarks.md](benchmarks.md#c)). The cache has 256 entries, found by the skip's start address (its two bytes XORed together), and is in the `b8s` struct, outside the 64 KB. Only skips that start in the program text are kept, so the line buffer never needs it emptied.
+
+**Memory map.** The machine is the 64 KB one of this spec, the array `m` in the `b8s` struct; a B8Script address is an index into it. The map is the Windows build's (Appendix E), with the constants in `b8s.h`:
+
+| Item | Hex | Unsigned | Signed |
+|---|---|---|---|
+| Unused, all zero (undefined words point here) | 0000h | 0 | 0 |
+| The events' three return points | 0010h, 0011h, 0012h | 16, 17, 18 | 16, 17, 18 |
+| Letter page: A–Z at +00h, a–z at +40h | 0100h | 256 | 256 |
+| Error event cell (`[0`) | 013Eh | 318 | 318 |
+| Break, end and idle event cells (`[1`, `[2`, `[3`) | 0174h, 0176h, 0178h | 372, 374, 376 | 372, 374, 376 |
+| Held key | 017Ah | 378 | 378 |
+| Break-off cell | 017Bh | 379 | 379 |
+| Heap pointer cell | 017Ch | 380 | 380 |
+| `n~?` line buffer (127 characters and CR) | 0180h | 384 | 384 |
+| Program text | 0200h | 512 | 512 |
+| Heap limit | FF00h | 65280 | −256 |
+
+The three return points are addresses, not code: when the interpreter reaches one (a body of `[1`, `[3` or `[2` returning), it does what the assembly builds' stubs do. The memory at them stays zero. A program can be up to 64,765 bytes. An undefined word's cell holds 0: a checked build stops with `U` at the call, an unchecked one goes to address 0, reads its NUL and ends.
+
+**Stacks.** Both are outside the 64 KB, in the struct: 256 cells of data stack and 256 entries of return stack. A checked build stops with `S` or `R` past 250 and with `s` or `r` on an underflow; in an unchecked build the stack pointers are bytes, so a stack that overruns wraps round inside its own array, and nothing outside the struct is touched.
+
+**The host's callbacks** are a `b8s_host` struct, given to `b8s_init()`. Each gets the host's own `ctx` pointer.
+
+| Callback | Required | What it does |
+|---|---|---|
+| `emit(ctx, c)` | Yes | Prints a byte |
+| `key(ctx, why)` | Yes | A key without waiting: 1 to 255, 0 for none, or `B8S_EOF` (−1) at the end of redirected input. `why` says what the look is for (below) |
+| `ms(ctx)` | No | The time in milliseconds, for `n?` and the wait after Ctrl-C. It may wrap. With none, each look at the keyboard counts as a millisecond |
+| `errc(ctx, c)` | No | Prints a byte of the error report. With none, the report goes through `emit` |
+| `cls`, `eol`, `cursor(ctx, show)`, `at(ctx, row, col)` | No | The console escapes, for a screen without ANSI, as the `ANSI = 0` builds have: clear the screen, clear to the end of the line, cursor on (1) or off (0), and cursor to a row and column (cells from 0). With none, each sends its ANSI sequence through `emit` |
+| `mcode(s, addr)` | No | `` ` `` executing: the host's own code for the address (below) |
+| `redirected` | (a flag) | 1 when the input is a file or a pipe, so `n~?` doesn't echo it |
+
+`why` is one of:
+
+| `why` | When | What the host does |
+|---|---|---|
+| `B8S_POLL` (0) | The break poll, while the program is busy | Returns a waiting key or 0 at once. With redirected input, returns 0: the poll never reads that input |
+| `B8S_SECOND` (1) | The wait of about 250 ms for a second key after Ctrl-C | The same. It may sleep a millisecond |
+| `B8S_TIMED` (2) | `n?`, or `0?` with `[3` set | A key, or 0. It may wait up to a millisecond for one |
+| `B8S_BLOCK` (3) | `0?` and `n~?` | A key, or 0. It may wait longer (the runner waits up to 50 ms), as the interpreter will only ask again |
+
+The callbacks never wait for long: a `?` that waits is a state of the interpreter, and each look at the keyboard is one step. So a host that runs a few steps at a time keeps control while the program waits for a key.
+
+**The interface.**
+
+| Function | What it does |
+|---|---|
+| `b8s_init(s, host)` | Clears the machine and keeps the callbacks |
+| `b8s_load(s, text, len)` | Clears the memory, the stacks and the events, copies the text to 0200h with a NUL after it, starts the heap after the NUL and writes the heap limit in its first cell. Returns 0, or −1 if the text doesn't fit |
+| `b8s_run(s)` | Runs until the program ends (`B8S_END`) or the host stops it (`B8S_STOPPED`) |
+| `b8s_steps(s, n)` | Runs at most n steps (a command, or one look while `?` waits) and returns `B8S_MORE` if there is more to do |
+| `b8s_break(s)` | The break key was pressed. Safe from a signal or an interrupt handler, and from the key callback |
+| `b8s_stop(s)` | Makes `b8s_run()` or `b8s_steps()` return `B8S_STOPPED` at the next step, with nothing run: no report, no `[2`. Calling again carries on |
+| `b8s_push(s, v)`, `b8s_pop(s)` | The data stack, for the host's own code |
+
+After the end, `s->err` holds the error's letter, `B` for a break, or 0.
+
+**Embedding.** Allocate a `b8s` (66,824 bytes on x86-64; usually static), fill in a `b8s_host`, then `b8s_init()` and `b8s_load()`. A host with its own main loop calls `b8s_steps()` with a few thousand steps each time round, as the Arduino example does; a host with nothing else to do calls `b8s_run()`. `b8s.h` can be included from C++.
+
+**The break key.** The core never takes a 03h from `key` as the break key: the host calls `b8s_break()` for it, from wherever the key arrives (a signal, a console event, a 03h on a serial port). That sets a flag, which the core checks at every word call, block entry, true `)` and `{`; at one of those in 256 it also calls `key` with `B8S_POLL`, and holds a key other than Ctrl-C, as the assembly builds do. The break-off cell, the second key and `[1` work as the spec says. An unchecked build prints nothing when it is stopped.
+
+**Events.** Every build has `[1`, `[2` and `[3`, and the checked one `[0`. `[0` doesn't run for an error inside its own text (from its first character to its `]`). `[3` runs whenever `0?` finds no key and the cell is set; with redirected input that is never, since `0?` reads the next byte, or 0 at the end. Unlike the Windows build, `[3` doesn't depend on the input being a console: a host that never returns 0 for a waiting look never runs it.
+
+**The runner.** `b8s PROG.B8S` reads the file, runs it and exits: 0 at the end, 1 if the program was stopped by an error or a break, 2 if there is no file name or the file can't be read or doesn't fit. At a terminal the keys are read raw and unechoed (termios on POSIX, the console in virtual-terminal input mode on Windows), and Ctrl-C is one of them: it calls `b8s_break()`. When the input is a file or a pipe, `?` and `n~?` read its bytes instead, as the spec's redirected input: every byte data, 03h too; no echo from `n~?`; 0 at the end, and address 0 from `n~?`. A 00h byte in the input is read as the end by that one read only. Ctrl-C at the terminal still breaks then, as a signal (SIGINT, or the console's Ctrl-C event). The output is buffered and written out whenever the program looks at the keyboard; a checked build's report goes to standard error. On Windows the output's console mode is set to 7, as in Appendix E, and `n?` waits on a high-resolution timer. The terminal's settings are put back at the end.
+
+**The Arduino example,** `examples/B8SSerial/B8SSerial.ino`, runs a program held in flash over the serial port, at 115200 baud: Tiny BASIC, in `program.h`, which `b8s2h.py` makes from a `.B8S` (`python3 b8s2h.py PROG.B8S examples/B8SSerial/program.h`). A 03h from the port calls `b8s_break()`; `loop()` runs 2,000 steps each time; when the program ends, a key runs it again. It needs a board with about 70 KB of RAM free: the Pico (264 KB) or the ESP32. It builds with the arduino-pico core for the Pico (77 KB of RAM used, 63 KB of flash) and hasn't been run on a board or built for the ESP32.
+
+**Machine-code contract.** The core can't run machine code: its 64 KB is an array, not the CPU's memory. So `` ` `` means the host's own code. If the host gives an `mcode` callback, `` ` `` pops the address and calls it with it; the callback may use `b8s_push()` and `b8s_pop()`, and read and write `s->m`. What an address means is up to the host: it can look at `s->m[addr]`, the bytes the hex loader stored there (with C9h after them, as in Appendix E and the web player). With no callback, a checked build stops with `U` at the `` ` ``, with the address left on the stack, and an unchecked build drops the address. The runner and the Arduino example give none.
+
+**Limits.**
+
+- It needs the exact-width types `uint8_t`, `uint16_t` and `uint32_t`, which C99 makes optional but every compiler for these targets has.
+- The `b8s` struct holds the whole 64 KB, so parts with less RAM (the ATmega328P's 2 KB) can't run it.
+- There is only the runner: no prompt, line editor or screen editor.
+
+**Speed and size.** The eight runs of [benchmarks.md](benchmarks.md#c) take 0.3 to 5.4 ms on an x86-64 machine, 300 to 360 times as fast as `ref.py`; checked is 1.0 to 1.2 times slower. The core is 6,912 bytes of code unchecked and 7,976 checked for x86-64 at `-Os` (10,302 and 12,312 at `-O2`), and 4,980 and 5,712 for the ARM Cortex-M0+ (`arm-none-eabi-gcc -Os -mthumb`). These are host measurements, not comparable with the 8-bit builds' cycle counts.
 
 [↑ Back to top](#implementing-b8script)

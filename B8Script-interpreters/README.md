@@ -1,6 +1,6 @@
-# B8Script interpreters: Z80, 8080, 6502, 6809 and Windows
+# B8Script interpreters: Z80, 8080, 6502, 6809, Windows and C
 
-Generic interpreters for minimal homebrew machines (serial console only), CP/M 2.2 versions for the Z80 and 8080, and a 32-bit x86 one for the Windows command shell. Each source has switches at the top:
+Generic interpreters for minimal homebrew machines (serial console only), CP/M 2.2 versions for the Z80 and 8080, and a 32-bit x86 one for the Windows command shell, all in assembly; and a portable one in C, for modern machines and microcontrollers (see [The C interpreter](#the-c-interpreter-c)). Each assembly source has switches at the top:
 
 ```
 CPM     EQU     0               ; 1 = CP/M .COM build        (Z80, 8080)
@@ -34,6 +34,7 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 - [The break key](#the-break-key)
 - [The Z80 line editor (EDITOR = 1)](#the-z80-line-editor-editor--1)
 - [The Windows builds (`win32/`)](#the-windows-builds-win32)
+- [The C interpreter (`c/`)](#the-c-interpreter-c)
 - [Checked builds](#checked-builds)
 - [Machine-code contracts (the grave)](#machine-code-contracts-the-grave)
 - [The two 6502 interpreters](#the-two-6502-interpreters)
@@ -96,7 +97,7 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 - The CP/M size is the .COM file, which includes the program loader.
 - Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key 60 to 80 (about 30 of them the break-off cell and its wait for a second Ctrl-C); the events, `/;` and the heap-limit cell about 270 (unchecked) or 320 (checked); a checked build's checks and report about 430 more; the line editor about 530 (generic) or 640 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## Files
 
@@ -110,6 +111,7 @@ Each CPU has a folder, `z80/`, `8080/`, `6502/`, `6809/` and `win32/`, which hol
 | `win32/TIER/B8S*.EXE` | Windows command-shell builds, named as below. Run as `B8S PROG.B8S` |
 | `*.lst` | The assembler's listings, each named as its build, next to it |
 | `TIMING.B8S` | Times `n?` on your machine, to tune the CP/M builds' count (see The language) |
+| `c/` | The C interpreter, as source: see [The C interpreter](#the-c-interpreter-c) |
 
 The CP/M and Windows files are named `B8S`, then `U` if unchecked, then `S` (small) or `F` (fast), then `E` with the line editor. The CPU is in the folder, not the name:
 
@@ -122,7 +124,7 @@ The CP/M and Windows files are named `B8S`, then `U` if unchecked, then `S` (sma
 
 The Z80 has all ten as `.COM` files, the 8080 the six runners, and Windows all twelve as `.EXE` files. `B8S.COM` (or `B8S.EXE`) is the one to start with: the base runner, checked.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## The language
 
@@ -135,7 +137,7 @@ The builds follow [`docs/b8script.md`](../docs/b8script.md) (2026-11-24). What t
 - **`n?` under CP/M** has no clock to go by: it counts keyboard checks (BDOS 6 calls), 4 a millisecond, which suits an RC2014 with RomWBW and ZPM3. On another machine it may run fast or slow: see Tuning `n?` under CP/M.
 - The memory maps, stack sizes, heap limits and system addresses are in the appendices in [`docs/implementing.md`](../docs/implementing.md).
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## Tuning `n?` under CP/M
 
@@ -194,7 +196,7 @@ CP/M has no clock a program can count on, so the CP/M builds time `n?` by counti
 
 Two other waits are built from the same count: Ctrl-C's 250 ms wait for a second Ctrl-C, and the editor's 5 ms wait after Esc, which is how it tells an arrow key (Esc `[` and a letter, sent together) from a lone Esc. The patch doesn't change them, and they don't need it: a little off either way does no harm.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## Building
 
@@ -241,7 +243,7 @@ asm80 has some quirks the sources work around:
 - `abs` is a function name and can't be a label.
 - Version 0.9.x assembles the inside of a false `IF`, so it can't build these.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## Layout rules the assembler can't check
 
@@ -254,7 +256,7 @@ To save the 32 bytes of a full address table, the Z80, the 8080, the unchecked 6
 
 `testing/chktab.py` (Z80, 8080), `testing/chktab09.py` (6809) and `testing/chktab6502.py` check all of this on the listings. Run them after any change; each says how many bytes are to spare. `b8s-6502.asm` has a table of whole addresses and no such rules, and the fast builds of every CPU dispatch through a full table and have none either.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## Generic machine interface (edit the equates)
 
@@ -281,7 +283,7 @@ To save the 32 bytes of a full address table, the Z80, the 8080, the unchecked 6
 - The CP/M builds don't touch page zero: there the same routines are reached with CALL and JP, and on the Z80 "next character" is `JP (IX)`, with IX holding its address. Page zero is the system's: RomWBW's BIOS calls itself through RST 08h, and some systems take interrupts through RST 1 to RST 6.
 - The Z80 builds don't use the alternate registers: the return-stack pointer is IY. An interrupt routine may use the alternate registers freely; it must save IX and IY if it uses them, as it would any register.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## The break key
 
@@ -292,7 +294,7 @@ Every build stops a running program on Ctrl-C. An unchecked build prints nothing
 - **The break-off cell** is the byte at offset 7Bh of the letter page: 827Bh on the generic Z80, 8080 and 6809, $047B on the 6502. A program that stores a non-zero byte there gets Ctrl-C as key 03h. When it does, the interpreter waits about 250 ms (250 x `MSLOOP` calls of KEY) for one more key: a second Ctrl-C stops the program all the same, and any other key becomes the held key. Each build clears the cell when it starts; the editor clears it before every line.
 - **The held key** is a cell of the interpreter's own. Most builds keep it in the byte below the break-off cell; the appendices say where.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## The Z80 line editor (EDITOR = 1)
 
@@ -350,7 +352,7 @@ A command key ends the line too, and takes what was typed before it as its argum
 
 In the small builds the editor adds 533 bytes to the unchecked generic build and 643 to the CP/M one (550 and 661 to the checked ones); in base it adds 538 and 631 (559 and 661).
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## The Windows builds (`win32/`)
 
@@ -373,7 +375,34 @@ B8SE PROG.B8S
 - **The header** is laid out by hand in the source, by the documented rules and nothing clever: one section, 512-byte file alignment, imports from `kernel32.dll` only (`GetStdHandle`, `GetConsoleMode`, `SetConsoleMode`, `GetCommandLineA`, `CreateFileA`, `ReadFile`, `WriteFile`, `WaitForMultipleObjects`, `CreateWaitableTimerExW`, `SetWaitableTimer`, `ReadConsoleInputA`, `ExitProcess`, and `CloseHandle` in the editor builds). `testing/chkpe.py` checks every file.
 - **Dispatch.** In small and base, one byte per punctuation character, as on the Z80, but with a single range: every handler starts within 255 bytes of one address, and the assembler stops if one doesn't.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
+
+## The C interpreter (`c/`)
+
+A portable interpreter in C99, for Linux, macOS and Windows terminals and for microcontrollers. It is source only: build it where it is to run. Its appendix, [Appendix G](../docs/implementing.md#appendix-g-c) of implementing.md, has the callbacks, the memory map, the switches, how to embed it and its limits.
+
+| File | What it is |
+|---|---|
+| `c/src/b8s.c`, `c/src/b8s.h` | The core: the whole interpreter, with no OS in it. The host gives it the console as callbacks |
+| `c/main.c` | The runner, `b8s` (checked) or `b8su` (unchecked), for POSIX terminals and the Windows console |
+| `c/Makefile` | Builds `b8s` and `b8su` with `make` |
+| `c/examples/B8SSerial/` | An Arduino sketch that runs Tiny BASIC from flash over the serial port, on a Raspberry Pi Pico or an ESP32 |
+| `c/b8s2h.py` | Makes the sketch's `program.h` from any `.B8S` |
+| `c/library.properties` | Makes `c/` an Arduino library, so the sketch finds the core |
+
+```
+make
+./b8s PROG.B8S
+./b8s PROG.B8S < keys.txt > out.txt
+```
+
+- **The machine is the spec's:** 64 KB of memory, an array in the interpreter's struct, with the Windows build's memory map. The stacks are outside it: 250 cells and 250 entries in a checked build.
+- **One switch,** `CHECKED`, set when the core is compiled (`-DCHECKED=0` for unchecked; checked is the default). One speed tier: a `switch` dispatch and a skip cache.
+- **The runner** reads the file named on the command line, runs it and exits: 0 at the end, 1 after an error or a break, 2 if the file can't be read. Output goes to standard output, a checked build's report to standard error. Keys are read raw, and Ctrl-C at the terminal is the break key. Input that is a file or a pipe is read only by `?` and `n~?`, with the spec's end-of-input rules; Ctrl-C still breaks then, as a signal.
+- **The grave** calls the host's own code, if it gives a callback for it. The runner and the sketch give none, so `` ` `` stops a checked build with `U`, and an unchecked one drops the address.
+- **Tested** on Linux, through the same suite as the other builds (`testing/run_c.py`). The Windows runner builds with MinGW without warnings but hasn't been run on Windows; the sketch builds for the Pico but hasn't been run on a board.
+
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## Checked builds
 
@@ -415,7 +444,7 @@ R:0
 - **Unchecked builds and `[`.** A letter defines; anything else is taken as the space.
 - **Don't treat a checked run as proof.** What an unchecked build does with the same mistake is not defined. One example: an unclosed string in an unchecked build is skipped on through memory until some quote turns up.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## Machine-code contracts (the grave)
 
@@ -429,8 +458,9 @@ R:0
 - **6809:** entered by a jump, with the dispatcher's return address on S, so the code ends in RTS (39h, appended by the loader).
   - U points at the top data cell, which becomes TOS on return. Cells on the data stack are big-endian (6809 order); cells in memory stay little-endian, as the spec says.
   - The code may change A, B, X, CC and U (consistently). It must keep Y (the IP) and DP, and leave S balanced.
+- **C:** no machine code: `` ` `` pops the address and calls the host's own `mcode` callback with it, which may push and pop cells with `b8s_push()` and `b8s_pop()`. The loader appends C9h. With no callback (the runner, the sketch), a checked build stops with `U` and an unchecked one drops the address. See [Appendix G](../docs/implementing.md#appendix-g-c).
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## The two 6502 interpreters
 
@@ -443,7 +473,7 @@ R:0
 
 The zero-page one is smaller because a cell that holds an address is used as the pointer where it lies (`(0,X)`), a drop is two `INX`, and the 16-bit operators work a byte at a time through one short routine called twice. Machine code written for one needs changing for the other: see the contracts below.
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## Speed
 
@@ -522,7 +552,7 @@ The small builds' own counts, for one iteration of SIEVE: 108.9 M cycles on the 
 
 To build the tiers, see [Building](#building).
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
 ## How they were tested
 
@@ -540,6 +570,8 @@ The six small CP/M .COM files have also run under real CP/M 2.2, Digital Researc
 
 The Windows builds run in the Unicorn emulator (`testing/harness_win32.py`): the .EXE is mapped as Windows would map it, and the dozen `kernel32` calls it makes are modelled. They go through the same suite as the others, the break-key tests and the editor sessions included, plus a few tests of their own (the report on standard error, redirected input, the arrow keys, the command line). That tests the interpreter, and the header against the rules; it can't show that Windows itself accepts the file, or that the model of each call is right.
 
+The C interpreter runs the same suite, games and programs on its own test host (`testing/harness_c.c`, through `testing/run_c.py`), checked and unchecked, with the console escapes both as ANSI and through its callbacks, and its runner as a process: through a pipe, a file and a pseudo-terminal, with Ctrl-C as a key and as a signal.
+
 Every full-size game, and every program in `programs/` but MON, is also run on every build against the reference, for as far as a short run gets (`testing/gamecheck.py`); SIEVE, PI, MANDEL and MON are run in full, and MON's R with each CPU's own return instruction (`testing/test_programs.py`). Each full-size game is in two files, `NAME.TXT` with comments that explain it and `NAME.B8S` stripped from it (`testing/b8strip.py`), and both are run (IDOL's `.TXT` is documentation only, so only its `.B8S` is). The reference plays scripted games of all 23 full-size games to a win, a loss or a known message (`testing/test_games.py`), and of the 21 tiny ones (`testing/test_tweets.py`). The test setup is in `testing/` (see its README).
 
-[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-and-windows)
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)

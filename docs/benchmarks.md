@@ -2,7 +2,7 @@
 
 Dec 8, 2026 · @ROB8S
 
-How fast and how big the interpreters' three tiers are, and how that was measured. What each tier does is under [Speed tiers](implementing.md#speed-tiers) in implementing.md; the interpreters README has every run on every CPU.
+How fast and how big the interpreters' three tiers are, and the C interpreter, and how that was measured. What each tier does is under [Speed tiers](implementing.md#speed-tiers) in implementing.md; the interpreters README has every run on every CPU.
 
 **Contents**
 
@@ -12,6 +12,7 @@ How fast and how big the interpreters' three tiers are, and how that was measure
 - [What each idea is worth](#what-each-idea-is-worth)
 - [Every CPU](#every-cpu)
 - [Wall-clock times](#wall-clock-times)
+- [C](#c)
 - [Stack depth](#stack-depth)
 
 > **Not re-measured since PR 54.** The ratios below were measured before `^` became "add to a cell and fetch" and `~` became negate (PR 54), and before the case ladder (PR 53). The interpreters and the programs measured have both changed since, so the ratios are a guide, not a current measurement. The byte counts in the [Every CPU](#every-cpu) table are from the same run; each CPU's current sizes are in its appendix in [implementing.md](implementing.md).
@@ -86,6 +87,50 @@ The [interpreters README](../B8Script-interpreters/README.md#speed) has every ru
 ## Wall-clock times
 
 Times in seconds on a real machine's clock (a 7.3728 MHz Z80, the small generic build) for SIEVE, PI and MANDEL are under [The benchmarks](../programs/README.md#the-benchmarks) in the programs README.
+
+[↑ Back to top](#b8script-benchmarks)
+
+## C
+
+The C interpreter ([Appendix G](implementing.md#appendix-g-c)) on the same eight runs, measured with `run_c.py --bench` on an x86-64 machine (an Intel Xeon reported as 2.3 GHz, running at about 3.6). The times are the best of five, inside the interpreter (its `b8s_steps()` calls), with gcc 13 `-O2`; the instructions are x86-64 ones in `b8s_steps()`, counted by valgrind. Every run printed exactly what `ref.py` did. **These are host figures:** they aren't comparable with the 8-bit builds' clock cycles, or with the Windows build's emulated instructions.
+
+| Program | `ref.py` | C, unchecked | Instructions | C, checked | Instructions |
+|---|---|---|---|---|---|
+| SIEVE, 1 iteration | 0.41 s | 1.13 ms | 19.9 M | 1.15 ms | 22.3 M |
+| PI, 100 digits | 0.65 s | 2.01 ms | 35.8 M | 2.41 ms | 39.4 M |
+| MANDEL | 0.53 s | 1.49 ms | 26.0 M | 1.65 ms | 28.8 M |
+| Tiny BASIC, a short program | 0.16 s | 0.52 ms | 8.1 M | 0.61 ms | 9.0 M |
+| Robots, scripted play | 1.35 s | 4.16 ms | 69.9 M | 4.60 ms | 77.5 M |
+| Reversi, scripted play | 1.85 s | 5.37 ms | 89.6 M | 5.58 ms | 98.9 M |
+| Qubic, scripted play | 0.73 s | 2.10 ms | 34.6 M | 2.42 ms | 38.8 M |
+| Tetris, scripted play | 0.09 s | 0.29 ms | 5.0 M | 0.32 ms | 5.5 M |
+
+The times vary by up to about 30% from one session to the next; the instruction counts don't.
+
+**The dispatch.** A `switch` on the character against a table of 37 handler functions, on the unchecked build without the skip cache: the switch took 0.90 to 1.03 times the table's time (the median of 30 runs each), though the table ran about 2% fewer instructions. The switch was kept.
+
+**The skip cache** (256 entries, outside the 64 KB), in instructions, on the unchecked build:
+
+| Program | Without | With | Gain |
+|---|---|---|---|
+| SIEVE, 1 iteration | 20.24 M | 19.88 M | 1.02× |
+| PI, 100 digits | 35.93 M | 35.84 M | 1.00× |
+| MANDEL | 26.40 M | 25.96 M | 1.02× |
+| Tiny BASIC, a short program | 9.26 M | 8.09 M | 1.14× |
+| Robots, scripted play | 85.01 M | 69.94 M | 1.22× |
+| Reversi, scripted play | 105.75 M | 89.56 M | 1.18× |
+| Qubic, scripted play | 37.36 M | 34.59 M | 1.08× |
+| Tetris, scripted play | 5.55 M | 4.96 M | 1.12× |
+
+The time gained was about the same, 1.0 to 1.23×.
+
+**Size.** The core alone (`b8s.c`, code and constant data; the 64 KB and the stacks are in the host's `b8s` struct):
+
+| Target | Unchecked | Checked |
+|---|---|---|
+| x86-64, gcc `-O2` | 10,302 bytes | 12,312 bytes |
+| x86-64, gcc `-Os` | 6,912 bytes | 7,976 bytes |
+| ARM Cortex-M0+, `arm-none-eabi-gcc -Os -mthumb` | 4,980 bytes | 5,712 bytes |
 
 [↑ Back to top](#b8script-benchmarks)
 

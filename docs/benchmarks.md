@@ -170,9 +170,10 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/QUBIC` | 5 | 9 |
 | `games/FIFTEEN` | 5 | 8 |
 | `games/HANGMAN` | 4 | 8 |
+| `games/LIFE` | 5 | 8 |
+| `games/MERCHANT` | 4 | 8 |
 | `games/tweet280/MASTER28` | 8 | 4 |
 | `games/MASTER` | 4 | 7 |
-| `games/MERCHANT` | 4 | 7 |
 | `games/tweet280/HOPPER` | 7 | 5 |
 | `games/tweet140/LIGHTS14` | 6 | 3 |
 | `games/tweet140/SIMON` | 6 | 3 |
@@ -180,7 +181,6 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet280/NIM357` | 6 | 5 |
 | `programs/MANDEL` | 6 | 4 |
 | `programs/SIEVE` | 6 | 6 |
-| `games/LIFE` | 5 | 8 |
 | `games/tweet140/HILO` | 5 | 3 |
 | `games/tweet140/LIGHTK` | 5 | 3 |
 | `games/tweet140/LIGHTR14` | 5 | 3 |
@@ -189,8 +189,8 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet140/TRON` | 5 | 1 |
 | `games/tweet280/BRKOUT28` | 5 | 3 |
 | `games/tweet280/MAZE` | 5 | 2 |
-| `games/tweet280/SNAKE` | 5 | 5 |
 | `games/tweet280/REVERSE` | 5 | 4 |
+| `games/tweet280/SNAKE` | 5 | 5 |
 | `games/tweet140/NIM` | 4 | 2 |
 | `games/tweet140/REFLEX` | 4 | 4 |
 | `games/tweet140/RPS` | 4 | 1 |

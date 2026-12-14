@@ -7,8 +7,9 @@
  * redirected, 2 the console callbacks (the screen without ANSI), 4 the host
  * code for ` (below).
  *
- * It writes a line "ended looks nout" (ended: exit, needkey or budget), then
- * the nout bytes printed, then a byte for each: o (emit) or e (the report).
+ * It writes a line "ended looks nout ns" (ended: exit, needkey or budget; ns:
+ * how long the run took, in nanoseconds), then the nout bytes printed, then a
+ * byte for each: o (emit) or e (the report).
  *
  * The keyboard is modelled as the other harnesses and ref.py model it.
  * The timed keys are pressed once the output holds n bytes, and each look
@@ -27,7 +28,9 @@
  * doubles the top cell, 02h pushes 7, anything else (the RET byte the
  * loader writes) does nothing.
  */
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
+#include <time.h>
 #include <stdlib.h>
 #include <string.h>
 #include "b8s.h"
@@ -134,6 +137,7 @@ int main(void)
     b8s_host h;
     unsigned char *prog;
     int r = B8S_MORE;
+    struct timespec t0, t1;
 
     if (scanf("%lu %lf %lu", &flags, &maxsteps, &n) != 3 || getchar() != '\n') return 2;
     nt = n;
@@ -167,13 +171,16 @@ int main(void)
     h.redirected = redirected;
     b8s_init(&vm, &h);
     if (b8s_load(&vm, prog, lp)) return 2;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
     while (maxsteps > 0 && r == B8S_MORE) {
         uint32_t k = maxsteps > 1000000 ? 1000000 : (uint32_t)maxsteps;
         r = b8s_steps(&vm, k);
         maxsteps -= k;
     }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
     if (r == B8S_MORE) ended = "budget";
-    printf("%s %lu %lu\n", ended, (unsigned long)vm.looks, (unsigned long)nout);
+    printf("%s %lu %lu %.0f\n", ended, (unsigned long)vm.looks, (unsigned long)nout,
+           (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec));
     fwrite(out, 1, nout, stdout);
     fwrite(chan, 1, nout, stdout);
     return 0;

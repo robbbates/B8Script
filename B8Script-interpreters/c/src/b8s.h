@@ -111,6 +111,7 @@ struct b8s {
     uint8_t bw;                 /* 0 none, else where it came from: 1 a poll, 2 a ? */
     uint32_t bwt0;
     uint32_t looks;             /* the count of looks, for a host without a clock */
+    struct { uint16_t from, to; uint8_t closer; } sc[256];  /* the skip cache */
     b8s_host h;
 };
 

@@ -228,7 +228,67 @@ def runner_tests(checked, verbose):
     return fails
 
 
+# The benchmark set (docs/benchmarks.md, "How they were measured"): SIEVE for
+# one iteration, PI for 100 digits, MANDEL, Tiny BASIC's session from
+# run_tests.py, and scripted play of four games, with test_games.py's keys.
+TINY = (b'10 FOR I=1 TO 5\r20 PRINT I*I;" ";\r30 NEXT I\r40 PRINT\r50 IF 3>2 THEN PRINT "YES"\r'
+        b'60 GOSUB 100\r70 END\r100 PRINT "SUB",RND(1),ABS(-7)\r110 RETURN\rLIST\rRUN\r'
+        b'200 LET A=7*(3+4)/2\r210 PRINT A,A-50,-A\rRUN 200\rBYE\r')
+QUBIC_WON = '322 333 231 232 211 121 341 221 222 332 223 342 142 122 124 123'
+BENCH = [
+    ('SIEVE, 1 iteration', 'programs/SIEVE.B8S', b'1\r'),
+    ('PI, 100 digits', 'programs/PI.B8S', b'100\r'),
+    ('MANDEL', 'programs/MANDEL.B8S', b''),
+    ('Tiny BASIC, a short program', 'programs/TINYBAS.B8S', TINY),
+    ('Robots, scripted play', 'games/ROBOTS.B8S', b'x' + b' t' * 40 + b'Qn'),
+    ('Reversi, scripted play', 'games/REVERSI.B8S', b'xyd3b6c2d1f5f3a5b1h3c7a3e1g6f1e2a4h5h7f6f8a7c4d7h1d8b8b2h2b7g7n'),
+    ('Qubic, scripted play', 'games/QUBIC.B8S', b'n' + b''.join(m.encode() + b'\r' for m in QUBIC_WON.split()) + b'n'),
+    ('Tetris, scripted play', 'games/TETRIS.B8S',
+     b'x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn'),
+]
+
+
+def bench(exes):
+    """Each run on ref.py and on each test host: the time, the best of five;
+    and with valgrind, the x86 instructions of the whole process."""
+    import shutil
+    root = os.path.normpath(os.path.join(here, '..', '..'))
+    vg = shutil.which('valgrind')
+    rows = []
+    for title, path, inp in BENCH:
+        prog = open(os.path.join(root, path), 'rb').read()
+        t0 = time.perf_counter()
+        exp = Ref(prog, inp, **PLAT).run(4_000_000_000)
+        tref = time.perf_counter() - t0
+        row = [title, tref]
+        for exe in exes:
+            best = None
+            for _ in range(5):
+                r = Run(exe, prog, inp, mcode=False)
+                if r.run() != exp:
+                    raise SystemExit(f'{title}: {exe} differs from ref.py')
+                best = r.ns if best is None else min(best, r.ns)
+            ins = None
+            if vg:
+                parts = [b'0 4000000000 0\n', b'%d %d\n' % (len(prog), len(inp)), prog, inp]
+                p = subprocess.run([vg, '--tool=callgrind', '--callgrind-out-file=/dev/null', exe],
+                                   input=b''.join(parts), capture_output=True)
+                m = re.search(rb'Collected : (\d+)', p.stderr)
+                ins = int(m.group(1)) if m else None
+            row += [best / 1e9, ins]
+        rows.append(row)
+        print(f'{title:30} ref.py {tref:8.2f} s' + ''.join(
+            f'  {os.path.basename(e)} {row[2 + 2 * k] * 1000:8.2f} ms'
+            + (f' {row[3 + 2 * k] / 1e6:8.1f} M instr' if row[3 + 2 * k] else '')
+            for k, e in enumerate(exes)), flush=True)
+    return rows
+
+
 def main():
+    if '--bench' in sys.argv:
+        build()
+        bench([os.path.join(OUT, 'harness')] + [a for a in sys.argv[1:] if not a.startswith('-')])
+        return
     verbose = '-v' in sys.argv
     games = '--nogames' not in sys.argv
     build()

@@ -6,7 +6,8 @@
  * repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
  * Spec: docs/b8script.md.
  *
- * The inner loop is a switch on the character. Each command is one step;
+ * The inner loop is a switch on the character, and skips are remembered
+ * (the skip cache, at skip()). Each command is one step;
  * a ? that waits for a key is a state (qkind), and each look at the
  * keyboard while it waits is a step, so b8s_steps() can return to a host
  * with its own main loop while a program waits. The wait for a second key
@@ -144,7 +145,7 @@ static int skipstr(const b8s *s, uint16_t *p)
 /* The skipper (spec, "How skipping works"): to the closer at this level,
  * brackets of both kinds counted together, strings stepped over whole.
  * Returns the closer, with *p just after it, or 0 if the text ran out. */
-static int skip(const b8s *s, uint16_t *p)
+static int skipscan(const b8s *s, uint16_t *p)
 {
     int d = 0;
     for (;;) {
@@ -160,6 +161,29 @@ static int skip(const b8s *s, uint16_t *p)
             return 0;
         }
     }
+}
+
+/* The skip cache (spec: "A skip may be remembered"): where a skip from a
+ * place in the program text ended, found by the place. A skip that runs
+ * out is never kept, since the program may carry on after [0 or [2 and
+ * skip from there again; nor one from the line buffer or the heap, which
+ * change. */
+static int skip(b8s *s, uint16_t *p)
+{
+    uint16_t from = *p;
+    unsigned i = (from ^ (from >> 8)) & 0xFFu;
+    int c;
+    if (s->sc[i].from == from && from >= B8S_PROG) {
+        *p = s->sc[i].to;
+        return s->sc[i].closer;
+    }
+    c = skipscan(s, p);
+    if (c && from >= B8S_PROG && from < s->progend) {
+        s->sc[i].from = from;
+        s->sc[i].to = *p;
+        s->sc[i].closer = (uint8_t)c;
+    }
+    return c;
 }
 
 /* A skip from the opener at s->at, which must end at its own closer:
@@ -717,7 +741,7 @@ static int fireend(b8s *s)
 static int fireerror(b8s *s, int code)
 {
     uint16_t body = rd(s, B8S_EV0), end = body;
-    if (!body || skip(s, &end) != ']') return 0;
+    if (!body || skipscan(s, &end) != ']') return 0;
     if (s->eplace >= body && s->eplace < end) return 0;
     s->dsp = 0;
     PUSH(s->eplace);

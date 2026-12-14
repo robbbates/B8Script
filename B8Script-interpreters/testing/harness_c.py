@@ -2,7 +2,8 @@
 run_c.py into out/c: harness-chk checked, harness unchecked). Same interface
 as the other harnesses: Run(exe, prog, inp, timed=...).run() gives the
 output, and the run keeps .ended ('exit', 'needkey' or 'budget'), .looks
-(how often the keyboard was looked at) and .handles ('out' or 'err' for each
+(how often the keyboard was looked at), .ns (how long the run took, in
+nanoseconds, the process's start not counted) and .handles ('out' or 'err' for each
 byte: the program's output, or the report).
 
 redirected=True gives the input as a file or a pipe (every byte data, the
@@ -35,9 +36,9 @@ class Run:
         if p.returncode:
             raise RuntimeError(f'{self.exe}: exit {p.returncode}: {p.stderr[-300:]!r}')
         head, rest = p.stdout.split(b'\n', 1)
-        ended, looks, n = head.split()
+        ended, looks, n, ns = head.split()
         n = int(n)
-        self.ended, self.looks = ended.decode(), int(looks)
+        self.ended, self.looks, self.ns = ended.decode(), int(looks), int(ns)
         self.out = rest[:n]
         self.handles = ['err' if c == ord('e') else 'out' for c in rest[n:2 * n]]
         return self.out

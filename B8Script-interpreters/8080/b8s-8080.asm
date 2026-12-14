@@ -3,7 +3,7 @@
 ;  Required Notice: Copyright 2026 Robb Bates (https://github.com/robbbates)
 ;  Licence: PolyForm Noncommercial License 1.0.0 (LICENSE.md at the top of
 ;  the repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
-;  Spec: docs/b8script.md (2026-11-24).
+;  Spec: docs/b8script.md (2026-12-14).
 ;  Design follows the Z80 interpreter (z80/b8s-z80.asm), with 8080 opcodes
 ;  only.
 ;
@@ -27,12 +27,12 @@
 ;                 limit (see "The fast build").
 ;
 ;  In every build Ctrl-C stops a running program (an unchecked build stops
-;  without a word): see the console layer for the rules, the held key and
-;  the break-off cell.
+;  without a word): see the console layer for the rules and the held key.
 ;
 ;  Every build has the events [1 break, [2 end and [3 idle; a checked one
 ;  also runs [0 error (see "Events"). At the start of every run the heap
-;  limit is written in the first heap cell, where 0_@ reads it.
+;  limit is written in the first heap cell, where 0_@ reads it, and the
+;  version-and-flags cell (VFLAGS) in the second, where 0_2+@ reads it.
 ;
 ;  Assembler: asm80 (https://maly.github.io/asm80-node/), I8080 mode.
 ; =============================================================================
@@ -50,6 +50,10 @@ SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
 PTLATE  EQU     SBASEU*(1-CPM)  ; (1: the table goes after psgn and pdec, not
                                 ;   before the routines: wherever it doesn't
                                 ;   cross a page. chktab.py says if it does)
+VERSION EQU     0               ; the spec's version, a count from 0: 1.0 is 0
+VFLAGS  EQU     VERSION*256+20h+CPM*2+CHECKED ; the version-and-flags cell:
+                                ;   the version, CPU 2 (the 8080), sub ID 1
+                                ;   under CP/M (0 generic), bit 0 if checked
 ELIN    EQU     (1-FAST)*(1-CPM*(1-QK)) ; (1: the else's code sits in
                                 ;   the handlers, where it saves jumps; the
                                 ;   small CP/M builds have no room there.
@@ -102,7 +106,9 @@ HRZ     EQU     (1-CPM)*CHECKED ; (1: ']' sits in page zero's spare bytes)
 ; -----------------------------------------------------------------------------
 ;  Memory map. Everything the interpreter writes is in four RAM pages:
 ;
-;    RSPAGE   return stack, 112 entries (the pointer stays inside this page)
+;    RSPAGE   return stack, 112 entries (the pointer stays inside this page);
+;             108 in a checked build, whose guard band is the page's bottom
+;             8 bytes
 ;    DSPAGE   data stack, 127 cells (the top four bytes of the page are spare,
 ;             so a full stack runs two bytes into the page below)
 ;    LETPAGE  letter cells: A..Z at +00h..+33h, a..z at +40h..+73h (so a word
@@ -121,7 +127,10 @@ HRZ     EQU     (1-CPM)*CHECKED ; (1: ']' sits in page zero's spare bytes)
 ;  page up to the heap limit. Each stack has a guard band: the data stack can
 ;  overrun by a cell or two (and the calls made while it is full, the error
 ;  report's included) into the top 32 bytes of the return-stack page, which
-;  are never used, and the return stack by one entry into the page below it.
+;  are never used. In a checked build the return stack's guard band is the
+;  bottom 8 bytes of its page: four entries, for the three an event's body
+;  starts with (see "Events") on top of a full stack, and one more for the
+;  character that set it off.
 ; -----------------------------------------------------------------------------
 
         IF      CPM
@@ -183,10 +192,9 @@ PSAVE   EQU     LET+76h         ;   the checked build: the address '$' prints
                                 ;   from, for a report;
 KCNT    EQU     LET+78h         ;   the count '?' started with (for evbrk);
 KEYBUF  EQU     LET+7Ah         ;   a key read by the break check and held for
-                                ;   the next '?' (0: none);
-BRKOFF  EQU     LET+7Bh         ;   the break-off cell: a program that stores a
-                                ;   non-zero byte here gets Ctrl-C as a key
+                                ;   the next '?' (0: none)
 LINEBUF EQU     LET+80h         ; n~? text, ending in CR
+RSGUARD EQU     8               ; (checked: an entry below RSPAGE*256+8 is R)
 RSTOP   EQU     RSPAGE*256+0E0h ; empty return stack: the 32 bytes above it
                                 ; take calls made while the data stack is full
 DSTOP   EQU     DSPAGE*256+0FCh ; empty data stack. The four bytes above it
@@ -2104,13 +2112,12 @@ lws:    INX     B               ; x!: the cell = TOS, and NOS comes up
 ;
 ;  A running program reads the keyboard only through getk and pollk, which
 ;  between them give the break key its rules:
-;    - Ctrl-C stops the program, unless [1 or the break-off cell is set;
+;    - Ctrl-C stops the program, unless [1 is set;
 ;    - any other key that the break check reads is held in KEYBUF for the
 ;      next '?', and a newer one takes its place;
 ;    - '?' (getk) takes the held key first;
-;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-;      key like any other, but two of them within about 250 ms still stop it;
-;    - with [1 set (and BRKOFF not), Ctrl-C runs [1, after the same wait.
+;    - with [1 set, Ctrl-C runs it, but two within about 250 ms still stop
+;      the program.
 ;  Both are called straight from a handler, never from a routine under one:
 ;  the checked build's report and evbrk count on finding one return address
 ;  above the data stack, and TOS in HL.
@@ -2206,17 +2213,11 @@ pollk:  CALL    rawk
         STA     KEYBUF          ; held for the next '?'
 pk1:    CPI     3               ; (getk joins here)
         RNZ
-; ctlc: Ctrl-C has been read. With neither the break-off cell nor [1 set,
-; that is the end. Otherwise wait about 250 ms for one more key: a second
-; Ctrl-C is the end too; any other key is held (the newest wins). Then, if
-; the program has turned the break key off, the Ctrl-C goes to it: returns
-; A = 3, zero flag clear. If not, [1 runs: on into evbrk.
-ctlc:   PUSH    H
-        LXI     H,BRKOFF
-        MOV     A,M
-        MVI     L,(EV1+1)&0FFh
-        ORA     M
-        POP     H
+; ctlc: Ctrl-C has been read. With [1 not set, that is the end. Otherwise
+; wait about 250 ms for one more key: a second Ctrl-C is the end too; any
+; other key is held (the newest wins). Then [1 runs: on into evbrk.
+ctlc:   LDA     EV1+1
+        ORA     A
         JZ      brk
         PUSH    D
         LXI     D,250*MSLOOP
@@ -2229,14 +2230,9 @@ ct1:    CALL    rawk
 ct2:    POP     D               ; A = the second key, or 0 if none came
         CPI     3
         JZ      brk
-        ORA     A
-        JZ      ct3
-        STA     KEYBUF
-ct3:    LDA     BRKOFF
-        ORA     A
-        MVI     A,3
-        RNZ                     ; the break key is off: the program's key
-                                ; (else on into evbrk, below)
+        STA     KEYBUF          ; the second key is held; with none, the
+                                ;   Ctrl-C a poll held goes (on into evbrk,
+                                ;   below)
 ; =============================================================================
 ;  Events
 ;
@@ -2251,8 +2247,8 @@ ct3:    LDA     BRKOFF
 ;    [1 break  Ctrl-C, at the break poll or while '?' waits. Its ']' takes a
 ;              flag: 0 ends the program (running [2), else it carries on.
 ;    [2 end    every ending: the NUL, '\' with no closer, a stop by Ctrl-C or
-;              an error. Both stacks are cleared first, and so are [1, [2 and
-;              the break-off cell, so a Ctrl-C during it stops at once.
+;              an error. Both stacks are cleared first, and so are [1 and
+;              [2, so a Ctrl-C during it stops at once.
 ;    [3 idle   while 0? waits with no key; its ']' goes back to the '?'.
 ;
 ;  The cells are EV0 to EV3, and only a cell's high byte is looked at: a
@@ -2269,7 +2265,7 @@ ct3:    LDA     BRKOFF
 ;  again when the body returns.
 ; =============================================================================
 
-; evbrk: Ctrl-C with [1 set and the break key on (from ctlc). On the stack:
+; evbrk: Ctrl-C with [1 set (from ctlc). On the stack:
 ; where pollk or getk was called from. From the poll the program carries on
 ; at the IP. From '?' the '?' runs again from the start, with the count it
 ; started with (KCNT) as TOS.
@@ -2317,12 +2313,7 @@ evf2:
 evbq:   LHLD    KCNT            ; n? or n~?: TOS = the count it started with,
         XTHL
         DCX     B               ;   and the IP back on the '?'
-evb2:   LXI     H,KEYBUF        ; a Ctrl-C that pollk held goes
-        MOV     A,M
-        SUI     3
-        JNZ     evb3
-        MOV     M,A
-evb3:   POP     H               ; TOS
+evb2:   POP     H               ; TOS
         LXI     D,EV1
         MVI     A,evstb&0FFh
 ; evcall: run the body of [1 or [3 and come back. DE -> its cell (set), BC =
@@ -2419,8 +2410,8 @@ evbr:   MOV     A,H             ; break: the flag
         POPR     
         SHLD    EV1             ; put [1 back,
         JNZ     ret2            ;   and carry on if the flag is true
-; The end: run [2 if it is set, with both stacks cleared. [1, [2 and the
-; break-off cell are cleared, so a Ctrl-C now stops at once.
+; The end: run [2 if it is set, with both stacks cleared. [1 and [2 are
+; cleared, so a Ctrl-C now stops at once.
 eve2:   LHLD    EV2
         MOV     A,H
         ORA     A
@@ -2430,7 +2421,6 @@ eve2:   LHLD    EV2
         XRA     A
         STA     EV2+1
         STA     EV1+1
-        STA     BRKOFF
         LXI     SP,DSTOP
         PUSH    H               ; (evrun pops it as TOS)
 ; evrun: start a body that never comes back ([0 and [2): only the end stub
@@ -2567,11 +2557,13 @@ chkstk: XCHG                    ; DE = TOS (HL is needed for the pointers)
         JC      e_under
         INR     H
         JNZ     e_over
-        LHLD    RSP             ; the return stack: in its page (or it has
-        MOV     A,H             ;   overflowed), and not above its empty
-        CPI     RSPAGE          ;   position (an underflow stays inside the
-        JNZ     e_rover         ;   page, in the guard band)
-        MOV     A,L
+        LHLD    RSP             ; the return stack: in its page above its
+        MOV     A,H             ;   guard band (or it has overflowed), and
+        CPI     RSPAGE          ;   not above its empty position (an
+        JNZ     e_rover         ;   underflow stays inside the page, in the
+        MOV     A,L             ;   spare bytes at its top)
+        CPI     RSGUARD
+        JC      e_rover
         CPI     RSTOP&0FFh+1
         JNC     e_runder
         XCHG                    ; TOS back
@@ -2859,15 +2851,19 @@ fnul:   MOV     A,M
         LDA     0007h
         MOV     M,A
         ENDIF
+        INX     H               ; and the version-and-flags cell in the
+        MVI     M,VFLAGS&0FFh   ;   second, where 0_2+@ reads it
+        INX     H
+        MVI     M,VFLAGS/256
         IF      CHECKED
-        DCX     H
+        LHLD    HEAP
         NEGH                    ; minus the heap's first address: '_' may not
         SHLD    NPEND           ;   release below it
         ENDIF
         LXI     H,RSTOP         ; the return stack is empty
         SHLD    RSP
         IF      1-CHECKED
-        LXI     H,0             ; no key is held, the break key is on, and
+        LXI     H,0             ; no key is held, and
         SHLD    KEYBUF          ;   no event is set (the checked build has
         SHLD    EV1             ;   cleared these)
         SHLD    EV2

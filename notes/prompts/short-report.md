@@ -34,6 +34,11 @@ says which it gives. The error event `[0`, the end event `[2` and what follows a
    `.TXT`. Test it on a few programs and error cases.
 5. **Tests**: the ERRS checks compare each build with `ref.py` in the form that build gives.
 
+## Also
+
+- **LEDIT** (`programs/cpm/`): after Ctrl-C and a key that goes back to editing, show the `*` prompt again (Robb,
+  2026-12-14). Test it in `test_cpm.py`, and follow CLAUDE.md rule 3 for the program.
+
 ## Tests
 
 This changes interpreters: the full run in `B8Script-interpreters/testing/README.md`, every CPU, every game, the

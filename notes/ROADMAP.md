@@ -11,8 +11,10 @@ Nothing.
 
 - **Use `/;` and the events across the corpus** (also: RPS clears its table, and
   HEXDUMP and LEDIT test the version-and-flags cell for an 8080 or Z80 under CP/M): the newline escape where it saves bytes (about 188 bytes measured),
-  idle in the Random kit's K, the cursor restored in `[2`, and whichever of the trial's rewrites Robb adopts
-  (`experiments/events/programs/`).
+  idle in the Random kit's K, the cursor restored in `[2`, all five of the trial's rewrites
+  (`experiments/events/programs/`, Robb 2026-12-14; the folder goes once they're in). And every program carries the
+  kit code it uses written out in its own `.TXT`, in the kits' current form: only the parts it uses, in the form that
+  suits it (Robb, 2026-12-14). `b8strip.py` only strips; it never adds or changes an author's code.
 - **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
   read from bit 0 of the version-and-flags cell;
   measure how much of the guard-and-count check can go.
@@ -59,9 +61,6 @@ Under discussion, nothing decided unless the note says so:
 - [system.md](system.md): system values and error recovery. Decided: no table; the version-and-flags cell is in the spec.
 - [overrides.md](overrides.md): overridable commands and events, `[` + punctuation.
 - [ports.md](ports.md): where B8Script could go next.
-- **Kits expanded by `b8strip.py`:** a `.TXT` names the kits it uses in a comment, each kit lives in one file, and the
-  strip pastes it in. No interpreter bytes, no language change, and every program gets the same tested kit. Not
-  decided.
 
 ## Landed
 

@@ -262,9 +262,9 @@ TESTS += [
 # from the game, taking the move that leaves it most moves next. You start in
 # the left column, where only d x c are open
 TESTS += [
-    ('GREED', 'no moves left', b'xdzxedzxeeddcxecdqqdzcwcwqwaaaazcaqdcczaeexqqxn',
+    ('GREED', 'no moves left', b'\0xdzxedzxeeddcxecdqqdzcwcwqwaaaazcaqdcczaeexqqxn',
      [b'Score 256  18.2%', b'No moves left. Play again?', b'Bye.']),
-    ('GREED', 'the moves shown, a blocked one, quit', b'xhwQn',
+    ('GREED', 'the moves shown, a blocked one, quit', b'\0xhwQn',
      [b'You can go: d x c ', b"You can't go that way.", b'Score 0  0.0%', b'Play again?', b'Bye.']),
 ]
 

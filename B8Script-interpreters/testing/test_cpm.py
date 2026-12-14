@@ -172,10 +172,14 @@ def ledit(data, keys, typed=None, room=None):
         if k | 32 == 110:
             raise Quit
 
+    def askp():                     # [1 at the * prompt: back to it shows a new *
+        ask()
+        out.extend(b'*')
+
     try:
         while True:
             out += b'*'
-            t = readline(keys, out, 127, ask) + b'\r'     # [1: Ctrl-C asks as Q does
+            t = readline(keys, out, 127, askp) + b'\r'    # [1: Ctrl-C asks as Q does
             out += b'\r\n'
             p = n = 0
             h = t[0] in b'0123456789'
@@ -258,7 +262,9 @@ LEDIT_CASES = [
     ('one record too many', fits(1), None, b''),
     ('Ctrl-C, then saved', THREE, None, b'2 changed\r\x03y'),
     ('Ctrl-C in insert mode, not saved', THREE, None, b'I\rfour\r\x03n'),
-    ('Ctrl-C cancelled: the line starts again', THREE, None, b'3 hal\x03xL\rQ\rn'),
+    ('Ctrl-C cancelled: the line starts again, after a new *', THREE, None, b'3 hal\x03xL\rQ\rn'),
+    ('Ctrl-C cancelled twice at the prompt', THREE, None, b'\x03x\x03z2L\rQ\rn'),
+    ('Ctrl-C cancelled in insert mode: no *', THREE, None, b'I\rfo\x03xfour\r\rL\rQ\rn'),
 ]
 
 PROGRAMS = [('HEXDUMP', HEXDUMP_CASES, hexdump), ('LEDIT', LEDIT_CASES, ledit)]

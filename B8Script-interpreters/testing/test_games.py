@@ -92,12 +92,12 @@ WIN2048 = (
 TESTS += [
     # Seed 1 starts with 2s in the top left and bottom right cells. Each key must
     # move them its own way (upper case too); the cell rubbed out shows which way
-    ('G2048', 'W slides up', b'xW', [b'\x1b[6;28H   2   ', b'\x1b[18;28H       ']),
-    ('G2048', 's slides down', b'xs', [b'\x1b[18;4H   2   ', b'\x1b[6;4H       ']),
-    ('G2048', 'a slides left', b'xa', [b'\x1b[18;4H   2   ', b'\x1b[18;28H       ']),
-    ('G2048', 'd slides right', b'xd', [b'\x1b[6;28H   2   ', b'\x1b[6;4H       ']),
-    ('G2048', 'no more moves', b'x' + b'sadw' * 25 + b'n', [b'No more moves. Score 732. Play again?', b'Bye.']),
-    ('G2048', 'make 2048', b'\0' * 5 + b'x' + WIN2048 + b'qn',
+    ('G2048', 'W slides up', b'\0xW', [b'\x1b[6;28H   2   ', b'\x1b[18;28H       ']),
+    ('G2048', 's slides down', b'\0xs', [b'\x1b[18;4H   2   ', b'\x1b[6;4H       ']),
+    ('G2048', 'a slides left', b'\0xa', [b'\x1b[18;4H   2   ', b'\x1b[18;28H       ']),
+    ('G2048', 'd slides right', b'\0xd', [b'\x1b[6;28H   2   ', b'\x1b[6;4H       ']),
+    ('G2048', 'no more moves', b'\0x' + b'sadw' * 25 + b'n', [b'No more moves. Score 732. Play again?', b'Bye.']),
+    ('G2048', 'make 2048', b'\0' * 6 + b'x' + WIN2048 + b'qn',
      [b'You made 2048! Keep going', b' 2048 ', b'Score 20468. Play again?', b'Bye.']),
 ]
 

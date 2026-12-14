@@ -160,20 +160,20 @@ NIBBLE_GHOST = 'x8i11j11i41j5i11l11i11j5l17i11j23k11j11i11j29k11l41i9'
 
 def nibble(s):
     """A key sequence for Nibble written in frames, as for frames(), turned into
-    waits: the speed key 3, one NUL for READY's pause, then each frame as four
+    waits: a NUL (the wait for the speed key stirs the seed once), the speed key 3, one NUL for READY's pause, then each frame as four
     waits (a key and three NULs, or four NULs)."""
     k = frames(s)
-    return b'3\0' + b''.join(bytes([c]) + b'\0' * 3 for c in k)
+    return b'\0' b'3\0' + b''.join(bytes([c]) + b'\0' * 3 for c in k)
 
 
 TESTS += [
     ('NIBBLE', 'eat dots', nibble('39q') + b'n', [b'SCORE 60', b'Bye.']),
     ('NIBBLE', 'eat a frightened ghost', nibble('7' + NIBBLE_GHOST[2:] + 'q') + b'n',
      [b'\x1b[34m"', b'SCORE 500', b'SCORE 700', b'Bye.']),
-    ('NIBBLE', 'caught three times', b'3' + b'\0' * 5000 + b'n',
+    ('NIBBLE', 'caught three times', b'\0' b'3' + b'\0' * 5000 + b'n',
      [b'LIVES 2', b'LIVES 1', b'LIVES 0', b'GAME OVER', b'Play again? (y/n)', b'Bye.']),
     ('NIBBLE', 'q quits', nibble('2q') + b'n', [b'Play again? (y/n)', b'Bye.']),
-    ('NIBBLE', 'speed key must be 1 to 5', b'x9\0' + b'3\0' + b'\0' * 8 + b'q\0\0\0n',
+    ('NIBBLE', 'speed key must be 1 to 5', waited(b'x9') + b'\0\0' b'3\0' + b'\0' * 8 + b'q\0\0\0n',
      [b'Speed 1 (slow) to 5 (fast)?', b'Play again? (y/n)', b'Bye.']),
 ]
 

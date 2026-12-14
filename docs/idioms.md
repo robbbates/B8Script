@@ -125,21 +125,21 @@ Every kit word has a standard letter, the one most programs already give it, so 
 "K: ( -- key )  wait for a key, counting in r: the player's timing seeds the generator";
 [K0 1(;1r^;1?:0=)]
 "R: ( n -- r )  a random number from 0 to n-1 (n from 1 to 256)";
-[Rr@75*74+:r!256/;255&%M]
+[Rr@25173*13849+:r!256/;255&%M]
 ```
 
 - **With the idle event, K can go.** `[3 1r^;]` counts in r while any `0?` waits, so every plain `0?` stirs the seed as K does, and the program needs no K at all: `0r! [3 1r^;]` at the top, then `0?` wherever it waits for a key. A program that uses `[3` for something else keeps K.
 
 - **Call K before the first R,** on a title screen's "press a key": without a key wait, the numbers come out the same every run. Use K for every key wait in a game, and each wait stirs the seed again.
-- **R uses the high byte** of a linear congruential generator, `r × 75 + 74`, because its low bits repeat quickly. n must be 1 to 256; never 0 (a divide by zero).
-- **Good enough for games only:** there are 65,536 states, in 31 cycles. For a walk that must reach every state, see *A generator that reaches every state* under [Random numbers](#random-numbers).
+- **R uses the high byte** of a linear congruential generator, `r × 25173 + 13849`, because its low bits repeat quickly. n must be 1 to 256; never 0 (a divide by zero).
+- **It goes through every one of the 65,536 states in one cycle,** whatever the seed. A step `r × a + c` on a 16-bit cell does that when c is odd and a − 1 divides by 4: 13849 is odd and 25172 is 4 × 6293. So a loop that runs until chance finishes it, such as a random walk, can't go round a short cycle for ever.
 
 ### Console kit
 
 ```text
 "Console kit: L Y S N D H. Needs nothing.";
 "L: ( -- )  new line";
-[L13'10']
+[L"/;"$]
 "Y: ( row col -- )  cursor to a row and column, both from 0";
 [Y"/~"$]
 "S: ( n -- )  print n spaces; nothing for 0 or less";
@@ -185,11 +185,12 @@ A text ends at a `"` or at any byte below 32, so a string in the program (which 
 ```text
 "Tables kit: F. Needs nothing.";
 "F: ( v1 ... vn n -- addr )  allocate n cells on the heap, store the values in order";
-"   (v1 in cell 0) and leave the table's address";
+"   (v1 in cell 0) and leave the table's address. The values ride on the data stack,";
+"   so one call takes no more than it holds: about 60, fewer inside words and blocks";
 [F:2*_%:2*{%}+%1({2-:{!}}1-:);]
 ```
 
-`100 300 320 500 900 5F v!` makes a table of five cells at v, and `v@i@:++@` reads cell i. That is CHESS's 100-character fill in about 25. The values ride on the data stack, so one call takes at most about 60 of them, fewer inside words and blocks. For bytes, or any data with no arithmetic to do, a string or the hex loader holds it in the program text instead (see [Memory and data layout](#memory-and-data-layout)).
+`100 300 320 500 900 5F v!` makes a table of five cells at v, and `v@i@:++@` reads cell i. CHESS fills its 16 piece values this way, with F's body written in place, since CHESS gives every letter a word of its own. For bytes, or any data with no arithmetic to do, a string or the hex loader holds it in the program text instead (see [Memory and data layout](#memory-and-data-layout)).
 
 ### Stack kit
 
@@ -970,8 +971,8 @@ B8Script has no random command; the games carry a two-word kit, the [Random kit]
 | --- | --- | --- |
 | Seed from key timing | `0r! [K0 1(;1r^;1?:0=)]` | `( -- key )`: counts in r until a key comes |
 | Seed from every key wait | `0r! [3 1r^;]` | The idle event counts in r while any `0?` waits, so `0?` does K's job |
-| Random 0 to n−1 | `[Rr@75*74+:r!256/;255&%M]` | `( n -- r )`; needs M (BATTLE, MINES, MERCHANT and most games) |
-| Random, other constants | `[Rr@25173*13849+:r!256/;255&%/%;]` | The same shape, with the remainder inline (IDOL) |
+| Random 0 to n−1 | `[Rr@25173*13849+:r!256/;255&%M]` | `( n -- r )`; needs M (BATTLE, MINES, MERCHANT and most games) |
+| Random, remainder inline | `[Rr@25173*13849+:r!256/;255&%/%;]` | The same, with the modulo written in, for a program with no other use for M (IDOL, NIBBLE) |
 | A die | `6R1+` | 1 to 6 |
 
 - **Use the high byte.** The low bits of a 16-bit LCG repeat quickly, so R takes `256/;255&` before the modulo.
@@ -1032,7 +1033,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Replay a sequence | `s@r!`, then the same draws | Store only the seed (SIMON) |
 | A world from a seed | `[H 0G@+ 25173*13849+ r! 1R;]` | Names, prices and maps are drawn again from seed and place, not stored (IDOL) |
 | Cheap sizes | `7&`, `31&`, `3&` on R's byte | Masks for power-of-two ranges skip the modulo (SIMON, BLACKJCK) |
-| A generator that reaches every state | `r@5*1+:r!4096/;` | A multiplier one more than a multiple of 4 and an odd increment go through all 65,536 states; `75*74+` splits them into 31 cycles, the longest 16,384. That matters when a loop runs until chance finishes it: a random walk driven by a short cycle can go round the same cells for ever. `4096/;` leaves bits 12 and 13 at the bottom for a `3&` (MAZE in tweet280) |
+| A shorter step that reaches every state | `r@5*1+:r!4096/;` | Any multiplier one more than a multiple of 4 with an odd increment goes through all 65,536 states, as the kit's R does; `5*1+` is the shortest. That matters when a loop runs until chance finishes it: a random walk driven by a short cycle can go round the same cells for ever. `4096/;` leaves bits 12 and 13 at the bottom for a `3&` (MAZE in tweet280) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
@@ -1112,7 +1113,7 @@ These are the slips that bite most, especially in the small games.
 | Values past 32767 wrap | Cap them, or keep two cells (KINGDOM, G2048) |
 | R's byte is one higher when the state is negative | Truncation toward zero; harmless, the result is still 0–255 (all games) |
 | A key ends a wait early | Frames with keypresses are shorter, so games speed up while keys are held (README) |
-| Counting polls is not a clock | `1?` lasts 15.6 ms on Windows without a high-resolution timer (REFLEX) |
+| Counting polls is not a clock | `1?` lasts 15.6 ms on Windows without a high-resolution timer. To time a key, count in the idle event: `[3 1t^;]`, then `0t!0?;` leaves the milliseconds in t (REFLEX) |
 | The last cell of the last row | Writing it can scroll some terminals; stop one column short (IDOL) |
 | A digit at the start of an editor line | It's taken as a line number; start the line with a space (tutorial) |
 | Stray keys as indexes | Mask them into range, or they write outside a table (LIGHTS14) |

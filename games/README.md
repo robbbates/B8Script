@@ -128,13 +128,13 @@ Two games, once the spec's examples, that are short enough to read in one sittin
 [M/%;]
 
 "R: n -- random 0..n-1, from a linear congruential generator in r";
-[R r@75*74+:r! 256/;255& %M]
+[R r@25173*13849+:r! 256/;255& %M]
 
 "[3: the idle event, stirring r while 0? waits for a key";
 [3 1r^;]
 
 "L: new line";
-[L13'10']
+[L"/;"$]
 
 "B: absolute value";
 [B:0<(~0)]

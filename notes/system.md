@@ -10,7 +10,9 @@ December 2026. A brainstorm to come back to. Two parts are decided (Robb, 2026-1
   every run the interpreter writes it at the heap top, without moving the top, so `0_@` reads it. This is option F
   below with a single slot, a value; there is no slot count.
 
-The rest (other system values, a table of more slots, restart) is still open.
+- **No table of system values** (Robb, 2026-12-14). The heap limit stays in the first heap cell, kept with `2_@`.
+  The only other value is a version-and-flags cell, settled with Versioning in the ROADMAP. The rest of this note is
+  the brainstorm that led there.
 
 **Contents**
 

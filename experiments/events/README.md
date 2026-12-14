@@ -52,10 +52,10 @@ builds without the fusion split the two: checking alone is 1.38–1.60× (small)
 
 ## The programs
 
-`programs/` holds the five rewrites, as the trial made them (TINYBAS's still sets its memory limit by hand). The
-programs in `games/` and `programs/` stay as they were.
+The trial rewrote five programs to use the events. Those changes are now in the programs themselves, in
+[`games/`](../../games/) and [`programs/`](../../programs/).
 
-| Program | What changed | Stripped size, before → after |
+| Program | What changed | Stripped size in the trial, before → after |
 |---|---|---|
 | TINYBAS | Ctrl-C stops a BASIC program and returns to the prompt through `[1`; Ctrl-B and its poll are gone | 3,833 → 3,800 (−33) |
 | TETRIS | The cursor is shown again in `[2 "/|"$]`, however the game ends | 1,273 → 1,276 (+3) |

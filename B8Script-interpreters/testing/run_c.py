@@ -246,11 +246,11 @@ BENCH = [
     ('PI, 100 digits', 'programs/PI.B8S', b'100\r'),
     ('MANDEL', 'programs/MANDEL.B8S', b''),
     ('Tiny BASIC, a short program', 'programs/TINYBAS.B8S', TINY),
-    ('Robots, scripted play', 'games/ROBOTS.B8S', b'x' + b' t' * 40 + b'Qn'),
-    ('Reversi, scripted play', 'games/REVERSI.B8S', b'xyd3b6c2d1f5f3a5b1h3c7a3e1g6f1e2a4h5h7f6f8a7c4d7h1d8b8b2h2b7g7n'),
-    ('Qubic, scripted play', 'games/QUBIC.B8S', b'n' + b''.join(m.encode() + b'\r' for m in QUBIC_WON.split()) + b'n'),
+    ('Robots, scripted play', 'games/ROBOTS.B8S', b'\0x' + b' t' * 40 + b'Qn'),
+    ('Reversi, scripted play', 'games/REVERSI.B8S', b'\0x\0yd3b6c2d1f5f3a5b1h3c7a3e1g6f1e2a4h5h7f6f8a7c4d7h1d8b8b2h2b7g7n'),
+    ('Qubic, scripted play', 'games/QUBIC.B8S', b'\0n' + b''.join(m.encode() + b'\r' for m in QUBIC_WON.split()) + b'n'),
     ('Tetris, scripted play', 'games/TETRIS.B8S',
-     b'x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn'),
+     b'\0x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn'),
 ]
 
 

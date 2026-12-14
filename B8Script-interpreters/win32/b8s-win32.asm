@@ -1282,8 +1282,11 @@ putc:   pushad
 ; does nothing there). Anything else is passed over.
 ; Input that is not a console (a pipe or a file) is read a byte at a time
 ; with ReadFile, and only by a wait that is not just a look (a look would
-; eat the input); at its end, and on every read after it, none comes: AL = 0
-; and the zero flag set, as for a wait that times out.
+; eat the input). The byte is read into a zero cell on the stack, so the
+; end of the input (no byte) and a 00h byte both give 0, and either is the
+; end for good: the input handle becomes 0, which is no handle, so every
+; ReadFile after it fails and reads nothing. Then none comes: AL = 0 and
+; the zero flag set, as for a wait that times out.
 waitk:  pushad
         xchg    eax,ebx                 ; EBX = the time
         push    1
@@ -1343,18 +1346,19 @@ waitk:  pushad
         jmp     .wk9
 .wk6:   test    ebx,ebx                 ; not a console: a look finds nothing
         jz      .wk8
-        push    0
-        lea     eax,[V(v_cnt)]
-        push    eax
+        push    0                       ; the cell the byte is read into
+        mov     eax,esp
+        push    0                       ; lpOverlapped
+        lea     ecx,[V(v_cnt)]
+        push    ecx
         push    1
-        lea     eax,[V(v_rec)]
         push    eax
         push    dword [V(v_hin)]
         call    [V(iat_ReadFile)]
-        cmp     dword [V(v_cnt)],0
-        je      .wk8                    ; the end of the input: none
-        mov     al,[V(v_rec)]
-        jmp     .wk9
+        pop     eax                     ; the byte, or 0 if none came
+        test    eax,eax
+        jnz     .wk9
+        mov     [V(v_hin)],eax          ; a 00h or the end: the end for good
 .wk8:   xor     eax,eax
 .wk9:   mov     [esp+28],eax            ; (POPAD gives it back in EAX)
         popad
@@ -2821,7 +2825,7 @@ v_str:  resd    1               ; the address '$' prints from (checked Q)
 %if EDITOR
 v_edln: resd    1               ; the editor: the line ^E put in the input
 %endif
-v_rec:  resb    20              ; an INPUT_RECORD; ReadFile's byte. (Last
+v_rec:  resb    20              ; an INPUT_RECORD. (Last
                                 ;   in reach: only its first 15 bytes need be)
         times   -((v_rec+15-next) > 127) db 0   ; (an error if out of reach)
         times   -((next-iat) > 128) db 0

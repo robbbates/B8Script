@@ -84,9 +84,9 @@ BRPT = rb'\r\nErr B @ \d+,\d+\r\nD:\d+:[ \-\d.]*\r\nR:\d+\r\n'
 
 # Input from a file or a pipe, to its end (the spec, under ?): every byte is
 # data, 03h too; at the end 0? and n? give 0 at once and n~? gives 0; a last
-# line with no CR is a line; n~? doesn't echo; a 00h byte reads as the end
-# (as the Windows builds read it, the bytes after it are read on); 0? never
-# waits, so [3 never runs. (program, input, output)
+# line with no CR is a line; n~? doesn't echo; a 00h byte is the end of the
+# input, for good: every read after it gives 0 too, for 0?, n? and n~?
+# alike; 0? never waits, so [3 never runs. (program, input, output)
 PIPE = [
     (b'0?# 0i! 1( i@1+:i! 3000<) 0?# 9~?; 0?# 0?# 0?# 500?# "no"$', b'AB12\rC', b'656667000no'),
     (b'9~?:,#1+,# 9~?:,#:1+,#2+,# 9~?# 9~?#', b'ab\rcd', b'9798991001300'),
@@ -94,7 +94,9 @@ PIPE = [
     (b'1( 72~?:a!( a@,\' 1 0)( 0 0) ) "!"$', b'ab\rcd\ref', b'ace!'),
     (b'0?:(\'0?:);"."$', b'hi\x03\r\nyo', b'hi\x03\r\nyo.'),
     (b'9~?:,#', b'a\x08b\r', b'98'),
-    (b'0?# 0?# 0?# 0?#', b'A\x00B', b'650660'),
+    (b'0?# 0?# 0?#', b'A\x00B', b'6500'),
+    (b'500?# 500?# 500?#', b'A\x00B', b'6500'),
+    (b'9~?:,# 9~?# 9~?#', b'A\x00B', b'6500'),
     (b'[3 "no"$] 0?# 0?#', b'A', b'650'),
 ]
 

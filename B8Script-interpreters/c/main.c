@@ -12,9 +12,9 @@
  * The keyboard. At a terminal the keys are read raw, unechoed, one at a
  * time, and Ctrl-C is one of them: it calls b8s_break(). When the input is
  * a file or a pipe, ? reads its bytes instead (every byte is data, 03h
- * too), the break check never reads it, and its end is the end of input:
- * then Ctrl-C at the terminal still breaks, as a signal (SIGINT, or the
- * console's Ctrl-C event on Windows).
+ * too), the break check never reads it, and its end (or a 00h byte) is
+ * the end of input, for good. Then Ctrl-C at the terminal still breaks,
+ * as a signal (SIGINT, or the console's Ctrl-C event on Windows).
  *
  * The output goes to standard output, a checked build's report to standard
  * error. The output is held in a buffer, written out whenever the program

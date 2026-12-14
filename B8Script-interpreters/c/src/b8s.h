@@ -71,7 +71,10 @@ typedef struct {
                                              * none, or B8S_EOF at the end of redirected
                                              * input. A host whose input is a file or a
                                              * pipe returns 0 for B8S_POLL and B8S_SECOND:
-                                             * the break check never reads that input */
+                                             * the break check never reads that input.
+                                             * After B8S_EOF the core doesn't ask for a key
+                                             * again: every later read is the end too. A
+                                             * host gives B8S_EOF for a 00h byte as well */
     uint32_t (*ms)(void *ctx);              /* the time in milliseconds, from anywhere;
                                              * it may wrap. NULL: each look counts as 1 ms */
 
@@ -110,6 +113,7 @@ struct b8s {
     int32_t qn;                 /* its count; for a line, the most characters */
     uint32_t qt0;               /* when it started */
     uint8_t qlen;               /* the line so far */
+    uint8_t ineof;              /* the key callback gave B8S_EOF: the input has ended */
     uint8_t line[128];
     /* after Ctrl-C, the wait for a second key */
     uint8_t bw;                 /* 0 none, else where it came from: 1 a poll, 2 a ? */

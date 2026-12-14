@@ -327,16 +327,21 @@ static int linekey(b8s *s, int k)
     return 0;
 }
 
-/* One look while ? waits: a held key first, then the keyboard. */
+/* One look while ? waits: a held key first, then the keyboard. Once the
+ * key callback has given B8S_EOF, it isn't asked again: every read after
+ * the end of redirected input is the end too. */
 static int qwait(b8s *s)
 {
     int k = s->m[B8S_HELD];
     if (k) {
         s->m[B8S_HELD] = 0;
+    } else if (s->ineof) {
+        k = B8S_EOF;                            /* after the end, the end again */
     } else {
         int why = s->qkind == 2 || (s->qn == 0 && !rd(s, B8S_EV3)) ? B8S_BLOCK : B8S_TIMED;
         k = look(s, why);
         if (BRKWAIT(s)) return seenbreak(s, 2);
+        if (k == B8S_EOF) s->ineof = 1;
     }
     if (s->qkind == 2) {
         if (k == B8S_EOF) {                     /* a last line with no CR, or 0 */

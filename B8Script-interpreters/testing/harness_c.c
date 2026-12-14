@@ -22,6 +22,8 @@
  *
  * With the input redirected, the typed bytes are the file: given to ? only
  * (B8S_TIMED and B8S_BLOCK), with B8S_EOF at the end and for a 00h byte.
+ * After a 00h it would give the bytes after it: the core must hold the end
+ * itself, and not ask again.
  * The pressed keys are the terminal's: only Ctrl-C counts.
  *
  * The host code for `: the byte at the address says what it does: 01h

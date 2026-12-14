@@ -478,7 +478,7 @@ TESTS += [
     ('SUPERTRK', 'phasers, shields', b'xj41\rxp50\rxz500\rxq',
      [b'Stardates  53', b'Energy     3000', b'Klingons   23', b'Condition  RED', b'Klingon at 4,3 hit for 25.',
       b'Klingon at 4,3 fires: 37 units.', b'Shields    500', b'Time is up. The Klingons win.']),
-    ('DUNGEON', 'the monsters win', b'xddddddddssssssssaaaaaaaawwwwwwwwq',
+    ('DUNGEON', 'the monsters win', waited(b'xddddddddssssssssaaaaaaaawwwwwwwwq'),
      [b'DUNGEON  Level 1  HP 20/20  Gold 0  Potions 0  Sword none  Armor none', b'A monster hits you!',
       b'DUNGEON  Level 1  HP 9/20  Gold 0  Potions 0  Sword none  Armor none',
       b'You died on level 1 with 0 gold.']),

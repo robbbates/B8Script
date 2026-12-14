@@ -24,9 +24,13 @@ a-z!@^,._    storage
 
 That's the entire language.
 
+## ▶ Try it now: [play B8Script in your browser](https://robbbates.github.io/B8Script/web/b8script.html)
+
+**[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of over 50 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-six that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
+
 ## What B8Script is, and why it exists
 
-**B8Script is a hobby project and a playground.** It started from VTL, the Very Tiny Language: a language for
+**B8Script is a hobby project and a playground.** It was inspired by VTL, the Very Tiny Language: a language for
 machines with 2 or 4 KB of RAM, whose interpreter is so small that most of the memory is left for the program. The
 smallest B8Script interpreter is under 900 bytes.
 
@@ -48,10 +52,6 @@ the puzzle-like pleasure of writing very compact code.
   Its closest relatives, such as MINT, offer more conveniences per byte. Appendix F of the spec compares them fairly.
 
 If you enjoy it, or find a use for it on some small machine, that's the best outcome it could have.
-
-## ▶ Try it now: [play B8Script in your browser](https://robbbates.github.io/B8Script/web/b8script.html)
-
-**[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of over 50 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-six that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
 
 ## Where things are
 

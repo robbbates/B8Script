@@ -47,35 +47,35 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked, `ANSI = 0` | Unchecked, `ANSI = 1` | Checked, `ANSI = 0` | Checked, `ANSI = 1` |
 |---|---|---|---|---|---|
-| Z80 | small | 1,088 | 1,139 | 1,521 | 1,568 |
-| Z80 | base | 1,307 | 1,358 | 1,707 | 1,754 |
+| Z80 | small | 1,088 | 1,139 | 1,362 | 1,415 |
+| Z80 | base | 1,307 | 1,358 | 1,548 | 1,601 |
 | Z80 | fast | 4,864 | 4,864 | 4,864 | 4,864 |
 | Z80 with the line editor | small | 1,623 | 1,673 | 2,071 | 2,117 |
 | Z80 with the line editor | base | 1,847 | 1,897 | 2,266 | 2,303 |
-| 8080 | small | 1,137 | 1,191 | 1,612 | 1,666 |
-| 8080 | base | 1,347 | 1,401 | 1,778 | 1,832 |
+| 8080 | small | 1,137 | 1,191 | 1,438 | 1,492 |
+| 8080 | base | 1,347 | 1,401 | 1,604 | 1,658 |
 | 8080 | fast | 4,608 | 4,864 | 5,120 | 5,120 |
-| 6502, stack in pages 2-3 | small | 1,451 | 1,508 | 2,004 | 2,047 |
-| 6502, stack in pages 2-3 | base | 1,796 | 1,853 | 2,276 | 2,319 |
+| 6502, stack in pages 2-3 | small | 1,451 | 1,508 | 1,778 | 1,832 |
+| 6502, stack in pages 2-3 | base | 1,796 | 1,853 | 2,050 | 2,104 |
 | 6502, stack in pages 2-3 | fast | 7,856 | 7,913 | 5,750 † | 5,793 † |
-| 6502, stack in zero page | small | 1,433 | 1,495 | 1,999 | 2,047 |
-| 6502, stack in zero page | base | 1,770 | 1,832 | 2,266 | 2,314 |
+| 6502, stack in zero page | small | 1,433 | 1,495 | 1,755 | 1,814 |
+| 6502, stack in zero page | base | 1,770 | 1,832 | 2,022 | 2,081 |
 | 6502, stack in zero page | fast | 7,500 | 7,562 | 5,365 † | 5,413 † |
-| 6809 | small | 1,082 | 1,143 | 1,515 | 1,564 |
-| 6809 | base | 1,245 | 1,306 | 1,638 | 1,687 |
+| 6809 | small | 1,082 | 1,143 | 1,373 | 1,422 |
+| 6809 | base | 1,245 | 1,306 | 1,496 | 1,545 |
 | 6809 | fast | 5,563 | 5,624 | 4,485 † | 4,534 † |
 
 **CP/M .COM files** (always ANSI):
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,278 | 1,731 |
-| Z80 | base | 1,515 | 1,916 |
+| Z80 | small | 1,278 | 1,575 |
+| Z80 | base | 1,515 | 1,760 |
 | Z80 | fast | 4,864 | 5,120 |
 | Z80 with the line editor | small | 1,923 | 2,394 |
 | Z80 with the line editor | base | 2,148 | 2,579 |
-| 8080 | small | 1,355 | 1,866 |
-| 8080 | base | 1,563 | 2,026 |
+| 8080 | small | 1,355 | 1,684 |
+| 8080 | base | 1,563 | 1,844 |
 | 8080 | fast | 4,864 | 5,120 |
 
 **Windows .EXE files** (always ANSI):
@@ -93,9 +93,10 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
 - A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 37, 455, 287 and 165 bytes to spare before their next step up.
+- The checked small and base runners give the short error report; the checked fast builds and editors the full one (see [Checked builds](#checked-builds)). The full report costs a Z80 about 155 bytes, an 8080 about 175, a 6809 about 140 and a 6502 about 215 to 245.
 - The letter cells, stacks and line buffer are all in RAM, so they aren't counted.
 - The CP/M size is the .COM file, which includes the program loader.
-- Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key about 30 to 50; the events (with the wait for a second Ctrl-C when `[1` is set), `/;` and the two system cells about 280 (unchecked) or 330 (checked); a checked build's checks and report about 430 more; the line editor about 530 (generic) or 640 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
+- Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key about 30 to 50; the events (with the wait for a second Ctrl-C when `[1` is set), `/;` and the two system cells about 280 (unchecked) or 330 (checked); a checked build's checks and short report about 270 more (430 with the full report); the line editor about 530 (generic) or 640 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
@@ -350,7 +351,7 @@ A command key ends the line too, and takes what was typed before it as its argum
 - A program that is stopped, by an error or by Ctrl-C, prints its report and comes back to the editor, with both stacks empty.
 - A line typed at the editor is line 0 in the report; the column is the place in the line.
 
-In the small builds the editor adds 533 bytes to the unchecked generic build and 643 to the CP/M one (550 and 661 to the checked ones); in base it adds 538 and 631 (559 and 661).
+In the small builds the editor adds 533 bytes to the unchecked generic build and 643 to the CP/M one (709 and 819 to the checked ones, which have the full report where the runners have the short one); in base it adds 538 and 631 (718 and 819).
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
@@ -422,7 +423,13 @@ A checked build starts with every variable at 0 and every word undefined. It sto
 | `N` | a false `(` or a `[` whose skip runs into the end of the text or into the wrong closer |
 | `B` | Ctrl-C |
 
-The report is the spec's:
+The report is one of the spec's two forms. The checked small and base runners for the Z80, 8080, 6502 and 6809 (generic and CP/M) give the **short** one: the letter and the place as a byte offset into the program text, counted from 0. For `1 2`, `3 4` and `5 0 /` on three lines (CR LF after each), the `/` is 14 bytes in:
+
+```
+Z14
+```
+
+The fast builds, the Z80 editors, every Windows build and the C interpreter give the **full** one: the place as a line and a column, and both stacks. The same program:
 
 ```
 Err Z @ 3,5
@@ -430,9 +437,10 @@ D:6: 1 2 3 4 5 0
 R:0
 ```
 
-- It starts and ends with CR LF. Then the build goes to EXIT, or back to the editor.
-- **The place** is the character that failed. For `U` it is the call, for `N` the `(` or `[` where the skip started, for `Q` the opening quote or the `$`, and for `W` the character after the `[`. Lines and columns count from 1; text below the program (a line read by `n~?` and then run, or a line typed at the editor) is line 0.
-- **The stack lines** show the stacks as they were before the failing character ran: `7 0/` shows `D:2: 7 0`. More than 8 cells are shown as ` ...` and the top 8. Values are signed, as `#` prints them. There are three exceptions:
+- The short report starts with CR LF and ends with the offset; the full one starts and ends with CR LF. Then the build goes to EXIT, or back to the editor.
+- **Finding a short report's place.** `testing/b8sloc.py NAME OFFSET` prints the line and column in the program's commented `.TXT` of the character at that offset of its `.B8S` (`python3 b8sloc.py MASTER 242` gives `MASTER.TXT:73:5`, with the line and a mark under the place), or in the `.B8S` itself if there is no `.TXT`. An offset in a line read by `n~?` and then run counts from that line's first byte.
+- **The place** is the character that failed. For `U` it is the call, for `N` the `(` or `[` where the skip started, for `Q` the opening quote or the `$`, and for `W` the character after the `[`. Lines and columns count from 1; text below the program (a line read by `n~?` and then run, or a line typed at the editor) is line 0, and in the short report its offset counts from the line's first byte.
+- **The stack lines** (full report) show the stacks as they were before the failing character ran: `7 0/` shows `D:2: 7 0`. More than 8 cells are shown as ` ...` and the top 8. Values are signed, as `#` prints them. There are three exceptions:
   - A stack overrun (`S` `s` `R` `r`) is found after the character has run, once per character. After `s` the data stack counts as empty, after `r` the return stack. The place can be one character late, and after `r` it is wherever the bad return went.
   - `N`, and `Q` for an unclosed string, show the stack after the opener took its flag or pushed its address.
   - `B` shows whatever is there when the key is noticed.
@@ -467,9 +475,9 @@ R:0
 | | `b8s-6502.asm` | `b8s-6502-zp.asm` |
 |---|---|---|
 | Data stack | pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS in zero page | zero page $10-$EF, 112 cells, each cell two bytes side by side |
-| Zero page used | $00-$09 ($07 is the held key in the unchecked build, and with $06 the place of the character being run in the checked one) | $00, $01, $04-$06, $08, $09, and the stack ($0E-$0F are scratch when it is full). A checked build's report also uses $02, $03, $0A and $0B, after the program has stopped |
+| Zero page used | $00-$09 ($07 is the held key in the unchecked build, and with $06 the place of the character being run in the checked one) | $00, $01, $04-$06, $08, $09, and the stack ($0E-$0F are scratch when it is full). A checked fast build's full report also uses $02, $03, $0A and $0B, after the program has stopped |
 | Dispatch table (small and base) | whole addresses (64 bytes) | one byte each (32 bytes), with the layout rules above |
-| Size, small (`ANSI = 0`) | 1,451 / 2,004 checked | 1,433 / 1,999 checked |
+| Size, small (`ANSI = 0`) | 1,451 / 1,778 checked | 1,433 / 1,755 checked |
 
 The zero-page one is smaller because a cell that holds an address is used as the pointer where it lies (`(0,X)`), a drop is two `INX`, and the 16-bit operators work a byte at a time through one short routine called twice. Machine code written for one needs changing for the other: see the contracts below.
 

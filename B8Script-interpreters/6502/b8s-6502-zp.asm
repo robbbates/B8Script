@@ -24,7 +24,9 @@
 ;                 O (a store outside the program's space), U (undefined
 ;                 word), Q (no closing quote), W (bad character after [), X
 ;                 (a reserved byte), Z (divide by zero), N (brackets) or B
-;                 (Ctrl-C), printing the spec's three-line report:
+;                 (Ctrl-C), printing a report: in the small and base builds
+;                 the short one, the letter and the place as a byte offset
+;                 (Z6535), and in the fast build the full one:
 ;                   Err Z @ 3,4
 ;                   D:2: 5 0
 ;                   R:0

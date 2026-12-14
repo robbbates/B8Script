@@ -34,7 +34,7 @@ Space, control characters and DEL are ignored; NUL ends the program. Two numbers
 | `/@`–`/_` | Control codes 00h–1Fh (`/[` ESC) | | `/~` | Cursor to row, col: `r c"/~"$` |
 | `/a`–`/z` | That variable, as `#` prints it | | `/\|` `` /` `` | Show, hide the cursor |
 
-**Error letters** (checked builds: `Err X @ line,col`, then the stacks)
+**Error letters** (checked builds: `X` and the place as a byte offset, as `X1234`, or in full, `Err X @ line,col` then the stacks; `b8sloc.py NAME 1234` finds the offset's line)
 
 | | | | | | |
 |---|---|---|---|---|---|

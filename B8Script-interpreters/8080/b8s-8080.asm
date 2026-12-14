@@ -13,8 +13,11 @@
 ;    CHECKED  0 = no checks (spec: the programmer is responsible)
 ;             1 = starts with every variable at 0 and every word undefined,
 ;                 and stops on every error in the spec's table (and Ctrl-C)
-;                 with a three-line report: the letter and the place as line
-;                 and column, and both stacks. See `error`.
+;                 with a report. The small and base builds give the short
+;                 one, the letter and the place as a byte offset (Z6535);
+;                 the fast build the full one, three lines: the letter,
+;                 the place as line and column, and both stacks. See
+;                 `error`.
 ;    ANSI     what the console escapes of '$' (/{ /} /| /` /~) do:
 ;             1 = send ANSI (VT100) sequences through CONOUT
 ;             0 = call the machine's own routines CONCLS, CONEOL, CONCUR and

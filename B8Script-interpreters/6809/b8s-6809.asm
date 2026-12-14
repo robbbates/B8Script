@@ -11,8 +11,10 @@
 ;    CHECKED  0 = no checks (spec: an unchecked build checks nothing)
 ;             1 = a checked build: variables start at 0, words start
 ;                 undefined, and every error in the spec's table runs [0
-;                 if it is set, or else stops the program with the
-;                 three-line report and ends it (running [2):
+;                 if it is set, or else stops the program with a report
+;                 and ends it (running [2). The small and base builds give
+;                 the short one, CR LF, the letter and the place as a byte
+;                 offset (Z6535); the fast build the full one:
 ;                   Err X @ line,col
 ;                   D:n: ... v v v      (n = depth, then the top 8 values)
 ;                   R:n

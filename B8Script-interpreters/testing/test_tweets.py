@@ -163,17 +163,15 @@ TESTS = {'tweet140': [
     ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n37'], 'end'),
     ('SKI', 'j steers left', b'\0\0j', [b'        |     V  |\r\n        |    V   |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
-    # table starts as whatever the heap held (the two system cells are there), so the
-    # first test checks only that it reaches -5, and the second's keys fit that table
-    # (until RPS clears it)
+    # table starts at 0, so it expects rock and plays paper until it learns
     ('RPS', 'it learns 1 2 3', b'1231231231231231231231', [b' -5'], 'end'),
-    ('RPS', 'beat its prediction', b'333233', [b'? SP 5'], 'end'),
+    ('RPS', 'beat its prediction', b'33323', [b'? SP 1', b'? SP 5'], 'end'),
     ('SIMON', 'eight rounds', simon(7, 8), [b'31824664', b'score 8'], 'end'),
     # Pig: the roll is the key's timing mod 6; five empty looks roll a 1
     ('PIG', 'pig, then hold at 102', b'r' + N * 5 + b'r' + (N * 4 + b'r') * 17 + b'h',
      [b'PIG to 100', b'0+2 1', b'0+96 6', b'2 turns'], 'end'),
     ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20 + b',' + N * 3 + b',' + N * 3 + b',' + N * 5,
-     [b'\x1b[9;10HO', b'\x1b[1;14HO', b'\x1b[18;1H\x1b[?25hscore 21'], 'end'),
+     [b'\x1b[9;10HO', b'\x1b[1;14HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
     # Lights Out: the 15-press solution of the all-on board, in both cases
     ('LIGHTS14', 'solve it', b'abfgijmnoqrsvwy', [b'\x1b[1;1HA\x1b[1;2HB', b'\x1b[1;1Ha', b'\x1b[5;5Hy 15'], 'end'),
     ('LIGHTS14', 'upper case, stray keys', b' 0ABFGIJMNOQRSVWY0', [b'\x1b[5;5Hy 18'], 'end'),
@@ -189,12 +187,12 @@ TESTS = {'tweet140': [
      [lightk(113)[2], lightk(113)[3]], 'end'),
 ], 'tweet280': [
     # Reverse: seed 1 shuffles to 784239516; these eight flips sort it
-    ('REVERSE', 'solve seed 1', b'k69358245',
+    ('REVERSE', 'solve seed 1', b'\0k69358245',
      [b'Moves 0 784239516', b'YOU WIN! Moves 8'], 'end'),
     # Snake: the first food is next to the start, so it grows at once
     ('SNAKE', 'eat, grow, new food', N * 8 + b'.' + N * 4 + b',' + N * 30,
      [b'\x1b[1;2H*', b'\x1b[7;64H*', b'\x1b[1;2HO\x1b[1;1H \x1b[1;3HO\x1b[1;2H '], None),
-    ('SNAKE', 'random steering, then a crash', mash(3, b'\0' * 6 + b',.', 20000), [b'\x1b[18;1Hscore 3', b'\x1b[18;1H\x1b[?25hscore 4'], 'end'),
+    ('SNAKE', 'random steering, then a crash', mash(3, b'\0' * 6 + b',.', 20000), [b'\x1b[18;1Hscore 3', b'\x1b[18;1Hscore 4\x1b[?25h'], 'end'),
     # Mastermind: seed 1 picks 4321
     ('MASTER28', 'crack 4321', b'k1122\r3344\r5566\r1234\r4321\r',
      [b'1122 1B1W', b'5566 0B0W', b'1234 0B4W', b'4321 4B0W 4321'], 'end'),
@@ -202,7 +200,7 @@ TESTS = {'tweet140': [
     # Nim 3-5-7: the nim-sum line (found by a model of the game) beats it
     ('NIM357', 'perfect play wins', b'1121111121212121', [b'2 5 6 ?', b'you win'], 'end'),
     ('NIM357', 'it punishes a mistake', b'11' + b'31' * 10, [b'I win'], 'end'),
-    ('DUEL', 'head on, the computer swerves', N * 40, [b'\x1b[18;1HO you, X me', b'\x1b[7;28HX', b'\x1b[K\x1b[?25h LOSE'], 'end'),
+    ('DUEL', 'head on, the computer swerves', N * 40, [b'\x1b[18;1HO you, X me', b'\x1b[7;28HX', b'\x1b[K LOSE\x1b[?25h'], 'end'),
     ('DUEL', 'the computer crashes', b',\0,\0\0\0\0,\0\0.\0\0\0\0\0,\0\0,\0\0\0\0\0\0\0.\0\0\0,\0\0\0\0\0\0,\0\0\0.\0\0',
      [b' WIN'], 'end'),
     # Kingdom: steady feeding lasts ten years; greedy growth is overthrown
@@ -229,8 +227,8 @@ TESTS = {'tweet140': [
     # it steps into the bottom lane and waits there to be hit
     ('HOPPER', 'three crossings, then a car',
      N * 7 + b'ki' + N * 5 + b'iiiii' + N * 5 + b'i' + N * 4 + b'ii' + N * 2 + b'iiiii' + N * 6 + b'iiii' + b'i' + N * 60,
-     [b'HOPPER ijkl', b'\x1b[9;1H\x1b[?25hscore 3'], 'end'),
-    ('HOPPER', 'straight up into a car', b'\0\0\0kiiiiii', [b'\x1b[7;9H@\x1b[9;1H\x1b[?25hscore 0'], 'end'),
+     [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
+    ('HOPPER', 'straight up into a car', b'\0\0\0kiiiiii', [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
     ('HOPPER', 'k stops at the bottom, j wraps', b'\0\0\0kk' + b'j' * 9, [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
 ]}
 

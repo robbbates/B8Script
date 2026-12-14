@@ -24,7 +24,9 @@
 ;                 O (a store outside the program's space), U (undefined
 ;                 word), Q (no closing quote), W (bad character after [), X
 ;                 (a reserved byte), Z (divide by zero), N (brackets) or B
-;                 (Ctrl-C), printing the spec's three-line report:
+;                 (Ctrl-C), printing a report: in the small and base builds
+;                 the short one, the letter and the place as a byte offset
+;                 (Z6535), and in the fast build the full one:
 ;                   Err Z @ 3,4
 ;                   D:2: 5 0
 ;                   R:0
@@ -54,6 +56,9 @@ SBASE   EQU     SPEED-FAST*2    ; (1: the base build)
 QK      EQU     SBASE+FAST-SBASE*FAST ; (the speed-ups: base, or the fast build)
 SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
                                 ;  builds take; the fast build has its own)
+SHORTR  EQU     CHECKED*(1-FAST) ; (1: the short error report: the small and
+                                ;   base builds, checked)
+FULLR   EQU     CHECKED-SHORTR  ; (1: the full report: the fast build, checked)
 
 ; -----------------------------------------------------------------------------
 ;  Registers and zero page
@@ -835,23 +840,30 @@ brkin:  CLC
 ; string; the checked build keeps the address on the hardware stack
 ; meanwhile, for a Q report, and puts it back in TOS at the end (pq).
         IF      CHECKED
-pq:     PLA
+pq:
+        ENDIF
+        IF      FULLR
+        PLA
         STA     0,X
         PLA
         STA     1,X
+        ENDIF
+        IF      CHECKED
         BCS     pdrop           ; the closing quote: drop it
         CPX     #DSE            ; a NUL: Q, unless '$' had nothing on the
         LDA     #'s'            ;   stack at all (X at the empty mark): s
         BCS     eq1
 e_quote:LDA     #'Q'            ; a NUL: '$' or a string ran into the end
 eq1:    JMP     error
+        ENDIF
+        IF      FULLR
 h_print:LDA     1,X
         PHA
         LDA     0,X
         PHA
         BCC     pr0             ; always: the carry is clear on the way in
         ENDIF
-        IF      1-CHECKED
+        IF      1-FULLR
 h_print EQU     pr0
         ENDIF
 pesc0:  JSR     pesc            ; (an escape, and back into the loop)
@@ -2085,7 +2097,7 @@ pe1:    CMP     #0E6h
         BCS     pvar
         LDY     #M_HIDE-MSG     ; `  ESC [ ? 2 5 l, and on into prs
         ENDIF
-        IF      CHECKED+ANSI
+        IF      FULLR+ANSI
 ; prs: print the message at MSG+Y; its last byte has bit 7 set. Y ends just
 ; past it, at the next message.
 prs:    LDA     MSG,Y
@@ -2162,12 +2174,9 @@ next:
         ; more than 4 (but '$', whose /~ escapes each look first), so X is
         ; caught before it wraps; an overrun by a cell or two writes on the
         ; scratch bytes below or above the stack.
-        ; S is kept in RSV, for the report's R: line (an error found inside
-        ; a handler has its own calls on the hardware stack), and the place
-        ; of the character about to run in PLACE.
+        ; The place of the character about to run is kept in PLACE.
         TXA                     ; TSX trashes X: keep it in A
         TSX
-        STX     RSV
         CPX     #RSLIM
         TAX                     ; TAX leaves the carry alone
         BCC     e_rstack
@@ -2185,14 +2194,27 @@ next:
         IF      CHECKED
 ; S/R are overflows, s/r underflows. After an underflow that stack counts as
 ; empty.
-e_rstack:LDA    RSV
-        CMP     #10h
+e_rstack:
+        ENDIF
+        IF      FULLR
+        LDA     RSV             ; (the fast build keeps S in RSV, for the
+        CMP     #10h            ;   full report's R: line)
         LDA     #'R'
         BCS     ejmp            ; S is 1Eh-1Fh: an overflow
         LDA     #0FFh
         STA     RSV             ; S wrapped to 01h: R:0
         LDA     #'r'
         BNE     ejmp            ; always
+        ENDIF
+        IF      SHORTR
+        TSX                     ; S is 1Eh-1Fh after an overflow, 01h after
+        TXA                     ;   an underflow: bit 4 tells them apart,
+        AND     #10h            ;   and 'R' and 'r' differ in bit 5 (X is
+        ASL                     ;   free: the program has stopped)
+        EOR     #'r'
+        BNE     ejmp            ; always
+        ENDIF
+        IF      CHECKED
 e_sund: LDX     #DSE            ; D:0
         LDA     #'s'
         DB      2Ch             ; (BIT abs: hides the next instruction)
@@ -2206,10 +2228,15 @@ relse:  LDY     #0
 rl1:    LDA     (IP),Y
         EOR     #'('            ; (EOR, not CMP: it keeps the carry)
         BNE     next
-rl2:    TXA                     ; (TSX trashes X)
+rl2:
+        ENDIF
+        IF      FULLR
+        TXA                     ; (TSX trashes X)
         TSX
         STX     RSV
         TAX
+        ENDIF
+        IF      CHECKED
         LDA     IP
         STA     PLACE
         LDA     IP+1
@@ -2547,8 +2574,12 @@ e_undef:PLA
         PLA
         SBC     #0
         STA     PLACE+1
+        ENDIF
+        IF      FULLR
         INC     RSV
         INC     RSV             ; R: does not count the call
+        ENDIF
+        IF      CHECKED
         LDA     #'U'
         BNE     ejmp2           ; always
         ENDIF
@@ -2807,7 +2838,42 @@ er0:    LDX     #DSE            ; the data stack is cleared: the place,
         LDY     #0
         JSR     pushay
         JMP     evrst
-er1:    LDY     #M_ERR-MSG
+er1:
+        ENDIF
+        IF      SHORTR
+; The short report: CR LF, the letter, and the place as a byte offset: how
+; far it is from the program's first byte, or from the line buffer's for a
+; place below the program (a line read by n~? and run). PROG starts a page,
+; and the line buffer is the 128 bytes below it.
+        ENDIF
+        IF      SHORTR*ANSI
+        LDY     #M_NL-MSG
+        JSR     prs             ; CR LF
+        ENDIF
+        IF      SHORTR*(1-ANSI)
+        LDA     #13             ; (with ANSI = 0, prs and its messages would
+        JSR     CONOUT          ;   serve only this)
+        LDA     #10
+        JSR     CONOUT
+        ENDIF
+        IF      SHORTR
+        PLA
+        JSR     CONOUT          ; the letter
+        SEC
+        LDA     PLACE+1
+        SBC     #>PROG
+        TAY
+        LDA     PLACE
+        BCS     er2             ; in the program, or above it
+        ADC     #PROG-LINEBUF   ; below: from the line buffer's first byte
+        BCC     er2
+        INY
+er2:    JSR     pushay
+        JSR     pn1             ; unsigned
+        JMP     evend           ; the end (running [2)
+        ENDIF
+        IF      FULLR
+    LDY     #M_ERR-MSG
         JSR     prs             ; CR LF "Err "
         PLA
         JSR     CONOUT
@@ -2874,7 +2940,7 @@ prnum:  JSR     pushay
         ENDIF
 
 SYSC:   DB      0,HEAPLIM,VFLAGS&0FFh,VFLAGS/256 ; the two system cells
-        IF      CHECKED+ANSI
+        IF      FULLR+ANSI
 MSG:
         ENDIF
         IF      ANSI
@@ -2884,10 +2950,14 @@ M_HIDE: DB      27,'[','?','2','5','l'+80h
 M_EOL:  DB      27,'[','K'+80h
 M_CSI:  DB      27,'['+80h
         ENDIF
-        IF      CHECKED
+        IF      FULLR
 M_ERR:  DB      13,10,'Err',' '+80h
         DB      ' @',' '+80h
+        ENDIF
+        IF      FULLR+SHORTR*ANSI
 M_NL:   DB      13,10+80h
+        ENDIF
+        IF      FULLR
 M_STK:  DB      13,10,'D',':'+80h
 M_CD:   DB      ': ..','.'+80h
 M_C:    DB      ':'+80h
@@ -2901,7 +2971,8 @@ cmppl:  LDA     PLACE
         LDA     PLACE+1
         SBC     IP+1
         RTS
-
+        ENDIF
+        IF      FULLR
 ; lcol: the line (LN) and the column (CO) of the place, PLACE, both from
 ; 1. A place below the program is in the n~? line buffer: line 0, and the
 ; column is the place in the buffer. Otherwise IP (free now: the program has

@@ -335,17 +335,33 @@ B8Script comes in two kinds of build. An **unchecked** build checks nothing, for
 
 ### The error report
 
+A checked build reports an error in one of two forms. The short form is what every checked build must give at the least; a build with room may give the full form instead. Which form each build gives is in its appendix in [implementing.md](implementing.md).
+
+**The short form:**
+
+```
+Z6535
+```
+
+- It starts with CR LF, so it never lands in the middle of the program's output.
+- Then the code, and the place as a **byte offset**: how far the character that failed is from the first byte of the program text, counted from 0, in unsigned decimal. Nothing else follows.
+- A place below the program text is in a line typed at a prompt, or read by `n~?` and then run: it is counted from that line's first byte.
+- To turn an offset into a line and column of a program's commented `.TXT`, run `b8sloc.py NAME OFFSET` (in `B8Script-interpreters/testing/`) on its `.B8S`.
+
+**The full form:**
+
 ```
 Err X @ 4,16
 D:3: 1 2 42
 R:1
 ```
 
-- The report starts with CR LF, so it never lands in the middle of the program's output.
-- **Line 1:** `Err`, the code, `@`, then the line and column of the character that failed, both counted from 1. A line typed at a prompt or editor is line 0. Values up to 32767 are guaranteed; a build may print up to 65535. For `U` the place is the call; for `N` it is the opener where the skip started.
+- It starts with CR LF too.
+- **Line 1:** `Err`, the code, `@`, then the line and column of the character that failed, both counted from 1. A line typed at a prompt or editor, or read by `n~?` and then run, is line 0. Values up to 32767 are guaranteed; a build may print up to 65535.
 - **Line 2:** the data stack as it was when the error hit: `D:`, the depth and a colon, then up to the top 8 values, each after a space, bottom to top, so the top is last. More than 8 are shown as `…` and the top 8. For a `Q` from `$` the top is the string's address as `$` got it, not how far it had printed, over whatever cells its `/~` escapes left.
-- **Line 3:** `R:` and the return stack's depth.
-- The report goes to the console, or the platform's error channel where it has one, never into a program's redirected output.
+- **Line 3:** `R:` and the return stack's depth, and CR LF.
+
+**In both forms** the place is the same character: for `U` it is the call; for `N` it is the opener where the skip started; for `Q` the opening quote, or the `$` that ran into a NUL; for `W` the character after the `[`. The report goes to the console, or the platform's error channel where it has one, never into a program's redirected output.
 
 **After an error or a break,** the end event `[2` runs if it is set (and a checked build's error first runs the error event `[0` if it is set: see [Events](#events)). Then a one-shot build returns to the OS or monitor. A build with a prompt or editor returns there, with both stacks cleared and words and variables kept.
 

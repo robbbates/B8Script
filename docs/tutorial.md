@@ -27,6 +27,8 @@ On Windows, `B8SE.EXE` in [`B8Script-interpreters/win32/base/`](../B8Script-inte
 
 Both are *checked*: when you make a mistake, they stop and say what went wrong. If a program runs away, press **Ctrl-C**.
 
+What went wrong is a letter, such as `Z` for dividing by zero, and where. These two print the full report: `Err Z @ 3,5` is line 3, column 5, and the next two lines show the stacks. The smallest checked interpreters for the 8-bit machines print only the letter and how many bytes into the program the mistake is, such as `Z14`; `python3 b8sloc.py GUESS 14` (the script is in `B8Script-interpreters/testing/`) turns that into a line and a column of `GUESS.B8S`, or of `GUESS.TXT` if the `.B8S` was stripped from it. The [cheat sheet](cheatsheet.md) lists the letters.
+
 [↑ Back to top](#b8script-tutorial)
 
 ## 1. The stack

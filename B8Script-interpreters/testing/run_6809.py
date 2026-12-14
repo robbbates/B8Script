@@ -34,7 +34,8 @@ for hexf in sorted(glob.glob(d + '/*.hex')):
     # build's error reports exactly (places, the heap limit, addresses)
     sy = symbols(base + '.lst')
     plat = dict(prog_at=sy['PROG'], let=sy['LET'], linebuf=sy['LINEBUF'],
-                heaplim=sy['HEAPLIM'] << 8, vcell=sy.get('VFLAGS'))
+                heaplim=sy['HEAPLIM'] << 8, vcell=sy.get('VFLAGS'),
+                short=bool(sy.get('SHORTR')))
     total += check(runner, os.path.basename(base), '6809', False, checked, 0x39,
                    games=games, verbose=verbose, plat=plat)
 sys.exit(1 if total else 0)

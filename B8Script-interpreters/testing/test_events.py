@@ -115,11 +115,12 @@ CASES = [
     ('full_err', b'[0 ;; "H"$] ' + b'1{' * 64 + b'1 0/', b'', [], 'c', b'H'),
 ]
 
-BREP = re.compile(rb'\r\nErr B @ \d+,\d+\r\nD:\d+:[ \-\d.]*\r\nR:\d+\r\n')
+BREP = re.compile(rb'\r\nErr B @ \d+,\d+\r\nD:\d+:[ \-\d.]*\r\nR:\d+\r\n|\r\nB\d+')
 
 
 def norm(out):
-    """A B report's stack lines depend on when the break was seen."""
+    """A B report's place and stack lines depend on when the break was seen
+    (either form)."""
     return BREP.sub(b'<B>', out)
 
 

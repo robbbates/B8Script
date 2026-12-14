@@ -9,12 +9,13 @@ of times the keyboard was looked at (its .looks) is checked too.
 plat holds the build's own addresses for ref.py (prog_at, let, linebuf,
 heaplim, and vcell, the version-and-flags cell's value), so that what a
 checked build reports can be compared exactly: a place, a heap limit, an
-address on the stack.
+address on the stack; and short, true if the build gives the short report
+(the listing's SHORTR), so that ref.py gives it too.
 """
 import sys, os, re
 sys.path.insert(0, os.path.dirname(__file__))
 from ref import Ref
-from tests import SUITE, MC, ERRS, LOOSE, CHK
+from tests import SUITE, MC, ERRS, LOOSE, CHK, shortpat
 from test_events import check_events, check_guard
 
 def expected(prog, inp, cpm, retbyte, plat, checked=False):
@@ -81,14 +82,14 @@ def check(runner, name, cpu, cpm, checked, retbyte, games=True, verbose=False, p
                 exp = expected(p, i, cpm, retbyte, plat, True)
                 ok = out == exp
             else:
-                exp = pat
-                ok = re.fullmatch(pat, out, re.S) is not None
+                exp = shortpat(pat) if plat.get('short') else pat
+                ok = re.fullmatch(exp, out, re.S) is not None
             if not ok or ended != 'exit':
                 fails += 1
                 print(f'  FAIL {n}: ended={ended}\n    got {out[-200:]!r}\n    exp {exp[-200:]!r}')
             elif verbose:
                 print('  ok', n, out[-40:])
-    fails += check_break(runner, checked, verbose)
+    fails += check_break(runner, checked, verbose, plat.get('short'))
     fails += check_events(runner, checked, plat, cpm, retbyte, verbose)
     if checked:
         fails += check_guard(runner, verbose)
@@ -97,8 +98,9 @@ def check(runner, name, cpu, cpm, checked, retbyte, games=True, verbose=False, p
 
 
 # The break key (every build). A report for B: its place and the stacks are
-# wherever the program was when the key was noticed.
+# wherever the program was when the key was noticed. BRPTS is the short one.
 BRPT = rb'\r\nErr B @ \d+,\d+\r\nD:\d+:[ \-\d.]*\r\nR:\d+\r\n'
+BRPTS = rb'\r\nB\d+'
 LOOP = b'0i! 1( i@1+:i! 3000<) '       # busy for 3000 loop-backs: a dozen looks at the keyboard
 GOTO = b'[G};{] [L}:{] L x! x@:G'      # an endless loop made of word calls only
 CC = b'\x03'
@@ -121,14 +123,15 @@ def break_tests():
         ('b_typed', LOOP + b'0?# 0?#', b'CD', [], b'6768'),
     ]
 
-def check_break(runner, checked, verbose=False):
+def check_break(runner, checked, verbose=False, short=False):
     fails = 0
     for n, p, i, timed, exp in break_tests():
         out, ended = runner(p, i, timed=timed)
         if exp is not None:
             ok = out == exp
         elif checked:
-            ok = re.fullmatch(BRPT if n != 'b_line' else b'ab' + BRPT, out, re.S) is not None
+            rpt = BRPTS if short else BRPT
+            ok = re.fullmatch(rpt if n != 'b_line' else b'ab' + rpt, out, re.S) is not None
         else:
             ok = out == (b'ab' if n == 'b_line' else b'')
         if not ok or ended != 'exit':

@@ -40,6 +40,11 @@ class Play(Ref):
 TESTS = []     # (game, what it shows, keys, texts that must all be printed)
 
 
+def waited(keys):
+    """Each key after a NUL: every wait for a key stirs the seed once before it comes."""
+    return b''.join(b'\0' + bytes([k]) for k in keys)
+
+
 # Hunt the Wumpus. Seed 1: you in room 1, the Wumpus in 4, pits in 5 and 14,
 # bats in 6 and 16
 TESTS += [
@@ -463,7 +468,7 @@ TESTS += [
     # Hangman, seed 1: the word is abandon
     ('HANGMAN', 'hanged', b'xetaoinshrn', [b'Misses: 1 of 6     Tried: e', b'Misses: 6 of 6', b'Hanged! The word was abandon', b'Bye.']),
     ('HANGMAN', 'guessed', b'xeabndonn', [b'Misses: 1 of 6     Tried: abdeno', b'You got it!', b'Bye.']),
-    ('CONNECT4', 'it wins', b'x111111122n', [b'I played 1. Your move (1-7): ', b'I played 6.', b'I win!', b'Bye.']),
+    ('CONNECT4', 'it wins', waited(b'x111111122n'), [b'I played 1. Your move (1-7): ', b'I played 6.', b'I win!', b'Bye.']),
     # Merchant, seed 1: food at Lisbon, sold at Tunis
     ('MERCHANT', 'a trade, more stores', b'xb130\rt2s130\rfq',
      [b'Day 1 of 40', b'Ducats  320   Stores 17/20   Hold 30/30', b'Day 3 of 40', b'Stores filled.',

@@ -15,14 +15,12 @@ How fast and how big the interpreters' three tiers are, and the C interpreter, a
 - [C](#c)
 - [Stack depth](#stack-depth)
 
-> **Not re-measured since PR 54.** The ratios below were measured before `^` became "add to a cell and fetch" and `~` became negate (PR 54), and before the case ladder (PR 53). The interpreters and the programs measured have both changed since, so the ratios are a guide, not a current measurement. The byte counts in the [Every CPU](#every-cpu) table are from the same run; each CPU's current sizes are in its appendix in [implementing.md](implementing.md).
-
 ## How they were measured
 
-- **In an emulator,** with the harnesses in `B8Script-interpreters/testing/`: clock cycles on the Z80, 8080, 6502 and 6809, and instructions on Windows (x86, run in the Unicorn emulator).
-- **On the generic builds** (on Windows, the runner), each tier against the small build of the same CPU.
-- **The same eight runs** on every CPU: SIEVE for one iteration, PI for 100 digits, MANDEL, Tiny BASIC running a short program, and scripted play of Robots, Reversi, Qubic and Tetris.
-- **The same output in every case:** a run counts only if every tier printed exactly what the small build did.
+- **In an emulator,** with `bench.py` and the harnesses in `B8Script-interpreters/testing/`: clock cycles on the Z80, 8080, 6502 and 6809, and instructions on Windows (x86, run in the Unicorn emulator).
+- **On the unchecked generic builds** (on Windows, the unchecked runner), each tier against the small build of the same CPU.
+- **The same eight runs** on every CPU, `run_c.py`'s list: SIEVE for one iteration, PI for 100 digits, MANDEL, Tiny BASIC running a short program, and scripted play of Robots, Reversi, Qubic and Tetris. No game's keys start with a NUL, so the random seed stays 0 and every build plays the same game.
+- **The same output in every case:** a run counts only if it printed exactly what `ref.py` did.
 - **What each idea is worth** was estimated by counting how often each pattern occurs on the runs above, and the measurements agree with the estimates.
 
 [↑ Back to top](#b8script-benchmarks)
@@ -35,7 +33,7 @@ On the Z80, `+` takes about 160 clock cycles, but its own work is three instruct
 
 ## The Z80's tiers
 
-Measured in Z80 clock cycles on the generic builds, against the small build (same output in every case):
+Measured in Z80 clock cycles on the unchecked generic builds, against the small build (the same output as `ref.py` in every case):
 
 | Program | Small | Base | Fast |
 |---|---|---|---|
@@ -185,6 +183,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet140/LIGHTK` | 5 | 3 |
 | `games/tweet140/LIGHTR14` | 5 | 3 |
 | `games/tweet140/PIG` | 5 | 3 |
+| `games/tweet140/REFLEX` | 4 | 5 |
 | `games/tweet140/SKI` | 5 | 3 |
 | `games/tweet140/TRON` | 5 | 1 |
 | `games/tweet280/BRKOUT28` | 5 | 3 |
@@ -192,7 +191,6 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet280/REVERSE` | 5 | 4 |
 | `games/tweet280/SNAKE` | 5 | 5 |
 | `games/tweet140/NIM` | 4 | 2 |
-| `games/tweet140/REFLEX` | 4 | 4 |
 | `games/tweet140/RPS` | 4 | 1 |
 | `games/tweet280/DUEL` | 4 | 4 |
 | `games/tweet280/HANGMN28` | 4 | 3 |

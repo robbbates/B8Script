@@ -525,7 +525,7 @@ A checked fast build can be smaller than its unchecked one: the unchecked one's 
 | 6809 | 256 whole addresses | `LDB ,Y+ / LDX #table / ABX / ABX / JMP [,X]`, 21 cycles | The image starts at E000h, and the heap limit and skip cache are at DF00h |
 | Windows | 256 whole addresses, plus one for the character after a digit | `movzx eax,byte [esi] / inc esi / jmp [table+eax*4]` | Its own copy of the indirect jump at the end of every hot handler, which also suits a modern CPU's branch prediction |
 
-**How much faster**, against the small build of the same CPU, on the generic builds (Windows: the runner), with the same output every time. Measured in clock cycles, except on Windows, where the count is instructions:
+**How much faster**, against the small build of the same CPU, on the unchecked generic builds (Windows: the unchecked runner), measured with `testing/bench.py`, with the same output as `ref.py` every time. Measured in clock cycles, except on Windows, where the count is instructions:
 
 | Program | Z80 | 8080 | 6502 | 6502, zero page | 6809 | Windows |
 |---|---|---|---|---|---|---|

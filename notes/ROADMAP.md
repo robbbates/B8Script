@@ -55,10 +55,7 @@ Small items, none of them language changes.
 
 ## Decided, not built
 
-- **System values below the heap** (Robb, 2026-12-13, option A): the interpreter writes the system cells just below
-  the heap's starting top, so no allocation overwrites them. A program that wants them saves `0_` in a variable at the
-  start and reads them at fixed offsets from it. A negative `_` must not release below the starting top (undefined).
-  Replaces the heap limit in the first heap cell. Which cells and their order: being settled.
+Nothing.
 
 ## Ideas
 

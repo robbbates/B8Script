@@ -281,8 +281,8 @@ B8Script has no file commands. On a CP/M build the grave is the way in: one mach
 
 ```text
 "CP/M file kit: B C P T. Needs a CP/M build on a Z80 or 8080. Uses b, and t and c as scratch.";
-"The guard: true only on a CP/M runner (the RET byte is C9h, and jumps C3h at 0000h and 0005h)";
-2_`00,201= 0,195=& 5,195=& 0=:("Needs CP//M on a Z80 or 8080./M/J"$0)\
+"The guard: the version-and-flags cell names a Z80 (18) or an 8080 (34) under CP/M, with 254& dropping the version and the checked bit";
+0_2+@254& :18= %34= | 0=:("Needs CP//M on a Z80 or 8080./;"$0)\
 "B: ( arg fn -- hl )  call BDOS function fn with arg in DE; its result in HL";
 14_:b! `E1D1E3C54BEBCD0500C1D1E5D5 ;
 [B b@` ]
@@ -299,7 +299,7 @@ B8Script has no file commands. On a CP/M build the grave is the way in: one mach
 [T 129 1(:,32=:(%1+%0)) 1(:,32>:(%1+%0)) 1(:,32=:(%1+%0)) :,33<(;0 0)]
 ```
 
-**The guard** comes first, before any machine code is loaded. It is true only on a CP/M runner: the loader's RET byte is C9h, and CP/M keeps a jump (C3h) at 0000h and at 0005h. Anywhere else the program says so and ends.
+**The guard** comes first, before any machine code is loaded. It reads the [version-and-flags cell](b8script.md#memory-heap-and-machine-code) before anything is allocated over it, and passes only on a CP/M runner on a Z80 or an 8080: CPU 1 or 2, sub ID 1. `254&` keeps the CPU and sub ID fields, so 18 and 34 are the two values that pass. Anywhere else the program says so and ends.
 
 **The gateway** B is 13 bytes of position-independent code and the loader's RET:
 
@@ -325,7 +325,7 @@ A function that returns a byte gives it in L, and H need not be zero: mask the r
 | C | `( dst n -- )` | For P: copies one part of the name from t, in capitals, up to n characters, and stops at a dot or the name's end |
 | T | `( -- text )` | The first name after the program's own in the command tail, or 0 if there is none |
 
-With no name on the command line, ask for one: `T :0=( ; "File: "$ 14~? 13'10' 0) f@P`. By convention f holds the FCB (36 bytes) and d the record buffer, both on the heap.
+With no name on the command line, ask for one: `T :0=( ; "File: "$ 14~? "/;"$ 0) f@P`. By convention f holds the FCB (36 bytes) and d the record buffer, both on the heap.
 
 **The calls the programs make**, each one line (f is the file's FCB, g LEDIT's temporary one):
 

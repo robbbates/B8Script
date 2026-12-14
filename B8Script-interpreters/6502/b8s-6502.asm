@@ -415,26 +415,30 @@ e_rstack:
         IF      FULLR
         LDA     RSV             ; (the fast build keeps S in RSV, for the
         CMP     #10h            ;   full report's R: line)
-        ENDIF
-        IF      SHORTR
-        TSX                     ; (X is free: the program has stopped)
-        CPX     #10h
-        ENDIF
-        IF      CHECKED
         LDA     #'R'
         BCS     ejmp            ; S is 1Eh-1Fh: an overflow
-        ENDIF
-        IF      FULLR
         LDA     #0FFh
         STA     RSV             ; S wrapped to 01h: R:0
-        ENDIF
-        IF      CHECKED
         LDA     #'r'
         BNE     ejmp            ; always
+        ENDIF
+        IF      SHORTR
+        TSX                     ; S is 1Eh-1Fh after an overflow, 01h after
+        TXA                     ;   an underflow: bit 4 tells them apart,
+        AND     #10h            ;   and 'R' and 'r' differ in bit 5 (X is
+        ASL                     ;   free: the program has stopped)
+        EOR     #'r'
+        BNE     ejmp            ; always
+        ENDIF
+        IF      CHECKED
 e_stack:CPX     #0FFh
         LDA     #'S'
         BCS     ejmp            ; X wrapped from 00h to FFh: an overflow
-        LDX     #DSE            ; an underflow: D:0
+        ENDIF
+        IF      FULLR
+        LDX     #DSE            ; an underflow: D:0 (eve2 clears X anyway,
+        ENDIF                   ;   and an X out of range stays in pages 2-3)
+        IF      CHECKED
         LDA     #'s'
 ejmp:   JMP     error
         ENDIF
@@ -1305,7 +1309,7 @@ pe1:    CMP     #0E6h
         BCS     pvar
         LDY     #M_HIDE-MSG     ; `  ESC [ ? 2 5 l, and on into prs
         ENDIF
-        IF      CHECKED+ANSI
+        IF      FULLR+ANSI
 ; prs: print the message at MSG+Y; its last byte has bit 7 set. Y ends just
 ; past it, at the next message.
 prs:    LDA     MSG,Y
@@ -1326,7 +1330,7 @@ M_HIDE: DB      27,'[','?','2','5','l'+80h
 M_EOL:  DB      27,'[','K'+80h
 M_CSI:  DB      27,'['+80h
         ENDIF
-        IF      CHECKED
+        IF      FULLR+SHORTR*ANSI
 M_NL:   DB      13,10+80h
         ENDIF
         IF      FULLR
@@ -2696,8 +2700,18 @@ er1:
 ; far it is from the program's first byte, or from the line buffer's for a
 ; place below the program (a line read by n~? and run). PROG starts a page,
 ; and the line buffer is the 128 bytes below it.
+        ENDIF
+        IF      SHORTR*ANSI
         LDY     #M_NL-MSG
         JSR     prs             ; CR LF
+        ENDIF
+        IF      SHORTR*(1-ANSI)
+        LDA     #13             ; (with ANSI = 0, prs and its messages would
+        JSR     CONOUT          ;   serve only this)
+        LDA     #10
+        JSR     CONOUT
+        ENDIF
+        IF      SHORTR
         PLA
         JSR     CONOUT          ; the letter
         SEC

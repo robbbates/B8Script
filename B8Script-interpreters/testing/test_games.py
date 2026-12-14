@@ -65,8 +65,8 @@ TESTS += [
 # Robots, seed 1. Waiting and teleporting clears the first wave; standing still
 # is fatal
 TESTS += [
-    ('ROBOTS', 'wave 2', b'x' + b' t' * 40 + b'Qn', [b'Wave   2', b'Robots 20', b'Bye.']),
-    ('ROBOTS', 'caught', b'x' + b's' * 13 + b'n', [b'Score  20', b'AARRrrgghhhh....  Score 20, wave 1.', b'Bye.']),
+    ('ROBOTS', 'wave 2', b'\0x' + b' t' * 40 + b'Qn', [b'Wave   2', b'Robots 20', b'Bye.']),
+    ('ROBOTS', 'caught', b'\0x' + b's' * 13 + b'n', [b'Score  20', b'AARRrrgghhhh....  Score 20, wave 1.', b'Bye.']),
 ]
 
 

@@ -128,8 +128,8 @@ The time gained was about the same, 1.0 to 1.23×.
 
 | Target | Unchecked | Checked |
 |---|---|---|
-| x86-64, gcc `-O2` | 10,302 bytes | 12,312 bytes |
-| x86-64, gcc `-Os` | 6,912 bytes | 7,976 bytes |
+| x86-64, gcc `-O2` | 10,134 bytes | 12,320 bytes |
+| x86-64, gcc `-Os` | 6,795 bytes | 7,856 bytes |
 | ARM Cortex-M0+, `arm-none-eabi-gcc -Os -mthumb` | 4,980 bytes | 5,712 bytes |
 
 [↑ Back to top](#b8script-benchmarks)

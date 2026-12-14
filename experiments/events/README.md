@@ -78,4 +78,4 @@ where it is used on the stack, since a body can't leave anything there.
 - Idle counts time (about once a millisecond of waiting), not looks; a key typed before the wait is taken at once and
   idle never runs.
 - A line read interrupted by `[1` starts again empty, but what was echoed stays on the screen.
-- Ctrl-C with `[1` set waits about 250 ms for a second press before the body runs, as the break-off cell does.
+- Ctrl-C with `[1` set waits about 250 ms for a second press before the body runs.

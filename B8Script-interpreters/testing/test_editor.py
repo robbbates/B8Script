@@ -356,7 +356,7 @@ CHK_SESSIONS = {
     'variables start at 0 and words undefined': [R(b' q@# j@#'), R(b' 1 2 W "no"$'), R(b' [W 3#]W')],
 }
 
-# The events, the /; escape and the heap-limit cell, as a run started from
+# The events, the /; escape and the system cells, as a run started from
 # the editor has them: each run starts with no event set and the heap limit
 # in its first heap cell, and [2 runs when it ends.
 EV_SESSIONS = {

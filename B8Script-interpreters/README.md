@@ -47,35 +47,35 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked, `ANSI = 0` | Unchecked, `ANSI = 1` | Checked, `ANSI = 0` | Checked, `ANSI = 1` |
 |---|---|---|---|---|---|
-| Z80 | small | 1,118 | 1,169 | 1,545 | 1,592 |
-| Z80 | base | 1,337 | 1,388 | 1,731 | 1,778 |
+| Z80 | small | 1,088 | 1,139 | 1,521 | 1,568 |
+| Z80 | base | 1,307 | 1,358 | 1,707 | 1,754 |
 | Z80 | fast | 4,864 | 4,864 | 4,864 | 4,864 |
-| Z80 with the line editor | small | 1,651 | 1,701 | 2,095 | 2,141 |
-| Z80 with the line editor | base | 1,875 | 1,925 | 2,290 | 2,327 |
-| 8080 | small | 1,160 | 1,214 | 1,628 | 1,682 |
-| 8080 | base | 1,370 | 1,424 | 1,794 | 1,848 |
-| 8080 | fast | 4,864 | 4,864 | 5,120 | 5,120 |
-| 6502, stack in pages 2-3 | small | 1,470 | 1,527 | 2,039 | 2,082 |
-| 6502, stack in pages 2-3 | base | 1,815 | 1,872 | 2,311 | 2,354 |
-| 6502, stack in pages 2-3 | fast | 7,875 | 7,932 | 5,785 † | 5,828 † |
-| 6502, stack in zero page | small | 1,464 | 1,526 | 2,045 | 2,093 |
-| 6502, stack in zero page | base | 1,801 | 1,863 | 2,312 | 2,360 |
-| 6502, stack in zero page | fast | 7,524 | 7,586 | 5,404 † | 5,452 † |
-| 6809 | small | 1,099 | 1,160 | 1,530 | 1,579 |
-| 6809 | base | 1,262 | 1,323 | 1,653 | 1,702 |
-| 6809 | fast | 5,580 | 5,641 | 4,500 † | 4,549 † |
+| Z80 with the line editor | small | 1,623 | 1,673 | 2,071 | 2,117 |
+| Z80 with the line editor | base | 1,847 | 1,897 | 2,266 | 2,303 |
+| 8080 | small | 1,137 | 1,191 | 1,612 | 1,666 |
+| 8080 | base | 1,347 | 1,401 | 1,778 | 1,832 |
+| 8080 | fast | 4,608 | 4,864 | 5,120 | 5,120 |
+| 6502, stack in pages 2-3 | small | 1,451 | 1,508 | 2,004 | 2,047 |
+| 6502, stack in pages 2-3 | base | 1,796 | 1,853 | 2,276 | 2,319 |
+| 6502, stack in pages 2-3 | fast | 7,856 | 7,913 | 5,750 † | 5,793 † |
+| 6502, stack in zero page | small | 1,433 | 1,495 | 1,999 | 2,047 |
+| 6502, stack in zero page | base | 1,770 | 1,832 | 2,266 | 2,314 |
+| 6502, stack in zero page | fast | 7,500 | 7,562 | 5,365 † | 5,413 † |
+| 6809 | small | 1,082 | 1,143 | 1,515 | 1,564 |
+| 6809 | base | 1,245 | 1,306 | 1,638 | 1,687 |
+| 6809 | fast | 5,563 | 5,624 | 4,485 † | 4,534 † |
 
 **CP/M .COM files** (always ANSI):
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,298 | 1,747 |
-| Z80 | base | 1,535 | 1,932 |
+| Z80 | small | 1,270 | 1,723 |
+| Z80 | base | 1,507 | 1,908 |
 | Z80 | fast | 4,864 | 5,120 |
-| Z80 with the line editor | small | 1,941 | 2,408 |
-| Z80 with the line editor | base | 2,166 | 2,593 |
-| 8080 | small | 1,370 | 1,874 |
-| 8080 | base | 1,578 | 2,034 |
+| Z80 with the line editor | small | 1,913 | 2,384 |
+| Z80 with the line editor | base | 2,138 | 2,569 |
+| 8080 | small | 1,347 | 1,858 |
+| 8080 | base | 1,555 | 2,018 |
 | 8080 | fast | 4,864 | 5,120 |
 
 **Windows .EXE files** (always ANSI):
@@ -83,19 +83,19 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Tier | | Unchecked | Checked | With the editor, unchecked | With the editor, checked |
 |---|---|---|---|---|---|
 | small | The file | 2,560 | 3,584 | 3,584 | 4,096 |
-| small | Code and table | 1,675 | 2,281 | 2,425 | 3,059 |
-| base | The file | 3,072 | 3,584 | 3,584 | 4,608 |
-| base | Code and table | 1,881 | 2,429 | 2,635 | 3,207 |
-| fast | The file | 9,216 | 8,192 † | 10,240 | 8,704 † |
-| fast | Code and tables | 8,095 | 6,999 † | 8,851 | 7,771 † |
+| small | Code and table | 1,631 | 2,237 | 2,377 | 3,015 |
+| base | The file | 3,072 | 3,584 | 3,584 | 4,096 |
+| base | Code and table | 1,837 | 2,385 | 2,591 | 3,159 |
+| fast | The file | 9,216 | 8,192 † | 9,728 | 8,704 † |
+| fast | Code and tables | 8,047 | 6,955 † | 8,807 | 7,727 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
-- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 1, 419, 251 and 129 bytes to spare before their next step up.
+- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 45, 463, 299 and 173 bytes to spare before their next step up.
 - The letter cells, stacks and line buffer are all in RAM, so they aren't counted.
 - The CP/M size is the .COM file, which includes the program loader.
-- Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key 60 to 80 (about 30 of them the break-off cell and its wait for a second Ctrl-C); the events, `/;` and the heap-limit cell about 270 (unchecked) or 320 (checked); a checked build's checks and report about 430 more; the line editor about 530 (generic) or 640 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
+- Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key about 30 to 50; the events (with the wait for a second Ctrl-C when `[1` is set), `/;` and the two system cells about 280 (unchecked) or 330 (checked); a checked build's checks and report about 430 more; the line editor about 530 (generic) or 640 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
@@ -291,8 +291,8 @@ Every build stops a running program on Ctrl-C. An unchecked build prints nothing
 
 - **Where it is looked for.** At every word call and every true `)` loop-back (on the Z80 and 8080 also at block entry and `{`), but KEY is only called one time in 256: a counter gates it. A program stuck in `?` is stopped too, since `?` treats Ctrl-C the same way.
 - **Other keys.** A key the check reads is held for the next `?`. A newer key replaces it, and `?` takes the held key before it looks at KEY. So one key typed ahead is kept, not more.
-- **The break-off cell** is the byte at offset 7Bh of the letter page: 827Bh on the generic Z80, 8080 and 6809, $047B on the 6502. A program that stores a non-zero byte there gets Ctrl-C as key 03h. When it does, the interpreter waits about 250 ms (250 x `MSLOOP` calls of KEY) for one more key: a second Ctrl-C stops the program all the same, and any other key becomes the held key. Each build clears the cell when it starts; the editor clears it before every line.
-- **The held key** is a cell of the interpreter's own. Most builds keep it in the byte below the break-off cell; the appendices say where.
+- **With `[1` set,** Ctrl-C waits about 250 ms (250 x `MSLOOP` calls of KEY) for one more key: a second Ctrl-C stops the program all the same, any other key becomes the held key, and then `[1` runs.
+- **The held key** is a cell of the interpreter's own; the appendices say where.
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
@@ -370,7 +370,7 @@ B8SE PROG.B8S
 - **Output** goes to standard output, so it can be redirected. A checked build's report goes to standard error.
 - **Keys** are read from the console raw: no echo, and Ctrl-C arrives as a key, so the interpreter's own break rules apply. The console's mode is put back on every way out. The left and right arrow keys work in the editor: they are read as the codes 1Ch and 1Eh, which a program reading keys with `?` sees too. The Delete key does nothing; Backspace deletes.
 - **Input that is not the console** (a pipe or a file) is read a byte at a time, and only by `?`, `n~?` and the editor: the break check does not read it. Every byte is data, 03h too: only a Ctrl-C at the console breaks. `n~?` doesn't echo it. `n?` gives the next byte at once, however small n is. At the end of the input, and on every read after it, `?` and `n?` give 0 at once and `n~?` gives address 0; a last line with no CR is a line. A 00h byte in the input is the end of it too, for good. The editor ends at the end of its input.
-- **Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms, so `1?` would take about 16 ms and a game timed by it would crawl. So `n?`, the break-off cell's 250 ms and the editor's Esc wait use a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait: the wait ends on a key or when the timer is due, to about a millisecond. On older Windows the timer can't be made, and the waits are plain ones, to the tick. The builds import `CreateWaitableTimerExW`, so they start on Windows Vista and later.
+- **Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms, so `1?` would take about 16 ms and a game timed by it would crawl. So `n?`, the 250 ms after a Ctrl-C with `[1` set and the editor's Esc wait use a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait: the wait ends on a key or when the timer is due, to about a millisecond. On older Windows the timer can't be made, and the waits are plain ones, to the tick. The builds import `CreateWaitableTimerExW`, so they start on Windows Vista and later.
 - **The editor's files.** A name typed before ^R or ^W is a Windows path, as typed, and stays the name until another is typed. Nothing is said if a file can't be read or written: a read then gives no program.
 - **The header** is laid out by hand in the source, by the documented rules and nothing clever: one section, 512-byte file alignment, imports from `kernel32.dll` only (`GetStdHandle`, `GetConsoleMode`, `SetConsoleMode`, `GetCommandLineA`, `CreateFileA`, `ReadFile`, `WriteFile`, `WaitForMultipleObjects`, `CreateWaitableTimerExW`, `SetWaitableTimer`, `ReadConsoleInputA`, `ExitProcess`, and `CloseHandle` in the editor builds). `testing/chkpe.py` checks every file.
 - **Dispatch.** In small and base, one byte per punctuation character, as on the Z80, but with a single range: every handler starts within 255 bytes of one address, and the assembler stops if one doesn't.
@@ -439,7 +439,7 @@ R:0
 - **A string with no closing quote inside skipped text** is an `N` at the skip's opener (or the quiet end of the program, for `\`), not a `Q`: the skip ran into the end.
 - **Store range.** "The program's space" runs from the letter page up to the heap limit, not just up to the heap top. Tiny BASIC keeps its program lines above the heap top without allocating them, so the stricter rule would stop it. On the Z80 and 8080 one test serves both bytes of a cell, so `.` can't store to the very last byte below the limit.
 - **The hex loader and machine code are never checked.**
-- **Stacks.** The stacks hold 127 data cells and 112 return entries (Z80/8080), 252 or 112 and about 110 (6502), or 125 and 96 (6809). A few spare bytes above each stack and a guard band below take what a character does before the check sees it, so an overrun can't reach the letter cells.
+- **Stacks.** The stacks hold 127 data cells and 108 return entries (Z80/8080), 252 or 112 and about 110 (6502), or 125 and 96 (6809). A few spare bytes above each stack and a guard band below take what a character does before the check sees it, so an overrun can't reach the letter cells.
 - **Undefined words.** The word cells start at 0000h. On the Z80 and 8080 the byte there is a reserved one, and the reserved-byte path sees that the text pointer is in page zero; the 6502 reads a NUL there (the text pointer's own low byte) and its end-of-text path sees that the pointer is in page zero; the 6809 tests the cell at the call.
 - **Unchecked builds and `[`.** A letter defines; anything else is taken as the space.
 - **Don't treat a checked run as proof.** What an unchecked build does with the same mistake is not defined. One example: an unclosed string in an unchecked build is skipped on through memory until some quote turns up.
@@ -469,7 +469,7 @@ R:0
 | Data stack | pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS in zero page | zero page $10-$EF, 112 cells, each cell two bytes side by side |
 | Zero page used | $00-$09 ($07 is the held key in the unchecked build, and with $06 the place of the character being run in the checked one) | $00, $01, $04-$06, $08, $09, and the stack ($0E-$0F are scratch when it is full). A checked build's report also uses $02, $03, $0A and $0B, after the program has stopped |
 | Dispatch table (small and base) | whole addresses (64 bytes) | one byte each (32 bytes), with the layout rules above |
-| Size, small (`ANSI = 0`) | 1,470 / 2,039 checked | 1,464 / 2,045 checked |
+| Size, small (`ANSI = 0`) | 1,451 / 2,004 checked | 1,433 / 1,999 checked |
 
 The zero-page one is smaller because a cell that holds an address is used as the pointer where it lies (`(0,X)`), a drop is two `INX`, and the 16-bit operators work a byte at a time through one short routine called twice. Machine code written for one needs changing for the other: see the contracts below.
 
@@ -503,7 +503,7 @@ Every source builds in three tiers, set by `SPEED`. They come from the same sour
 | 6809 | The page below the ROM, EF00h (DF00h in the fast build), with the heap limit moved down to it | It already uses MUL: a cross term is skipped when a high byte is 0 | Already in the small build |
 | Windows | Outside the 64 KB of B8Script memory | Not needed: x86 has IMUL | Already in the small build |
 
-Under CP/M the skip cache's page comes before the return stack, so the letter page is still the one just below the program text, and the break-off cell is at offset 7Bh of it; the appendices in [implementing.md](../docs/implementing.md) give its address in every .COM file.
+Under CP/M the skip cache's page comes before the return stack, so the letter page is still the one just below the program text.
 
 **What fast adds**, besides all of base:
 
@@ -561,7 +561,8 @@ Every build runs, in an emulator, against a reference interpreter written from t
 - edge cases for `/`, compares, number wrap, string escapes, skips over strings, `\`, `[x`, `[ `, `{]` jumps, heap mark and release with a signed `_`, the hex loader, `0?`, `n?`, `n~?` with editing, and deep stacks;
 - Tiny BASIC (`programs/TINYBAS.B8S`), driven with a typed program (entering, LIST, RUN, GOSUB, FOR, expressions);
 - a machine-code test per CPU (and per interpreter on the 6502);
-- the break key, on unchecked and checked builds alike: Ctrl-C in a loop, in a chain of word calls and in `?`; the held key, the newest key winning, `?` taking the held key first; the break-off cell, with one Ctrl-C, two quick ones and two slow ones; and a count of how often KEY is called;
+- the break key, on unchecked and checked builds alike: Ctrl-C in a loop, in a chain of word calls and in `?`; the held key, the newest key winning, `?` taking the held key first; `[1`, with one Ctrl-C, two quick ones and two slow ones; and a count of how often KEY is called;
+- the version-and-flags cell on every build, against the build's CPU, sub ID and checking; and, on checked builds, a full return stack with each event set off, which must stop with `R` (the guard band);
 - for checked builds, every error in the table, several ways each, with the whole report compared byte for byte against the reference (run with that build's own addresses); the stack overruns are compared against patterns, since stack sizes differ.
 
 The Z80's eight editor builds (four in small, four in base) are tested by typing at them (`testing/test_editor.py`), each step when the editor is waiting for it, against a model of the editor that follows the source key for key, echo included: entering, inserting, deleting, listing from any line, holding the list and ending it with Ctrl-C, running, 300 lines, full-length lines, the arrow keys, Esc, editing a line in place, new, the data stack lasting between lines, and programs that read lines and keys. The generic ones also paste a program in (with every kind of line end) and print it out; the CP/M ones read and write files on a small emulated disk; the checked ones also hit errors and Ctrl-C and carry on in the editor.

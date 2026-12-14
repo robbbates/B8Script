@@ -163,7 +163,7 @@ TESTS = {'tweet140': [
     ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n37'], 'end'),
     ('SKI', 'j steers left', b'\0\0j', [b'        |     V  |\r\n        |    V   |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
-    # table starts as whatever the heap held (the heap-limit cell is there), so the
+    # table starts as whatever the heap held (the two system cells are there), so the
     # first test checks only that it reaches -5
     ('RPS', 'it learns 1 2 3', b'1231231231231231231231', [b' -5'], 'end'),
     ('RPS', 'beat its prediction', b'33323', [b'? SP 5'], 'end'),

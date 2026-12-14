@@ -62,7 +62,7 @@ Clock cycles on the Z80 generic builds, from `harness_z80.py`, in millions:
 - **entry:** typing the sieve's 14 lines, from each line's CR to the next prompt (crunching and storing), summed.
 - **sieve:** the sieve below (primes to 255, twice, with a GOSUB per prime), from the CR of RUN to the prompt after it.
 - **session:** run_tests.py's Tiny BASIC session, to its last character.
-- **free:** the bytes left for BASIC: the memory limit, 57088, minus the heap top at the first prompt.
+- **free:** the bytes left for BASIC: 57088, the heap limit of the base and fast Z80 builds, minus the heap top at the first prompt.
 
 ```text
 10 FOR K=1 TO 2
@@ -294,7 +294,7 @@ TBSIZE:  :u!32767+3~>              12 bytes
 
 PR 88 and PR 89 found bugs that all three share. They are fixed in all three, the same way, so the versions still match TINYBAS keystroke for keystroke:
 
-- **The memory limit is 57088 (DF00h),** at or below the heap limit of every generic build. It was 65024, past the Z80 builds' F000h. It sits in a word of its own near the top, marked by a one-line note that `b8strip.py` keeps, `"! A is memory limit.";`, so that someone holding only the `.B8S` can find it: A in TINYBAS and TBSPEED, T in TBSIZE (all 26 letters were taken; TBSPEED's INPUT word moved from A to R, with RUN's code moved into its handler, and TBSIZE's crunch moved into G, its only caller). Keep it below the heap limit: a machine with less memory, or CP/M with the BDOS lower, needs it lowered. That explanation is an ordinary comment in the `.TXT`, which the strip drops.
+- **The memory limit is the heap limit,** which the interpreter leaves in the first heap cell, so it fits every build, CP/M too. It was 65024, past the Z80 builds' F000h. A word of its own reads it: A in TINYBAS and TBSPEED, T in TBSIZE (all 26 letters were taken; TBSPEED's INPUT word moved from A to R, with RUN's code moved into its handler, and TBSIZE's crunch moved into G, its only caller). TINYBAS keeps the cell where it is (`2_`), just below its block; TBSPEED and TBSIZE read it with `0_@` before anything is allocated and keep it in their blocks.
 - **RND(0)** gives HOW?, as dividing by 0 does, with no division done. It leaves 0, as a division by 0 does. A missing operand counts as 0, so `RND(` gives HOW?, as `1/` always has.
 - **A GOSUB typed at the prompt** comes back to the typed line. Each typed line now starts with the current line at 0 and the GOSUB stack empty, and RETURN sets the running flag from the line it returns to, so a RETURN to the typed line stops running there. A RETURN typed with no GOSUB before it on the same line is HOW?. Before, the RETURN left the running flag set with a stale current line, and the end of the typed line ran on into the line buffer.
 - **`RUN n`** starts at line n, as `GOTO n` does: HOW? if there is no line n. The number is worked out before A to Z are cleared. `RUN` alone starts at the first line.

@@ -304,3 +304,30 @@ class Run:
             return False
         m.h, m.l = 0, m.a     # BDOS returns A in L too
         return True
+
+
+def cpm_size(base, cpu='z80', editor=False, verbose=False):
+    """The CP/M loaders' size check: a file whose records, a NUL and the two
+    system cells fit below the BDOS (records up to TRAP's page less one
+    record) runs; one record more is no program. Returns the failures."""
+    sy = symbols(base + '.lst')
+    most = (TRAP & 0xFF00) - 0x80 - sy['PROG']
+    fails = 0
+    for n, want in ((most, True), (most + 128, False)):
+        text = b'4321#\r\n'
+        while len(text) + 80 <= n - 2:
+            text += b' ' * 78 + b'\r\n'
+        text += b' ' * (n - 2 - len(text)) + b'\r\n'
+        if editor:
+            r = Run(base + '.hex', base + '.lst', b'', [b'\x07', b'\x18'], cpu=cpu, mode='cpm-editor',
+                    files={b'PROG    B8S': text})
+        else:
+            r = Run(base + '.hex', base + '.lst', text, b'', cpu=cpu, mode='cpm')
+        o = r.run()
+        ok = (b'4321' in o) == want and r.ended in ('exit', 'needkey')
+        if not ok:
+            fails += 1
+            print(f'  FAIL a file of {n} bytes {"runs" if want else "is no program"}: ended={r.ended} out={o[-80:]!r}')
+        elif verbose:
+            print(f'  ok   a file of {n} bytes {"runs" if want else "is no program"}')
+    return fails

@@ -1,7 +1,7 @@
 import sys, os, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tests
-from harness_z80 import Run, plat
+from harness_z80 import Run, plat, cpm_size
 from run_tests import check
 d = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('-') else 'out/8080'
 verbose = '-v' in sys.argv
@@ -19,4 +19,6 @@ for hexf in sorted(glob.glob(d + '/*.hex')):
         runner.last = r
         return o, r.ended
     total += check(runner, os.path.basename(base), '8080', cpm, checked, 0xC9, verbose=verbose, plat=plat(base + '.lst', cpm))
+    if cpm:
+        total += cpm_size(base, '8080', False, verbose)   # the loader's size check
 sys.exit(1 if total else 0)

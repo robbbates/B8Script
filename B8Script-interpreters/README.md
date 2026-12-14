@@ -69,13 +69,13 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,270 | 1,723 |
-| Z80 | base | 1,507 | 1,908 |
+| Z80 | small | 1,278 | 1,731 |
+| Z80 | base | 1,515 | 1,916 |
 | Z80 | fast | 4,864 | 5,120 |
-| Z80 with the line editor | small | 1,913 | 2,384 |
-| Z80 with the line editor | base | 2,138 | 2,569 |
-| 8080 | small | 1,347 | 1,858 |
-| 8080 | base | 1,555 | 2,018 |
+| Z80 with the line editor | small | 1,923 | 2,394 |
+| Z80 with the line editor | base | 2,148 | 2,579 |
+| 8080 | small | 1,355 | 1,866 |
+| 8080 | base | 1,563 | 2,026 |
 | 8080 | fast | 4,864 | 5,120 |
 
 **Windows .EXE files** (always ANSI):

@@ -2815,7 +2815,8 @@ ini1:   MOV     M,A
         ; CP/M: the RAM pages follow the image; the heap may grow to the BDOS
         LXI     D,005Ch         ; open the file named on the command line
         MVI     C,15            ; (no such file: the first read fails too,
-        CALL    BDOS            ;   and the program is empty)
+        CALL    BDOS            ;   and the program is empty; so is a file
+                                ;   too long to fit below the BDOS)
         LXI     D,PROG
 ld1:    PUSH    D
         MVI     C,26            ; set the DMA address
@@ -2828,8 +2829,12 @@ ld1:    PUSH    D
         JNZ     ld2
         LXI     D,128
         DAD     D
-        XCHG
-        JMP     ld1
+        XCHG                    ; DE = where the next one goes: it, a NUL
+        LDA     0007h           ;   and the two system cells fit below the
+        DCR     A               ;   BDOS if it starts below the BDOS's page
+        CMP     D               ;   (it starts at 00h or 80h in a page)
+        JNC     ld1
+        LXI     H,PROG          ; too long: no program
 ld2:    XRA     A
         MOV     M,A             ; the end of the file counts as NUL
         INX     H               ; the heap starts after it

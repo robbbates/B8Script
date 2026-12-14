@@ -3307,16 +3307,25 @@ cread:  CALL    setname
 ; load: read the file into PROG. No such file: no program. The text ends at
 ; the file's first ^Z (1Ah), which pads a text file's last record; one more
 ; goes after the last record, so the search always stops. And every line
-; must end in LF: a last line without one is given a CR LF. (The FCB is
-; clear after its name: the CCP left it so, or setname did.)
+; must end in LF: a last line without one is given a CR LF. A file that
+; leaves no room below the BDOS for that, its NUL and the two system cells
+; is no program: once a record ends in the BDOS's page or above, no more is
+; read. (A record starts at 00h or 80h in its page, so 7 bytes after it fit
+; if the next record starts below the BDOS's page.) (The FCB is clear after
+; its name: the CCP left it so, or setname did.)
 load:   LD      C,15            ; open (no such file: the first read fails
         CALL    fbdos           ;   too)
         LD      DE,PROG
 ld1:    LD      C,20            ; read the next 128 bytes
         CALL    frec
         OR      A
-        JR      Z,ld1
-        LD      (HL),1Ah        ; (HL = where the record that failed would be)
+        JR      NZ,ld3          ; the end of the file
+        LD      A,(0007h)       ; the BDOS's page
+        DEC     A
+        CP      D
+        JR      NC,ld1          ; the next record starts below it: room
+        LD      HL,PROG         ; too long: no program
+ld3:    LD      (HL),1Ah        ; (HL = where the record that failed would be)
         LD      HL,PROG-1
         LD      A,10            ; (a file with no text needs nothing added)
 tr1:    INC     HL
@@ -3352,8 +3361,8 @@ ini1:   LD      (HL),A
         IF      CPM*(1-EDITOR)
         LD      DE,005Ch        ; open the file named on the command line
         LD      C,15            ; (no such file: the first read fails too,
-        CALL    BDOS            ;   and the program is empty)
-        LD      DE,PROG
+        CALL    BDOS            ;   and the program is empty; so is a file
+        LD      DE,PROG         ;   too long to fit below the BDOS)
 ld1:    PUSH    DE
         LD      C,26            ; set the DMA address
         CALL    BDOS
@@ -3365,8 +3374,12 @@ ld1:    PUSH    DE
         JR      NZ,ld2
         LD      DE,128
         ADD     HL,DE
-        EX      DE,HL
-        JR      ld1
+        EX      DE,HL           ; DE = where the next one goes: it, a NUL
+        LD      A,(0007h)       ;   and the two system cells fit below the
+        DEC     A               ;   BDOS if it starts below the BDOS's page
+        CP      D               ;   (it starts at 00h or 80h in a page)
+        JR      NC,ld1
+        LD      HL,PROG         ; too long: no program
 ld2:    XOR     A
         LD      (HL),A          ; the end of the file counts as NUL
         INC     HL              ; the heap starts after it, and its first

@@ -189,7 +189,7 @@ The body's `]` returns to the stub. The inner loop reads the NUL there and goes 
 
 **`/;`.** In `$`, after a `/`, a `;` prints CR and then LF. This costs 9 to 11 bytes in the existing builds.
 
-**The system cells.** At the start of every run, the interpreter writes two cells at the heap top, without moving the heap pointer: the heap limit in the first, and the [version-and-flags cell](b8script.md#memory-heap-and-machine-code) in the second. Under CP/M the limit is the BDOS page, read from 0007h. The second cell is a constant of the build, `VFLAGS` in each source: the version in its high byte, then the CPU in bits 4–7, the sub ID in bits 1–3 and bit 0 set in a checked build. An editor build writes both before every run it starts, and clears the four event cells then too, since a run starts with no event set. The program, its NUL and the two cells must fit below the limit, so a loader that checks a program's size leaves 4 bytes for the cells: the C core's `b8s_load` refuses a longer text, and the Windows builds refuse a longer file as if there were none. The CP/M loaders, and the editors' ^R, read until the file or the paste ends, with no check.
+**The system cells.** At the start of every run, the interpreter writes two cells at the heap top, without moving the heap pointer: the heap limit in the first, and the [version-and-flags cell](b8script.md#memory-heap-and-machine-code) in the second. Under CP/M the limit is the BDOS page, read from 0007h. The second cell is a constant of the build, `VFLAGS` in each source: the version in its high byte, then the CPU in bits 4–7, the sub ID in bits 1–3 and bit 0 set in a checked build. An editor build writes both before every run it starts, and clears the four event cells then too, since a run starts with no event set. The program, its NUL and the two cells must fit below the limit, so a loader that checks a program's size leaves 4 bytes for the cells: the C core's `b8s_load` refuses a longer text, and the Windows builds refuse a longer file as if there were none. The CP/M loaders (the runners' and the editors') read a record at a time; once a record ends in the BDOS's page or above, there is no room left for the NUL and the cells (and an editor's CR LF), and the file loads as no program. A record starts at 00h or 80h in its page, so the test is only that the next record would start below the BDOS's page. The generic editors' ^R paste has no check.
 
 [↑ Back to top](#implementing-b8script)
 
@@ -301,12 +301,12 @@ Each build comes in the three tiers, in `B8Script-interpreters/z80/small/`, `bas
 |---|---|---|---|
 | Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,521, 1,707, 4,864 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,568, 1,754, 4,864 |
 | Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 1,088, 1,307, 4,864 | With `ANSI = 1`, 1,139, 1,358, 4,864 |
-| CP/M runner, checked | `B8S.COM` | 1,723, 1,908, 5,120 | `B8S PROG.B8S` |
-| CP/M runner, unchecked | `B8SU.COM` | 1,270, 1,507, 4,864 |  |
+| CP/M runner, checked | `B8S.COM` | 1,731, 1,916, 5,120 | `B8S PROG.B8S` |
+| CP/M runner, unchecked | `B8SU.COM` | 1,278, 1,515, 4,864 |  |
 | Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 2,071, 2,266, none | The suggested standard under [Environments](#environments); see the interpreters README |
 | The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,623, 1,847, none |  |
-| CP/M with the line editor, checked | `B8SE.COM` | 2,384, 2,569, none | `B8SE PROG.B8S`, or with no file |
-| The same, unchecked | `B8SUE.COM` | 1,913, 2,138, none |  |
+| CP/M with the line editor, checked | `B8SE.COM` | 2,394, 2,579, none | `B8SE PROG.B8S`, or with no file |
+| The same, unchecked | `B8SUE.COM` | 1,923, 2,148, none |  |
 
 A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 185 to 240 bytes bigger than small and 1.1 to 1.6 times as fast; fast is about twice as fast as small, and has no editor (one can be added if there's enough interest). See [Speed tiers](#speed-tiers), [benchmarks.md](benchmarks.md) and the interpreters README.
 
@@ -359,7 +359,7 @@ All four must keep BC and IY, and all but `CONAT` also HL. The flags may change.
 
 ## Appendix B: 8080
 
-Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (1,137, 1,347 and 4,608; with `ANSI = 1`, 1,191, 1,401 and 4,864), and checked, `b8s-8080-base-rom-0000.bin` (1,612, 1,778 and 5,120; 1,666, 1,832 and 5,120), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,347, 1,555 and 4,864), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,858, 2,018 and 5,120).
+Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (1,137, 1,347 and 4,608; with `ANSI = 1`, 1,191, 1,401 and 4,864), and checked, `b8s-8080-base-rom-0000.bin` (1,612, 1,778 and 5,120; 1,666, 1,832 and 5,120), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,355, 1,563 and 4,864), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,866, 2,026 and 5,120).
 
 The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY) the return stack's guard band and the contract are the Z80's (the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
 

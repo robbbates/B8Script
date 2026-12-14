@@ -92,7 +92,8 @@ def symbols(mapf):
 def plat(mapf):
     """A build's own addresses, for ref.py (all B8Script addresses)."""
     sy = symbols(mapf)
-    return dict(prog_at=sy['PROG'], let=sy['LET'], linebuf=sy['LINEBUF'], heaplim=sy['HEAPLIM'] << 8)
+    return dict(prog_at=sy['PROG'], let=sy['LET'], linebuf=sy['LINEBUF'], heaplim=sy['HEAPLIM'] << 8,
+                vcell=sy.get('VFLAGS'))
 
 
 def keyrec(c, down):

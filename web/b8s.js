@@ -27,6 +27,7 @@ const STOP = { stop: true };                 // the program ends: [2 runs
 const BREAK = { brk: true };                 // a stop by the break key: B, then [2
 const HALT = { halt: true };                 // the run stops here, [2 or not (test: no keys left)
 const WAIT = { wait: true };                 // a ? is waiting (live mode)
+const VERSION = 0;                           // the spec's version count: 0 is 1.0
 const DS_MAX = 250, RS_MAX = 120;            // as in ref.py: so that a runaway ends
 const STUB_BRK = 0x0010, STUB_IDLE = 0x0011, STUB_END = 0x0012;
 const SECOND = 250;                          // ms to wait for a second Ctrl-C
@@ -53,10 +54,13 @@ class B8 {
     this.m[this.progAt + prog.length] = 0;
     this.ip = this.progAt;
     this.heapcell = this.let + 0x7C;
-    this.brkoff = this.let + 0x7B;           // the break-off cell
     this.progend = this.progAt + prog.length + 1;
     this.w(this.heapcell, this.progend);
     this.w(this.progend, this.heaplim);      // the heap limit, in the first heap cell
+    // the version-and-flags cell, the second: the version (0 is 1.0) in the high
+    // byte; the CPU 0, as this runs on none of its own; bit 0 for checked
+    this.vcell = o.vcell ?? (VERSION << 8 | (this.checked ? 1 : 0));
+    this.w(this.progend + 2, this.vcell);
     this.undef = new Set();
     if (this.checked) for (let c = 0x41; c <= 0x5A; c++) this.undef.add(c);
     this.at = this.progAt;
@@ -157,12 +161,11 @@ class B8 {
     return this.pressed.length ? this.pressed.shift() : 0;
   }
 
-  // Ctrl-C was read. 'key' (the break key is off: 3 goes to the program) or
-  // 'event' ([1 is to run); BREAK to stop. Live, with no second key yet, it
+  // Ctrl-C was read. 'event' ([1 is to run), or BREAK to stop. Live, with no second key yet, it
   // starts the wait for one: at the poll it returns 'wait', in a ? it throws
   // WAIT (the ? runs again and finishes it in getk).
   ctlc(poll) {
-    if (!this.m[this.brkoff] && !this.ev[1]) throw BREAK;
+    if (!this.ev[1]) throw BREAK;
     const second = this.look() || (this.inp.length ? this.inp.shift() : 0);
     if (!second && this.live) {
       this.pend = { until: this.now() + SECOND, poll };
@@ -180,7 +183,6 @@ class B8 {
   ctlcEnd(second) {
     if (second === 3) throw BREAK;
     if (second) this.keybuf = second;
-    if (this.m[this.brkoff]) return 'key';
     if (this.keybuf === 3) this.keybuf = 0;
     return 'event';
   }
@@ -192,15 +194,15 @@ class B8 {
     if (k === 3 && this.ctlc(true) === 'event') this.call(1, this.ip, STUB_BRK);
   }
 
-  getk() {                // a key for ?, or 0; 3 only with the break key off; null when [1 started
+  getk() {                // a key for ?, or 0 (never Ctrl-C); null when [1 started
     let k;
-    if (this.pend) k = this.ctlcWait() === 'key' ? 3 : null;
+    if (this.pend) { this.ctlcWait(); k = null; }
     else {
       k = this.keybuf;
       this.keybuf = 0;
       if (!k) k = this.look();
       if (!k && this.inp.length) k = this.inp.shift();
-      if (k === 3) k = this.ctlc(false) === 'key' ? 3 : null;
+      if (k === 3) { this.ctlc(false); k = null; }
     }
     if (k === null) { this.line = null; this.waitAt = -1; }   // the ? runs again from the start
     return k;
@@ -239,7 +241,6 @@ class B8 {
     const body = this.ev[2];
     if (!body) return false;
     this.ev[1] = this.ev[2] = 0;
-    this.m[this.brkoff] = 0;
     this.ds = []; this.rs = [STUB_END];
     this.ip = body;
     this.pend = null; this.line = null; this.waitAt = -1;

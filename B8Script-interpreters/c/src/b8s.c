@@ -38,7 +38,6 @@
 #define R_BREAK   0x101     /* stopped by Ctrl-C: a checked build reports B */
 #define R_FLAG0   0x102     /* [1 left 0 */
 
-#define BRKOFF_ON(s)  ((s)->m[B8S_BRKOFF] != 0)
 #define BRKWAIT(s)    ((uint8_t)((s)->brkreq - (s)->brkseen) != 0)
 
 /* ---- memory and stacks ------------------------------------------------ */
@@ -237,12 +236,11 @@ static int call(b8s *s, unsigned n, uint16_t resume, uint16_t stub)
 }
 
 /* Ctrl-C was seen, at a poll (from 1) or while a ? waits (2). It stops the
- * program, unless the break key is off or [1 is set: then the wait for a
- * second key starts. */
+ * program, unless [1 is set: then the wait for a second key starts. */
 static int seenbreak(b8s *s, uint8_t from)
 {
     s->brkseen++;
-    if (!BRKOFF_ON(s) && !rd(s, B8S_EV1)) return R_BREAK;
+    if (!rd(s, B8S_EV1)) return R_BREAK;
     s->bw = from;
     s->bwt0 = now(s);
     return 0;
@@ -251,8 +249,7 @@ static int seenbreak(b8s *s, uint8_t from)
 static int linekey(b8s *s, int k);
 
 /* One look while waiting for the second key. A second Ctrl-C stops the
- * program; any other key is held. Then, with the break key off, the program
- * reads key 3; otherwise [1 runs. */
+ * program; any other key is held. Then [1 runs. */
 static int brkwait(b8s *s)
 {
     int k;
@@ -264,18 +261,6 @@ static int brkwait(b8s *s)
         k = 0;
     }
     s->m[B8S_HELD] = (uint8_t)k;
-    if (BRKOFF_ON(s)) {
-        if (s->bw == 1) {                       /* a poll: 3 is held */
-            if (!k) s->m[B8S_HELD] = 3;
-            s->bw = 0;
-            return 0;
-        }
-        s->bw = 0;
-        if (s->qkind == 2) return linekey(s, 3);
-        PUSH(3);                                /* the ? reads 3 */
-        s->qkind = 0;
-        return 0;
-    }
     if (s->bw == 1) {
         s->bw = 0;
         return call(s, 1, s->ip, STUB_BRK);
@@ -724,15 +709,14 @@ static void report(b8s *s, int code, uint16_t place)
     echar(s, 13); echar(s, 10);
 }
 
-/* [2 on every ending: both stacks cleared, and [1, [2 and the break-off
- * cell. 1 if it was set. */
+/* [2 on every ending: both stacks cleared, and [1 and [2. 1 if it was
+ * set. */
 static int fireend(b8s *s)
 {
     uint16_t body = rd(s, B8S_EV2);
     if (!body) return 0;
     wr(s, B8S_EV1, 0);
     wr(s, B8S_EV2, 0);
-    s->m[B8S_BRKOFF] = 0;
     s->dsp = 0;
     s->rsp = 0;
     RPUSH(STUB_END);
@@ -794,13 +778,14 @@ void b8s_init(b8s *s, const b8s_host *h)
 int b8s_load(b8s *s, const void *text, size_t len)
 {
     b8s_host h = s->h;
-    if (len > (size_t)(B8S_HEAPLIM - B8S_PROG - 3)) return -1;
+    if (len > (size_t)(B8S_HEAPLIM - B8S_PROG - 5)) return -1;
     memset(s, 0, sizeof *s);
     s->h = h;
     memcpy(s->m + B8S_PROG, text, len);
     s->progend = (uint16_t)(B8S_PROG + len + 1);    /* after the NUL */
     wr(s, B8S_HEAPP, s->progend);
     wr(s, s->progend, B8S_HEAPLIM);                 /* the heap limit, in the first heap cell */
+    wr(s, s->progend + 2, B8S_VCELL(CHECKED));      /* the version-and-flags cell, the second */
     s->ip = B8S_PROG;
     return 0;
 }

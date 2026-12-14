@@ -53,6 +53,13 @@ def windows_only(exe, checked, editor, verbose):
 
     mode = 'editor' if editor else 'runner'
     if not editor:
+        # a file must leave room below the heap limit for its NUL and the two
+        # system cells: MAXFILE bytes load, one more is refused (no text)
+        mx = symbols(exe[:-4] + '.map')['MAXFILE']
+        for n, want in ((mx, b'7'), (mx + 1, b'')):
+            r = Run(exe, b'7#' + b' ' * (n - 2), b'')
+            o = r.run()
+            ok(o == want and r.ended == 'exit', f'a file of {n} bytes: {"loads" if want else "refused"}', r)
         # output to standard output, the report to standard error
         r = Run(exe, b'"abc"$ 1 0/', b'')
         o = r.run()

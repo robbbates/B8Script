@@ -9,14 +9,8 @@ Nothing.
 
 ## Next
 
-- **The 1.0 interpreter stage** ([prompts/one-oh.md](prompts/one-oh.md)): the version-and-flags cell, the break-off
-  cell dropped, the events' guard band checked, the 6502 small checked builds under 2K. Opus, high.
-- **Use `/;` and the events across the corpus** (after the 1.0 interpreter stage; also: RPS clears its table, and
-  HEXDUMP and LEDIT test the version-and-flags cell for an 8080 or Z80 under CP/M): the newline escape where it saves bytes (about 188 bytes measured),
-  idle in the Random kit's K, the cursor restored in `[2`, all five of the trial's rewrites
-  (`experiments/events/programs/`, Robb 2026-12-14; the folder goes once they're in). And every program carries the
-  kit code it uses written out in its own `.TXT`, in the kits' current form: only the parts it uses, in the form that
-  suits it (Robb, 2026-12-14). `b8strip.py` only strips; it never adds or changes an author's code.
+- **The corpus stage** ([prompts/corpus.md](prompts/corpus.md)): `/;`, the events, the system cells and the
+  kits' current form across every program, and the events trial's five rewrites. Opus, medium.
 - **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
   read from bit 0 of the version-and-flags cell;
   measure how much of the guard-and-count check can go.
@@ -36,7 +30,6 @@ Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the 
 - **The Objects kit:** dig into objects, messages, properties and methods as an idiom kit (a heap block per object, a
   class table of anonymous blocks, a send word, about 40 bytes). An experiment first, in `experiments/`. Don't let
   this one slip.
-- **Versioning:** decided (see Decided, not built); the 1.0 interpreter stage builds it.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known
@@ -47,41 +40,31 @@ Small items, none of them language changes.
 |---|---|
 | **Speed ratios** | Not re-measured since PR 54 (`^`/`~`) and PR 53 (case ladder); [benchmarks.md](../docs/benchmarks.md) says so. Re-measure when convenient |
 | **6809 fast build size** | Fusing `^` with each variable (PR 54) added about 702 bytes to the 6809 fast builds (the 6502 fast +260, the Windows fast .EXEs +512 to +1024). Decide whether the fusion is worth it there, or fuse less |
-| **8080 fast checked build, `ANSI = 0`** | One page bigger (4,608 → 4,864) since the case ladder: the ladder's separate drop (`fs_brk`, 12 bytes) overshoots the table's page boundary by 4. Either share the drop with the false `)` again (costs that build's false `)` a `JM`) or find 4 bytes elsewhere |
 | **Storage in implementing.md** | Docs only: a Storage section. Every build can load by paste and save by printing; optional storage routines a porter supplies, used by ^R and ^W when present |
 | **Editor builds for the 8080, 6502 and 6809** | Only the Z80 and Windows have them. For later, if there's call |
-| **Fresh heap memory** | From PR 93: the spec doesn't say what memory past the program holds at the start. RPS reads its table uncleared and now sees the heap-limit cell. Say in the spec that it's undefined? Robb to decide |
-| **Return stack and events** | From PR 93: an event call pushes three entries, so a full return stack can overrun by three, and checked builds don't catch that case |
 | **IDOL save codes** | Codes saved before PR 54 no longer load: the save scrambling changed from XOR to `r − v` (both undo themselves) |
 | **A fast XOR in machine code** | For XOR-heavy programs (XOR sprites, xorshift, CRCs), the Math kit's `X` word costs about 10 dispatches. On the Z80 and 8080 the same job is 11 bytes of machine code, checked in a Z80 emulator, not yet inside the interpreter: `12_:x! `D1E1C17DA96F7CA867E5D5 ;  [Xx@`]` (pop the return address, pop b and a, XOR the bytes, push the result, push the return address). Other CPUs need their own bytes |
 
 ## Decided, not built
 
-All Robb, 2026-12-14; the 1.0 interpreter stage builds them.
-
-- **The version-and-flags cell** is the second heap cell, `0_2+@`, written at the start of every run like the heap
-  limit; `4_` keeps both cells. Bits 8–15: the version, a count from 0 (1.0 is 0), with its table in the docs.
-  Bits 4–7: the CPU, one exact ID: 1 Z80, 2 8080, 3 6502, 4 6809, 5 x86, 6 C host; $F means the ID is in the next
-  heap cell (`0_4+@`), written only then. Bits 1–3: a sub ID whose meaning is per CPU: Z80 and 8080, 0 generic and 1
-  CP/M; x86, 0 generic and 1 Windows; the others 0 until a program needs one. Bit 0: 1 in a checked build.
-- **The break-off cell is dropped**: `[1` is how a program handles the break key.
-- **Fresh heap memory is undefined**: the spec says so, and a program clears what it reads (RPS).
-- **The 6502 small checked builds fit 2,048 bytes**, `ANSI = 1` too; only if that can't be done without slowing them
-  are they named as an exception.
-- **After 1.0, a 1.x only adds**: new meanings only for characters the spec calls unsafe now; anything that would
-  break a 1.0 program waits for 2.0. A program checks that the version is at least the one it needs.
+Nothing.
 
 ## Ideas
 
 Under discussion, nothing decided unless the note says so:
 
 - [rethink.md](rethink.md): what B8Script lacks, gap by gap.
-- [system.md](system.md): system values and error recovery. Decided: no table; see Versioning above.
+- [system.md](system.md): system values and error recovery. Decided: no table; the version-and-flags cell is in the spec.
 - [overrides.md](overrides.md): overridable commands and events, `[` + punctuation.
 - [ports.md](ports.md): where B8Script could go next.
 
 ## Landed
 
+- 2026-12-14: PR 100, the 1.0 interpreters: the version-and-flags cell in every build (`0_2+@`; `ref.py` and the web
+  player give CPU 0); the break-off cell gone; a program and its system cells fit below the heap limit, checked by
+  every loader that checks a size; the Z80 and 8080 checked builds' return stack keeps 8 bytes of guard in its page
+  (108 entries); the 6502 small checked builds all under 2,048 (1,999 to 2,047), from cold code only. Every checked
+  small and base runner fits 2,048 but the 6502 base builds. The Cortex-M0+ size of the C core is still to re-measure.
 - 2026-12-14: PR 98, the C interpreter in `B8Script-interpreters/c/`: a C99 core with no OS (`b8s.c`, `b8s.h`), the
   `b8s` runner for POSIX and Windows, and an Arduino example (Tiny BASIC over serial, built for the Pico, not run on a
   board); every result equals `ref.py`'s, checked and unchecked. Appendix G of implementing.md. The Windows runner and

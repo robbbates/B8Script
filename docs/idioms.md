@@ -793,6 +793,7 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | Several tables in one block | `996_v!`, then `v@356+`, `v@990+@` | One allocation for everything, addressed as v plus a constant (TINYBAS, IDOL) |
 | Use the heap top without allocating | `0_:p!e!` | Memory above the top still belongs to the program (TINYBAS; LEDIT keeps a whole text file there, with `0_:d!e!`) |
 | The heap limit | `0_@m!` at the very start, or `2_@m!` to keep the cell | The interpreter puts the heap limit in the first heap cell before the program runs: read it before the first `_` (and before a kit that allocates, such as Stack). `2_` reserves that cell and pushes its address, so `2_@` reads the limit and the cell stays; `2_x!` keeps the cell's address instead, to read it any time. The bytes free are `m@0_-`, which can pass 32767, so compare it unsigned (TINYBAS, TBSPEED, TBSIZE) |
+| The version and the build | `0_2+@v!` at the very start; then `v@256/;` (the version), `v@240&16/;` (the CPU), `v@14&2/;` (the sub ID) and `v@1&` (1 in a checked build) | The second heap cell holds the [version-and-flags cell](b8script.md#memory-heap-and-machine-code) at the start of a run, so read it with the limit, before the first `_`; `4_` keeps both cells. `/` leaves the remainder on top, and `;` drops it. Test the version with `<` or `>`, never `=`: a later 1.x only adds, so "at least" is what a program needs: `v@256/; 1<( "Needs 1.1"$ 0)( ... 0)` |
 | A small table in the variables | `[Q5/%6*+a+6+]` | The cells of `a` to `y` are 50 bytes in a row in every interpreter here: a grid with no allocation and no address to keep. The spec doesn't promise the layout (LIGHTR14, LIGHTK) |
 | Stack in the heap | push `d@z@p@+! 2p^;`, pop `2~p^ z@+@:c!` | A flood fill with no recursion (MINES); TINYBAS keeps a byte stack the same way |
 | Swap two buffers | `g@h@g!h!` | Double-buffering for Life (LIFE) |
@@ -1115,7 +1116,7 @@ These are the slips that bite most, especially in the small games.
 | The last cell of the last row | Writing it can scroll some terminals; stop one column short (IDOL) |
 | A digit at the start of an editor line | It's taken as a line number; start the line with a space (tutorial) |
 | Stray keys as indexes | Mask them into range, or they write outside a table (LIGHTS14) |
-| System values differ by build | The break-off cell is in each CPU's appendix in [implementing.md](implementing.md); a program that uses it is tied to that build. The heap limit is not: read it with `0_@` at the start (under [Memory and data layout](#memory-and-data-layout)) |
+| System values differ by build | The addresses in each CPU's appendix in [implementing.md](implementing.md) tie a program that uses them to that build. The heap limit and the version-and-flags cell do not: read them with `0_@` and `0_2+@` at the start (under [Memory and data layout](#memory-and-data-layout)) |
 | A kit letter used for something else | The [kit letters](#kit-letters) are a convention: a program that loads a kit must not define the same letter again |
 | Code rewritten in place runs wrongly on a fast build | The base and fast builds cache where skips end, by address, heap included; run the skip-cache flush (under [Words and code as data](#words-and-code-as-data)) after changing code and before running it (B8SCALC) |
 

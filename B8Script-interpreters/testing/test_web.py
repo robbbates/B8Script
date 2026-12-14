@@ -9,7 +9,7 @@ ref.py prints, byte for byte, and stop with the same error (if any):
   - the programs' runs from test_programs.py (PI to 250 digits among them);
   - the scripted games of test_games.py (both versions) and test_tweets.py;
   - every game and program, briefly, with gamecheck.py's keys;
-  - the cases of test_events.py (the events, /; and the heap-limit cell),
+  - the cases of test_events.py (the events, /; and the system cells),
     with their timed keys, in ref.py's layout and in the page's (the
     break-report's stack lines compared by shape, as there).
 It also checks that web/b8script.html was built from the sources as they are (web/build.py).
@@ -108,9 +108,9 @@ for layout, plat, pref in (('', None, {}), (' (page layout)', PAGE, PAGE_REF)):
     for n, p, i, t, which, _ in test_events.CASES:
         for checked in ((False,) if which == 'u' else (True,) if which == 'c' else (False, True)):
             name = f'events {n}' + (' (checked)' if checked else '') + layout
-            r = Ref(test_events.with_off(p, pref.get('let', 0x8000)), i, timed=t, checked=checked, **pref)
+            r = Ref(p, i, timed=t, checked=checked, **pref)
             exp = test_events.norm(r.run(20_000_000))
-            out, err = js(test_events.with_off(p, pref.get('let', 0x8000)), i, checked, steps=20_000_000,
+            out, err = js(p, i, checked, steps=20_000_000,
                           timed=t, plat=plat)
             got = test_events.norm(out)
             ok = got == exp and err == r.error
@@ -120,7 +120,7 @@ for layout, plat, pref in (('', None, {}), (' (page layout)', PAGE, PAGE_REF)):
                 print(f'FAIL  {name}: error {err} (ref {r.error})\n      got {got[-120:]!r}\n      exp {exp[-120:]!r}')
             elif verbose:
                 print(f'ok    {name}: {got[-50:]!r}')
-section('the events, /; and the heap-limit cell')
+section('the events, /; and the system cells')
 
 b = subprocess.run([sys.executable, os.path.join(ROOT, 'web', 'build.py'), '--check'], capture_output=True, text=True)
 print(b.stdout.strip())

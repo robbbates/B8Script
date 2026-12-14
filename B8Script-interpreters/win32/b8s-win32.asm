@@ -3,7 +3,7 @@
 ;  Required Notice: Copyright 2026 Robb Bates (https://github.com/robbbates)
 ;  Licence: PolyForm Noncommercial License 1.0.0 (LICENSE.md at the top of
 ;  the repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
-;  Spec: docs/b8script.md (2026-11-24).
+;  Spec: docs/b8script.md (2026-12-14).
 ;
 ;  Assembler: NASM 2.16, flat binary output: the PE header is laid out by
 ;  hand at the top of this file, so the output IS the .EXE:
@@ -35,12 +35,12 @@
 ;             Each goes with either setting of the other two.
 ;
 ;  In every build Ctrl-C stops a running program (an unchecked runner stops
-;  without a word): see the console layer for the rules, the held key and
-;  the break-off cell.
+;  without a word): see the console layer for the rules and the held key.
 ;
 ;  Every build has the events, [0 error (checked builds only), [1 break, [2
 ;  end and [3 idle (see "Events"); '/;' in a printed string, which prints CR
-;  LF; and the heap limit in the first heap cell at the start of every run.
+;  LF; and the heap limit in the first heap cell and the version-and-flags
+;  cell (VFLAGS) in the second at the start of every run.
 ;
 ;  The console escapes of '$' (/{ /} /| /` /~) always send ANSI (VT100)
 ;  sequences: the output's console mode asks for them to be obeyed (see
@@ -105,14 +105,15 @@
 ;    0100h        the letter page: A-Z at +00h..+33h, a-z at +40h..+73h (a
 ;                 word's cell is 64 bytes below its variable's), the event
 ;                 cells in the gaps ([0 at +3Eh; [1, [2 and [3 at +74h, +76h
-;                 and +78h), the held key at +7Ah, the break-off cell at +7Bh,
-;                 the heap pointer at +7Ch, and the n~? line buffer at
+;                 and +78h), the held key at +7Ah (+7Bh is free), the heap
+;                 pointer at +7Ch, and the n~? line buffer at
 ;                 +80h..+FFh (127 characters and CR; the editor's input line
 ;                 uses it too)
 ;    0200h        PROG: the program text, ending in NUL; the heap starts after
 ;                 the NUL and may grow up to the heap limit, FF00h. A run
 ;                 starts with the limit in the heap's first cell (0_@ reads
-;                 it); the heap top stays where it is
+;                 it) and VFLAGS in the second (0_2+@); the heap top stays
+;                 where it is
 ;    FF00h-FFFFh  above the limit: not the program's (unused)
 ;  The stacks are outside the arena: the return stack is 112 entries below
 ;  RSTOP (in the image's uninitialised space below the arena) and the data
@@ -133,8 +134,6 @@ IMGSIZE equ     20000h          ; SizeOfImage: the arena is its last 64 KB
 LET     equ     0100h           ; the letter page (a B8Script address)
 HELD    equ     LET+7Ah         ; a key read by the break check, held for the
                                 ;   next '?' (0: none)
-BRKOFF  equ     LET+7Bh         ; the break-off cell: a non-zero byte here
-                                ;   makes Ctrl-C a key like any other
 HEAP    equ     LET+7Ch         ; the heap pointer (a cell)
 EV0     equ     LET+3Eh         ; the event cells, in gaps of the letter page:
 EV1     equ     LET+74h         ;   the body's address, or 0 if the event is
@@ -144,7 +143,13 @@ LINEBUF equ     LET+80h         ; the n~? line buffer
 PROG    equ     0200h           ; the program text
 HEAPLIM equ     0FFh            ; the heap limit, as a page: FF00h
 LIMIT   equ     HEAPLIM*256
-MAXFILE equ     LIMIT-PROG-3    ; the most a file may bring (room for CR LF NUL)
+MAXFILE equ     LIMIT-PROG-7    ; the most a file may bring (room for CR LF,
+                                ;   NUL and the two system cells); a longer
+                                ;   one is refused
+VERSION equ     0               ; the version: a count from 0 (1.0 is 0)
+VFLAGS  equ     VERSION*256+50h+2+CHECKED ; the version-and-flags cell: the
+                                ;   version, CPU 5 (x86), sub ID 1 (Windows),
+                                ;   and bit 0 set in a checked build
 
 RSTOP   equ     IB+0FF00h       ; the empty return stack (it grows down)
 RSMAX   equ     112             ; return stack entries (checked builds)
@@ -271,7 +276,8 @@ tstart:
 %endmacro
 
 ; run0: start running at ESI. The heap starts after the stored program's
-; NUL, and its first cell gets the heap limit. TOS is popped: the data stack
+; NUL; its first cell gets the heap limit and its second the version and
+; flags. TOS is popped: the data stack
 ; is as the last line left it. (The runner's startup runs on into it; in the
 ; editor builds it follows ^G, and each run starts with no event set.)
 %macro  RUN0CODE 0
@@ -280,7 +286,8 @@ run0:   mov     edx,ARENA+PROG
         cmp     byte [edx-1],0
         jne     .st1
         mov     [ARENA+HEAP],dx
-        mov     word [edx],LIMIT        ; the heap limit, in the first heap cell
+        mov     dword [edx],VFLAGS*10000h+LIMIT ; the heap limit and the
+                                        ;   version-and-flags cell
 %if EDITOR
         xor     eax,eax                 ; (a runner's memory starts as zeros)
         mov     [ARENA+EV0],ax          ; no event is set ...
@@ -392,7 +399,9 @@ token:  mov     edi,NAMEBUF
 
 ; load: read the file named in NAMEBUF into PROG, and end the text with a
 ; NUL. No such file (or no name): no text, since ReadFile on the failed
-; handle reads nothing (it sets the count to 0 first). The editor's ^R
+; handle reads nothing (it sets the count to 0 first). A file too long to
+; leave room for the NUL and the two system cells below the heap limit (more
+; than MAXFILE bytes: one more is read to tell) is no text too. The editor's ^R
 ; (cread) runs on into it, after setname.
 %if EDITOR
 cread:  call    setname
@@ -410,7 +419,7 @@ load:   xor     eax,eax
         push    0
         lea     ecx,[V(v_cnt)]
         push    ecx
-        push    MAXFILE
+        push    MAXFILE+1
         push    ARENA+PROG
         push    eax
         call    [V(iat_ReadFile)]
@@ -420,7 +429,10 @@ load:   xor     eax,eax
         pop     eax                     ; (the handle stays open)
 %endif
         mov     eax,[V(v_cnt)]
-        mov     byte [ARENA+PROG+eax],0 ; the end of the file counts as NUL
+        cmp     eax,MAXFILE
+        jbe     .ld0
+        xor     eax,eax                 ; too long: no text
+.ld0:   mov     byte [ARENA+PROG+eax],0 ; the end of the file counts as NUL
 %if EDITOR
         ; The editor's text ends at the file's first ^Z (as in the CP/M
         ; builds) or NUL, and every line must end in LF: a last line
@@ -1244,10 +1256,8 @@ pdec:   xor     edx,edx
 ;    - any other key that the break check reads is held at HELD for the
 ;      next '?', and a newer one takes its place;
 ;    - '?' (getk) takes the held key first;
-;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-;      key like any other, but two of them within about 250 ms still stop it;
-;    - with [1 set (and the break key on) Ctrl-C waits for a second key in
-;      the same way, and then runs [1 (evbrk).
+;    - with [1 set, Ctrl-C runs it (evbrk), but two within about 250 ms
+;      still stop the program.
 ;  Both are called straight from a handler (or from rpoll), never from a
 ;  routine under one: the checked build's report counts on finding one
 ;  return address above the data stack, and evbrk looks at that address.
@@ -1408,27 +1418,40 @@ pollk:  xor     eax,eax
         mov     [ARENA+HELD],al         ; held for the next '?'
 pk1:    cmp     al,3
         jne     gk9
-; ctlc: Ctrl-C has been read. If the break key is on and [1 is not set,
-; that is the end. If not, wait about 250 ms for one more key: a second
-; Ctrl-C is the end too; any other key is held (the newest wins). Then if
-; the program has turned the break key off, the Ctrl-C goes to the program:
-; returns AL = 3, zero flag clear. If not, [1 runs (evbrk).
-ctlc:   mov     al,[ARENA+BRKOFF]
-        or      al,[ARENA+EV1+1]
+; ctlc: Ctrl-C has been read. If [1 is not set, that is the end. If it is,
+; wait about 250 ms for one more key: a second Ctrl-C is the end too; any
+; other key is held (the newest wins). Then [1 runs (evbrk, which follows).
+ctlc:   cmp     byte [ARENA+EV1+1],0
 .ct0:   jz      brk
         xor     eax,eax
         mov     al,250
         CALLP   waitk
         cmp     al,3
         je      .ct0                    ; (the zero flag takes the JZ there)
-        test    al,al
-        jz      .ct3
-        mov     [ARENA+HELD],al
-.ct3:   cmp     byte [ARENA+BRKOFF],0
-        je      evbrk
-        mov     al,3
-        test    al,al
-        ret
+        mov     [ARENA+HELD],al         ; the second key is held; with none,
+                                        ;   the Ctrl-C a poll held goes
+; evbrk: Ctrl-C with [1 set (ctlc falls in here). On the stack: where pollk
+; or getk was called from. From the poll (rpnx) the program carries on at
+; the IP when the body returns; from '?' the '?' runs again, with its count.
+evbrk:  pop     eax
+        cmp     eax,rpnx
+        je      .eb2                    ; the poll
+        dec     esi                     ; '?': back on it
+        cmp     eax,line.lnr
+        jne     .eb2
+        mov     ebx,[V(v_qtos)]         ; n~?: its count, as it was
+.eb2:   mov     edx,ARENA+EV1
+        mov     eax,evstb
+; evcall: run the body of the event whose cell is at EDX (it is set), and
+; come back to ESI, through the stub at EAX. TOS is kept.
+evcall: sub     edi,12
+        mov     [edi+8],esi             ; where to carry on,
+        movzx   esi,word [edx]
+        or      esi,ARENA
+        mov     [edi+4],esi             ; the body, to put back,
+        mov     [edi],eax               ; and the stub, on top
+        mov     word [edx],0            ; the cell is clear while it runs
+        jmp     ebp
 
 %if CHECKED=0
  %if EDITOR
@@ -1457,8 +1480,8 @@ brk     equ     e_break                 ; the checked build reports B (then [2)
 ;              the program (running [2), else it carries on.
 ;    [2 end    every ending (evend): the NUL, '\' with no closer, a stop by
 ;              Ctrl-C or an error (after its report). Both stacks are
-;              cleared first, and so are [1, [2 and the break-off cell
-;              (evfire). Its ']' ends the program.
+;              cleared first, and so are [1 and [2 (evfire). Its ']' ends
+;              the program.
 ;    [3 idle   0? at a console, while no key comes (keyn). Its ']' goes back
 ;              to the '?'. (Input that is not a console is never waited
 ;              for: 0? reads a byte, or 0 at its end.)
@@ -1507,32 +1530,6 @@ evdef:  lea     ecx,[edx+'A'-'0']       ; a digit gives 0-9
         xor     eax,eax                 ;   or 0 for an empty one
 .ed2:   mov     [ARENA+LET+ecx],ax
         jmp     def1.sk
-
-; evbrk: Ctrl-C with [1 set (from ctlc). On the stack: where pollk or getk
-; was called from. From the poll (rpnx) the program carries on at the IP
-; when the body returns; from '?' the '?' runs again, with its count.
-evbrk:  cmp     byte [ARENA+HELD],3     ; a Ctrl-C that pollk held goes
-        jne     .eb1
-        mov     byte [ARENA+HELD],0
-.eb1:   pop     eax
-        cmp     eax,rpnx
-        je      .eb2                    ; the poll
-        dec     esi                     ; '?': back on it
-        cmp     eax,line.lnr
-        jne     .eb2
-        mov     ebx,[V(v_qtos)]         ; n~?: its count, as it was
-.eb2:   mov     edx,ARENA+EV1
-        mov     eax,evstb
-; evcall: run the body of the event whose cell is at EDX (it is set), and
-; come back to ESI, through the stub at EAX. TOS is kept.
-evcall: sub     edi,12
-        mov     [edi+8],esi             ; where to carry on,
-        movzx   esi,word [edx]
-        or      esi,ARENA
-        mov     [edi+4],esi             ; the body, to put back,
-        mov     [edi],eax               ; and the stub, on top
-        mov     word [edx],0            ; the cell is clear while it runs
-        jmp     ebp
 
 ; endprog: the inner loop read a NUL. At one of the three stubs it is an
 ; event body returning (evstub); anywhere else the program has ended
@@ -1596,13 +1593,12 @@ evend:  cmp     byte [ARENA+EV2+1],0
 EVNUL   equ     evend
 SKEND   equ     evend
 %endif
-; evfire: run [2. [1, [2 and the break-off cell are cleared first, so that a
-; Ctrl-C during it stops at once, and so are both stacks.
+; evfire: run [2. [1 and [2 are cleared first, so that a Ctrl-C during it
+; stops at once, and so are both stacks.
 evfire: movzx   esi,word [ARENA+EV2]
         or      esi,ARENA               ; the IP: the body
         xor     eax,eax
         mov     [ARENA+EV1],eax         ; [1 and [2
-        mov     [ARENA+BRKOFF],al
         mov     esp,[V(v_dstop)]
         mov     ebx,esi                 ; (no TOS, but a cell in the arena)
         mov     edi,RSTOP-4             ; only the end stub on the return
@@ -2019,7 +2015,7 @@ edend:  push    ebx
 ; edit: start a new input line.
 edit:   mov     edi,RSTOP               ; the return stack is empty
         xor     eax,eax
-        mov     [ARENA+HELD],ax         ; no key is held, and the break key is on
+        mov     [ARENA+HELD],al         ; no key is held
         mov     [V(v_edln)],eax         ; no line is being edited
         mov     ebx,ARENA+LINEBUF       ; EBX = the cursor,
         mov     edx,ebx                 ;   EDX = the end of the line

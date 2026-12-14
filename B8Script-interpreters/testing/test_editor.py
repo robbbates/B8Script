@@ -61,6 +61,7 @@ class Ed:
         self.timed = []                 # keys to press while a list is running
         self.chunks = []
         self.heaplim = t.get('heaplim', (TRAP & 0xFF00) if cpm else sy['HEAPLIM'] << 8)
+        self.vcell = t.get('vcell', sy.get('VFLAGS'))      # the version-and-flags cell
         if self.disk:
             self.load()
 
@@ -97,7 +98,7 @@ class Ed:
     def run(self, typed, queue, stored):
         sy = self.sy
         r = Ref(self.text(), bytes(queue), prog_at=sy['PROG'], let=sy['LET'], linebuf=sy['LINEBUF'],
-                heaplim=self.heaplim, checked=self.checked)
+                heaplim=self.heaplim, checked=self.checked, vcell=self.vcell)
         r.m[sy['LINEBUF']:sy['LINEBUF'] + len(typed) + 3] = typed + b'\r\n\0'
         r.m[sy['LET']:sy['LET'] + 0x74] = self.cells
         r.undef, r.ds = self.undef, self.ds
@@ -355,7 +356,7 @@ CHK_SESSIONS = {
     'variables start at 0 and words undefined': [R(b' q@# j@#'), R(b' 1 2 W "no"$'), R(b' [W 3#]W')],
 }
 
-# The events, the /; escape and the heap-limit cell, as a run started from
+# The events, the /; escape and the system cells, as a run started from
 # the editor has them: each run starts with no event set and the heap limit
 # in its first heap cell, and [2 runs when it ends.
 EV_SESSIONS = {
@@ -364,6 +365,8 @@ EV_SESSIONS = {
     'the stack after [2': [R(b' 1 2 [2 3]'), R(b' #'), R(b' 5 6'), R(b' [2]'), R(b' + #')],
     'the heap limit in the first heap cell, every run': [
         R(b' 0_@#'), R(b'1 0_@#'), G, R(b' 7_; 0_ 7- @#'), R(b'2 "abc"$'), G, R(b' 0_@ 0_ - #')],
+    'the version-and-flags cell beside it, every run': [
+        R(b' 0_2+@#'), R(b'1 0_2+@#'), G, R(b' 7_; 0_ 5- @#'), R(b'2 4_ 9_; 2+@#'), G],
     '/; in a string': [R(b' "a/;b/;"$ 1#'), R(b'1 "x/;"$'), G],
     '[3 and a key typed at once': [R(b' [3 "."$] 0?#') + b'k', R(b' 6#')],
 }
@@ -396,8 +399,6 @@ TIMED = {
         True, [R(b'1 [A "a"$]'), G, R(b' "/~/~/~/~/~x"$'), R(b' A'), R(b' 1 2 3 4 "/~/~."$ A')], [],
         [rb'\r\nErr s @ 0,15\r\nD:0:\r\nR:0\r\n\x1b\[\?25h A\r\na 1 2 3 4 "/~/~\."\$ A\r\n'
          rb'\x1b\[4;5H\x1b\[2;3H\.a$']),
-    'the break key is on again for the next line': (
-        None, [R(b' 1 %d.' % 0), R(b' 1("."$ 1)'), R(b' 8#')], [(60, b'\x03')], [rb'\.{10,}.* 8#\r\n8$']),
 }
 EV_TIMED = {
     'Ctrl-C with [1 set runs it, and f = 0 ends the run with [2': (
@@ -488,7 +489,6 @@ def check_editor(base, verbose=True, target=None):
     for title, (only, steps, timed, pats) in list(TIMED.items()) + list(EV_TIMED.items()):
         if only is not None and only != checked:
             continue
-        steps = [s.replace(b' 1 0.', b' 1 %d.' % (sy['LET'] + 0x7B)) for s in steps]
         timed = [(n + len(SHOW), k) for n, k in timed]   # (the counts are from after the start's SHOW)
         r = mkrun(steps, timed, None)
         got = r.run()

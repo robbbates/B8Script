@@ -107,7 +107,7 @@ HEXDUMP_CASES = [
 
 # ---- LEDIT ----
 
-LEDIT_HEAP = 2 + 14 + 25 + 43 + 36 + 36     # what LEDIT allocates before its text
+LEDIT_HEAP = 14 + 25 + 43 + 36 + 36     # what LEDIT allocates before its text
 
 
 def ledit(data, keys, typed=None, room=None):

@@ -64,8 +64,8 @@ B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
 dropped, fresh heap memory undefined, the 6502 small checked builds under 2K, and "1.x only adds". Left before the
 freeze: the last rethink.md pass, the corpus stage, the reformat, and the Objects kit.
 
-**Also open for Robb:** the trial's program rewrites in `experiments/events/programs/` (recommended: all five, in the
-corpus stage); kits expanded by `b8strip.py` (not answered yet).
+**Also decided 2026-12-14:** the trial's five rewrites go in with the corpus stage; kits are not expanded by
+`b8strip.py` (it only strips), but every program is brought up to the kits it uses, in the corpus stage.
 
 **Recent decisions worth knowing:** events, `/;` and the heap-limit cell are in the spec and every build (PR 93). All
 unchecked builds stay (they're always faster). Checked small and base runners must fit 2,048 bytes; exceptions: fast,

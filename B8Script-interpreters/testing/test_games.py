@@ -329,59 +329,59 @@ TESTS += [
 ]
 
 
-# Idol, seed 1 (n at once on the title starts a new game): home is Xeva (Industry, policed). The chart chooses the nearest
+# Idol, seed 1 (a NUL first stirs the seed once, as the title's wait does, then n starts a new game): home is Xeva (Industry, policed). The chart chooses the nearest
 # system in range; s steps to the next farther, Return jumps. Xeva makes
 # machinery (cheap) and Talo, the eighth system out, is agricultural and wants it
 TESTS += [
-    ('IDOL', 'fly: step, jump, refuel', b'nss\rf',
+    ('IDOL', 'fly: step, jump, refuel', b'\0nss\rf',
      [b'Docked at Xeva.', b'Docked at Kaxe.', b'Day 2', b'Fuel 4/7', b'Debt 5050',
       b'Refuelled 3 units for 60.', b'Cr 940']),
-    ('IDOL', 'a profitable trade', b'nmsssb\rcsssssss\rmsssx\r',
+    ('IDOL', 'a profitable trade', b'\0nmsssb\rcsssssss\rmsssx\r',
      [b'Buy Machinery: how many (Return for 20)? ', b'Bought 20 t of Machinery for 980.',
       b'Docked at Talo.', b'Sold 20 t of Machinery for 1400.', b'Cr 1420']),
-    ('IDOL', 'an upgrade, then too little money', b'nysbsbr',
+    ('IDOL', 'an upgrade, then too little money', b'\0nysbsbr',
      [b'Shield\x1b[5;17H0 of 2\x1b[5;46H  1000', b'Bought: Shield.',
       b'Courier L1 S1 M0', b'Cr 0\x1b', b"You can't pay for that.", b'The hull needs no repair.']),
-    ('IDOL', 'ships at a high-tech system, at the trade-in price', b'nsss\rysssssssb',
+    ('IDOL', 'ships at a high-tech system, at the trade-in price', b'\0nsss\rysssssssb',
      [b'Docked at Orelma.', b'Freighter\x1b[12;17H50 t, tank 8, hull 50\x1b[12;46H  6500',
       b'Clipper\x1b[14;17H70 t, tank 10, hull 80\x1b[14;46H 27500', b'You fly one already.']),
     # two missiles bought at home win against the level 0 pirate at Bequon
-    ('IDOL', 'a duel won with missiles', b'nyssbbc' + b's' * 11 + b'\rmm',
+    ('IDOL', 'a duel won with missiles', b'\0nyssbbc' + b's' * 11 + b'\rmm',
      [b'Bought: Missile.', b'Duel: pirate ship, level 0', b'Your missile hits for 15.',
       b'You win. A bounty of 250.', b'You salvage 3 t of Ore.', b'Docked at Bequon.']),
-    ('IDOL', 'a duel lost: game over', b'n' + b's' * 16 + b'\rc' + b'l' * 30 + b'x',
+    ('IDOL', 'a duel lost: game over', b'\0n' + b's' * 16 + b'\rc' + b'l' * 30 + b'x',
      [b'Duel: pirate ship, level 1', b'You close in.', b'The pirate hits you for ',
       b'Your ship is destroyed, and you with it. Game over.', b'Press a key.', b'Bye.']),
     # the police scan you on the way back home on day 3
-    ('IDOL', 'a police scan: submit', b'nmssssssb5\rc\r\rs',
+    ('IDOL', 'a police scan: submit', b'\0nmssssssb5\rc\r\rs',
      [b'Bought 5 t of Narcotics for 730.', b'The police find 5 t of contraband. s submits, r resists.',
       b'They take it and fine you 600.', b'Docked at Xeva.', b'Cr 0\x1b', b'Debt 5430']),
-    ('IDOL', 'a police scan: resist', b'nmssssssb5\rc\r\rrf',
+    ('IDOL', 'a police scan: resist', b'\0nmssssssb5\rc\r\rrf',
      [b'You resist the police!', b'Duel: police ship, level 3', b'Wanted 20']),
-    ('IDOL', 'pay the loan', b'nl500\rl\rl',
+    ('IDOL', 'pay the loan', b'\0nl500\rl\rl',
      [b'Pay how much (Return for 1000)? ', b'You pay 500 off the loan.', b'Debt 4500',
       b'Debt 4000', b'You have no cash.']),
     # the Heart of the idol lies at Usis, the 14th system out
-    ('IDOL', 'an idol part found, its price, then known', b'n' + b's' * 13 + b'\rtct\rt',
+    ('IDOL', 'an idol part found, its price, then known', b'\0n' + b's' * 13 + b'\rtct\rt',
      [b'Docked at Usis.', b"The Idol's Heart is here: 18 t of Medicine and 19 t of Textiles (t trades).",
       b"The Idol's Heart wants 18 t of Medicine and 19 t of Textiles.",
       b"The Idol's Heart lies at Usis: 18 t of Medicine and 19 t of Textiles."]),
     # offers and rumours on docking; the second offer at Kaxe goes to Qucelo, by way of Rasoar
-    ('IDOL', 'offers and a rumour', b'n\rk\r',
+    ('IDOL', 'offers and a rumour', b'\0n\rk\r',
      [b'Docked at Xeva.', b"Rumour: the Idol's RHand lies at Damige.", b'Docked at Orbuso.',
       b"Rumour: the Idol's LHand lies at Suelne.", b'Offer 1: 9 t of Food to Tixeta, by day 7, pay 880.',
       b'Take which? ']),
-    ('IDOL', 'a contract delivered', b'nss\rk2fcsssssssssssss\rfcssssssssssssssssssssssssssss\r',
+    ('IDOL', 'a contract delivered', b'\0nss\rk2fcsssssssssssss\rfcssssssssssssssssssssssssssss\r',
      [b'Offer 2: 5 t of Ore to Qucelo, by day 9, pay 900.', b'Contract taken.', b'5 t Ore',
       b'to Qucelo by day 9', b'Docked at Qucelo.', b'You deliver: 900.', b'Cr 840']),
-    ('IDOL', 'sealed cargo sold', b'nss\rk2mssssssssx',
+    ('IDOL', 'sealed cargo sold', b'\0nss\rk2mssssssssx',
      [b'Sealed Ore', b'You sell the sealed cargo for 180. You are wanted, and owe more.',
       b'Debt 5200', b'Wanted 20']),
     # a save code made, loaded back, and played on: the state cells and the stock
     # here are checked by idol_save() below; here the messages
-    ('IDOL', 'a save code', b'nmsssb\rcss\rv',
+    ('IDOL', 'a save code', b'\0nmsssb\rcss\rv',
      [b'Save code: cEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV8aE']),
-    ('IDOL', 'a mistyped save code refused, then the right one', b'lcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV9aE\rlcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV8aE\r',
+    ('IDOL', 'a mistyped save code refused, then the right one', b'\0lcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV9aE\rlcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV8aE\r',
      [b'That code is not right.', b'Docked at Kaxe.', b'Cr 20\x1b', b'Debt 5050', b'Fuel 4/7', b'Cargo 20/20']),
 ]
 
@@ -391,9 +391,9 @@ TESTS += [
 # cells 0 to 33 and the stock where you are are compared, after loading and
 # again after playing on.
 IDOL_SAVES = [
-    (b'nmsssb\rcss\rv', b'mb\rcs\r'),
-    (b'nss\rk2mssssssssbcs\rv', b'\rf\r'),
-    (b'n' + b's' * 13 + b'\rtv', b'sss\rf'),
+    (b'\0nmsssb\rcss\rv', b'mb\rcs\r'),
+    (b'\0nss\rk2mssssssssbcs\rv', b'\rf\r'),
+    (b'\0n' + b's' * 13 + b'\rtv', b'sss\rf'),
 ]
 
 
@@ -433,17 +433,17 @@ def idol_cells(**kw):
 # Medicine and 13 t of Machinery
 IDOL_BASE = dict(pos=43, c4=26, c3=13, pods=2, cashlo=3000, day=50)
 TESTS += [
-    ('IDOL', 'an idol part traded', b'l' + idol_code(idol_cells(**IDOL_BASE), [60] * 8) + b'\rt',
+    ('IDOL', 'an idol part traded', b'\0l' + idol_code(idol_cells(**IDOL_BASE), [60] * 8) + b'\rt',
      [b"The Idol's Base is here: 26 t of Medicine and 13 t of Machinery (t trades).",
       b"You trade for the Idol's Base: 1 of 6.", b'Idol 1/6', b'Cargo 0/40']),
-    ('IDOL', 'the win', b'l' + idol_code(idol_cells(held=31, debt=0, **IDOL_BASE), [60] * 8) + b'\rt\r',
+    ('IDOL', 'the win', b'\0l' + idol_code(idol_cells(held=31, debt=0, **IDOL_BASE), [60] * 8) + b'\rt\r',
      [b"You trade for the Idol's Base: 6 of 6.", b' is whole and the loan is paid. You win in 50 days!',
       b'Press a key.', b'Bye.']),
-    ('IDOL', 'the end at day 999', b'l' + idol_code(idol_cells(day=998, held=5), [60] * 8) + b'\r\r\r',
+    ('IDOL', 'the end at day 999', b'\0l' + idol_code(idol_cells(day=998, held=5), [60] * 8) + b'\r\r\r',
      [b'Day 999', b'Day 999: the end. You held 2 of the six parts of the Idol of ', b'Bye.']),
     # a hull of 2 loses the first duel out (the 16th system): with an escape pod,
     # and without one
-    ('IDOL', 'a duel lost with an escape pod', b'l' + idol_code(idol_cells(hull=2, escape=1, c0=10), [60] * 8)
+    ('IDOL', 'a duel lost with an escape pod', b'\0l' + idol_code(idol_cells(hull=2, escape=1, c0=10), [60] * 8)
      + b'\r' + b's' * 16 + b'\rcl',
      [b'Duel: pirate ship', b'Your ship is lost. The escape pod takes you home to a new Courier.',
       b'Docked at Xeva.', b'Debt 10050', b'Cargo 0/20']),
@@ -498,7 +498,7 @@ def idol_saves(path):
         code = re.findall(rb'Save code: ([A-Za-z0-9_-]{48})', out)[-1]
         for tail in (b'', more):
             a, _ = play(path, keys + tail)
-            b, _ = play(path, b'l' + code + b'\r' + tail)
+            b, _ = play(path, b'\0l' + code + b'\r' + tail)
             ok = idol_state(a) == idol_state(b) and a.error is None and b.error is None
             bad += not ok
             print(f'{"PASS" if ok else "FAIL"}  IDOL      save code {code.decode()} loads back'

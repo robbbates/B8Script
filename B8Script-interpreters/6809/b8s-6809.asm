@@ -3,7 +3,7 @@
 ;  Required Notice: Copyright 2026 Robb Bates (https://github.com/robbbates)
 ;  Licence: PolyForm Noncommercial License 1.0.0 (LICENSE.md at the top of
 ;  the repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
-;  Spec: docs/b8script.md (2026-11-24).
+;  Spec: docs/b8script.md (2026-12-14).
 ;  Follows the design of the Z80 interpreter (z80/b8s-z80.asm).
 ;
 ;  The switches, in the EQU lines below (CPM is always 0: the 6809 has no
@@ -38,12 +38,13 @@
 ;                 DF00h-DFFFh.
 ;
 ;  In every build Ctrl-C stops a running program (the unchecked build goes
-;  to EXIT without a word): see the console layer below for the rules, the
-;  held key and the break-off cell at 827Bh.
+;  to EXIT without a word): see the console layer below for the rules and
+;  the held key.
 ;
 ;  Every build has the events: [1 break, [2 end and [3 idle, and in the
 ;  checked build [0 error (see "Events", after the console layer). Every
-;  run starts with the heap limit in the first heap cell, so 0_@ reads it.
+;  run starts with the heap limit in the first heap cell, so 0_@ reads it,
+;  and the version-and-flags cell (VFLAGS) in the second, for 0_2+@.
 ;
 ;  Assembler: asm80, M6809 mode.
 ; =============================================================================
@@ -111,14 +112,15 @@ SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
 ;    8200h-82FFh  letter page (LET): A..Z at +00h..+33h, a..z at +40h..+73h
 ;                 (a word cell is always 64 bytes below its variable), the
 ;                 heap pointer at +7Ch (= z10+), interpreter variables in the
-;                 gaps, and the n~? line buffer at +80h..+FFh. The break-off
-;                 cell is at +7Bh (827Bh); the event cells at +3Eh ([0) and
-;                 +74h, +76h, +78h ([1, [2, [3); +7Ah is free.
+;                 gaps, and the n~? line buffer at +80h..+FFh. The event
+;                 cells are at +3Eh ([0) and +74h, +76h, +78h ([1, [2, [3);
+;                 +7Ah and +7Bh are free.
 ;    8300h-       PROG, the program text, NUL-terminated; the heap starts
 ;                 after the NUL and grows to HEAPLIM*256 (F000h; EF00h
 ;                 with base, DF00h in the fast build). Each run starts with
-;                 HEAPLIM*256 in the first heap cell (the heap top is not
-;                 moved), so 0_@ reads the limit.
+;                 HEAPLIM*256 in the first heap cell and VFLAGS in the
+;                 second (the heap top is not moved), so 0_@ reads the
+;                 limit and 0_2+@ the version and flags.
 ;    EF00h-EFFFh  base: the skip cache (CPAGE), the page at the heap limit,
 ;                 which the heap never reaches. (Fast build: DF00h-DFFFh.)
 ;    F000h-       this image (ROM). The reset vector (FFFEh) must point to
@@ -158,6 +160,10 @@ PROG    EQU     8300h           ; where the loader puts the program text
                                 ; (the checked startup counts on it being
                                 ; the page after LETPAGE)
 ROM     EQU     0F000h-FAST*1000h ; where the image starts (the fast build: E000h)
+VERSION EQU     0               ; the version: a count from 0 (1.0 is 0)
+VFLAGS  EQU     VERSION*256+40h+CHECKED ; the version-and-flags cell: the
+                                ;   version, CPU 4 (the 6809), sub ID 0, and
+                                ;   bit 0 set in a checked build
 HEAPLIM EQU     ROM/256-QK      ; the heap must stay below F000h (a page);
                                 ;   with base EF00h, the fast build DF00h
 CPAGE   EQU     HEAPLIM         ; the skip cache's page (base and the fast
@@ -179,8 +185,6 @@ SSAV    EQU     3Ah             ; checked: S as each character starts (big-
                                 ;   endian): the return stack an error reports
 PSAV    EQU     3Ch             ; checked: the address '$' prints from (big-
                                 ;   endian), put back on the stack for a Q
-BRKOFF  EQU     7Bh             ; the break-off cell (827Bh, z9+): 0 = the
-                                ;   break key is on
 EV0     EQU     3Eh             ; the event cells (big-endian): the body's
 EV1     EQU     74h             ;   address, or a high byte of 0 for none
 EV2     EQU     76h             ;   (no body is in page 0). [0 error in the
@@ -253,7 +257,6 @@ sz:     CLR     ,X+
         ENDIF
         IF      1-CHECKED
         CLR     <KEYBUF         ; no key held
-        CLR     <BRKOFF         ; the break key is on
         CLR     <EV1            ; no event set
         CLR     <EV2
         CLR     <EV3
@@ -266,7 +269,10 @@ sc:     LDA     ,X+             ;   after the program's NUL
         STB     <HEAP           ; (little-endian)
         STA     <HEAP+1
         LDD     #HEAPLIM        ; the heap limit in the first heap cell
-        STD     ,X              ;   (00h, then the page: little-endian)
+        STD     ,X              ;   (00h, then the page: little-endian),
+        LDD     #(VFLAGS&0FFh)*256+VFLAGS/256 ; and the version-and-flags
+        STD     2,X             ;   cell in the second (the heap top is not
+                                ;   moved)
         IF      CHECKED
         STX     <PEND           ; the heap may never go below this
         ENDIF
@@ -506,14 +512,13 @@ rd1:    BSR     isdig
 ;    - any other key that the break check reads is held in KEYBUF for the
 ;      next '?', and a newer one takes its place;
 ;    - '?' (getk) takes the held key first;
-;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-;      key like any other, but two of them within about 250 ms still stop it;
-;    - with [1 set, Ctrl-C waits for a second key in the same way, and then
-;      runs [1 (evbrk), unless BRKOFF is set too: that wins.
+;    - with [1 set, Ctrl-C runs it (evbrk), but two within about 250 ms
+;      still stop the program.
 ;  On a break the unchecked build ends without a word (EXIT); the checked
 ;  one reports B. Either then runs [2. All three keep B, X, Y and U, unless
 ;  they start [1.
 ; =============================================================================
+cc9:    RTS
 ; pollk: the break check, at every word call and every true ')' loop-back.
 ; It looks at the keyboard only once in 256 calls.
 pollk:  DEC     <COUNT
@@ -530,31 +535,24 @@ getk:   LDA     <KEYBUF         ; a held key goes first, and is taken out of
         BNE     cc9
         JSR     KEY
         BEQ     cc9
-; ctlc: a key has been read. If it is Ctrl-C, the break key is on and [1
-; is not set, that is the end. Otherwise wait about 250 ms for one more key:
-; a second Ctrl-C is the end too; any other key is held (the newest wins).
-; Then with the break key off the Ctrl-C goes on: A = 3, zero flag clear;
-; with it on, [1 runs.
+; ctlc: a key has been read. If it is Ctrl-C and [1 is not set, that is
+; the end. If [1 is set, wait about 250 ms for one more key: a second Ctrl-C
+; is the end too; any other key is held (the newest wins). Then [1 runs
+; (evbrk, which follows).
 ctlc:   CMPA    #3
         BNE     cc9
-        LDA     <BRKOFF
-        ORA     <EV1            ; (the high byte: not 0 if [1 is set)
+        LDA     <EV1            ; (the high byte: not 0 if [1 is set)
         BEQ     brk
         PSHS    X
         LDX     #250*MSLOOP
 cc1:    JSR     KEY
         BNE     cc2
         LEAX    -1,X
-        BNE     cc1
-        BRA     cc3
+        BNE     cc1             ; (none came: A = 0)
 cc2:    CMPA    #3
         BEQ     brk
-        STA     <KEYBUF
-cc3:    PULS    X
-        TST     <BRKOFF
-        BEQ     evbrk           ; the break key is on: [1 is set
-        LDA     #3
-cc9:    RTS
+        STA     <KEYBUF         ; the second key is held; with none, the
+        PULS    X               ;   Ctrl-C a poll held goes
         IF      1-CHECKED
 brk     EQU     fin             ; the unchecked build stops without a word;
         ENDIF
@@ -577,8 +575,7 @@ brk     EQU     e_break         ;   the checked build reports B (the report
 ;              flag: 0 ends the program (running [2), else it carries on.
 ;    [2 end    every ending: the NUL, '\' with no closer, a stop by Ctrl-C or
 ;              an error (after the report). Both stacks are cleared, and so
-;              are [1, [2 and the break-off cell, so a Ctrl-C during it
-;              stops at once.
+;              are [1 and [2, so a Ctrl-C during it stops at once.
 ;    [3 idle   each millisecond that 0? waits with no key; its ']' goes back
 ;              to the '?'.
 ;
@@ -602,16 +599,12 @@ NXT     EQU     fnext           ; the inner loop, where a body starts
 NXT     EQU     next
         ENDIF
 
-; evbrk: Ctrl-C with [1 set and the break key on (from ctlc; on S, what
-; ctlc returns to). A Ctrl-C that pollk held goes. From the break poll the
+; evbrk: Ctrl-C with [1 set (from ctlc, which falls in here; on S, what
+; ctlc returns to). From the break poll the
 ; program carries on at the IP; from '?' (getk, at ktret or lnret) the '?'
 ; runs again with its count: n~? has made it the most allowed, which is
 ; made minus that again.
-evbrk:  LDA     <KEYBUF
-        CMPA    #3
-        BNE     eb1
-        CLR     <KEYBUF
-eb1:    PULS    X               ; where ctlc was to return to
+evbrk:  PULS    X               ; where ctlc was to return to
         LDD     #(evstb&0FFh)*256+EV1 ; [1, and the stub that puts it back
         CMPX    #ktret
         BEQ     evq             ; n? or 0?
@@ -657,13 +650,12 @@ evb:    PULS    D               ; break: [1 back, and its flag
 evr:    PULS    Y               ; where to carry on
         JMP     NXT
 ; evx: the end (also after an error's report). [2 runs if it is set, with
-; both stacks cleared; [1, [2 and the break-off cell are cleared first.
+; both stacks cleared; [1 and [2 are cleared first.
 evx:    TST     <EV2
         LBEQ    EXIT
         LDY     <EV2
         CLR     <EV1
         CLR     <EV2
-        CLR     <BRKOFF
         LDU     #DSTOP
 evgo:   LDS     #RSTOP          ; a body that ends the program: S holds only
         LDX     #evste          ;   the end stub

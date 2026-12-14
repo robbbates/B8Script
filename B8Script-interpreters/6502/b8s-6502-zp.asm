@@ -4,10 +4,10 @@
 ;  Required Notice: Copyright 2026 Robb Bates (https://github.com/robbbates)
 ;  Licence: PolyForm Noncommercial License 1.0.0 (LICENSE.md at the top of
 ;  the repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
-;  Spec: docs/b8script.md (2026-11-24). n~? does no more editing than
-;        Backspace. Ctrl-C stops every build (see the console layer); the
-;        break-off cell is BRKOFF, $047B. Every build has the events,
-;        [0 to [3 (see "Events"; an unchecked build never runs [0).
+;  Spec: docs/b8script.md (2026-12-14). n~? does no more editing than
+;        Backspace. Ctrl-C stops every build (see the console layer). Every
+;        build has the events, [0 to [3 (see "Events"; an unchecked build
+;        never runs [0).
 ;
 ;  This is the smaller of the two 6502 interpreters. b8s-6502.asm keeps the
 ;  data stack in pages 2 and 3 (252 cells) and leaves zero page almost free;
@@ -113,8 +113,7 @@ PLACE   EQU     08h             ; 08-09 the address of the character being
 ; The error report runs after the program, so it may use the zero page that
 ; machine code has ($02, $03, $0A-$0D; but not $0A-$0D once it prints
 ; numbers, since a full stack and '#' reach down to them):
-P       EQU     02h             ; 02-03 the place, copied (PLACE is the
-CO      EQU     08h             ;   report's own scratch then, CO)
+CO      EQU     02h             ; 02-03 the column, and the report's scratch
 LN      EQU     0Ah             ; 0A-0B the line being reported
         ENDIF
 
@@ -131,11 +130,11 @@ LN      EQU     0Ah             ; 0A-0B the line being reported
 ;               the n~? line buffer at +80..+FF. The checked build's cells
 ;               are in the gaps: RSV at +35, PEND at +7E;
 ;               and every build's: the countdown CDOWN at +79, KEYBUF (the
-;               held key) at +7A, BRKOFF (the break-off cell) at +7B, and
-;               the four event cells at +38..+3F.
+;               held key) at +7A, and the four event cells at +38..+3F.
 ;    0500       PROG the program text, NUL-terminated; the heap follows. At
 ;               the start of a run the heap limit is written in the first
-;               heap cell, so that 0_@ reads it
+;               heap cell, so that 0_@ reads it, and the version-and-flags
+;               cell (VFLAGS) in the second, for 0_2+@
 ;    E000       the interpreter (ROM). In the fast build its first two
 ;               pages are the dispatch table, and start is at E200
 ;
@@ -166,10 +165,12 @@ PROG    EQU     0500h           ; where the loader puts the program text (it
                                 ;   must start a page: see lcol)
 PROG1   EQU     PROG+1
 HEAPLIM EQU     0E0h            ; the heap must stay below E000h (a page)
+VERSION EQU     0               ; the spec's version, a count from 0: 1.0 is 0
+VFLAGS  EQU     VERSION*256+30h+CHECKED ; the version-and-flags cell: the
+                                ;   version, CPU 3 (the 6502), sub ID 0, bit 0
+                                ;   if checked
 HEAP    EQU     LET+7Ch         ; the heap pointer (the heap top)
 KEYBUF  EQU     LET+7Ah         ; a key held back by the break check (0: none)
-BRKOFF  EQU     LET+7Bh         ; the break-off cell: a program that stores a
-                                ;   non-zero byte here gets Ctrl-C as a key
 CDOWN   EQU     LET+79h         ; the break check's countdown (see pnext)
 RSV     EQU     LET+35h         ; checked: S as it was before this character
 PEND    EQU     LET+7Eh         ; checked: the program's end, where the heap
@@ -744,16 +745,16 @@ stz:    STA     LET,Y
 st1:    JSR     getc
         BNE     st1             ; IP ends just past the NUL
         IF      1-CHECKED
-        STA     KEYBUF          ; (A = 0) no key held, the break key on
-        STA     BRKOFF
+        STA     KEYBUF          ; (A = 0) no key held
         STA     EV1+1           ; and no event is set
         STA     EV2+1
         STA     EV3+1
         ENDIF
-        STA     (IP),Y          ; (A = 0, Y = 0) the heap limit, in the
-        INY                     ;   first heap cell: the heap top does not
-        LDA     #HEAPLIM        ;   move
-        STA     (IP),Y
+        LDY     #3              ; the heap limit in the first heap cell (the
+st2:    LDA     SYSC,Y          ;   heap top does not move), and the
+        STA     (IP),Y          ;   version-and-flags cell in the second,
+        DEY                     ;   for 0_2+@
+        BPL     st2
         LDA     IP
         STA     HEAP
         IF      CHECKED
@@ -778,10 +779,8 @@ st1:    JSR     getc
 ;    - any other key that the break check reads is held in KEYBUF for the
 ;      next '?', and a newer one takes its place;
 ;    - '?' (getk) takes the held key first;
-;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-;      key like any other, but two of them within about 250 ms still stop it;
-;    - with [1 set (and the break key on), Ctrl-C waits the same 250 ms for
-;      a second Ctrl-C, which stops it, and then runs [1 (evbrk).
+;    - with [1 set, Ctrl-C waits about 250 ms for a second Ctrl-C, which
+;      stops it, and then runs [1 (evbrk).
 ;  KEY is the host's: a waiting key in A, or A = 0 with the zero flag set.
 ; -----------------------------------------------------------------------------
 ; pnext: the break check, then (falling through) next. A word call, a true
@@ -793,7 +792,7 @@ pnext:  DEC     CDOWN
 pkey:   JSR     KEY
         BEQ     next            ; no key
         STA     KEYBUF          ; held for the next '?'
-        JSR     chk3            ; (Ctrl-C: back only if the break key is off)
+        JSR     chk3            ; (Ctrl-C: back only through [1)
 next:
         ENDIF
         IF      (1-CHECKED)*(1-FAST)
@@ -1241,9 +1240,10 @@ kt4:    DEC     0FEh,X
         LDA     0FFh,X
         BNE     kt1
         BEQ     seta            ; always: the time ran out, A = 0
-kti:    LDA     EV3+1           ; 0? found no key: with [3 set, it runs
-        BEQ     kt1
-        JMP     evidle
+kti:    LDA     EV3+1           ; 0? found no key: with [3 set, it runs:
+        BEQ     kt1             ;   the '?' is left with its 0 on top, and
+        LDY     #EV3&0FFh       ;   runs again when the body returns
+        JMP     evq
 
 ; ---- no handler starts between here and the next heading --------------------
 
@@ -2147,7 +2147,7 @@ pnext:  DEC     CDOWN
 pkey:   JSR     KEY
         BEQ     next            ; no key
         STA     KEYBUF          ; held for the next '?'
-        JSR     chk3            ; (Ctrl-C: back only if the break key is off)
+        JSR     chk3            ; (Ctrl-C: back only through [1)
 next:
         ENDIF
         IF      CHECKED*FAST
@@ -2304,22 +2304,29 @@ getk:   LDA     KEYBUF
         RTS
 gk1:    JSR     KEY
         BEQ     gk9
-; chk3: a key in A (not 0). A Ctrl-C goes on to ctlc, which gives the 03h
-; back if it comes back at all.
+; chk3: a key in A (not 0). A Ctrl-C goes on to ctlc, which never comes
+; back: the program stops, or [1 runs.
 chk3:   CMP     #3
         BEQ     ctlc
 gk9:    RTS
 
-; ctlc: Ctrl-C has been read. If the break key is on and [1 is not set,
-; that is the end. Otherwise wait about 250 ms (about 250 times MSLOOP
-; looks: T1 counts the 256s, T2 runs on from whatever it holds) for one more
-; key: a second Ctrl-C is the end too; any other key is held (the newest
-; wins). Then, if the program has turned the break key off, it returns
-; A = 03h with the zero flag clear, keeping X and Y; if not, [1 runs
-; (evbrk).
-ctlc:   LDA     BRKOFF
-        ORA     EV1+1           ; neither the break-off cell nor [1 set:
-        BEQ     cbreak          ;   the end
+; cbreak: Ctrl-C stops the program: the unchecked build without a word, the
+; checked one with the report (B), which [0 never runs for.
+        IF      1-CHECKED
+cbreak: JMP     endp
+        ENDIF
+        IF      CHECKED
+cbreak: LDA     #'B'            ; (the stacks as they stand)
+        PHA
+        JMP     er1
+        ENDIF
+; ctlc: Ctrl-C has been read. If [1 is not set, that is the end. Otherwise
+; wait about 250 ms (about 250 times MSLOOP looks: T1 counts the 256s, T2
+; runs on from whatever it holds) for one more key: a second Ctrl-C is the
+; end too; any other key is held (the newest wins), and with none, the
+; Ctrl-C the poll held goes. Then [1 runs (evbrk).
+ctlc:   LDA     EV1+1           ; [1 not set: the end
+        BEQ     cbreak
         LDA     #CWAIT+1
         STA     T1
 ct2:    JSR     KEY
@@ -2327,23 +2334,10 @@ ct2:    JSR     KEY
         DEC     T2
         BNE     ct2
         DEC     T1
-        BNE     ct2
-        BEQ     ct9             ; always: none came
+        BNE     ct2             ; (none came: A = 0)
 ct3:    CMP     #3
         BEQ     cbreak
-        STA     KEYBUF
-ct9:    LDA     BRKOFF          ; the break key on, so [1 is set: it runs
-        BEQ     evbrk
-        LDA     #3
-        RTS
-; cbreak: Ctrl-C stops the program: the unchecked build without a word, the
-; checked one with the report (B).
-        IF      1-CHECKED
-cbreak: JMP     endp
-        ENDIF
-        IF      CHECKED
-cbreak: JMP     e_break
-        ENDIF
+        STA     KEYBUF          ; (and on into evbrk, below)
 ; =============================================================================
 ;  Events (the spec's "Events")
 ;
@@ -2357,8 +2351,8 @@ cbreak: JMP     e_break
 ;    [1 break  Ctrl-C, at the break poll or while '?' waits. Its ']' takes a
 ;              flag: 0 ends the program (running [2), else it carries on.
 ;    [2 end    every ending: the NUL, '\' with no closer, a stop by Ctrl-C or
-;              an error. Both stacks are cleared first, and so are [1, [2 and
-;              the break-off cell, so a Ctrl-C during it stops at once.
+;              an error. Both stacks are cleared first, and so are [1 and
+;              [2, so a Ctrl-C during it stops at once.
 ;    [3 idle   while 0? waits with no key; its ']' goes back to the '?'.
 ;
 ;  While the body of [1 or [3 runs its own cell is clear: the event behaves
@@ -2373,20 +2367,13 @@ cbreak: JMP     e_break
 ;  after '?' has been abandoned, with the IP back on the '?' so that it runs
 ;  again when the body returns.
 ; =============================================================================
-; evidle: 0? found no key in a millisecond. With [3 set, the '?' is left
-; with its 0 on top, and runs again when the body returns.
-evidle: LDY     #EV3&0FFh
-        BNE     evq             ; always
-; evbrk: Ctrl-C with [1 set and the break key on (from ct9). On the stack:
+; evbrk: Ctrl-C with [1 set (from ctlc). On the stack:
 ; where chk3 (from the break poll) or getk (from '?') was called from. From
 ; the poll the program carries on at the IP; from '?' the '?' runs again,
 ; with the same count (n~? starting empty).
+        IF      FAST
 evbrk:  LDY     #EV1&0FFh
-        LDA     KEYBUF          ; a Ctrl-C that the poll held goes
-        EOR     #3
-        BNE     evb0
-        STA     KEYBUF
-evb0:   PLA                     ; the return address - 1, less ktret - 1
+        PLA                     ; the return address - 1, less ktret - 1
         SEC
         SBC     #(ktret-1)&0FFh
         STA     T0
@@ -2397,6 +2384,21 @@ evb0:   PLA                     ; the return address - 1, less ktret - 1
         BEQ     evq             ; n?: TOS is its count still
         CMP     #lnret-ktret
         BNE     evcall          ; from the poll
+        ENDIF
+        IF      1-FAST
+evbrk:  PLA                     ; the return address - 1: its low byte tells
+        TAY                     ;   the three apart (the assembly stops if
+        PLA                     ;   two share one)
+        TYA
+        LDY     #EV1&0FFh
+        CMP     #(ktret-1)&0FFh
+        BEQ     evq             ; n?: TOS is its count still
+        CMP     #(lnret-1)&0FFh
+        BNE     evcall          ; from the poll
+        ENDIF
+        IF      (1-FAST)*((((next-ktret)&0FFh)=0)+(((next-lnret)&0FFh)=0)+(((ktret-lnret)&0FFh)=0))
+        .ERROR  evbrk: two of the places that look for Ctrl-C share a low byte
+        ENDIF
         JSR     neg             ; n~?: minus the count again
 ; evq: leave the '?' (Y = the event's cell): drop the step frame and put the
 ; IP back on the '?', then call the body.
@@ -2451,8 +2453,8 @@ evend:  LDA     IP+1
 evr:    PHA
         PHA                     ; (a step frame for h_ret to drop)
         JMP     h_ret           ; carry on where the body was called from
-; The end: run [2 if it is set, with both stacks cleared. [1, [2 and the
-; break-off cell are cleared, so a Ctrl-C now stops at once.
+; The end: run [2 if it is set, with both stacks cleared. [1 and [2 are
+; cleared, so a Ctrl-C now stops at once.
 eve2:   LDY     #EV2&0FFh
         JSR     ldip            ; IP = [2's body
         BNE     eve3
@@ -2460,7 +2462,6 @@ eve2:   LDY     #EV2&0FFh
 eve3:   LDA     #0
         STA     EV1+1
         STA     EV2+1
-        STA     BRKOFF
         LDX     #DSE
 ; evrst: X = the data stack as it is to be; clear the return stack and push
 ; the end stub; run from the IP.
@@ -2528,10 +2529,8 @@ evd3:
         INC     PLACE+1
 eb1:    LDA     #'W'
         DB      2Ch             ; (BIT abs: hides the next instruction;
-        ENDIF                   ;   on to e_break's JMP error)
+        ENDIF                   ;   on to e_resv's JMP error)
         IF      CHECKED
-e_break:LDA     #'B'            ; Ctrl-C (the stacks as they stand)
-        DB      2Ch             ; (BIT abs: hides the next instruction)
 e_resv: LDA     #'X'            ; a reserved byte, 80h-FFh
 ejmp2:  JMP     error
 ; e_undef: the word cells of undefined words hold 0000h. A call there reads
@@ -2788,9 +2787,7 @@ rstip:  LDA     #<PROG
 ; The numbers go through '#' (prnum), which pushes them over the data stack
 ; and pops them again, so the stack is shown as it was. With the stack full
 ; (X = 0Eh) that reaches down to 0Ah, so nothing the report keeps is there.
-error:  PHA                     ; the letter
-        CMP     #'B'
-        BEQ     er1             ; Ctrl-C is not an error the program handles
+error:  PHA                     ; the letter (never B: see cbreak)
         LDY     #EV0&0FFh
         JSR     ldip            ; IP = [0's body
         BEQ     er1             ; no [0: the report
@@ -2802,21 +2799,15 @@ error:  PHA                     ; the letter
         BCC     er1             ; the place is in [0's text: the report
         LDY     #EV0&0FFh
         JSR     ldip            ; the body again
-er0:    PLA
-        LDX     #DSE-4
-        STA     0,X             ; the code, on top
-        LDA     #0
-        STA     1,X
+er0:    LDX     #DSE            ; the data stack is cleared: the place,
         LDA     PLACE
-        STA     2,X             ; and the place under it
-        LDA     PLACE+1
-        STA     3,X
+        LDY     PLACE+1
+        JSR     pushay
+        PLA                     ;   and the code on top
+        LDY     #0
+        JSR     pushay
         JMP     evrst
-er1:    LDA     PLACE
-        STA     P
-        LDA     PLACE+1
-        STA     P+1             ; (CO is the report's scratch from here on)
-        LDY     #M_ERR-MSG
+er1:    LDY     #M_ERR-MSG
         JSR     prs             ; CR LF "Err "
         PLA
         JSR     CONOUT
@@ -2882,6 +2873,7 @@ prnum:  JSR     pushay
         JMP     h_num
         ENDIF
 
+SYSC:   DB      0,HEAPLIM,VFLAGS&0FFh,VFLAGS/256 ; the two system cells
         IF      CHECKED+ANSI
 MSG:
         ENDIF
@@ -2910,7 +2902,7 @@ cmppl:  LDA     PLACE
         SBC     IP+1
         RTS
 
-; lcol: the line (LN) and the column (CO) of the place at P, both from
+; lcol: the line (LN) and the column (CO) of the place, PLACE, both from
 ; 1. A place below the program is in the n~? line buffer: line 0, and the
 ; column is the place in the buffer. Otherwise IP (free now: the program has
 ; stopped) runs from PROG to the place, counting LFs; CO keeps where the
@@ -2922,7 +2914,7 @@ lcol:   LDA     #0
         STA     CO
         LDA     #>LINEBUF
         STA     CO+1
-        LDA     P+1             ; (PROG starts a page: the place's page
+        LDA     PLACE+1         ; (PROG starts a page: the place's page
         CMP     #>PROG          ;   alone tells)
         BCC     lc9             ; below the program: line 0
         INC     LN
@@ -2931,23 +2923,21 @@ lc3:    LDA     IP              ; a line starts here
         STA     CO
         LDA     IP+1
         STA     CO+1
-lc1:    LDA     IP
-        CMP     P
-        LDA     IP+1
-        SBC     P+1
-        BCS     lc9             ; at the place
-        JSR     getc
-        CMP     #10
+lc1:    JSR     getc
+        TAY
+        JSR     cmppl
+        BCC     lc9             ; that was the place: it doesn't count
+        CPY     #10
         BNE     lc1
         INC     LN              ; an LF: a new line starts after it
         BNE     lc3
         INC     LN+1
         BNE     lc3             ; always
-lc9:    LDA     P
+lc9:    LDA     PLACE
         SEC
         SBC     CO
         STA     CO
-        LDA     P+1
+        LDA     PLACE+1
         SBC     CO+1
         STA     CO+1
         INC     CO              ; + 1
@@ -3023,7 +3013,7 @@ fn4:    TAY
 fpoll:  JSR     KEY
         BEQ     fp9             ; no key
         STA     KEYBUF          ; held for the next '?'
-        JMP     chk3            ; (Ctrl-C: back only if the break key is off)
+        JMP     chk3            ; (Ctrl-C: back only through [1)
 fp9:    RTS
 
 ; The thunks: the rest of the punctuation, through the ordinary handlers

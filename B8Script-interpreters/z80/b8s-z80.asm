@@ -74,6 +74,9 @@ CPED2   EQU     CPM*EDITOR*(1-QK*(1-CHECKED)) ; (1: the CP/M editor's start is
                                 ;   by edit0, for the same reason)
 SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
                                 ;  builds take; the fast build has its own)
+SHORTR  EQU     CHECKED*(1-EDITOR)*(1-FAST) ; (1: the short error report: the
+                                ;   small and base runners, checked)
+FULLR   EQU     CHECKED-SHORTR  ; (1: the full report: the rest, checked)
 VERSION EQU     0               ; the spec's version, a count from 0: 1.0 is 0
 VFLAGS  EQU     VERSION*256+10h+CPM*2+CHECKED ; the version-and-flags cell:
                                 ;   the version, CPU 1 (the Z80), sub ID 1
@@ -1091,10 +1094,15 @@ PRLOOP  EQU     h_print         ; (where the escapes go back to)
 PRAGAIN EQU     h_print         ; (and where /~ goes back to)
         ENDIF
         IF      CHECKED
-; (The checked build has the loop as a routine, prstr, which the error
-; report uses too. The address is kept meanwhile, for a report: it shows
-; the stack as it was before the '$'. /~ comes back to hp1.)
-h_print:LD      (RSAVE),HL
+; (The checked build has the loop as a routine, prstr, which the full error
+; report uses too. The address is kept meanwhile, for a full report: it
+; shows the stack as it was before the '$'. /~ comes back to hp1.)
+h_print:
+        ENDIF
+        IF      FULLR
+        LD      (RSAVE),HL
+        ENDIF
+        IF      CHECKED
 hp1:    CALL    prstr
         ENDIF
         IF      CHECKED*(1-CPM+CPM*FAST)
@@ -1210,10 +1218,15 @@ prs1:   PUTA
 PRLOOP  EQU     prstr           ; (where the escapes go back to)
 PRAGAIN EQU     hp1             ; (and where /~ goes back to)
 
+        ENDIF
 ; pmsg: print the text that follows the CALL, to its closing quote. Keeps HL.
-; pnl: the same, on a new line.
+; pnl: the same, on a new line. (The short report and the ANSI escapes use
+; pmsg; only the full report uses pnl.)
+        IF      FULLR
 pnl:    CALL    pmsg            ; (pmsg's own CR LF, then on into pmsg for
         DB      13,10,22h       ;   the caller's text)
+        ENDIF
+        IF      FULLR+CHECKED*ANS
 pmsg:   EX      (SP),HL
         CALL    prstr
         EX      (SP),HL
@@ -2450,8 +2463,13 @@ chkhp:
         EX      DE,HL
         POP     DE
         RET     C
-e_heap: OR      A               ; put the count back in TOS for the report
+e_heap:
+        ENDIF
+        IF      FULLR
+        OR      A               ; put the count back in TOS for the report
         SBC     HL,DE
+        ENDIF
+        IF      CHECKED
         LD      A,'H'
         JR      errp
 
@@ -2482,21 +2500,29 @@ chkst:  INC     HL
         IF      CHECKED
 ; Error entries. Each loads its letter and then hides the next entry inside
 ; a 3-byte LD DE,nn (the 11h), so they all fall through to `error`.
+        ENDIF
+        IF      FULLR
 e_store:LD      A,'O'           ; a store outside the program's space
         DB      11h
 e_break:LD      A,'B'           ; Ctrl-C (found inside pollk or getk)
 ; errp: an error found inside a routine: drop its return address first.
 errp:   POP     DE
         JR      error
+        ENDIF
+        IF      CHECKED
 ; e_dollar: '$' ran into a NUL (in prstr): Q, with the string's address
-; back in TOS. prstr's return address goes first. But if '$' had no
-; address at all (the stack was empty), it is s, found now: chkstk, called
-; one cell up, sees the stack past its empty place then.
+; back in TOS (for the full report). prstr's return address goes first. But
+; if '$' had no address at all (the stack was empty), it is s, found now:
+; chkstk, called one cell up, sees the stack past its empty place then.
 e_dollar:POP    DE
         POP     HL
         CALL    chkstk
+        ENDIF
+        IF      FULLR
         PUSH    HL
         LD      HL,(RSAVE)
+        ENDIF
+        IF      CHECKED
         DB      11h             ; (LD DE,nn hides e_quote's first two bytes)
 e_quote:LD      B,H             ; an unclosed string: HL is its address, one
         LD      C,L             ;   past the opening quote, which is the place
@@ -2507,7 +2533,18 @@ e_resv: LD      A,'X'           ; a reserved byte outside a string
 e_zero: LD      A,'Z'           ; dividing by zero
         DB      11h
 e_brack:LD      A,'W'           ; bad character after [
-
+        ENDIF
+        IF      SHORTR
+; (The short report shows no stacks, so an error found inside a routine
+; leaves its return address: the end clears the stacks.)
+        DB      11h
+e_store:LD      A,'O'           ; a store outside the program's space
+        DB      11h
+e_break:LD      A,'B'           ; Ctrl-C (found inside pollk or getk)
+errp:
+; error: CR LF, the letter, and the place as a byte offset (see error2)
+        ENDIF
+        IF      FULLR
 ; error: the report, then the end. A = the letter, BC = one past the place,
 ; HL = TOS, and both stacks as the report is to show them:
 ;
@@ -2515,6 +2552,11 @@ e_brack:LD      A,'W'           ; bad character after [
 ;   D:n: the top 8 cells at most, bottom to top
 ;   R:n
 error:  PUSH    HL              ; now the whole data stack is in memory
+        ENDIF
+        IF      SHORTR
+error:
+        ENDIF
+        IF      CHECKED
 ; But first the error event: with [0 set, and not for a break, the stacks
 ; are cleared, the place and the code are pushed, and [0 runs instead of the
 ; report. It stays set. An error whose place is in [0's own text, from its
@@ -2567,6 +2609,33 @@ err3:   LD      B,H
         LD      DE,evste
         CALL    evrp
         NEXT
+        ENDIF
+        IF      SHORTR
+; error2, the short report: CR LF, the letter, and the place as a byte
+; offset: how far it is from the program's first byte, or from the line
+; buffer's for a place below the program (a line read by n~? and run).
+error2: LD      E,A
+        ENDIF
+        IF      SHORTR*ANS
+        CALL    pmsg
+        DB      13,10,22h
+        ENDIF
+        IF      SHORTR*(1-ANS)
+        PUTK    0Dh
+        PUTK    0Ah
+        ENDIF
+        IF      SHORTR
+        LD      A,E
+        PUTA
+        LD      HL,(-PROG-1)&0FFFFh
+        ADD     HL,BC           ; a carry: the place is in the program, or above
+        JR      C,er1
+        LD      DE,PROG-LINEBUF
+        ADD     HL,DE
+er1:    CALL    pdec
+        JP      evend           ; the end (with [2)
+        ENDIF
+        IF      FULLR
 error2: LD      E,A
         CALL    pnl
         DB      "Err ",22h
@@ -2657,13 +2726,13 @@ er8:    CALL    pnl
         CALL    pnl
         DB      22h
         ENDIF
-        IF      CHECKED*(1-EDITOR)
+        IF      FULLR*(1-EDITOR)
         JP      evend           ; the end (with [2)
         ENDIF
-        IF      CHECKED*EDITOR
+        IF      FULLR*EDITOR
         JP      edbrk           ; the end (with [2), and back to the editor,
         ENDIF                   ;   with both stacks cleared
-        IF      CHECKED
+        IF      FULLR
 ; phalf: print half of HL, and leave it in C.
 phalf:  SRL     H
         RR      L

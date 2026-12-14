@@ -45,6 +45,9 @@ FAST    EQU     SPEED/2         ; (1: the fast build)
 SBASE   EQU     SPEED-FAST*2    ; (1: the base build)
 ANS     EQU     ANSI+CPM-ANSI*CPM ; (CP/M: always ANSI)
 QK      EQU     SBASE+FAST-SBASE*FAST ; (the speed-ups: base, or the fast build)
+SHORTR  EQU     CHECKED*(1-FAST) ; (1: the short error report: the small and
+                                ;   base builds, checked)
+FULLR   EQU     CHECKED-SHORTR  ; (1: the full report: the fast build, checked)
 SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
                                 ;  builds take; the fast build has its own)
 PTLATE  EQU     SBASEU*(1-CPM)  ; (1: the table goes after psgn and pdec, not
@@ -957,10 +960,15 @@ PRLOOP  EQU     prlp            ;   way of the handlers, which must fit in
 PRAGAIN EQU     prlp            ;   the image's first two pages)
         ENDIF
         IF      CHECKED
-; (The checked build has the loop as a routine, prstr, which the error
-; report uses too. The address is kept meanwhile, for a report: it shows
-; the stack as it was before the '$'. /~ comes back to hp1.)
-h_print:SHLD    PSAVE
+; (The checked build has the loop as a routine, prstr, which the full error
+; report uses too. The address is kept meanwhile, for a full report: it
+; shows the stack as it was before the '$'. /~ comes back to hp1.)
+h_print:
+        ENDIF
+        IF      FULLR
+        SHLD    PSAVE
+        ENDIF
+        IF      CHECKED
 hp1:    CALL    prstr
         DROP     
         ENDIF
@@ -2470,9 +2478,14 @@ chkhp:
         POP     H
         XCHG
         RC
-e_heap: XCHG                    ; put the count back in TOS for the report,
+e_heap:
+        ENDIF
+        IF      FULLR
+        XCHG                    ; put the count back in TOS for the report,
         POP     D               ;   and drop the return address (errp drops
-        MVI     A,'H'           ;   the old top)
+        ENDIF                   ;   the old top)
+        IF      CHECKED
+        MVI     A,'H'
         JMP     errp
 
 ; chkst: stop unless HL is in the program's own space: from the letter page
@@ -2533,13 +2546,18 @@ PRLOOP  EQU     prstr           ; (where the escapes go back to)
 PRAGAIN EQU     hp1             ; (and where /~ goes back to)
 
 ; pmsg: print the text that follows the CALL, to its closing quote. Keeps HL.
-; pnl: the same, on a new line. pcr: print CR, and leave A = LF.
+; pnl: the same, on a new line. (The full report's.)
+        ENDIF
+        IF      FULLR
 pnl:    CALL    pcr
         PUTA     
 pmsg:   XTHL
         CALL    prstr
         XTHL
         RET
+        ENDIF
+        IF      CHECKED
+; pcr: print CR, and leave A = LF.
 pcr:    MVI     A,13
         PUTA     
         MVI     A,10
@@ -2602,8 +2620,12 @@ e_hi:   INR     B
 e_dollar:POP    D
         POP     H
         CALL    chkstk
-        PUSH    H
+        ENDIF
+        IF      FULLR
+        PUSH    H               ; (for the full report)
         LHLD    PSAVE
+        ENDIF
+        IF      CHECKED
         DB      11h             ; (LXI D hides e_quote's first two bytes)
 ; Error entries. Each loads its letter and then hides the next entry inside
 ; a 3-byte LXI D (the 11h), so they all fall through to `error`.
@@ -2616,9 +2638,18 @@ e_resv: MVI     A,'X'           ; a reserved byte outside a string
 e_zero: MVI     A,'Z'           ; dividing by zero
         DB      11h
 e_brack:MVI     A,'W'           ; bad character after [
+        ENDIF
+        IF      FULLR
         DB      0FEh            ; (CPI hides the one byte of errp)
 ; errp: an error found inside a routine: drop its return address first.
 errp:   POP     D
+        ENDIF
+        IF      SHORTR
+; (The short report shows no stacks: an error found inside a routine leaves
+; its return address, and the end clears the stacks.)
+errp:
+        ENDIF
+        IF      CHECKED
 
 ; error: the report, then the end. A = the letter, BC = one past the place,
 ; HL = TOS, and both stacks as the report is to show them:
@@ -2662,7 +2693,28 @@ error:  PUSH    H               ; now the whole data stack is in memory
         MOV     B,D
         MOV     C,E
         POP     D
-er0:    CALL    pnl
+er0:
+        ENDIF
+        IF      SHORTR
+; The short report: CR LF, the letter, and the place as a byte offset: how
+; far it is from the program's first byte, or from the line buffer's for a
+; place below the program (a line read by n~? and run).
+        CALL    pcr
+        PUTA
+        MOV     A,E
+        PUTA
+        LXI     H,(-PROG-1)&0FFFFh
+        DAD     B               ; a carry: in the program, or above it
+        JC      er1
+        LXI     D,PROG-LINEBUF
+        DAD     D
+er1:    PUSH    B               ; (evend looks at BC)
+        CALL    pdec
+        POP     B
+        JMP     endprog
+        ENDIF
+        IF      FULLR
+        CALL    pnl
         DB      "Err ",22h
         MOV     A,E
         PUTA     
@@ -2748,6 +2800,8 @@ er8:    CALL    pnl
         CALL    pnl
         DB      22h
         JMP     endprog
+        ENDIF
+        IF      CHECKED
 ; evfire: run [0 (HL = its body, DE = one past the place, the letter on the
 ; stack): both stacks are cleared, and ( place code -- ) pushed.
 evfire: MOV     B,H
@@ -2760,6 +2814,8 @@ evfire: MOV     B,H
         PUSH    D               ; the place,
         PUSH    H               ; and the code, which evrun pops as TOS
         JMP     evrun
+        ENDIF
+        IF      FULLR
 ; phalf: print half of HL - DE, and leave it in BC
 phalf:  CALL    sub16
 phal2:  ORA     A               ; (A = H; this clears the carry)

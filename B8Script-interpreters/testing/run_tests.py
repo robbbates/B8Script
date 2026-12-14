@@ -83,7 +83,7 @@ def check(runner, name, cpu, cpm, checked, retbyte, games=True, verbose=False, p
                 ok = out == exp
             else:
                 exp = shortpat(pat) if plat.get('short') else pat
-                ok = re.fullmatch(pat, out, re.S) is not None
+                ok = re.fullmatch(exp, out, re.S) is not None
             if not ok or ended != 'exit':
                 fails += 1
                 print(f'  FAIL {n}: ended={ended}\n    got {out[-200:]!r}\n    exp {exp[-200:]!r}')

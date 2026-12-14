@@ -56,6 +56,9 @@ SPEED   EQU     1               ; 0 = small, 1 = base, 2 = fast (see "Speed-ups"
 FAST    EQU     SPEED/2         ; (1: the fast build)
 SBASE   EQU     SPEED-FAST*2    ; (1: the base build)
 QK      EQU     SBASE+FAST-SBASE*FAST ; (the speed-ups: base, or the fast build)
+SHORTR  EQU     CHECKED*(1-FAST) ; (1: the short error report: the small and
+                                ;   base builds, checked)
+FULLR   EQU     CHECKED-SHORTR  ; (1: the full report: the fast build, checked)
 SBASEU  EQU     QK*(1-CHECKED)*(1-FAST) ; (and those that only the unchecked
                                 ;  base build takes; the fast build has its own)
                                 ; (asm80 can't nest IF, and IF takes any value
@@ -307,7 +310,6 @@ next:
         CMPX    #RSTOP-RSLIM
         BHI     e_rs
         STY     <AT             ; the place, should this character fail
-        STS     <SSAV           ; and the return stack, as it is now
         ENDIF
         IF      1-FAST
         LDA     ,Y+
@@ -446,8 +448,12 @@ e_ds:   BMI     e_S
         LDA     #'s'
         BRA     eall
 e_rs:   BMI     e_R
-        LDX     #RSTOP          ; r
+        ENDIF
+        IF      FULLR
+        LDX     #RSTOP          ; r (for the full report's R:)
         STX     <SSAV
+        ENDIF
+        IF      CHECKED
         LDA     #'r'
         FCB     8Ch
 e_S:    LDA     #'S'
@@ -1000,8 +1006,7 @@ els:    LDA     ,Y
         BNE     hjx             ; no else: back to the dispatcher
         ENDIF
         IF      CHECKED*(1-QK)
-        STY     <AT             ; an N in its skip is reported at its '(',
-        STS     <SSAV           ;   with the return stack as the ')' left it
+        STY     <AT             ; an N in its skip is reported at its '('
         ENDIF
         IF      1-QK
         LEAY    1,Y
@@ -1422,6 +1427,23 @@ error:  LDS     #RSREP
         JSR     everr           ; [0, if it is set and takes this error
         TFR     A,B             ; the letter (pmsg and CONOUT keep B)
         BSR     pmsg
+        ENDIF
+        IF      SHORTR
+; The short report: CR LF, the letter, and the place as a byte offset: how
+; far it is from the program's first byte, or from the line buffer's for a
+; place below the program (a line read by n~? and run).
+        FCB     13,10+80h
+        TFR     B,A
+        JSR     CONOUT
+        LDD     <AT
+        SUBD    #PROG
+        BHS     er1             ; in the program, or above it
+        ADDD    #PROG-LINEBUF
+er1:    PSHU    D
+        BSR     pdec
+        JMP     evx             ; the end ([2)
+        ENDIF
+        IF      FULLR
         FCB     13,10,"Err",' '+80h
         TFR     B,A
         JSR     CONOUT
@@ -1446,6 +1468,8 @@ lc2:    LEAX    1,X
         STX     ,U
         BRA     lc1
 
+        ENDIF
+        IF      CHECKED
 ; pmsg: print the text after the call, up to and including the character
 ; that has bit 7 set (it is printed without it), then return after it.
 ; (It sits here, in the middle of the report, where all its calls reach.)
@@ -1456,7 +1480,8 @@ pm1:    LDA     ,X
         TST     ,X+
         BPL     pm1
         JMP     ,X
-
+        ENDIF
+        IF      FULLR
 lc3:    LDD     <AT
         SUBD    ,U
         STD     ,U              ; the column
@@ -1592,7 +1617,9 @@ h_print:PSHS    Y
         IF      CHECKED
         CMPU    #DSTOP          ; '$' with nothing on the stack: s, before it
         LBHI    e_ds            ;   prints from an address of no meaning (N
-        STY     <PSAV           ;   is clear: an underflow)
+        ENDIF                   ;   is clear: an underflow)
+        IF      FULLR
+        STY     <PSAV
         ENDIF
 pr0:    LDA     ,Y+
         IF      CHECKED
@@ -1619,8 +1646,13 @@ pr1:    BSR     putc
         BRA     pr0
 pr9:    PULS    Y,PC
         IF      CHECKED
-prq:    LDX     <PSAV
+prq:
+        ENDIF
+        IF      FULLR
+        LDX     <PSAV           ; (for the full report's D:)
         PSHU    X
+        ENDIF
+        IF      CHECKED
         JMP     e_quote
         ENDIF
 
@@ -1887,6 +1919,8 @@ els1:
         ENDIF
         IF      QK*CHECKED
         STY     <AT             ; an N in its skip is reported at its '(',
+        ENDIF
+        IF      QK*FULLR
         STS     <SSAV           ;   with the return stack as the ')' left it
         ENDIF
         IF      QK

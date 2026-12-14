@@ -53,7 +53,15 @@ def string_end(src, i):
 
 
 def strip(src):
+    return strip_map(src)[0]
+
+
+def strip_map(src):
+    """The stripped program, and for each of its bytes the index in src it
+    came from (b8sloc.py uses it). A space kept for a gap maps to the last
+    byte of the gap."""
     out = bytearray()
+    where = []
     gap = False            # white space or a comment since the last character kept
     inhex = False          # the last characters kept were a hex load
     i, n = 0, len(src)
@@ -82,13 +90,16 @@ def strip(src):
                     or (p == GRAVE and c in HEX) or (inhex and c in HEX)
                     or (p == RPAR and c == LPAR)):
                 out.append(32)
+                where.append(i - 1)
         gap = False
         if c == QUOTE:
             out += src[i:j]
+            where += range(i, j)
             inhex = False
             i = j
             if keep is not None:
                 out.append(SEMI)
+                where.append(keep)
                 i = keep + 1
             continue
         # a hex load is a grave followed at once by a hex character, and runs
@@ -96,8 +107,9 @@ def strip(src):
         p = out[-1] if out else 32
         inhex = c in HEX and (p == GRAVE or (inhex and p != 32))
         out.append(c)
+        where.append(i)
         i += 1
-    return bytes(out)
+    return bytes(out), where
 
 
 if __name__ == '__main__':

@@ -706,6 +706,7 @@ v 1(
 | Error code, not unwinding | `(2x!0) x@\` | Set a code, keep the stack balanced, and leave at the next `x@\` (TINYBAS) |
 | Sort a command, then leave | `1( test:( act 0)\ test:( act 0)\ ... 0)` | A block run once: each test that holds acts, and its `\` leaves the block, so later tests aren't made (LEDIT) |
 | A break flag | `[1 r@k! 1]`, then `k@(0k!3x!0)` where it may stop | `[1` sets a flag and goes on; the program stops at a place of its own choosing. `r@` makes it only while something runs; a second quick Ctrl-C still ends the program (TINYBAS) |
+| Ask before the work is lost | `[1 Q q@0=]` | Ctrl-C runs the quit command, which asks whether to save first; the flag ends the program only if Q chose to quit, so any other answer carries on (LEDIT) |
 | Neighbourhood scan | `y@1-j! 1( x@1-i! 1( ... 1i^ x@2+<) 1j^ y@2+<)` | The 3×3 around x, y with no offset table (SUPERTRK) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)

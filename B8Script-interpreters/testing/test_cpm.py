@@ -24,12 +24,17 @@ GUARD = b'Needs CP/M on a Z80 or 8080.\r\n'
 NAME = b'TEST    DAT'            # the file on the disk, as in an FCB
 
 
-def readline(keys, out, n):
+def readline(keys, out, n, brk=None):
     """n~?: what every build does with the keys used here (ref.py's readline):
-    each key but CR is stored and echoed while there is room; CR ends it."""
+    each key but CR is stored and echoed while there is room; CR ends it. A
+    Ctrl-C runs brk, the program's break event, and the line starts again, empty."""
     buf = bytearray()
     while True:
         c = keys.pop(0)
+        if c == 3 and brk:
+            brk()
+            buf = bytearray()
+            continue
         if c == 13:
             return bytes(buf)
         if len(buf) < n:
@@ -153,52 +158,62 @@ def ledit(data, keys, typed=None, room=None):
         out.extend(b'Saved.\r\n')
         return t + b'\x1a' * (-len(t) % 128)
 
-    while True:
-        out += b'*'
-        t = readline(keys, out, 127) + b'\r'
-        out += b'\r\n'
-        p = n = 0
-        h = t[0] in b'0123456789'
-        while t[p] in b'0123456789':
-            n = (n * 10 + t[p] - 48) & 0xFFFF
-            p += 1
-        n -= (n & 0x8000) << 1
-        c, x = t[p] & 95, t[p + 1:p + 2] == b'\r'
-        if h and t[p] == 13:                        # n: take line n out
-            k = find(n)
-            if k <= len(lines):
-                del lines[k - 1]
-        elif c == 73 and x:                         # nI, I
-            j = find(n if h else 32767)
-            while True:
-                out += num(j)
-                s = readline(keys, out, 127)
-                out += b'\r\n'
-                if not s:
-                    break
-                ok = insert(j, s)
-                j += 1
-                if not ok:
-                    break
-        elif c == 76 and x:                         # nL, L
-            k = find(n if h else 1)
-            for i in range(k - 1, min(k + 19, len(lines))):
-                out += num(i + 1) + lines[i]
-        elif h:                                     # n text
-            insert(n, t[p + 1:-1])
-        elif c == 87 and x:                         # W
+    class Quit(Exception):
+        pass
+
+    def ask():                      # Q: y saves and quits, n quits, else back
+        nonlocal disk
+        out.extend(b'Save first (y/n)? ')
+        k = keys.pop(0)
+        out.extend(bytes([k]) + b'\r\n')
+        if k | 32 == 121:
             disk = write()
-        elif c == 81 and x:                         # Q
-            out += b'Save first (y/n)? '
-            k = keys.pop(0)
-            out += bytes([k]) + b'\r\n'
-            if k | 32 == 121:
+            raise Quit
+        if k | 32 == 110:
+            raise Quit
+
+    try:
+        while True:
+            out += b'*'
+            t = readline(keys, out, 127, ask) + b'\r'     # [1: Ctrl-C asks as Q does
+            out += b'\r\n'
+            p = n = 0
+            h = t[0] in b'0123456789'
+            while t[p] in b'0123456789':
+                n = (n * 10 + t[p] - 48) & 0xFFFF
+                p += 1
+            n -= (n & 0x8000) << 1
+            c, x = t[p] & 95, t[p + 1:p + 2] == b'\r'
+            if h and t[p] == 13:                        # n: take line n out
+                k = find(n)
+                if k <= len(lines):
+                    del lines[k - 1]
+            elif c == 73 and x:                         # nI, I
+                j = find(n if h else 32767)
+                while True:
+                    out += num(j)
+                    s = readline(keys, out, 127, ask)
+                    out += b'\r\n'
+                    if not s:
+                        break
+                    ok = insert(j, s)
+                    j += 1
+                    if not ok:
+                        break
+            elif c == 76 and x:                         # nL, L
+                k = find(n if h else 1)
+                for i in range(k - 1, min(k + 19, len(lines))):
+                    out += num(i + 1) + lines[i]
+            elif h:                                     # n text
+                insert(n, t[p + 1:-1])
+            elif c == 87 and x:                         # W
                 disk = write()
-                break
-            if k | 32 == 110:
-                break
-        elif t[p] != 13:
-            out += b'?\r\n'
+            elif c == 81 and x:                         # Q
+                ask()
+            elif t[p] != 13:
+                out += b'?\r\n'
+    except Quit:
+        pass
     if keys:
         raise ValueError('keys left over: %r' % bytes(keys))
     return bytes(out), disk
@@ -241,6 +256,9 @@ LEDIT_CASES = [
     ('the most that fits, then out of room', fits(0), None,
      b'I\r' + (b'x' * 100 + b'\r') * 3 + b'\rQ\rn'),
     ('one record too many', fits(1), None, b''),
+    ('Ctrl-C, then saved', THREE, None, b'2 changed\r\x03y'),
+    ('Ctrl-C in insert mode, not saved', THREE, None, b'I\rfour\r\x03n'),
+    ('Ctrl-C cancelled: the line starts again', THREE, None, b'3 hal\x03xL\rQ\rn'),
 ]
 
 PROGRAMS = [('HEXDUMP', HEXDUMP_CASES, hexdump), ('LEDIT', LEDIT_CASES, ledit)]

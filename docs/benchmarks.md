@@ -37,22 +37,22 @@ Measured in Z80 clock cycles on the unchecked generic builds, against the small 
 
 | Program | Small | Base | Fast |
 |---|---|---|---|
-| SIEVE, 1 iteration | 108.9 M | 1.19× | 2.49× |
-| PI, 100 digits | 316.2 M | 1.21× | 2.05× |
-| MANDEL | 163.2 M | 1.36× | 2.53× |
-| Tiny BASIC, a short program | 114.0 M | 1.42× | 2.56× |
-| Robots, scripted play | 8.2 M | 1.18× | 2.10× |
-| Reversi, scripted play | 43.9 M | 1.47× | 2.56× |
-| Qubic, scripted play | 61.4 M | 1.26× | 2.35× |
-| Tetris, scripted play | 10.9 M | 1.13× | 1.69× |
+| SIEVE, 1 iteration | 109.4 M | 1.19× | 2.49× |
+| PI, 100 digits | 310.9 M | 1.21× | 2.09× |
+| MANDEL | 162.3 M | 1.36× | 2.54× |
+| Tiny BASIC, a short program | 59.0 M | 1.36× | 2.54× |
+| Robots, scripted play | 594.8 M | 1.63× | 3.10× |
+| Reversi, scripted play | 656.8 M | 1.51× | 2.82× |
+| Qubic, scripted play | 247.4 M | 1.23× | 2.42× |
+| Tetris, scripted play | 37.6 M | 1.46× | 2.62× |
 
-Tetris gains least because much of its time is spent in `n?` waits, which are timed and rightly don't get shorter.
+The games gain most, Robots above all: they skip many blocks, which the skip cache makes one lookup each. PI gains least in the fast build.
 
 [↑ Back to top](#b8script-benchmarks)
 
 ## What each idea is worth
 
-On the Z80, counting how often each pattern occurs on the runs above gives these estimates, and the measurements agree:
+On the Z80, counting how often each pattern occurs on the runs gives these estimates. They were made on an earlier version of the interpreters and programs, so they are a guide; the tier tables above are current.
 
 | Idea | Time saved on the Z80 | Cost on the Z80 |
 |---|---|---|
@@ -71,12 +71,12 @@ Against the small build of the same CPU, on the same eight runs (in clock cycles
 
 | CPU | Base costs | Base | Fast | Fast size |
 |---|---|---|---|---|
-| Z80 | 185–237 bytes | 1.13–1.47× | 1.69–2.56× | 4,608–4,864 bytes |
-| 8080 | 160–210 bytes | 1.12–1.49× | 1.76–2.69× | 4,608–4,864 bytes |
-| 6502, stack in pages 2–3 | 261–337 bytes | 1.16–1.49× | 1.78–2.71× | 5,516–7,736 bytes |
-| 6502, stack in zero page | 261–331 bytes | 1.16–1.51× | 1.76–2.74× | 5,089–7,250 bytes |
-| 6809 | 120–162 bytes | 1.14–1.52× | 1.94–2.95× | 4,266–5,389 bytes |
-| Windows (x86) | 148–206 bytes of code | 1.10–1.57× | 2.68–4.61× | 7,680–9,728-byte files |
+| Z80 | 185–237 bytes | 1.19–1.63× | 2.09–3.10× | 4,864–5,120 bytes |
+| 8080 | 160–210 bytes | 1.15–1.66× | 2.01–3.33× | 4,608–5,120 bytes |
+| 6502, stack in pages 2–3 | 272–345 bytes | 1.18–1.65× | 1.87–3.17× | 5,750–7,913 bytes |
+| 6502, stack in zero page | 267–337 bytes | 1.18–1.66× | 1.84–3.18× | 5,365–7,562 bytes |
+| 6809 | 123–163 bytes | 1.13–1.58× | 1.94–3.18× | 4,485–5,624 bytes |
+| Windows (x86) | 148–210 bytes of code | 1.12–1.87× | 3.40–5.08× | 8,192–9,728-byte files |
 
 The [interpreters README](../B8Script-interpreters/README.md#speed) has every run on every CPU, and the small builds' own counts.
 
@@ -94,14 +94,14 @@ The C interpreter ([Appendix G](implementing.md#appendix-g-c)) on the same eight
 
 | Program | `ref.py` | C, unchecked | Instructions | C, checked | Instructions |
 |---|---|---|---|---|---|
-| SIEVE, 1 iteration | 0.41 s | 1.13 ms | 19.9 M | 1.15 ms | 22.3 M |
-| PI, 100 digits | 0.65 s | 2.01 ms | 35.8 M | 2.41 ms | 39.4 M |
-| MANDEL | 0.53 s | 1.49 ms | 26.0 M | 1.65 ms | 28.8 M |
-| Tiny BASIC, a short program | 0.16 s | 0.52 ms | 8.1 M | 0.61 ms | 9.0 M |
-| Robots, scripted play | 1.35 s | 4.16 ms | 69.9 M | 4.60 ms | 77.5 M |
-| Reversi, scripted play | 1.85 s | 5.37 ms | 89.6 M | 5.58 ms | 98.9 M |
-| Qubic, scripted play | 0.73 s | 2.10 ms | 34.6 M | 2.42 ms | 38.8 M |
-| Tetris, scripted play | 0.09 s | 0.29 ms | 5.0 M | 0.32 ms | 5.5 M |
+| SIEVE, 1 iteration | 0.41 s | 1.01 ms | 19.9 M | 1.17 ms | 22.9 M |
+| PI, 100 digits | 0.60 s | 1.98 ms | 35.8 M | 2.35 ms | 40.4 M |
+| MANDEL | 0.51 s | 1.44 ms | 26.0 M | 1.75 ms | 29.6 M |
+| Tiny BASIC, a short program | 0.16 s | 0.55 ms | 8.3 M | 0.63 ms | 9.5 M |
+| Robots, scripted play | 1.54 s | 4.20 ms | 71.0 M | 4.69 ms | 80.8 M |
+| Reversi, scripted play | 2.09 s | 5.20 ms | 88.0 M | 5.45 ms | 99.6 M |
+| Qubic, scripted play | 0.85 s | 2.35 ms | 38.3 M | 2.82 ms | 43.9 M |
+| Tetris, scripted play | 0.16 s | 0.37 ms | 4.9 M | 0.37 ms | 5.6 M |
 
 The times vary by up to about 30% from one session to the next; the instruction counts don't.
 
@@ -111,16 +111,16 @@ The times vary by up to about 30% from one session to the next; the instruction 
 
 | Program | Without | With | Gain |
 |---|---|---|---|
-| SIEVE, 1 iteration | 20.24 M | 19.88 M | 1.02× |
-| PI, 100 digits | 35.93 M | 35.84 M | 1.00× |
+| SIEVE, 1 iteration | 20.26 M | 19.90 M | 1.02× |
+| PI, 100 digits | 35.91 M | 35.81 M | 1.00× |
 | MANDEL | 26.40 M | 25.96 M | 1.02× |
-| Tiny BASIC, a short program | 9.26 M | 8.09 M | 1.14× |
-| Robots, scripted play | 85.01 M | 69.94 M | 1.22× |
-| Reversi, scripted play | 105.75 M | 89.56 M | 1.18× |
-| Qubic, scripted play | 37.36 M | 34.59 M | 1.08× |
-| Tetris, scripted play | 5.55 M | 4.96 M | 1.12× |
+| Tiny BASIC, a short program | 9.49 M | 8.31 M | 1.14× |
+| Robots, scripted play | 94.86 M | 71.02 M | 1.34× |
+| Reversi, scripted play | 104.51 M | 88.05 M | 1.19× |
+| Qubic, scripted play | 41.43 M | 38.33 M | 1.08× |
+| Tetris, scripted play | 5.54 M | 4.95 M | 1.12× |
 
-The time gained was about the same, 1.0 to 1.23×.
+The time gained was about the same, 1.0 to 1.37× (best of seven runs each; PI's 0.97× is within the noise).
 
 **Size.** The core alone (`b8s.c`, code and constant data; the 64 KB and the stacks are in the host's `b8s` struct):
 

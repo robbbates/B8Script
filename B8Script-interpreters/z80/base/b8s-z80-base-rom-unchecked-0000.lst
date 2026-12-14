@@ -3,7 +3,7 @@
 0000                             ;  Required Notice: Copyright 2026 Robb Bates (https://github.com/robbbates)
 0000                             ;  Licence: PolyForm Noncommercial License 1.0.0 (LICENSE.md at the top of
 0000                             ;  the repository, or https://polyformproject.org/licenses/noncommercial/1.0.0)
-0000                             ;  Spec: docs/b8script.md (2026-11-24).
+0000                             ;  Spec: docs/b8script.md (2026-12-14).
 0000                             ; 
 0000                             ;  The switches, set in the EQU lines below:
 0000                             ;    CPM      0 = generic ROM build (KEY/CONOUT at fixed addresses)
@@ -28,12 +28,12 @@
 0000                             ;                 CONAT (see the equates). The CP/M builds always send ANSI.
 0000                             ; 
 0000                             ;  In every build Ctrl-C stops a running program (an unchecked build stops
-0000                             ;  without a word): see the console layer for the rules, the held key and
-0000                             ;  the break-off cell.
+0000                             ;  without a word): see the console layer for the rules and the held key.
 0000                             ; 
 0000                             ;  Every build has the events [1 break, [2 end and [3 idle; a checked one
 0000                             ;  also runs [0 error (see "Events"). At the start of every run the heap
-0000                             ;  limit is written in the first heap cell, where 0_@ reads it.
+0000                             ;  limit is written in the first heap cell, where 0_@ reads it, and the
+0000                             ;  version-and-flags cell (VFLAGS) in the second, where 0_2+@ reads it.
 0000                             ; 
 0000                             ;  Assembler: asm80 (https://maly.github.io/asm80-node/), Z80 mode.
 0000                             ; =============================================================================
@@ -73,6 +73,10 @@
 0000                             ;   by edit0, for the same reason)
 0000                SBASEU:   EQU   QK*(1-CHECKED)*(1-FAST)   ; (and those that only the unchecked
 0000                             ;  builds take; the fast build has its own)
+0000                VERSION:   EQU   0   ; the spec's version, a count from 0: 1.0 is 0
+0000                VFLAGS:   EQU   VERSION*256+10h+CPM*2+CHECKED   ; the version-and-flags cell:
+0000                             ;   the version, CPU 1 (the Z80), sub ID 1
+0000                             ;   under CP/M (0 generic), bit 0 if checked
 0000                             ; -----------------------------------------------------------------------------
 0000                             ;  Register use, everywhere in the interpreter
 0000                             ; 
@@ -109,7 +113,9 @@
 0000                             ; -----------------------------------------------------------------------------
 0000                             ;  Memory map. Everything the interpreter writes is in four RAM pages:
 0000                             ; 
-0000                             ;    RSPAGE   return stack, 112 entries (the pointer stays inside this page)
+0000                             ;    RSPAGE   return stack, 112 entries (the pointer stays inside this page);
+0000                             ;             108 in a checked build, whose guard band is the page's bottom
+0000                             ;             8 bytes
 0000                             ;    DSPAGE   data stack, 127 cells (the top four bytes of the page are spare,
 0000                             ;             so a full stack runs two bytes into the page below)
 0000                             ;    LETPAGE  letter cells: A..Z at +00h..+33h, a..z at +40h..+73h (so a word
@@ -123,7 +129,10 @@
 0000                             ;  page up to the heap limit. Each stack has a guard band: the data stack can
 0000                             ;  overrun by a cell or two (and the calls made while it is full, the error
 0000                             ;  report's included) into the top 32 bytes of the return-stack page, which
-0000                             ;  are never used, and the return stack by one entry into the page below it.
+0000                             ;  are never used. In a checked build the return stack's guard band is the
+0000                             ;  bottom 8 bytes of its page: four entries, for the three an event's body
+0000                             ;  starts with (see "Events") on top of a full stack, and one more for the
+0000                             ;  character that set it off.
 0000                             ; -----------------------------------------------------------------------------
 0000                          IF   CPM   
                     BDOS:     EQU   0005h   
@@ -203,11 +212,10 @@
 0000                EV3:      EQU   LET+78h   
 0000                KEYBUF:   EQU   LET+7Ah   ;   a key read by the break check and held for
 0000                             ;   the next "?" (0: none);
-0000                BRKOFF:   EQU   LET+7Bh   ;   the break-off cell: a program that stores a
-0000                             ;   non-zero byte here gets Ctrl-C as a key;
 0000                ENDERR:   EQU   LET+7Eh   ;   the editor: not 0 once a run has stopped on
 0000                             ;   an error or a break (see evend)
 0000                LINEBUF:   EQU   LET+80h   ; n~? text, ending in CR
+0000                RSGUARD:   EQU   8   ; (checked: an entry below RSPAGE*256+8 is R)
 0000                RSTOP:    EQU   RSPAGE*256+0E0h   ; empty return stack: the 32 bytes above it
 0000                             ; take calls made while the data stack is full
 0000                DSTOP:    EQU   DSPAGE*256+0FCh   ; empty data stack. The four bytes above it
@@ -257,6 +265,14 @@
 0000                 DS      CPM+FAST-CPM*FAST,0E1h ; POP HL
 0000                 DS      CPM+FAST-CPM*FAST,0DDh ; JP (IX)
 0000                 DS      CPM+FAST-CPM*FAST,0E9h
+0000                .endm
+0000                 
+0000                .macro VCELL,
+0000                             ; 
+0000                 INC     HL              ;   version-and-flags cell after it, and HL
+0000                 LD      (HL),VFLAGS&0FFh ;  at its high byte
+0000                 INC     HL
+0000                 LD      (HL),VFLAGS/256
 0000                .endm
 0000                 
 0000                .macro NEGH,
@@ -387,7 +403,7 @@
 0010                             ; ctl: the inner loop comes here for characters below 21h. A = c - 21h.
 0010   C6 21        CTL:      ADD   A,21h   ; 10  back to c; zero only for NUL
 0012   20 1D                  JR   NZ,next0   ;     the rest are ignored
-0014   C3 9B 04     ENDPROG:   JP   evend   ;     the program has ended (see Events)
+0014   C3 A9 04     ENDPROG:   JP   evend   ;     the program has ended (see Events)
 0017   E9           JPHL:     JP   (HL)   ; 17  (for the machine-code call)
 0018                             ; ---- RST 18h: drop TOS, then next ------------------------------------------
 0018   D1           RST18:    POP   DE   ; 18  discard the RST's return address
@@ -943,7 +959,7 @@
 010A   78                     LD   A,B   
 010B   12                     LD   (DE),A   
 010C   18 03                  JR   skipnx   
-010E   C3 48 04     DEF2:     JP   evdef   ; not a letter: an event, a block, or W
+010E   C3 56 04     DEF2:     JP   evdef   ; not a letter: an event, a block, or W
 0111                SKIPNX:      
 0111                          IF   CHECKED   
                               DEC   BC   ; back onto the letter, so that skip finds its
@@ -1270,7 +1286,7 @@
 01B9   CB 7C                  BIT   7,H   
 01BB   20 19                  JR   NZ,line   
 01BD   1E 28        KT1:      LD   E,MSLOOP   ; one millisecond, roughly
-01BF   CD 35 04     KT2:      CALL   getk   
+01BF   CD 43 04     KT2:      CALL   getk   
 01C2   20 0E        KTRET:    JR   NZ,kt3   ; (evbrk knows this return address)
 01C4   1D                     DEC   E   
 01C5   20 F8                  JR   NZ,kt2   
@@ -1302,7 +1318,7 @@
 01DD   57                     LD   D,A   ; D = the L of a full line: 80h + count, FFh
 01DE                             ;   at most
 01DE   21 80 82               LD   HL,LINEBUF   
-01E1   CD 35 04     LN2:      CALL   getk   
+01E1   CD 43 04     LN2:      CALL   getk   
 01E4   28 FB        LNRET:    JR   Z,ln2   ; (evbrk knows this return address)
 01E6   FE 0D                  CP   13   
 01E8   28 15                  JR   Z,ln5   
@@ -1330,7 +1346,7 @@
 0202   F7                     DS   (1-CPM)*(1-FAST),0F7h   
 0203                          DS   CPM+FAST-CPM*FAST,0DDh   
 0203                          DS   CPM+FAST-CPM*FAST,0E9h   
-0203   C3 E3 04     KTI:      JP   evidle   ; 0? found no key for a millisecond
+0203   C3 ED 04     KTI:      JP   evidle   ; 0? found no key for a millisecond
 0206                             ; =============================================================================
 0206                             ;  More routines (no handler starts past this point)
 0206                             ; =============================================================================
@@ -2007,7 +2023,7 @@
 02F2   20 E5                  JR   NZ,sq1   ; the rest below "(": nothing
 02F4                          ENDIF      
 02F4                          IF   QK*(1-CHECKED)   
-02F4   C3 9B 04               JP   SKEND   ; NUL: the end of the program
+02F4   C3 A9 04               JP   SKEND   ; NUL: the end of the program
 02F7                          ENDIF      
 02F7                          IF   QK*CHECKED   
                               DEC   BC   ; NUL: the IP stays on it
@@ -2374,7 +2390,12 @@
                               LD   (HL),A   ; the heap limit, in the first heap cell
                               INC   HL   ;   (A = 0)
                               LD   (HL),HEAPLIM   
-                              DEC   HL   
+                              ;*Macro unroll:  VCELL                   ; and the version-and-flags cell
+                              INC   HL   ; and the version-and-flags cell
+                              LD   (HL),VFLAGS&0FFh   
+                              INC   HL   
+                              LD   (HL),VFLAGS/256   
+                              LD   HL,(HEAP)   
                               ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
                               DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
                               DS   CPM,0CDh   
@@ -2383,7 +2404,7 @@
                               LD   (NPEND),HL   ;   release below it
 03A5                          ENDIF      
 03A5                          IF   STLATE*(1-CHECKED)   
-03A5   CD 23 05               CALL   evini   ; the heap, the limit, no key held, no event
+03A5   CD FF 04               CALL   evini   ; the heap, the limit, no key held, no event
 03A8                          ENDIF      ;   (the checked build has cleared the rest)
 03A8                          IF   STLATE   
 03A8                          ;*Macro unroll:  SETIX
@@ -2551,8 +2572,8 @@
 03F9                             ;    - any other key that the break check reads is held in KEYBUF for the
 03F9                             ;      next "?", and a newer one takes its place;
 03F9                             ;    - "?" (getk) takes the held key first;
-03F9                             ;    - a program that has stored a non-zero byte at BRKOFF gets Ctrl-C as a
-03F9                             ;      key like any other, but two of them within about 250 ms still stop it.
+03F9                             ;    - with [1 set, Ctrl-C runs it, but two within about 250 ms still stop
+03F9                             ;      the program.
 03F9                             ;  Both are called straight from a handler, never from a routine under one:
 03F9                             ;  the checked build's report counts on finding one return address above the
 03F9                             ;  data stack.
@@ -2566,69 +2587,77 @@
 03FD   32 7A 82               LD   (KEYBUF),A   ; held for the next "?"
 0400   FE 03        PK1:      CP   3   ; (getk joins here)
 0402   C0                     RET   NZ   
-0403                             ; ctlc: Ctrl-C has been read. If the break key is on and the break event
-0403                             ; [1 is not set, that is the end. If the program has turned the break key
-0403                             ; off, or set [1, wait about 250 ms for one more key: a second Ctrl-C is the
-0403                             ; end too; any other key is held (the newest wins). Then, with the break key
-0403                             ; off, the Ctrl-C goes to the program: returns A = 3, zero flag clear; with
-0403                             ; it on, [1 runs (evbrk).
-0403   E5           CTLC:     PUSH   HL   
-0404   2A 74 82               LD   HL,(EV1)   
-0407   7C                     LD   A,H   
-0408   B5                     OR   L   
-0409   21 7B 82               LD   HL,BRKOFF   
-040C   B6                     OR   (HL)   
-040D   E1                     POP   HL   
-040E   CA 9B 04     CT0:      JP   Z,brk   
-0411                          IF   1-EDITOR   
-0411   D5                     PUSH   DE   
-0412   11 10 27               LD   DE,250*MSLOOP   
-0415   CD 06 FF     CT1:      CALL   rawk   
-0418   20 05                  JR   NZ,ct2   
-041A   1B                     DEC   DE   
-041B   7A                     LD   A,D   
-041C   B3                     OR   E   
-041D   20 F6                  JR   NZ,ct1   
-041F   D1           CT2:      POP   DE   ; A = the second key, or 0 if none came
-0420                          ENDIF      
-0420                          IF   EDITOR   
+0403                             ; ctlc: Ctrl-C has been read. If the break event [1 is not set, that is
+0403                             ; the end. If it is, wait about 250 ms for one more key: a second Ctrl-C is
+0403                             ; the end too; any other key is held (the newest wins). Then [1 runs.
+0403   3A 75 82     CTLC:     LD   A,(EV1+1)   ; (a body is never in page zero)
+0406   B7                     OR   A   
+0407   CA A9 04     CT0:      JP   Z,brk   
+040A                          IF   1-EDITOR   
+040A   D5                     PUSH   DE   
+040B   11 10 27               LD   DE,250*MSLOOP   
+040E   CD 06 FF     CT1:      CALL   rawk   
+0411   20 05                  JR   NZ,ct2   
+0413   1B                     DEC   DE   
+0414   7A                     LD   A,D   
+0415   B3                     OR   E   
+0416   20 F6                  JR   NZ,ct1   
+0418   D1           CT2:      POP   DE   ; A = the second key, or 0 if none came
+0419                          ENDIF      
+0419                          IF   EDITOR   
                               PUSH   BC   
                               LD   BC,250*MSLOOP   
                               CALL   wkey   ; (the editor's, for Esc too)
                               POP   BC   ; A = the second key, or 0 if none came
-0420                          ENDIF      
-0420   FE 03                  CP   3   
-0422   28 EA                  JR   Z,ct0   ; (the zero flag takes the JP there)
-0424   B7                     OR   A   
-0425   28 03                  JR   Z,ct3   
-0427   32 7A 82               LD   (KEYBUF),A   
-042A   3A 7B 82     CT3:      LD   A,(BRKOFF)   
-042D   B7                     OR   A   
-042E   CA F5 04               JP   Z,evbrk   ; the break key is on: [1 is set, and runs
-0431   3E 03                  LD   A,3   
-0433   B7                     OR   A   
-0434   C9                     RET      
-0435                             ; getk: a key for "?", or A = 0 and the zero flag if there is none.
-0435   E5           GETK:     PUSH   HL   ; a held key goes first, and is taken out of
-0436   21 7A 82               LD   HL,KEYBUF   ;   the buffer
-0439   7E                     LD   A,(HL)   
-043A   36 00                  LD   (HL),0   
-043C   E1                     POP   HL   
-043D   B7                     OR   A   
-043E   C0                     RET   NZ   
-043F   CD 06 FF               CALL   rawk   
-0442   C8                     RET   Z   
-0443   18 BB                  JR   pk1   ; Ctrl-C? If not, that is the key
-0445                          IF   (1-CHECKED)*(1-EDITOR)   
-0445                BRK:      EQU   evend   ; the unchecked build stops without a word
-0445                          ENDIF      ;   (with the editor, both stacks are cleared
-0445                          IF   (1-CHECKED)*EDITOR   ;   once the run is over);
+0419                          ENDIF      
+0419   FE 03                  CP   3   
+041B   28 EA                  JR   Z,ct0   ; (the zero flag takes the JP there)
+041D   32 7A 82               LD   (KEYBUF),A   ; the second key is held; with none, the
+0420                             ;   Ctrl-C a poll held goes
+0420                             ; evbrk: [1 runs. On the stack: where pollk or getk was called from. From
+0420                             ; the poll the program carries on at the IP; from "?" the "?" runs again
+0420                             ; from the start, with the count it started with.
+0420   E3           EVBRK:    EX   (SP),HL   ; HL = the return address, TOS on the stack
+0421   7C                     LD   A,H   
+0422   FE 01                  CP   ktret/256   
+0424   20 05                  JR   NZ,evb1   
+0426   7D                     LD   A,L   
+0427   FE C2                  CP   ktret&0FFh   
+0429   28 0A                  JR   Z,evbq   ; n?
+042B   7C           EVB1:     LD   A,H   
+042C   FE 01                  CP   lnret/256   
+042E   20 0A                  JR   NZ,evb2   
+0430   7D                     LD   A,L   
+0431   FE E4                  CP   lnret&0FFh   
+0433   20 05                  JR   NZ,evb2   ; (not n~? either: the poll)
+0435   2A 34 82     EVBQ:     LD   HL,(KCNT)   ; TOS: the count again
+0438   E3                     EX   (SP),HL   
+0439   0B                     DEC   BC   ; back on the "?"
+043A   E1           EVB2:     POP   HL   
+043B   11 74 82               LD   DE,EV1   
+043E   3E 53                  LD   A,evstb&0FFh   
+0440   C3 8B 04               JP   evcall   
+0443                             ; getk: a key for "?", or A = 0 and the zero flag if there is none.
+0443   E5           GETK:     PUSH   HL   ; a held key goes first, and is taken out of
+0444   21 7A 82               LD   HL,KEYBUF   ;   the buffer
+0447   7E                     LD   A,(HL)   
+0448   36 00                  LD   (HL),0   
+044A   E1                     POP   HL   
+044B   B7                     OR   A   
+044C   C0                     RET   NZ   
+044D   CD 06 FF               CALL   rawk   
+0450   C8                     RET   Z   
+0451   18 AD                  JR   pk1   ; Ctrl-C? If not, that is the key
+0453                          IF   (1-CHECKED)*(1-EDITOR)   
+0453                BRK:      EQU   evend   ; the unchecked build stops without a word
+0453                          ENDIF      ;   (with the editor, both stacks are cleared
+0453                          IF   (1-CHECKED)*EDITOR   ;   once the run is over);
                     BRK:      EQU   edbrk   
-0445                          ENDIF      
-0445                          IF   CHECKED   
+0453                          ENDIF      
+0453                          IF   CHECKED   
                     BRK:      EQU   e_break   ;   the checked build reports B
-0445                          ENDIF      
-0445                          IF   CPM   
+0453                          ENDIF      
+0453                          IF   CPM   
                                  ; The routines a generic build keeps in page zero (see there). Here they are
                                  ; out of the way of the handlers, which must fit in the image's first two
                                  ; pages.
@@ -2644,8 +2673,8 @@
                               SUB   H   
                               LD   H,A   
                               RET      
-0445                          ENDIF      
-0445                          IF   CPM*CHECKED   ; (the checked builds need the room)
+0453                          ENDIF      
+0453                          IF   CPM*CHECKED   ; (the checked builds need the room)
                     EXEC:     LD   (RSAVE),IY   ; machine code may change IX and IY
                               CALL   jphl   
                               LD   IY,(RSAVE)   
@@ -2659,8 +2688,8 @@
                               DS   (1-CPM)*(1-FAST),0F7h   
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-0445                          ENDIF      
-0445                          IF   CPM   
+0453                          ENDIF      
+0453                          IF   CPM   
                     RAWK:     LD   A,0FFh   ; BDOS 6 with E = FFh: a key, or 0
                               JR   putc   
                     PUTK:     EX   (SP),HL   ; print the byte after the CALL
@@ -2686,11 +2715,11 @@
                               POP   BC   
                               OR   A   ; (for getk)
                               RET      
-0445                          ENDIF      
-0445                             ; =============================================================================
-0445                             ;  Checked build: the checks and the error report
-0445                             ; =============================================================================
-0445                          IF   CHECKED   
+0453                          ENDIF      
+0453                             ; =============================================================================
+0453                             ;  Checked build: the checks and the error report
+0453                             ; =============================================================================
+0453                          IF   CHECKED   
                                  ; chkstk: both stacks are checked once per character, not in every handler.
                                  ; The data stack is right when SP lies in the 256 bytes below DSTOP: adding
                                  ; the constant carries if it is above (cells were popped that were never
@@ -2704,12 +2733,14 @@
                               JR   C,e_under   
                               INC   D   
                               JR   NZ,e_over   
-                              PUSH   IY   ; the return stack: in its page (or it has
-                              POP   DE   ;   overflowed), and not above its empty
-                              LD   A,D   ;   position (an underflow stays inside the
-                              CP   RSPAGE   ;   page, in the guard band)
-                              LD   A,E   
+                              PUSH   IY   ; the return stack: in its page above its
+                              POP   DE   ;   guard band (or it has overflowed), and
+                              LD   A,D   ;   not above its empty position (an
+                              CP   RSPAGE   ;   underflow stays inside the page, in the
+                              LD   A,E   ;   spare bytes at its top)
                               JR   NZ,e_rover   
+                              CP   RSGUARD   
+                              JR   C,e_rover   
                               CP   RSTOP&0FFh+1   
                               RET   C   
                               LD   IY,RSTOP   ; return stack underflow: it counts as empty
@@ -2741,8 +2772,8 @@
                                  ; the count. Stop if the top is not below the limit page, or is below the
                                  ; program's end.
                     CHKHP:       
-0445                          ENDIF      
-0445                          IF   CHECKED*CPM   
+0453                          ENDIF      
+0453                          IF   CHECKED*CPM   
                                  ; With this much room a top that wrapped round can land back in
                                  ; range, so the add is tested too: growing (A, the count's high
                                  ; byte, is positive) must not carry, and releasing must.
@@ -2754,15 +2785,15 @@
                               DEC   A   
                               CP   H   
                               JR   C,e_heap   
-0445                          ENDIF      
-0445                          IF   CHECKED*(1-CPM)   
+0453                          ENDIF      
+0453                          IF   CHECKED*(1-CPM)   
                                  ; (Here the program's space is under 32K, so a top that wrapped
                                  ; round always falls outside it.)
                               LD   A,H   
                               CP   HEAPLIM   
                               JR   NC,e_heap   
-0445                          ENDIF      
-0445                          IF   CHECKED   
+0453                          ENDIF      
+0453                          IF   CHECKED   
                               PUSH   DE   
                               EX   DE,HL   
                               LD   HL,(NPEND)   
@@ -2786,19 +2817,19 @@
                               DEC   HL   
                               CP   LETPAGE   
                               JR   C,e_store   
-0445                          ENDIF      
-0445                          IF   CHECKED*(1-CPM)   
+0453                          ENDIF      
+0453                          IF   CHECKED*(1-CPM)   
                               CP   HEAPLIM   
                               RET   C   
-0445                          ENDIF      
-0445                          IF   CHECKED*CPM   
+0453                          ENDIF      
+0453                          IF   CHECKED*CPM   
                               LD   E,A   
                               LD   A,(0007h)   ; the BDOS page is the heap limit
                               DEC   A   
                               CP   E   
                               RET   NC   
-0445                          ENDIF      
-0445                          IF   CHECKED   
+0453                          ENDIF      
+0453                          IF   CHECKED   
                                  ; Error entries. Each loads its letter and then hides the next entry inside
                                  ; a 3-byte LD DE,nn (the 11h), so they all fall through to `error`.
                     E_STORE:   LD   A,"O"   ; a store outside the program's space
@@ -3000,14 +3031,14 @@
                               CALL   phalf   
                               CALL   pnl   
                               DB   22h   
-0445                          ENDIF      
-0445                          IF   CHECKED*(1-EDITOR)   
+0453                          ENDIF      
+0453                          IF   CHECKED*(1-EDITOR)   
                               JP   evend   ; the end (with [2)
-0445                          ENDIF      
-0445                          IF   CHECKED*EDITOR   
+0453                          ENDIF      
+0453                          IF   CHECKED*EDITOR   
                               JP   edbrk   ; the end (with [2), and back to the editor,
-0445                          ENDIF      ;   with both stacks cleared
-0445                          IF   CHECKED   
+0453                          ENDIF      ;   with both stacks cleared
+0453                          IF   CHECKED   
                                  ; phalf: print half of HL, and leave it in C.
                     PHALF:    SRL   H   
                               RR   L   
@@ -3015,64 +3046,64 @@
                               CALL   pdec   
                               POP   BC   
                               RET      
-0445                          ENDIF      
-0445                             ; =============================================================================
-0445                             ;  The line editor (EDITOR = 1)
-0445                             ; 
-0445                             ;  The interpreter starts here, and a program that ends comes back here.
-0445                             ;  There is no prompt. It follows the spec's suggested standard for a line
-0445                             ;  editor (docs/b8script.md, Environments). Type a line and press Return:
-0445                             ; 
-0445                             ;    n text    put the text in as line n; the lines from n on move down. A
-0445                             ;              number past the end (or 0) adds the line at the end.
-0445                             ;    n         take line n out
-0445                             ;    anything else is run at once, as B8Script. (Start such a line with a
-0445                             ;    space if it would begin with a digit.)
-0445                             ; 
-0445                             ;  A command key ends the line too, and takes what was typed as its argument:
-0445                             ; 
-0445                             ;    ^G        run the program
-0445                             ;    n ^L      list from line n (no number: all of it). Any key holds the
-0445                             ;              list until another key is pressed; Ctrl-C ends it.
-0445                             ;    n ^E      put line n in the input line; Return puts it back, changed
-0445                             ;    name ^R   read. CP/M: the file of that name (no name: the same file as
-0445                             ;              last time). Generic: what is typed, or pasted, from now until
-0445                             ;              ^Z replaces the program; it is not echoed.
-0445                             ;    name ^W   write. CP/M: to that file (no name: the same file as last
-0445                             ;              time). Generic: the text is printed, as it is.
-0445                             ;    ^N        new: no program
-0445                             ;    ^X        leave (to LEAVE)
-0445                             ; 
-0445                             ;  In the line: the left and right arrow keys move the cursor;
-0445                             ;  a character goes in at the cursor; Backspace and DEL take out the one
-0445                             ;  before it; Esc drops the line. Only CR, LF, BS and printing characters are
-0445                             ;  sent to the terminal, so any terminal will do.
-0445                             ; 
-0445                             ;  Lines are counted, not numbered: the text holds no line numbers, and the
-0445                             ;  list shows each line's place. There can be 65535 lines. A typed line holds
-0445                             ;  125 characters; the one character after a line number separates it from
-0445                             ;  the text and is not stored. The text is kept as it is typed, each line
-0445                             ;  ending in CR LF, at PROG.
-0445                             ; 
-0445                             ;  What lasts from one line to the next: the program, the words, the
-0445                             ;  variables and the data stack. An error or a break clears both stacks. The
-0445                             ;  return stack starts empty for every line.
-0445                             ; 
-0445                             ;  Things to know:
-0445                             ;    - Reset empties the program (generic builds).
-0445                             ;    - A word's address points into the program, so run the program again
-0445                             ;      after editing it.
-0445                             ;    - Nothing is printed between a program's output and what is typed next.
-0445                             ;    - A line run at once sits in the line buffer, which n~? also reads into:
-0445                             ;      a line that calls n~? and carries on afterwards runs what was typed.
-0445                             ;      (The stored program never comes back to the line, so it may.)
-0445                             ;    - The editor"s own keys are not the program"s: n~? is the plain line
-0445                             ;      read of the other builds.
-0445                             ; 
-0445                             ;  The data stack is the CPU's stack, so the editor works on top of whatever
-0445                             ;  the last line left there, with TOS pushed like the rest.
-0445                             ; =============================================================================
-0445                          IF   EDITOR   
+0453                          ENDIF      
+0453                             ; =============================================================================
+0453                             ;  The line editor (EDITOR = 1)
+0453                             ; 
+0453                             ;  The interpreter starts here, and a program that ends comes back here.
+0453                             ;  There is no prompt. It follows the spec's suggested standard for a line
+0453                             ;  editor (docs/b8script.md, Environments). Type a line and press Return:
+0453                             ; 
+0453                             ;    n text    put the text in as line n; the lines from n on move down. A
+0453                             ;              number past the end (or 0) adds the line at the end.
+0453                             ;    n         take line n out
+0453                             ;    anything else is run at once, as B8Script. (Start such a line with a
+0453                             ;    space if it would begin with a digit.)
+0453                             ; 
+0453                             ;  A command key ends the line too, and takes what was typed as its argument:
+0453                             ; 
+0453                             ;    ^G        run the program
+0453                             ;    n ^L      list from line n (no number: all of it). Any key holds the
+0453                             ;              list until another key is pressed; Ctrl-C ends it.
+0453                             ;    n ^E      put line n in the input line; Return puts it back, changed
+0453                             ;    name ^R   read. CP/M: the file of that name (no name: the same file as
+0453                             ;              last time). Generic: what is typed, or pasted, from now until
+0453                             ;              ^Z replaces the program; it is not echoed.
+0453                             ;    name ^W   write. CP/M: to that file (no name: the same file as last
+0453                             ;              time). Generic: the text is printed, as it is.
+0453                             ;    ^N        new: no program
+0453                             ;    ^X        leave (to LEAVE)
+0453                             ; 
+0453                             ;  In the line: the left and right arrow keys move the cursor;
+0453                             ;  a character goes in at the cursor; Backspace and DEL take out the one
+0453                             ;  before it; Esc drops the line. Only CR, LF, BS and printing characters are
+0453                             ;  sent to the terminal, so any terminal will do.
+0453                             ; 
+0453                             ;  Lines are counted, not numbered: the text holds no line numbers, and the
+0453                             ;  list shows each line's place. There can be 65535 lines. A typed line holds
+0453                             ;  125 characters; the one character after a line number separates it from
+0453                             ;  the text and is not stored. The text is kept as it is typed, each line
+0453                             ;  ending in CR LF, at PROG.
+0453                             ; 
+0453                             ;  What lasts from one line to the next: the program, the words, the
+0453                             ;  variables and the data stack. An error or a break clears both stacks. The
+0453                             ;  return stack starts empty for every line.
+0453                             ; 
+0453                             ;  Things to know:
+0453                             ;    - Reset empties the program (generic builds).
+0453                             ;    - A word's address points into the program, so run the program again
+0453                             ;      after editing it.
+0453                             ;    - Nothing is printed between a program's output and what is typed next.
+0453                             ;    - A line run at once sits in the line buffer, which n~? also reads into:
+0453                             ;      a line that calls n~? and carries on afterwards runs what was typed.
+0453                             ;      (The stored program never comes back to the line, so it may.)
+0453                             ;    - The editor"s own keys are not the program"s: n~? is the plain line
+0453                             ;      read of the other builds.
+0453                             ; 
+0453                             ;  The data stack is the CPU's stack, so the editor works on top of whatever
+0453                             ;  the last line left there, with TOS pushed like the rest.
+0453                             ; =============================================================================
+0453                          IF   EDITOR   
                                  ; Right arrow: one to the right, by printing the character there
                     RIGHT:    LD   A,L   
                               CP   E   
@@ -3122,35 +3153,35 @@
                                  ; JP, C3h), and no key is held back. CP/M then loads the file named on the
                                  ; command line. On into edit0.
                     INIT:        
-0445                          ENDIF      
-0445                          IF   EDITOR*CPM*CHECKED   
+0453                          ENDIF      
+0453                          IF   EDITOR*CPM*CHECKED   
                               XOR   A   
-0445                          ENDIF      
-0445                          IF   EDITOR*CHECKED   
+0453                          ENDIF      
+0453                          IF   EDITOR*CHECKED   
                               LD   HL,LET   
                     INI1:     LD   (HL),A   
                               INC   L   
                               JP   P,ini1   ; +00h to +7Fh
-0445                          ENDIF      
-0445                          IF   CPED2   
+0453                          ENDIF      
+0453                          IF   CPED2   
                               CALL   load   ; the file named on the command line
-0445                          ENDIF      
-0445                          IF   EDITOR   
+0453                          ENDIF      
+0453                          IF   EDITOR   
                                  ; edit0: reset, or a run that stopped on an error or a break: both stacks
                                  ;   are cleared, and the cursor is shown, in case the program had hidden it
                                  ;   and could not show it again.
                                  ; edend: a run that ended: TOS joins the rest of the data stack.
                     EDIT0:    LD   SP,DSTOP-2   ; empty (the cell that stands for TOS is pushed)
-0445                          ENDIF      
-0445                          IF   EDITOR*ANS   
+0453                          ENDIF      
+0453                          IF   EDITOR*ANS   
                               XOR   A   ; (pshow wants the carry clear)
                               CALL   pshow   ; ESC [ ? 2 5 h
-0445                          ENDIF      
-0445                          IF   EDITOR*(1-ANS)   
+0453                          ENDIF      
+0453                          IF   EDITOR*(1-ANS)   
                               LD   A,1   
                               CALL   CONCUR   ; show the cursor
-0445                          ENDIF      
-0445                          IF   EDITOR   
+0453                          ENDIF      
+0453                          IF   EDITOR   
                               DB   3Eh   ; (LD A,n: steps over the PUSH)
                     EDEND:    PUSH   HL   
                                  ; edit: start a new input line.
@@ -3161,7 +3192,7 @@
                               DS   CPM+FAST-CPM*FAST,ANXT&0FFh   
                               DS   CPM+FAST-CPM*FAST,ANXT/256   
                               LD   HL,0   
-                              LD   (KEYBUF),HL   ; no key is held, and the break key is on
+                              LD   (KEYBUF),HL   ; no key is held
                               LD   (EDLN),HL   ; no line is being edited
                               LD   HL,LINEBUF   ; HL = the cursor,
                               LD   E,L   ;   E = the end of the line (its low byte)
@@ -3409,7 +3440,7 @@
                               DB   3Eh   ; (LD A,n: steps over the POP)
                     ST0P:     POP   HL   ; (the end of what was typed)
                                  ; st0: start running at BC. The heap starts after the stored program's NUL,
-                                 ; and its first cell holds the heap limit.
+                                 ; and its first two cells hold the heap limit and the version-and-flags cell.
                     ST0:      LD   HL,PROG   
                               XOR   A   
                     ST1:      CP   (HL)   
@@ -3418,29 +3449,34 @@
                               LD   (HEAP),HL   
                               LD   (HL),A   
                               INC   HL   
-0445                          ENDIF      
-0445                          IF   EDITOR*(1-CPM)   
+0453                          ENDIF      
+0453                          IF   EDITOR*(1-CPM)   
                               LD   (HL),HEAPLIM   
-0445                          ENDIF      
-0445                          IF   EDITOR*CPM   
+0453                          ENDIF      
+0453                          IF   EDITOR*CPM   
                               LD   A,(0007h)   ; (the BDOS's page)
                               LD   (HL),A   
-0445                          ENDIF      
-0445                          IF   EDITOR   
-                              DEC   HL   
-0445                          ENDIF      
-0445                          IF   EDITOR*QK   
+0453                          ENDIF      
+0453                          IF   EDITOR   
+                              ;*Macro unroll:  VCELL                   ; and the version-and-flags cell
+                              INC   HL   ; and the version-and-flags cell
+                              LD   (HL),VFLAGS&0FFh   
+                              INC   HL   
+                              LD   (HL),VFLAGS/256   
+                              LD   HL,(HEAP)   
+0453                          ENDIF      
+0453                          IF   EDITOR*QK   
                               CALL   skclr   ; every run starts with an empty skip cache
-0445                          ENDIF      
-0445                          IF   EDITOR*CHECKED   
+0453                          ENDIF      
+0453                          IF   EDITOR*CHECKED   
                               ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
                               DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
                               DS   CPM,0CDh   
                               DS   CPM,ANEG&0FFh   
                               DS   CPM,ANEG/256   
                               LD   (NPEND),HL   ;   release below it
-0445                          ENDIF      
-0445                          IF   EDITOR   
+0453                          ENDIF      
+0453                          IF   EDITOR   
                               XOR   A   ; the run starts with no event set, as any
                               LD   (ENDERR),A   ;   run does, and has not stopped
                               LD   H,A   
@@ -3532,8 +3568,8 @@
                               CP   10   
                               JR   NZ,prl   
                               RET      
-0445                          ENDIF      
-0445                          IF   EDGEN   
+0453                          ENDIF      
+0453                          IF   EDGEN   
                     GED1:     JP   edit   
                                  ; ^R, generic: what comes in from now until ^Z is the program. A CR is
                                  ; stored as CR LF; a LF right after a line end is dropped (it is the CR's
@@ -3578,8 +3614,8 @@
                               DS   CPM,APUT/256   
                               INC   HL   
                               JR   cw1   
-0445                          ENDIF      
-0445                          IF   EDITOR*CPM   
+0453                          ENDIF      
+0453                          IF   EDITOR*CPM   
                     CFCB:     EQU   005Ch   ; the file's name is kept here, where the CCP
                                  ;   put the one from the command line
                                  ; ^W, CP/M: write the file: delete the old one, make it anew, write the
@@ -3702,13 +3738,13 @@
                               INC   HL   
                     TR2:      LD   (HL),0   
                               RET      
-0445                          ENDIF      
-0445                             ; =============================================================================
-0445                          IF   CPM   
+0453                          ENDIF      
+0453                             ; =============================================================================
+0453                          IF   CPM   
                                  ; The RAM pages follow the image; the heap may grow to the BDOS.
                     START:       
-0445                          ENDIF      
-0445                          IF   CPM*CHECKED*(1-EDITOR)   
+0453                          ENDIF      
+0453                          IF   CPM*CHECKED*(1-EDITOR)   
                                  ; Clear the lower half of the letter page (as the editor build does
                                  ; at its start).
                               LD   HL,LET   
@@ -3716,8 +3752,8 @@
                     INI1:     LD   (HL),A   
                               INC   L   
                               JP   P,ini1   ; +00h to +7Fh
-0445                          ENDIF      
-0445                          IF   CPM*(1-EDITOR)   
+0453                          ENDIF      
+0453                          IF   CPM*(1-EDITOR)   
                               LD   DE,005Ch   ; open the file named on the command line
                               LD   C,15   ; (no such file: the first read fails too,
                               CALL   BDOS   ;   and the program is empty)
@@ -3739,20 +3775,27 @@
                               LD   (HL),A   ; the end of the file counts as NUL
                               INC   HL   ; the heap starts after it, and its first
                               LD   (HL),A   ;   cell holds the heap limit: the BDOS's
-                              INC   HL   ;   page
-                              LD   A,(0007h)   
+                              INC   HL   ;   page; the second the version-and-flags
+                              LD   A,(0007h)   ;   cell
                               LD   (HL),A   
+                              ;*Macro unroll:  VCELL
+                              INC   HL   
+                              LD   (HL),VFLAGS&0FFh   
+                              INC   HL   
+                              LD   (HL),VFLAGS/256   
+                              DEC   HL   
+                              DEC   HL   
                               DEC   HL   
                               XOR   A   
                               LD   BC,PROG   ; the IP
-0445                          ENDIF      
-0445                          IF   CPM*(1-EDITOR)*QK   
+0453                          ENDIF      
+0453                          IF   CPM*(1-EDITOR)*QK   
                               CALL   skclr   ; an empty skip cache (keeps A and HL)
-0445                          ENDIF      
-0445                          IF   CPM*(1-EDITOR)*(1-CPST2)   
+0453                          ENDIF      
+0453                          IF   CPM*(1-EDITOR)*(1-CPST2)   
                               JP   st2   ; (in the first page)
-0445                          ENDIF      
-0445                          IF   CPST2*CHECKED   
+0453                          ENDIF      
+0453                          IF   CPST2*CHECKED   
                               LD   (HEAP),HL   
                               ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
                               DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
@@ -3760,11 +3803,11 @@
                               DS   CPM,ANEG&0FFh   
                               DS   CPM,ANEG/256   
                               LD   (NPEND),HL   ;   release below it
-0445                          ENDIF      
-0445                          IF   CPST2*(1-CHECKED)   
+0453                          ENDIF      
+0453                          IF   CPST2*(1-CHECKED)   
                               CALL   evini   ; the heap, no key held, no event (the
-0445                          ENDIF      ;   checked build has cleared the rest)
-0445                          IF   CPST2   
+0453                          ENDIF      ;   checked build has cleared the rest)
+0453                          IF   CPST2   
                               ;*Macro unroll:  SETIX
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,21h   
@@ -3775,245 +3818,221 @@
                               DS   (1-CPM)*(1-FAST),0F7h   ; (its return address is thrown away)
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
-0445                          ENDIF      
-0445                             ; =============================================================================
-0445                             ;  Events (the spec's "Events")
-0445                             ; 
-0445                             ;    [d body]  gives the body to event d, 0-3; [d] clears it. [4 to [9 are
-0445                             ;              reserved: the checked build stops with W, the unchecked one
-0445                             ;              takes them as "[ ".
-0445                             ;    [0 error  checked builds: the stacks are cleared, ( addr code -- ) is
-0445                             ;              pushed, and its "]" ends the program (running [2). Not B. It
-0445                             ;              stays set; but an error in its own text, from its body's
-0445                             ;              first character to its "]", is reported as usual. An
-0445                             ;              unchecked build stores the body and never runs it.
-0445                             ;    [1 break  Ctrl-C, at the break poll or while "?" waits. Its "]" takes a
-0445                             ;              flag: 0 ends the program (running [2), else it carries on.
-0445                             ;    [2 end    every ending: the NUL, "\" with no closer, a stop by Ctrl-C or
-0445                             ;              an error. Both stacks are cleared first, and so are [1, [2 and
-0445                             ;              the break-off cell, so a Ctrl-C during it stops at once.
-0445                             ;    [3 idle   while 0? waits with no key; its "]" goes back to the "?".
-0445                             ; 
-0445                             ;  While [1 or [3 runs, its own cell is clear: the event behaves as unset.
-0445                             ;  It is put back when the body returns. A body is called with three entries
-0445                             ;  on the return stack: where to carry on, the body (to put back), and a
-0445                             ;  stub, a NUL in this image. "]" reaches the NUL, the inner loop goes to
-0445                             ;  endprog as for any NUL, and evend tells the stubs apart by the IP. [0 and
-0445                             ;  [2 push only the end stub: they never come back.
-0445                             ; 
-0445                             ;  An event body runs between commands: at the break poll (rpoll, closeq,
-0445                             ;  and the fast build's fs_close and word entries), at an ending, or after
-0445                             ;  "?" has been abandoned, with the IP back on the "?" so that it runs again
-0445                             ;  when the body returns.
-0445                             ; 
-0445                             ;  Every run starts with no event set: the unchecked startup clears the cells
-0445                             ;  (evini), the checked one clears the letter page's lower half, and the
-0445                             ;  editor clears them before each run (st0).
-0445                             ; =============================================================================
-0445   00           EVSTB:    DB   0   ; a break body returns here,
-0446   00           EVSTI:    DB   0   ;   an idle body here,
-0447   00           EVSTE:    DB   0   ;   and an error or end body here: the end
-0448                EVPAGE:   EQU   evste/256-evstb/256   ; (the stubs must share a page: evend
-0448                          IF   EVPAGE   ;   looks at it once for all three. This
+0453                          ENDIF      
+0453                             ; =============================================================================
+0453                             ;  Events (the spec's "Events")
+0453                             ; 
+0453                             ;    [d body]  gives the body to event d, 0-3; [d] clears it. [4 to [9 are
+0453                             ;              reserved: the checked build stops with W, the unchecked one
+0453                             ;              takes them as "[ ".
+0453                             ;    [0 error  checked builds: the stacks are cleared, ( addr code -- ) is
+0453                             ;              pushed, and its "]" ends the program (running [2). Not B. It
+0453                             ;              stays set; but an error in its own text, from its body's
+0453                             ;              first character to its "]", is reported as usual. An
+0453                             ;              unchecked build stores the body and never runs it.
+0453                             ;    [1 break  Ctrl-C, at the break poll or while "?" waits. Its "]" takes a
+0453                             ;              flag: 0 ends the program (running [2), else it carries on.
+0453                             ;    [2 end    every ending: the NUL, "\" with no closer, a stop by Ctrl-C or
+0453                             ;              an error. Both stacks are cleared first, and so are [1 and
+0453                             ;              [2, so a Ctrl-C during it stops at once.
+0453                             ;    [3 idle   while 0? waits with no key; its "]" goes back to the "?".
+0453                             ; 
+0453                             ;  While [1 or [3 runs, its own cell is clear: the event behaves as unset.
+0453                             ;  It is put back when the body returns. A body is called with three entries
+0453                             ;  on the return stack: where to carry on, the body (to put back), and a
+0453                             ;  stub, a NUL in this image. "]" reaches the NUL, the inner loop goes to
+0453                             ;  endprog as for any NUL, and evend tells the stubs apart by the IP. [0 and
+0453                             ;  [2 push only the end stub: they never come back.
+0453                             ; 
+0453                             ;  An event body runs between commands: at the break poll (rpoll, closeq,
+0453                             ;  and the fast build's fs_close and word entries), at an ending, or after
+0453                             ;  "?" has been abandoned, with the IP back on the "?" so that it runs again
+0453                             ;  when the body returns.
+0453                             ; 
+0453                             ;  Every run starts with no event set: the unchecked startup clears the cells
+0453                             ;  (evini), the checked one clears the letter page's lower half, and the
+0453                             ;  editor clears them before each run (st0).
+0453                             ; =============================================================================
+0453   00           EVSTB:    DB   0   ; a break body returns here,
+0454   00           EVSTI:    DB   0   ;   an idle body here,
+0455   00           EVSTE:    DB   0   ;   and an error or end body here: the end
+0456                EVPAGE:   EQU   evste/256-evstb/256   ; (the stubs must share a page: evend
+0456                          IF   EVPAGE   ;   looks at it once for all three. This
                               DW   evstubs_split   ;   stops the assembly if they don't.)
-0448                          ENDIF      
-0448                             ; evdef: "[" and not a letter (E = the character - "A"). A digit 0-3 is an
-0448                             ; event: its cell gets the body"s address, or 0 for "[d]'. A space (or, in
-0448                             ; the unchecked build, anything else) is an anonymous block.
-0448   7B           EVDEF:    LD   A,E   
-0449   C6 11                  ADD   A,"A"-"0"   ; a digit gives 0-9
-044B   FE 04                  CP   4   
-044D   30 1D                  JR   NC,evd3   
-044F   87                     ADD   A,A   ; the cell: 0 at +3Eh, 1-3 at +74h, +76h, +78h
-0450   20 02                  JR   NZ,evd1   
-0452   3E CC                  LD   A,3Eh-72h   
-0454   C6 72        EVD1:     ADD   A,72h   
-0456   5F                     LD   E,A   
-0457   16 82                  LD   D,LETPAGE   
-0459   E5                     PUSH   HL   
-045A   60                     LD   H,B   
-045B   69                     LD   L,C   ; the body,
-045C   0A                     LD   A,(BC)   
-045D   FE 5D                  CP   "]"   
-045F   20 03                  JR   NZ,evd2   
-0461   2E 00                  LD   L,0   ;   or 0 for an empty one (the high byte is
-0463   65                     LD   H,L   ;   enough, but both are cleared)
-0464   EB           EVD2:     EX   DE,HL   
-0465   73                     LD   (HL),E   
-0466   2C                     INC   L   
-0467   72                     LD   (HL),D   
-0468   E1                     POP   HL   
-0469   C3 11 01               JP   skipnx   
-046C                EVD3:        
-046C                          IF   CHECKED   
+0456                          ENDIF      
+0456                             ; evdef: "[" and not a letter (E = the character - "A"). A digit 0-3 is an
+0456                             ; event: its cell gets the body"s address, or 0 for "[d]'. A space (or, in
+0456                             ; the unchecked build, anything else) is an anonymous block.
+0456   7B           EVDEF:    LD   A,E   
+0457   C6 11                  ADD   A,"A"-"0"   ; a digit gives 0-9
+0459   FE 04                  CP   4   
+045B   30 1D                  JR   NC,evd3   
+045D   87                     ADD   A,A   ; the cell: 0 at +3Eh, 1-3 at +74h, +76h, +78h
+045E   20 02                  JR   NZ,evd1   
+0460   3E CC                  LD   A,3Eh-72h   
+0462   C6 72        EVD1:     ADD   A,72h   
+0464   5F                     LD   E,A   
+0465   16 82                  LD   D,LETPAGE   
+0467   E5                     PUSH   HL   
+0468   60                     LD   H,B   
+0469   69                     LD   L,C   ; the body,
+046A   0A                     LD   A,(BC)   
+046B   FE 5D                  CP   "]"   
+046D   20 03                  JR   NZ,evd2   
+046F   2E 00                  LD   L,0   ;   or 0 for an empty one (the high byte is
+0471   65                     LD   H,L   ;   enough, but both are cleared)
+0472   EB           EVD2:     EX   DE,HL   
+0473   73                     LD   (HL),E   
+0474   2C                     INC   L   
+0475   72                     LD   (HL),D   
+0476   E1                     POP   HL   
+0477   C3 11 01               JP   skipnx   
+047A                EVD3:        
+047A                          IF   CHECKED   
                               LD   A,E   
                               CP   " "-"A"+256   
                               JP   NZ,e_brack   ; anything but a letter, a space or 0-3
-046C                          ENDIF      
-046C   E5                     PUSH   HL   ; an anonymous block: push its address
-046D   60                     LD   H,B   
-046E   69                     LD   L,C   
-046F   C3 11 01               JP   skipnx   
-0472                             ; evrp: push DE on the return stack.
-0472   FD 2B        EVRP:     DEC   IY   
-0474   FD 2B                  DEC   IY   
-0476   FD 73 00               LD   (IY+0),E   
-0479   FD 72 01               LD   (IY+1),D   
-047C   C9                     RET      
-047D                             ; evcall: run the body of [1 or [3 and come back. DE -> its cell (not 0),
-047D                             ; BC = where to carry on afterwards, A = the stub's low byte. TOS is kept.
-047D   E5           EVCALL:   PUSH   HL   
-047E   F5                     PUSH   AF   
-047F   D5                     PUSH   DE   
-0480   50                     LD   D,B   
-0481   59                     LD   E,C   
-0482   CD 72 04               CALL   evrp   ; where to carry on
-0485   E1                     POP   HL   
-0486   4E                     LD   C,(HL)   ; the body ...
-0487   36 00                  LD   (HL),0   
-0489   2C                     INC   L   
-048A   46                     LD   B,(HL)   
-048B   36 00                  LD   (HL),0   ; ... and its cell is clear while it runs
-048D   50                     LD   D,B   
-048E   59                     LD   E,C   
-048F   CD 72 04               CALL   evrp   ; the body, to put back
-0492   F1                     POP   AF   
-0493   5F                     LD   E,A   
-0494   16 04                  LD   D,evstb/256   
-0496   CD 72 04               CALL   evrp   ; the stub
-0499   E1                     POP   HL   
-049A                          ;*Macro unroll:  NEXT
-049A   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-049B                          DS   CPM+FAST-CPM*FAST,0DDh   
-049B                          DS   CPM+FAST-CPM*FAST,0E9h   
-049B                             ; evend: every ending comes here: endprog (the NUL), SKEND ("\" with no
-049B                             ; closer), brk (an unchecked build's break) and the end of the report. A NUL
-049B                             ; that was one of the stubs is a body returning. (In the editor build a run
-049B                             ; that stopped on an error or a break comes in at edbrk, and one that ended
-049B                             ; inside skip at skend, which drops skip's return address.)
-049B                          IF   EDITOR   
+047A                          ENDIF      
+047A   E5                     PUSH   HL   ; an anonymous block: push its address
+047B   60                     LD   H,B   
+047C   69                     LD   L,C   
+047D   C3 11 01               JP   skipnx   
+0480                             ; evrp: push DE on the return stack.
+0480   FD 2B        EVRP:     DEC   IY   
+0482   FD 2B                  DEC   IY   
+0484   FD 73 00               LD   (IY+0),E   
+0487   FD 72 01               LD   (IY+1),D   
+048A   C9                     RET      
+048B                             ; evcall: run the body of [1 or [3 and come back. DE -> its cell (not 0),
+048B                             ; BC = where to carry on afterwards, A = the stub's low byte. TOS is kept.
+048B   E5           EVCALL:   PUSH   HL   
+048C   F5                     PUSH   AF   
+048D   D5                     PUSH   DE   
+048E   50                     LD   D,B   
+048F   59                     LD   E,C   
+0490   CD 80 04               CALL   evrp   ; where to carry on
+0493   E1                     POP   HL   
+0494   4E                     LD   C,(HL)   ; the body ...
+0495   36 00                  LD   (HL),0   
+0497   2C                     INC   L   
+0498   46                     LD   B,(HL)   
+0499   36 00                  LD   (HL),0   ; ... and its cell is clear while it runs
+049B   50                     LD   D,B   
+049C   59                     LD   E,C   
+049D   CD 80 04               CALL   evrp   ; the body, to put back
+04A0   F1                     POP   AF   
+04A1   5F                     LD   E,A   
+04A2   16 04                  LD   D,evstb/256   
+04A4   CD 80 04               CALL   evrp   ; the stub
+04A7   E1                     POP   HL   
+04A8                          ;*Macro unroll:  NEXT
+04A8   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+04A9                          DS   CPM+FAST-CPM*FAST,0DDh   
+04A9                          DS   CPM+FAST-CPM*FAST,0E9h   
+04A9                             ; evend: every ending comes here: endprog (the NUL), SKEND ("\" with no
+04A9                             ; closer), brk (an unchecked build's break) and the end of the report. A NUL
+04A9                             ; that was one of the stubs is a body returning. (In the editor build a run
+04A9                             ; that stopped on an error or a break comes in at edbrk, and one that ended
+04A9                             ; inside skip at skend, which drops skip's return address.)
+04A9                          IF   EDITOR   
                     EDBRK:    LD   A,1   ; the editor clears both stacks when this
                               LD   (ENDERR),A   ;   run is over (see edx)
                               DB   3Eh   ; (LD A,n: steps over the POP)
                     SKEND:    POP   DE   
-049B                          ENDIF      
-049B   78           EVEND:    LD   A,B   
-049C   FE 04                  CP   evstb/256   
-049E   20 1D                  JR   NZ,eve2   
-04A0   79                     LD   A,C   
-04A1   D6 46                  SUB   (evstb+1)&0FFh   ; 0: the break stub, 1: the idle stub
-04A3   28 0A                  JR   Z,evbr   
-04A5   3D                     DEC   A   
-04A6   20 15                  JR   NZ,eve2   
-04A8                          ;*Macro unroll:  POPR                    ; idle: put [3 back, and run the '?' again
-04A8   CF                     DS   1-CPM,0CFh   ; idle: put [3 back, and run the "?" again
-04A9                          DS   CPM,0CDh   
-04A9                          DS   CPM,AROP&0FFh   
-04A9                          DS   CPM,AROP/256   
-04A9   ED 53 78 82            LD   (EV3),DE   
-04AD   18 0A                  JR   evr   
-04AF                          ;*Macro unroll: evbr:   POPR                    ; break: put [1 back, and look at the flag
-04AF   CF           EVBR:     DS   1-CPM,0CFh   ; break: put [1 back, and look at the flag
-04B0                          DS   CPM,0CDh   
-04B0                          DS   CPM,AROP&0FFh   
-04B0                          DS   CPM,AROP/256   
-04B0   ED 53 74 82            LD   (EV1),DE   
-04B4   7C                     LD   A,H   
-04B5   B5                     OR   L   
-04B6   E1                     POP   HL   
-04B7   28 04                  JR   Z,eve2   ; 0: the end
-04B9                          ;*Macro unroll: evr:    POPR                    ; carry on
-04B9   CF           EVR:      DS   1-CPM,0CFh   ; carry on
-04BA                          DS   CPM,0CDh   
-04BA                          DS   CPM,AROP&0FFh   
-04BA                          DS   CPM,AROP/256   
-04BA   42                     LD   B,D   
-04BB   4B                     LD   C,E   
-04BC                          ;*Macro unroll:  NEXT
-04BC   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-04BD                          DS   CPM+FAST-CPM*FAST,0DDh   
-04BD                          DS   CPM+FAST-CPM*FAST,0E9h   
-04BD                             ; The end: run [2 if it is set, with both stacks cleared. [1, [2 and the
-04BD                             ; break-off cell are cleared, so a Ctrl-C now stops at once. With no [2,
-04BD                             ; EXIT gets TOS as it was (the editor's edend keeps it).
-04BD   ED 5B 76 82  EVE2:     LD   DE,(EV2)   
-04C1   7A                     LD   A,D   
-04C2   B3                     OR   E   
-04C3   CA 09 FF               JP   Z,EXIT   
-04C6   42                     LD   B,D   
-04C7   4B                     LD   C,E   ; the IP: the body
-04C8   21 00 00               LD   HL,0   
-04CB   22 74 82               LD   (EV1),HL   
-04CE   22 76 82               LD   (EV2),HL   
-04D1   AF                     XOR   A   
-04D2   32 7B 82               LD   (BRKOFF),A   
-04D5   31 FC 81               LD   SP,DSTOP   
-04D8   FD 21 E0 80            LD   IY,RSTOP   
-04DC   11 47 04               LD   DE,evste   
-04DF   CD 72 04               CALL   evrp   
-04E2                          ;*Macro unroll:  NEXT
-04E2   F7                     DS   (1-CPM)*(1-FAST),0F7h   
-04E3                          DS   CPM+FAST-CPM*FAST,0DDh   
-04E3                          DS   CPM+FAST-CPM*FAST,0E9h   
-04E3                             ; evidle: 0? found no key in a millisecond (HL = 0, the count). With [3 set,
-04E3                             ; the "?" is left with its 0 on top, and runs again when the body returns.
-04E3   ED 5B 78 82  EVIDLE:   LD   DE,(EV3)   
-04E7   7A                     LD   A,D   
-04E8   B3                     OR   E   
-04E9   CA BD 01               JP   Z,kt1   
-04EC   0B                     DEC   BC   ; back on the "?"
-04ED   11 78 82               LD   DE,EV3   
-04F0   3E 46                  LD   A,evsti&0FFh   
-04F2   C3 7D 04               JP   evcall   
-04F5                             ; evbrk: Ctrl-C with [1 set (from ctlc). On the stack: where pollk or getk
-04F5                             ; was called from. From the poll the program carries on at the IP; from "?"
-04F5                             ; the "?" runs again from the start, with the count it started with.
-04F5   3A 7A 82     EVBRK:    LD   A,(KEYBUF)   ; a Ctrl-C that pollk held goes
-04F8   FE 03                  CP   3   
-04FA   20 04                  JR   NZ,evb0   
-04FC   AF                     XOR   A   
-04FD   32 7A 82               LD   (KEYBUF),A   
-0500   E3           EVB0:     EX   (SP),HL   ; HL = the return address, TOS on the stack
-0501   7C                     LD   A,H   
-0502   FE 01                  CP   ktret/256   
-0504   20 05                  JR   NZ,evb1   
-0506   7D                     LD   A,L   
-0507   FE C2                  CP   ktret&0FFh   
-0509   28 0A                  JR   Z,evbq   ; n?
-050B   7C           EVB1:     LD   A,H   
-050C   FE 01                  CP   lnret/256   
-050E   20 0A                  JR   NZ,evb2   
-0510   7D                     LD   A,L   
-0511   FE E4                  CP   lnret&0FFh   
-0513   20 05                  JR   NZ,evb2   ; (not n~? either: the poll)
-0515   2A 34 82     EVBQ:     LD   HL,(KCNT)   ; TOS: the count again
-0518   E3                     EX   (SP),HL   
-0519   0B                     DEC   BC   ; back on the "?"
-051A   E1           EVB2:     POP   HL   
-051B   11 74 82               LD   DE,EV1   
-051E   3E 45                  LD   A,evstb&0FFh   
-0520   C3 7D 04               JP   evcall   
-0523                          IF   (1-CHECKED)*(1-EDITOR)   
-0523                             ; evini: the unchecked startup, with HL = the heap's first address and A = 0:
-0523                             ; the heap pointer, the heap limit in the first heap cell (in a CP/M build
-0523                             ; the loader has written it), no key held, the break key on, no event set.
-0523   22 7C 82     EVINI:    LD   (HEAP),HL   
-0526                          ENDIF      
-0526                          IF   (1-CHECKED)*(1-EDITOR)*(1-CPM)   
-0526   77                     LD   (HL),A   
-0527   23                     INC   HL   
-0528   36 F0                  LD   (HL),HEAPLIM   
-052A                          ENDIF      
-052A                          IF   (1-CHECKED)*(1-EDITOR)   
-052A   67                     LD   H,A   
-052B   6F                     LD   L,A   
-052C   22 7A 82               LD   (KEYBUF),HL   
-052F   22 74 82               LD   (EV1),HL   
-0532   22 76 82               LD   (EV2),HL   
-0535   22 78 82               LD   (EV3),HL   
-0538   C9                     RET      
-0539                          ENDIF      
-0539                          IF   FAST   
+04A9                          ENDIF      
+04A9   78           EVEND:    LD   A,B   
+04AA   FE 04                  CP   evstb/256   
+04AC   20 1D                  JR   NZ,eve2   
+04AE   79                     LD   A,C   
+04AF   D6 54                  SUB   (evstb+1)&0FFh   ; 0: the break stub, 1: the idle stub
+04B1   28 0A                  JR   Z,evbr   
+04B3   3D                     DEC   A   
+04B4   20 15                  JR   NZ,eve2   
+04B6                          ;*Macro unroll:  POPR                    ; idle: put [3 back, and run the '?' again
+04B6   CF                     DS   1-CPM,0CFh   ; idle: put [3 back, and run the "?" again
+04B7                          DS   CPM,0CDh   
+04B7                          DS   CPM,AROP&0FFh   
+04B7                          DS   CPM,AROP/256   
+04B7   ED 53 78 82            LD   (EV3),DE   
+04BB   18 0A                  JR   evr   
+04BD                          ;*Macro unroll: evbr:   POPR                    ; break: put [1 back, and look at the flag
+04BD   CF           EVBR:     DS   1-CPM,0CFh   ; break: put [1 back, and look at the flag
+04BE                          DS   CPM,0CDh   
+04BE                          DS   CPM,AROP&0FFh   
+04BE                          DS   CPM,AROP/256   
+04BE   ED 53 74 82            LD   (EV1),DE   
+04C2   7C                     LD   A,H   
+04C3   B5                     OR   L   
+04C4   E1                     POP   HL   
+04C5   28 04                  JR   Z,eve2   ; 0: the end
+04C7                          ;*Macro unroll: evr:    POPR                    ; carry on
+04C7   CF           EVR:      DS   1-CPM,0CFh   ; carry on
+04C8                          DS   CPM,0CDh   
+04C8                          DS   CPM,AROP&0FFh   
+04C8                          DS   CPM,AROP/256   
+04C8   42                     LD   B,D   
+04C9   4B                     LD   C,E   
+04CA                          ;*Macro unroll:  NEXT
+04CA   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+04CB                          DS   CPM+FAST-CPM*FAST,0DDh   
+04CB                          DS   CPM+FAST-CPM*FAST,0E9h   
+04CB                             ; The end: run [2 if it is set, with both stacks cleared. [1 and [2 are
+04CB                             ; cleared, so a Ctrl-C now stops at once. With no [2,
+04CB                             ; EXIT gets TOS as it was (the editor's edend keeps it).
+04CB   ED 5B 76 82  EVE2:     LD   DE,(EV2)   
+04CF   7A                     LD   A,D   
+04D0   B3                     OR   E   
+04D1   CA 09 FF               JP   Z,EXIT   
+04D4   42                     LD   B,D   
+04D5   4B                     LD   C,E   ; the IP: the body
+04D6   21 00 00               LD   HL,0   
+04D9   22 74 82               LD   (EV1),HL   
+04DC   22 76 82               LD   (EV2),HL   
+04DF   31 FC 81               LD   SP,DSTOP   
+04E2   FD 21 E0 80            LD   IY,RSTOP   
+04E6   11 55 04               LD   DE,evste   
+04E9   CD 80 04               CALL   evrp   
+04EC                          ;*Macro unroll:  NEXT
+04EC   F7                     DS   (1-CPM)*(1-FAST),0F7h   
+04ED                          DS   CPM+FAST-CPM*FAST,0DDh   
+04ED                          DS   CPM+FAST-CPM*FAST,0E9h   
+04ED                             ; evidle: 0? found no key in a millisecond (HL = 0, the count). With [3 set,
+04ED                             ; the "?" is left with its 0 on top, and runs again when the body returns.
+04ED   ED 5B 78 82  EVIDLE:   LD   DE,(EV3)   
+04F1   7A                     LD   A,D   
+04F2   B3                     OR   E   
+04F3   CA BD 01               JP   Z,kt1   
+04F6   0B                     DEC   BC   ; back on the "?"
+04F7   11 78 82               LD   DE,EV3   
+04FA   3E 54                  LD   A,evsti&0FFh   
+04FC   C3 8B 04               JP   evcall   
+04FF                          IF   (1-CHECKED)*(1-EDITOR)   
+04FF                             ; evini: the unchecked startup, with HL = the heap's first address and A = 0:
+04FF                             ; the heap pointer, the heap limit and the version-and-flags cell in the
+04FF                             ; first two heap cells (in a CP/M build the loader has written them), no key
+04FF                             ; held, no event set.
+04FF   22 7C 82     EVINI:    LD   (HEAP),HL   
+0502                          ENDIF      
+0502                          IF   (1-CHECKED)*(1-EDITOR)*(1-CPM)   
+0502   77                     LD   (HL),A   
+0503   23                     INC   HL   
+0504   36 F0                  LD   (HL),HEAPLIM   
+0506                          ;*Macro unroll:  VCELL
+0506   23                     INC   HL   
+0507   36 10                  LD   (HL),VFLAGS&0FFh   
+0509   23                     INC   HL   
+050A   36 00                  LD   (HL),VFLAGS/256   
+050C                          ENDIF      
+050C                          IF   (1-CHECKED)*(1-EDITOR)   
+050C   67                     LD   H,A   
+050D   6F                     LD   L,A   
+050E   22 7A 82               LD   (KEYBUF),HL   
+0511   22 74 82               LD   (EV1),HL   
+0514   22 76 82               LD   (EV2),HL   
+0517   22 78 82               LD   (EV3),HL   
+051A   C9                     RET      
+051B                          ENDIF      
+051B                          IF   FAST   
                                  ; =============================================================================
                                  ;  The fast build (SPEED = 2)
                                  ; 
@@ -5376,8 +5395,8 @@
                               DS   FAST,66h   
                               DS   FAST,6Fh   
                               DS   FAST,0E9h   
-0539                          ENDIF      
-0539                          IF   FAST*(1-CHECKED)   
+051B                          ENDIF      
+051B                          IF   FAST*(1-CHECKED)   
                                  ; a-z, unchecked: a variable followed by "@" or "!" is fetched or stored in
                                  ; the same step.
                     FVA:      LD   HL,LET+40h+0   ; a
@@ -6143,8 +6162,8 @@
                               DS   FAST,0E9h   
                     FSTORE:   EQU   fs_store   
                     FCSTORE:   EQU   fs_cstore   
-0539                          ENDIF      
-0539                          IF   FAST*CHECKED   
+051B                          ENDIF      
+051B                          IF   FAST*CHECKED   
                                  ; a-z, checked: push the cell's address (a checked build checks the stacks
                                  ; between the variable and what follows it, so it keeps them apart)
                     FVA:      LD   HL,LET+40h+0   ; a
@@ -6595,8 +6614,8 @@
                     FSTORE:   EQU   ftstore   
                     FCSTORE:   EQU   ftcstore   
                     FUPD:     EQU   ftupd   
-0539                          ENDIF      
-0539                          IF   FAST   
+051B                          ENDIF      
+051B                          IF   FAST   
                     FNUL:     EX   DE,HL   ; NUL: the end of the program (or a body
                               JP   evend   ;   returning to its stub: see Events)
                     FIGN:     EX   DE,HL   ; 01h-20h and DEL (and 80h-FFh unchecked): nothing
@@ -6682,16 +6701,16 @@
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; E8h
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; F0h
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; F8h
-0539                          ENDIF      
-0539                          IF   CPM   
+051B                          ENDIF      
+051B                          IF   CPM   
                                  ; RAM pages, after the image
                     CPAGE:    EQU   (imgend + 255) / 256   ; the skip cache (QK builds), first, so
                     RSPAGE:   EQU   CPAGE + QK   ;   that the letter page is still the one
                     DSPAGE:   EQU   RSPAGE + 1   ;   just below the program text
                     LETPAGE:   EQU   RSPAGE + 2   
                     PROG:     EQU   LETPAGE*256 + 256   
-0539                          ENDIF      
-0539                IMGEND:      
+051B                          ENDIF      
+051B                IMGEND:      
 
 
 CPM:                0000 DEFINED AT LINE 41
@@ -6704,266 +6723,267 @@ CPM:                0000 DEFINED AT LINE 41
                     > USED AT LINE 66
                     > USED AT LINE 69
                     > USED AT LINE 73
-                    > USED AT LINE 183
-                    > USED AT LINE 253
-                    > USED AT LINE 254
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 314
-                    > USED AT LINE 315
-                    > USED AT LINE 316
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 265
-                    > USED AT LINE 266
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 319
-                    > USED AT LINE 319
-                    > USED AT LINE 320
-                    > USED AT LINE 320
-                    > USED AT LINE 321
-                    > USED AT LINE 321
-                    > USED AT LINE 322
-                    > USED AT LINE 322
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 253
-                    > USED AT LINE 254
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 253
-                    > USED AT LINE 254
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 265
-                    > USED AT LINE 266
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 259
-                    > USED AT LINE 260
-                    > USED AT LINE 260
-                    > USED AT LINE 261
+                    > USED AT LINE 78
+                    > USED AT LINE 192
                     > USED AT LINE 261
                     > USED AT LINE 262
-                    > USED AT LINE 262
-                    > USED AT LINE 259
-                    > USED AT LINE 260
-                    > USED AT LINE 260
-                    > USED AT LINE 261
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 262
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 277
-                    > USED AT LINE 278
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 328
+                    > USED AT LINE 329
+                    > USED AT LINE 330
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
                     > USED AT LINE 279
                     > USED AT LINE 280
                     > USED AT LINE 281
                     > USED AT LINE 282
-                    > USED AT LINE 283
-                    > USED AT LINE 271
-                    > USED AT LINE 272
-                    > USED AT LINE 273
-                    > USED AT LINE 274
-                    > USED AT LINE 271
-                    > USED AT LINE 272
-                    > USED AT LINE 273
-                    > USED AT LINE 274
-                    > USED AT LINE 259
-                    > USED AT LINE 260
-                    > USED AT LINE 260
-                    > USED AT LINE 261
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 333
+                    > USED AT LINE 333
+                    > USED AT LINE 334
+                    > USED AT LINE 334
+                    > USED AT LINE 335
+                    > USED AT LINE 335
+                    > USED AT LINE 336
+                    > USED AT LINE 336
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
                     > USED AT LINE 261
                     > USED AT LINE 262
-                    > USED AT LINE 262
-                    > USED AT LINE 259
-                    > USED AT LINE 260
-                    > USED AT LINE 260
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
                     > USED AT LINE 261
-                    > USED AT LINE 261
                     > USED AT LINE 262
-                    > USED AT LINE 262
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 271
-                    > USED AT LINE 272
-                    > USED AT LINE 273
-                    > USED AT LINE 274
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 319
-                    > USED AT LINE 319
-                    > USED AT LINE 320
-                    > USED AT LINE 320
-                    > USED AT LINE 321
-                    > USED AT LINE 321
-                    > USED AT LINE 322
-                    > USED AT LINE 322
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 277
-                    > USED AT LINE 278
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
                     > USED AT LINE 279
                     > USED AT LINE 280
                     > USED AT LINE 281
                     > USED AT LINE 282
-                    > USED AT LINE 283
-                    > USED AT LINE 265
-                    > USED AT LINE 266
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
                     > USED AT LINE 267
                     > USED AT LINE 268
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 270
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 270
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 291
+                    > USED AT LINE 292
+                    > USED AT LINE 293
+                    > USED AT LINE 294
+                    > USED AT LINE 295
+                    > USED AT LINE 296
+                    > USED AT LINE 297
+                    > USED AT LINE 285
                     > USED AT LINE 286
                     > USED AT LINE 287
                     > USED AT LINE 288
-                    > USED AT LINE 289
-                    > USED AT LINE 290
+                    > USED AT LINE 285
+                    > USED AT LINE 286
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 270
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 270
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 285
+                    > USED AT LINE 286
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 333
+                    > USED AT LINE 333
+                    > USED AT LINE 334
+                    > USED AT LINE 334
+                    > USED AT LINE 335
+                    > USED AT LINE 335
+                    > USED AT LINE 336
+                    > USED AT LINE 336
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 291
+                    > USED AT LINE 292
                     > USED AT LINE 293
                     > USED AT LINE 294
-                    > USED AT LINE 294
                     > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 253
-                    > USED AT LINE 254
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 253
-                    > USED AT LINE 254
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 253
-                    > USED AT LINE 254
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
+                    > USED AT LINE 296
+                    > USED AT LINE 297
+                    > USED AT LINE 279
+                    > USED AT LINE 280
+                    > USED AT LINE 281
+                    > USED AT LINE 282
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 304
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 261
+                    > USED AT LINE 262
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 261
+                    > USED AT LINE 262
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 261
+                    > USED AT LINE 262
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
 CHECKED:            0000 DEFINED AT LINE 42
                     > USED AT LINE 52
                     > USED AT LINE 53
@@ -6972,6 +6992,7 @@ CHECKED:            0000 DEFINED AT LINE 42
                     > USED AT LINE 69
                     > USED AT LINE 73
                     > USED AT LINE 75
+                    > USED AT LINE 78
 EDITOR:             0000 DEFINED AT LINE 43
                     > USED AT LINE 49
                     > USED AT LINE 53
@@ -6990,195 +7011,195 @@ FAST:               0000 DEFINED AT LINE 46
                     > USED AT LINE 56
                     > USED AT LINE 56
                     > USED AT LINE 75
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 319
-                    > USED AT LINE 319
-                    > USED AT LINE 320
-                    > USED AT LINE 320
-                    > USED AT LINE 321
-                    > USED AT LINE 321
-                    > USED AT LINE 322
-                    > USED AT LINE 322
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 259
-                    > USED AT LINE 260
-                    > USED AT LINE 260
-                    > USED AT LINE 261
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 262
-                    > USED AT LINE 259
-                    > USED AT LINE 260
-                    > USED AT LINE 260
-                    > USED AT LINE 261
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 262
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 259
-                    > USED AT LINE 260
-                    > USED AT LINE 260
-                    > USED AT LINE 261
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 262
-                    > USED AT LINE 259
-                    > USED AT LINE 260
-                    > USED AT LINE 260
-                    > USED AT LINE 261
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 262
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 319
-                    > USED AT LINE 319
-                    > USED AT LINE 320
-                    > USED AT LINE 320
-                    > USED AT LINE 321
-                    > USED AT LINE 321
-                    > USED AT LINE 322
-                    > USED AT LINE 322
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 295
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 333
+                    > USED AT LINE 333
+                    > USED AT LINE 334
+                    > USED AT LINE 334
+                    > USED AT LINE 335
+                    > USED AT LINE 335
+                    > USED AT LINE 336
+                    > USED AT LINE 336
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 270
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 270
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 270
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 270
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 333
+                    > USED AT LINE 333
+                    > USED AT LINE 334
+                    > USED AT LINE 334
+                    > USED AT LINE 335
+                    > USED AT LINE 335
+                    > USED AT LINE 336
+                    > USED AT LINE 336
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 309
 SBASE:              0001 DEFINED AT LINE 47
                     > USED AT LINE 56
                     > USED AT LINE 56
@@ -7203,556 +7224,550 @@ STLATE:             0001 DEFINED AT LINE 66
 CPST2:              0000 DEFINED AT LINE 69
 CPED2:              0000 DEFINED AT LINE 73
 SBASEU:             0001 DEFINED AT LINE 75
-KEY:                FF06 DEFINED AT LINE 140
-                    > USED AT LINE 2224
-CONOUT:             FF03 DEFINED AT LINE 143
-                    > USED AT LINE 400
-CONCLS:             FF0C DEFINED AT LINE 149
-                    > USED AT LINE 1258
-CONEOL:             FF0F DEFINED AT LINE 150
-                    > USED AT LINE 1260
-CONCUR:             FF12 DEFINED AT LINE 151
-                    > USED AT LINE 1263
-CONAT:              FF15 DEFINED AT LINE 153
-                    > USED AT LINE 1253
-RSPAGE:             0080 DEFINED AT LINE 157
-                    > USED AT LINE 216
-DSPAGE:             0081 DEFINED AT LINE 158
-                    > USED AT LINE 218
-LETPAGE:            0082 DEFINED AT LINE 159
-                    > USED AT LINE 192
-                    > USED AT LINE 713
-                    > USED AT LINE 826
-                    > USED AT LINE 1229
-                    > USED AT LINE 2056
-                    > USED AT LINE 3429
-PROG:               8300 DEFINED AT LINE 160
-                    > USED AT LINE 1727
-                    > USED AT LINE 1819
-                    > USED AT LINE 2088
-HEAPLIM:            00F0 DEFINED AT LINE 161
-                    > USED AT LINE 162
-                    > USED AT LINE 3587
-CPAGE:              00F0 DEFINED AT LINE 162
-                    > USED AT LINE 1733
-                    > USED AT LINE 1825
-                    > USED AT LINE 1842
-BASE:               0000 DEFINED AT LINE 164
-                    > USED AT LINE 330
-                    > USED AT LINE 2148
-                    > USED AT LINE 2149
-                    > USED AT LINE 2150
-                    > USED AT LINE 2151
-EXIT:               FF09 DEFINED AT LINE 167
-                    > USED AT LINE 3524
-SKEND:              049B DEFINED AT LINE 180
-                    > USED AT LINE 1782
-MSLOOP:             0028 DEFINED AT LINE 183
-                    > USED AT LINE 1114
-                    > USED AT LINE 2248
-LET:                8200 DEFINED AT LINE 192
-                    > USED AT LINE 193
-                    > USED AT LINE 194
-                    > USED AT LINE 199
-                    > USED AT LINE 200
+VERSION:            0000 DEFINED AT LINE 77
+                    > USED AT LINE 78
+VFLAGS:             0010 DEFINED AT LINE 78
+                    > USED AT LINE 274
+                    > USED AT LINE 276
+KEY:                FF06 DEFINED AT LINE 149
+                    > USED AT LINE 2239
+CONOUT:             FF03 DEFINED AT LINE 152
+                    > USED AT LINE 414
+CONCLS:             FF0C DEFINED AT LINE 158
+                    > USED AT LINE 1272
+CONEOL:             FF0F DEFINED AT LINE 159
+                    > USED AT LINE 1274
+CONCUR:             FF12 DEFINED AT LINE 160
+                    > USED AT LINE 1277
+CONAT:              FF15 DEFINED AT LINE 162
+                    > USED AT LINE 1267
+RSPAGE:             0080 DEFINED AT LINE 166
+                    > USED AT LINE 224
+DSPAGE:             0081 DEFINED AT LINE 167
+                    > USED AT LINE 226
+LETPAGE:            0082 DEFINED AT LINE 168
                     > USED AT LINE 201
+                    > USED AT LINE 727
+                    > USED AT LINE 840
+                    > USED AT LINE 1243
+                    > USED AT LINE 2070
+                    > USED AT LINE 3458
+PROG:               8300 DEFINED AT LINE 169
+                    > USED AT LINE 1741
+                    > USED AT LINE 1833
+                    > USED AT LINE 2102
+HEAPLIM:            00F0 DEFINED AT LINE 170
+                    > USED AT LINE 171
+                    > USED AT LINE 3586
+CPAGE:              00F0 DEFINED AT LINE 171
+                    > USED AT LINE 1747
+                    > USED AT LINE 1839
+                    > USED AT LINE 1856
+BASE:               0000 DEFINED AT LINE 173
+                    > USED AT LINE 344
+                    > USED AT LINE 2163
+                    > USED AT LINE 2164
+                    > USED AT LINE 2165
+                    > USED AT LINE 2166
+EXIT:               FF09 DEFINED AT LINE 176
+                    > USED AT LINE 3553
+SKEND:              04A9 DEFINED AT LINE 189
+                    > USED AT LINE 1796
+MSLOOP:             0028 DEFINED AT LINE 192
+                    > USED AT LINE 1128
+                    > USED AT LINE 2255
+LET:                8200 DEFINED AT LINE 201
+                    > USED AT LINE 202
                     > USED AT LINE 203
-                    > USED AT LINE 205
-                    > USED AT LINE 206
-                    > USED AT LINE 207
                     > USED AT LINE 208
                     > USED AT LINE 209
-                    > USED AT LINE 211
-                    > USED AT LINE 213
+                    > USED AT LINE 210
+                    > USED AT LINE 212
+                    > USED AT LINE 214
                     > USED AT LINE 215
-HEAP:               827C DEFINED AT LINE 193
-                    > USED AT LINE 629
-                    > USED AT LINE 637
-                    > USED AT LINE 3582
-RSAVE:              8234 DEFINED AT LINE 194
-                    > USED AT LINE 197
-                    > USED AT LINE 677
-                    > USED AT LINE 679
-KCNT:               8234 DEFINED AT LINE 197
-                    > USED AT LINE 1111
-                    > USED AT LINE 3570
-PCNT:               8236 DEFINED AT LINE 199
-                    > USED AT LINE 731
-                    > USED AT LINE 2044
-SKPL:               823C DEFINED AT LINE 200
-                    > USED AT LINE 1725
-                    > USED AT LINE 1817
-NPEND:              8238 DEFINED AT LINE 201
-EDLN:               823A DEFINED AT LINE 203
-EV0:                823E DEFINED AT LINE 205
-EV1:                8274 DEFINED AT LINE 206
-                    > USED AT LINE 2239
-                    > USED AT LINE 3509
-                    > USED AT LINE 3528
-                    > USED AT LINE 3574
-                    > USED AT LINE 3593
-EV2:                8276 DEFINED AT LINE 207
-                    > USED AT LINE 3521
-                    > USED AT LINE 3529
-                    > USED AT LINE 3594
-EV3:                8278 DEFINED AT LINE 208
-                    > USED AT LINE 3506
-                    > USED AT LINE 3540
-                    > USED AT LINE 3545
-                    > USED AT LINE 3595
-KEYBUF:             827A DEFINED AT LINE 209
-                    > USED AT LINE 2229
-                    > USED AT LINE 2267
-                    > USED AT LINE 2276
-                    > USED AT LINE 3552
-                    > USED AT LINE 3556
-                    > USED AT LINE 3592
-BRKOFF:             827B DEFINED AT LINE 211
-                    > USED AT LINE 2242
-                    > USED AT LINE 2268
-                    > USED AT LINE 3531
-ENDERR:             827E DEFINED AT LINE 213
-LINEBUF:            8280 DEFINED AT LINE 215
-                    > USED AT LINE 1144
-                    > USED AT LINE 1164
-RSTOP:              80E0 DEFINED AT LINE 216
-                    > USED AT LINE 2135
-                    > USED AT LINE 3533
-DSTOP:              81FC DEFINED AT LINE 218
-                    > USED AT LINE 335
-                    > USED AT LINE 3532
-AROP:               0008 DEFINED AT LINE 232
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-                    > USED AT LINE 255
-                    > USED AT LINE 256
-ANEG:               0020 DEFINED AT LINE 233
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-APUT:               0028 DEFINED AT LINE 234
-                    > USED AT LINE 273
-                    > USED AT LINE 274
-                    > USED AT LINE 273
-                    > USED AT LINE 274
-                    > USED AT LINE 273
-                    > USED AT LINE 274
-                    > USED AT LINE 289
-                    > USED AT LINE 290
-APTK:               0028 DEFINED AT LINE 235
-                    > USED AT LINE 281
-                    > USED AT LINE 282
-                    > USED AT LINE 281
-                    > USED AT LINE 282
-PUTK:               0028 DEFINED AT LINE 237
-                    > USED AT LINE 235
-ANXT:               0031 DEFINED AT LINE 239
-                    > USED AT LINE 321
-                    > USED AT LINE 322
-                    > USED AT LINE 321
-                    > USED AT LINE 322
-ACHK:               0000 DEFINED AT LINE 244
-DTPG:               0000 DEFINED AT LINE 250
-RPOP:               0008 DEFINED AT LINE 371
-                    > USED AT LINE 232
-CTL:                0010 DEFINED AT LINE 375
-                    > USED AT LINE 458
-ENDPROG:            0014 DEFINED AT LINE 377
-JPHL:               0017 DEFINED AT LINE 378
-                    > USED AT LINE 678
-RST18:              0018 DEFINED AT LINE 380
-DRP:                0019 DEFINED AT LINE 381
-H_FROMR:            001C DEFINED AT LINE 384
-                    > USED AT LINE 519
-NEG16:              0020 DEFINED AT LINE 390
-                    > USED AT LINE 233
-                    > USED AT LINE 995
-                    > USED AT LINE 998
-                    > USED AT LINE 1001
-                    > USED AT LINE 1005
-RST28:              0028 DEFINED AT LINE 399
-PUTC:               0028 DEFINED AT LINE 400
-                    > USED AT LINE 234
-                    > USED AT LINE 237
-RP2:                002B DEFINED AT LINE 401
-                    > USED AT LINE 373
-RST30:              0030 DEFINED AT LINE 405
-NEXT0:              0031 DEFINED AT LINE 449
-                    > USED AT LINE 239
-                    > USED AT LINE 376
-                    > USED AT LINE 382
-                    > USED AT LINE 476
-P5B:                0059 DEFINED AT LINE 484
-                    > USED AT LINE 470
-P3A:                005B DEFINED AT LINE 485
-                    > USED AT LINE 465
-PUNCT:              005D DEFINED AT LINE 526
-                    > USED AT LINE 460
-H_UPD:              006C DEFINED AT LINE 595
-                    > USED AT LINE 2070
-                    > USED AT LINE 514
-H_OR:               0078 DEFINED AT LINE 615
-                    > USED AT LINE 518
-H_NEG:              0080 DEFINED AT LINE 265
-                    > USED AT LINE 520
-H_ALLOC:            0082 DEFINED AT LINE 629
-                    > USED AT LINE 515
-H_GRAVE:            008C DEFINED AT LINE 653
-                    > USED AT LINE 516
-HX1:                0091 DEFINED AT LINE 662
-                    > USED AT LINE 668
-HX2:                009F DEFINED AT LINE 669
-                    > USED AT LINE 664
-EXEC:               00A2 DEFINED AT LINE 677
-                    > USED AT LINE 656
-DIGIT:              00AF DEFINED AT LINE 689
-                    > USED AT LINE 463
-LOWER:              00B5 DEFINED AT LINE 704
-                    > USED AT LINE 472
-UPPER:              00B8 DEFINED AT LINE 709
-                    > USED AT LINE 468
-RPUSHN:             00C2 DEFINED AT LINE 725
-                    > USED AT LINE 738
-                    > USED AT LINE 882
-RPOLL:              00CD DEFINED AT LINE 730
-H_TOR:              00D7 DEFINED AT LINE 737
-                    > USED AT LINE 517
-H_RET:              00DA DEFINED AT LINE 253
-                    > USED AT LINE 786
-                    > USED AT LINE 2148
-                    > USED AT LINE 513
-BRK1:               00DD DEFINED AT LINE 293
-                    > USED AT LINE 783
-                    > USED AT LINE 799
-                    > USED AT LINE 852
-H_BREAK:            00DE DEFINED AT LINE 780
-                    > USED AT LINE 2149
-                    > USED AT LINE 512
-RDROP:              00EA DEFINED AT LINE 253
-                    > USED AT LINE 889
-ELS:                00ED DEFINED AT LINE 797
-                    > USED AT LINE 802
-H_DEF:              00F8 DEFINED AT LINE 818
-                    > USED AT LINE 2150
-                    > USED AT LINE 511
-DEF2:               010E DEFINED AT LINE 833
-                    > USED AT LINE 824
-SKIPNX:             0111 DEFINED AT LINE 834
-                    > USED AT LINE 832
-                    > USED AT LINE 3443
-                    > USED AT LINE 3453
-SKIPO:              0111 DEFINED AT LINE 846
-SKIPOP:             0111 DEFINED AT LINE 847
-                    > USED AT LINE 879
-SKIPEL:             0114 DEFINED AT LINE 848
-                    > USED AT LINE 796
-H_FETCH:            011E DEFINED AT LINE 857
-                    > USED AT LINE 2151
-                    > USED AT LINE 510
-H_OPEN:             0123 DEFINED AT LINE 872
-                    > USED AT LINE 496
-OPN1:               0128 DEFINED AT LINE 881
-                    > USED AT LINE 854
-H_CLOSE:            012B DEFINED AT LINE 886
-                    > USED AT LINE 497
-H_SUB:              0133 DEFINED AT LINE 265
-                    > USED AT LINE 501
-H_ADD:              0134 DEFINED AT LINE 909
-                    > USED AT LINE 499
-H_AND:              0137 DEFINED AT LINE 913
-                    > USED AT LINE 494
-H_LT:               013F DEFINED AT LINE 927
-                    > USED AT LINE 506
-H_GT:               0140 DEFINED AT LINE 928
-                    > USED AT LINE 508
-TF:                 014B DEFINED AT LINE 936
-                    > USED AT LINE 947
-H_EQ:               014E DEFINED AT LINE 939
-                    > USED AT LINE 507
-H_MUL:              0157 DEFINED AT LINE 975
-                    > USED AT LINE 498
-H_DIV:              015B DEFINED AT LINE 983
-                    > USED AT LINE 503
-H_DUP:              017A DEFINED AT LINE 1011
-                    > USED AT LINE 504
-H_SWAP:             017C DEFINED AT LINE 1014
-                    > USED AT LINE 493
-H_CSTORE:           017E DEFINED AT LINE 1019
-                    > USED AT LINE 502
-H_DROP:             0180 DEFINED AT LINE 259
-                    > USED AT LINE 505
-H_STORE:            0181 DEFINED AT LINE 1027
-                    > USED AT LINE 489
-H_STR:              0186 DEFINED AT LINE 1041
-                    > USED AT LINE 490
-H_PRINT:            018D DEFINED AT LINE 1057
-                    > USED AT LINE 1075
-                    > USED AT LINE 1076
-                    > USED AT LINE 1077
-                    > USED AT LINE 492
-PR0:                01A1 DEFINED AT LINE 1069
-                    > USED AT LINE 1066
-PR0A:               01AA DEFINED AT LINE 1073
-                    > USED AT LINE 1070
-PR1:                01AC DEFINED AT LINE 271
-                    > USED AT LINE 1062
-PRLOOP:             018D DEFINED AT LINE 1076
-                    > USED AT LINE 1219
-PRAGAIN:            018D DEFINED AT LINE 1077
-                    > USED AT LINE 1255
-H_EMIT:             01AF DEFINED AT LINE 1093
-                    > USED AT LINE 495
-PR9:                01B1 DEFINED AT LINE 259
-                    > USED AT LINE 1060
-H_NUM:              01B2 DEFINED AT LINE 1098
-                    > USED AT LINE 491
-H_KEY:              01B6 DEFINED AT LINE 1111
-                    > USED AT LINE 509
-KT1:                01BD DEFINED AT LINE 1114
-                    > USED AT LINE 1125
-                    > USED AT LINE 3543
-KT2:                01BF DEFINED AT LINE 1115
-                    > USED AT LINE 1118
-KTRET:              01C2 DEFINED AT LINE 1116
-                    > USED AT LINE 3559
-                    > USED AT LINE 3562
-H_CFETCH:           01D1 DEFINED AT LINE 1127
-                    > USED AT LINE 500
-KT3:                01D2 DEFINED AT LINE 1128
-                    > USED AT LINE 1116
-LINE:               01D6 DEFINED AT LINE 1137
-                    > USED AT LINE 1113
-LN2:                01E1 DEFINED AT LINE 1145
-                    > USED AT LINE 1146
-                    > USED AT LINE 1154
-                    > USED AT LINE 1158
-                    > USED AT LINE 1162
-LNRET:              01E4 DEFINED AT LINE 1146
-                    > USED AT LINE 3565
-                    > USED AT LINE 3568
-LN3:                01F5 DEFINED AT LINE 271
-                    > USED AT LINE 1160
-LN4:                01F8 DEFINED AT LINE 1159
-                    > USED AT LINE 1150
-LN5:                01FF DEFINED AT LINE 1163
-                    > USED AT LINE 1148
-KTI:                0203 DEFINED AT LINE 1166
-                    > USED AT LINE 1121
-PESC:               0206 DEFINED AT LINE 1217
-                    > USED AT LINE 1068
-PAT:                0226 DEFINED AT LINE 1242
-                    > USED AT LINE 1218
-PCON:               022F DEFINED AT LINE 1258
-                    > USED AT LINE 1222
-PHIDE:              0238 DEFINED AT LINE 1262
-                    > USED AT LINE 1224
-UDIV:               023C DEFINED AT LINE 1350
-                    > USED AT LINE 999
-                    > USED AT LINE 2182
-UQ2:                024B DEFINED AT LINE 1362
-                    > USED AT LINE 1366
-UQ3:                0255 DEFINED AT LINE 1367
-                    > USED AT LINE 1363
-UQ1:                025A DEFINED AT LINE 1371
-                    > USED AT LINE 1352
-UQ4:                026B DEFINED AT LINE 1385
-                    > USED AT LINE 1388
-UQ5:                0273 DEFINED AT LINE 1389
-                    > USED AT LINE 1386
-UDV0:               0276 DEFINED AT LINE 1394
-                    > USED AT LINE 1354
-                    > USED AT LINE 1357
-                    > USED AT LINE 1373
-                    > USED AT LINE 1377
-UDV1:               027D DEFINED AT LINE 1399
-                    > USED AT LINE 1407
-UDV2:               0288 DEFINED AT LINE 1406
-                    > USED AT LINE 1403
-RDNUM:              0290 DEFINED AT LINE 1557
+                    > USED AT LINE 216
+                    > USED AT LINE 217
+                    > USED AT LINE 218
+                    > USED AT LINE 220
+                    > USED AT LINE 222
+HEAP:               827C DEFINED AT LINE 202
+                    > USED AT LINE 643
+                    > USED AT LINE 651
+                    > USED AT LINE 3581
+RSAVE:              8234 DEFINED AT LINE 203
+                    > USED AT LINE 206
                     > USED AT LINE 691
-RDN1:               0293 DEFINED AT LINE 1558
-                    > USED AT LINE 1572
-SS0:                02A6 DEFINED AT LINE 1618
-                    > USED AT LINE 1622
-SKIPSTR:            02A7 DEFINED AT LINE 1619
-                    > USED AT LINE 1044
-                    > USED AT LINE 1624
-                    > USED AT LINE 1793
-SKIP:               02B2 DEFINED AT LINE 1725
-                    > USED AT LINE 784
-                    > USED AT LINE 801
-                    > USED AT LINE 847
-SKS:                02D6 DEFINED AT LINE 1752
-                    > USED AT LINE 1728
-                    > USED AT LINE 1736
-                    > USED AT LINE 1740
-SQ3:                02D8 DEFINED AT LINE 1764
-                    > USED AT LINE 1774
-                    > USED AT LINE 1797
-SQ1:                02D9 DEFINED AT LINE 1765
-                    > USED AT LINE 1768
-                    > USED AT LINE 1772
-                    > USED AT LINE 1779
-                    > USED AT LINE 1794
-                    > USED AT LINE 1796
-                    > USED AT LINE 1802
-SQQ:                02F7 DEFINED AT LINE 1793
-                    > USED AT LINE 1777
-SQB:                02FC DEFINED AT LINE 1795
-                    > USED AT LINE 1770
-SQC:                0306 DEFINED AT LINE 1800
-                    > USED AT LINE 1775
-SQ4:                0307 DEFINED AT LINE 1801
-                    > USED AT LINE 1799
-SQ9:                0325 DEFINED AT LINE 1837
-                    > USED AT LINE 1820
-SKCLR:              0328 DEFINED AT LINE 1841
-                    > USED AT LINE 2089
-SKC1:               032C DEFINED AT LINE 1843
-                    > USED AT LINE 1845
-MULQ:               0333 DEFINED AT LINE 1855
-                    > USED AT LINE 976
-MQ8:                033C DEFINED AT LINE 1864
-                    > USED AT LINE 1857
-MQ1:                0343 DEFINED AT LINE 1868
-                    > USED AT LINE 1872
-MQ2:                0348 DEFINED AT LINE 1872
-                    > USED AT LINE 1870
-MQ16:               034C DEFINED AT LINE 1875
-                    > USED AT LINE 1860
-MQ3:                0354 DEFINED AT LINE 1880
-                    > USED AT LINE 1885
-MQ4:                035B DEFINED AT LINE 1885
-                    > USED AT LINE 1883
-CLOSEQ:             035F DEFINED AT LINE 2041
-                    > USED AT LINE 891
-LOWQ:               036F DEFINED AT LINE 2054
-                    > USED AT LINE 704
-LWU:                0383 DEFINED AT LINE 2067
-                    > USED AT LINE 2063
-LWF:                0389 DEFINED AT LINE 2071
-                    > USED AT LINE 2059
-LWS:                0391 DEFINED AT LINE 2079
-                    > USED AT LINE 2061
-QSTART:             0398 DEFINED AT LINE 2088
-                    > USED AT LINE 342
-ST0:                039E DEFINED AT LINE 2110
-ST1:                03A1 DEFINED AT LINE 2117
-                    > USED AT LINE 2119
-PGRET:              0000 DEFINED AT LINE 2148
-                    > USED AT LINE 2152
-PGBRK:              0000 DEFINED AT LINE 2149
-                    > USED AT LINE 2152
-PGDEF:              0000 DEFINED AT LINE 2150
-                    > USED AT LINE 2152
-PGFET:              0001 DEFINED AT LINE 2151
-                    > USED AT LINE 2152
-NPG1:               0016 DEFINED AT LINE 2152
-                    > USED AT LINE 529
-PTAB:               03AD DEFINED AT LINE 2154
-                    > USED AT LINE 526
-                    > USED AT LINE 528
-                    > USED AT LINE 529
-PTABEND:            03CD DEFINED AT LINE 2156
-HEXC:               03CD DEFINED AT LINE 2162
-                    > USED AT LINE 653
-                    > USED AT LINE 663
-                    > USED AT LINE 667
-HC1:                03DD DEFINED AT LINE 2171
-                    > USED AT LINE 2165
-PSGN:               03DF DEFINED AT LINE 2175
-                    > USED AT LINE 1098
-                    > USED AT LINE 1234
-PDEC:               03E7 DEFINED AT LINE 2181
-                    > USED AT LINE 2176
-                    > USED AT LINE 2187
-RAWK:               FF06 DEFINED AT LINE 2224
-                    > USED AT LINE 2227
-                    > USED AT LINE 2249
-                    > USED AT LINE 2282
-POLLK:              03F9 DEFINED AT LINE 2227
-                    > USED AT LINE 734
-                    > USED AT LINE 2047
-PK1:                0400 DEFINED AT LINE 2230
-                    > USED AT LINE 2284
-CTLC:               0403 DEFINED AT LINE 2238
-CT0:                040E DEFINED AT LINE 2245
-                    > USED AT LINE 2264
-CT1:                0415 DEFINED AT LINE 2249
-                    > USED AT LINE 2254
-CT2:                041F DEFINED AT LINE 2255
+                    > USED AT LINE 693
+KCNT:               8234 DEFINED AT LINE 206
+                    > USED AT LINE 1125
+                    > USED AT LINE 2290
+PCNT:               8236 DEFINED AT LINE 208
+                    > USED AT LINE 745
+                    > USED AT LINE 2058
+SKPL:               823C DEFINED AT LINE 209
+                    > USED AT LINE 1739
+                    > USED AT LINE 1831
+NPEND:              8238 DEFINED AT LINE 210
+EDLN:               823A DEFINED AT LINE 212
+EV0:                823E DEFINED AT LINE 214
+EV1:                8274 DEFINED AT LINE 215
                     > USED AT LINE 2250
-CT3:                042A DEFINED AT LINE 2268
-                    > USED AT LINE 2266
-GETK:               0435 DEFINED AT LINE 2275
-                    > USED AT LINE 1115
-                    > USED AT LINE 1145
-BRK:                049B DEFINED AT LINE 2286
-                    > USED AT LINE 2245
-EVSTB:              0445 DEFINED AT LINE 3409
-                    > USED AT LINE 3412
-                    > USED AT LINE 3481
-                    > USED AT LINE 3498
-                    > USED AT LINE 3501
-                    > USED AT LINE 3575
-EVSTI:              0446 DEFINED AT LINE 3410
-                    > USED AT LINE 3546
-EVSTE:              0447 DEFINED AT LINE 3411
-                    > USED AT LINE 3412
-                    > USED AT LINE 3534
-EVPAGE:             0000 DEFINED AT LINE 3412
-EVDEF:              0448 DEFINED AT LINE 3420
-                    > USED AT LINE 833
-EVD1:               0454 DEFINED AT LINE 3427
-                    > USED AT LINE 3425
-EVD2:               0464 DEFINED AT LINE 3438
-                    > USED AT LINE 3435
-EVD3:               046C DEFINED AT LINE 3444
-                    > USED AT LINE 3423
-EVRP:               0472 DEFINED AT LINE 3456
-                    > USED AT LINE 3469
-                    > USED AT LINE 3478
-                    > USED AT LINE 3482
+                    > USED AT LINE 2294
+                    > USED AT LINE 3538
+                    > USED AT LINE 3557
+                    > USED AT LINE 3593
+EV2:                8276 DEFINED AT LINE 216
+                    > USED AT LINE 3550
+                    > USED AT LINE 3558
+                    > USED AT LINE 3594
+EV3:                8278 DEFINED AT LINE 217
                     > USED AT LINE 3535
-EVCALL:             047D DEFINED AT LINE 3464
-                    > USED AT LINE 3547
-                    > USED AT LINE 3576
-EVEND:              049B DEFINED AT LINE 3497
-                    > USED AT LINE 180
-                    > USED AT LINE 377
-                    > USED AT LINE 2286
-EVBR:               04AF DEFINED AT LINE 253
-                    > USED AT LINE 3502
-EVR:                04B9 DEFINED AT LINE 253
-                    > USED AT LINE 3507
-EVE2:               04BD DEFINED AT LINE 3521
-                    > USED AT LINE 3499
-                    > USED AT LINE 3504
-                    > USED AT LINE 3513
-EVIDLE:             04E3 DEFINED AT LINE 3540
-                    > USED AT LINE 1166
-EVBRK:              04F5 DEFINED AT LINE 3552
-                    > USED AT LINE 2270
-EVB0:               0500 DEFINED AT LINE 3557
-                    > USED AT LINE 3554
-EVB1:               050B DEFINED AT LINE 3564
+                    > USED AT LINE 3567
+                    > USED AT LINE 3572
+                    > USED AT LINE 3595
+KEYBUF:             827A DEFINED AT LINE 218
+                    > USED AT LINE 2244
+                    > USED AT LINE 2272
+                    > USED AT LINE 2299
+                    > USED AT LINE 3592
+ENDERR:             827E DEFINED AT LINE 220
+LINEBUF:            8280 DEFINED AT LINE 222
+                    > USED AT LINE 1158
+                    > USED AT LINE 1178
+RSGUARD:            0008 DEFINED AT LINE 223
+RSTOP:              80E0 DEFINED AT LINE 224
+                    > USED AT LINE 2150
                     > USED AT LINE 3560
-EVBQ:               0515 DEFINED AT LINE 3570
-                    > USED AT LINE 3563
-EVB2:               051A DEFINED AT LINE 3573
-                    > USED AT LINE 3566
-                    > USED AT LINE 3569
-EVINI:              0523 DEFINED AT LINE 3582
-                    > USED AT LINE 2131
-IMGEND:             0539 DEFINED AT LINE 4706
+DSTOP:              81FC DEFINED AT LINE 226
+                    > USED AT LINE 349
+                    > USED AT LINE 3559
+AROP:               0008 DEFINED AT LINE 240
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+                    > USED AT LINE 263
+                    > USED AT LINE 264
+ANEG:               0020 DEFINED AT LINE 241
+                    > USED AT LINE 281
+                    > USED AT LINE 282
+                    > USED AT LINE 281
+                    > USED AT LINE 282
+                    > USED AT LINE 281
+                    > USED AT LINE 282
+APUT:               0028 DEFINED AT LINE 242
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 303
+                    > USED AT LINE 304
+APTK:               0028 DEFINED AT LINE 243
+                    > USED AT LINE 295
+                    > USED AT LINE 296
+                    > USED AT LINE 295
+                    > USED AT LINE 296
+PUTK:               0028 DEFINED AT LINE 245
+                    > USED AT LINE 243
+ANXT:               0031 DEFINED AT LINE 247
+                    > USED AT LINE 335
+                    > USED AT LINE 336
+                    > USED AT LINE 335
+                    > USED AT LINE 336
+ACHK:               0000 DEFINED AT LINE 252
+DTPG:               0000 DEFINED AT LINE 258
+RPOP:               0008 DEFINED AT LINE 385
+                    > USED AT LINE 240
+CTL:                0010 DEFINED AT LINE 389
+                    > USED AT LINE 472
+ENDPROG:            0014 DEFINED AT LINE 391
+JPHL:               0017 DEFINED AT LINE 392
+                    > USED AT LINE 692
+RST18:              0018 DEFINED AT LINE 394
+DRP:                0019 DEFINED AT LINE 395
+H_FROMR:            001C DEFINED AT LINE 398
+                    > USED AT LINE 533
+NEG16:              0020 DEFINED AT LINE 404
+                    > USED AT LINE 241
+                    > USED AT LINE 1009
+                    > USED AT LINE 1012
+                    > USED AT LINE 1015
+                    > USED AT LINE 1019
+RST28:              0028 DEFINED AT LINE 413
+PUTC:               0028 DEFINED AT LINE 414
+                    > USED AT LINE 242
+                    > USED AT LINE 245
+RP2:                002B DEFINED AT LINE 415
+                    > USED AT LINE 387
+RST30:              0030 DEFINED AT LINE 419
+NEXT0:              0031 DEFINED AT LINE 463
+                    > USED AT LINE 247
+                    > USED AT LINE 390
+                    > USED AT LINE 396
+                    > USED AT LINE 490
+P5B:                0059 DEFINED AT LINE 498
+                    > USED AT LINE 484
+P3A:                005B DEFINED AT LINE 499
+                    > USED AT LINE 479
+PUNCT:              005D DEFINED AT LINE 540
+                    > USED AT LINE 474
+H_UPD:              006C DEFINED AT LINE 609
+                    > USED AT LINE 2084
+                    > USED AT LINE 528
+H_OR:               0078 DEFINED AT LINE 629
+                    > USED AT LINE 532
+H_NEG:              0080 DEFINED AT LINE 279
+                    > USED AT LINE 534
+H_ALLOC:            0082 DEFINED AT LINE 643
+                    > USED AT LINE 529
+H_GRAVE:            008C DEFINED AT LINE 667
+                    > USED AT LINE 530
+HX1:                0091 DEFINED AT LINE 676
+                    > USED AT LINE 682
+HX2:                009F DEFINED AT LINE 683
+                    > USED AT LINE 678
+EXEC:               00A2 DEFINED AT LINE 691
+                    > USED AT LINE 670
+DIGIT:              00AF DEFINED AT LINE 703
+                    > USED AT LINE 477
+LOWER:              00B5 DEFINED AT LINE 718
+                    > USED AT LINE 486
+UPPER:              00B8 DEFINED AT LINE 723
+                    > USED AT LINE 482
+RPUSHN:             00C2 DEFINED AT LINE 739
+                    > USED AT LINE 752
+                    > USED AT LINE 896
+RPOLL:              00CD DEFINED AT LINE 744
+H_TOR:              00D7 DEFINED AT LINE 751
+                    > USED AT LINE 531
+H_RET:              00DA DEFINED AT LINE 261
+                    > USED AT LINE 800
+                    > USED AT LINE 2163
+                    > USED AT LINE 527
+BRK1:               00DD DEFINED AT LINE 307
+                    > USED AT LINE 797
+                    > USED AT LINE 813
+                    > USED AT LINE 866
+H_BREAK:            00DE DEFINED AT LINE 794
+                    > USED AT LINE 2164
+                    > USED AT LINE 526
+RDROP:              00EA DEFINED AT LINE 261
+                    > USED AT LINE 903
+ELS:                00ED DEFINED AT LINE 811
+                    > USED AT LINE 816
+H_DEF:              00F8 DEFINED AT LINE 832
+                    > USED AT LINE 2165
+                    > USED AT LINE 525
+DEF2:               010E DEFINED AT LINE 847
+                    > USED AT LINE 838
+SKIPNX:             0111 DEFINED AT LINE 848
+                    > USED AT LINE 846
+                    > USED AT LINE 3472
+                    > USED AT LINE 3482
+SKIPO:              0111 DEFINED AT LINE 860
+SKIPOP:             0111 DEFINED AT LINE 861
+                    > USED AT LINE 893
+SKIPEL:             0114 DEFINED AT LINE 862
+                    > USED AT LINE 810
+H_FETCH:            011E DEFINED AT LINE 871
+                    > USED AT LINE 2166
+                    > USED AT LINE 524
+H_OPEN:             0123 DEFINED AT LINE 886
+                    > USED AT LINE 510
+OPN1:               0128 DEFINED AT LINE 895
+                    > USED AT LINE 868
+H_CLOSE:            012B DEFINED AT LINE 900
+                    > USED AT LINE 511
+H_SUB:              0133 DEFINED AT LINE 279
+                    > USED AT LINE 515
+H_ADD:              0134 DEFINED AT LINE 923
+                    > USED AT LINE 513
+H_AND:              0137 DEFINED AT LINE 927
+                    > USED AT LINE 508
+H_LT:               013F DEFINED AT LINE 941
+                    > USED AT LINE 520
+H_GT:               0140 DEFINED AT LINE 942
+                    > USED AT LINE 522
+TF:                 014B DEFINED AT LINE 950
+                    > USED AT LINE 961
+H_EQ:               014E DEFINED AT LINE 953
+                    > USED AT LINE 521
+H_MUL:              0157 DEFINED AT LINE 989
+                    > USED AT LINE 512
+H_DIV:              015B DEFINED AT LINE 997
+                    > USED AT LINE 517
+H_DUP:              017A DEFINED AT LINE 1025
+                    > USED AT LINE 518
+H_SWAP:             017C DEFINED AT LINE 1028
+                    > USED AT LINE 507
+H_CSTORE:           017E DEFINED AT LINE 1033
+                    > USED AT LINE 516
+H_DROP:             0180 DEFINED AT LINE 267
+                    > USED AT LINE 519
+H_STORE:            0181 DEFINED AT LINE 1041
+                    > USED AT LINE 503
+H_STR:              0186 DEFINED AT LINE 1055
+                    > USED AT LINE 504
+H_PRINT:            018D DEFINED AT LINE 1071
+                    > USED AT LINE 1089
+                    > USED AT LINE 1090
+                    > USED AT LINE 1091
+                    > USED AT LINE 506
+PR0:                01A1 DEFINED AT LINE 1083
+                    > USED AT LINE 1080
+PR0A:               01AA DEFINED AT LINE 1087
+                    > USED AT LINE 1084
+PR1:                01AC DEFINED AT LINE 285
+                    > USED AT LINE 1076
+PRLOOP:             018D DEFINED AT LINE 1090
+                    > USED AT LINE 1233
+PRAGAIN:            018D DEFINED AT LINE 1091
+                    > USED AT LINE 1269
+H_EMIT:             01AF DEFINED AT LINE 1107
+                    > USED AT LINE 509
+PR9:                01B1 DEFINED AT LINE 267
+                    > USED AT LINE 1074
+H_NUM:              01B2 DEFINED AT LINE 1112
+                    > USED AT LINE 505
+H_KEY:              01B6 DEFINED AT LINE 1125
+                    > USED AT LINE 523
+KT1:                01BD DEFINED AT LINE 1128
+                    > USED AT LINE 1139
+                    > USED AT LINE 3570
+KT2:                01BF DEFINED AT LINE 1129
+                    > USED AT LINE 1132
+KTRET:              01C2 DEFINED AT LINE 1130
+                    > USED AT LINE 2279
+                    > USED AT LINE 2282
+H_CFETCH:           01D1 DEFINED AT LINE 1141
+                    > USED AT LINE 514
+KT3:                01D2 DEFINED AT LINE 1142
+                    > USED AT LINE 1130
+LINE:               01D6 DEFINED AT LINE 1151
+                    > USED AT LINE 1127
+LN2:                01E1 DEFINED AT LINE 1159
+                    > USED AT LINE 1160
+                    > USED AT LINE 1168
+                    > USED AT LINE 1172
+                    > USED AT LINE 1176
+LNRET:              01E4 DEFINED AT LINE 1160
+                    > USED AT LINE 2285
+                    > USED AT LINE 2288
+LN3:                01F5 DEFINED AT LINE 285
+                    > USED AT LINE 1174
+LN4:                01F8 DEFINED AT LINE 1173
+                    > USED AT LINE 1164
+LN5:                01FF DEFINED AT LINE 1177
+                    > USED AT LINE 1162
+KTI:                0203 DEFINED AT LINE 1180
+                    > USED AT LINE 1135
+PESC:               0206 DEFINED AT LINE 1231
+                    > USED AT LINE 1082
+PAT:                0226 DEFINED AT LINE 1256
+                    > USED AT LINE 1232
+PCON:               022F DEFINED AT LINE 1272
+                    > USED AT LINE 1236
+PHIDE:              0238 DEFINED AT LINE 1276
+                    > USED AT LINE 1238
+UDIV:               023C DEFINED AT LINE 1364
+                    > USED AT LINE 1013
+                    > USED AT LINE 2197
+UQ2:                024B DEFINED AT LINE 1376
+                    > USED AT LINE 1380
+UQ3:                0255 DEFINED AT LINE 1381
+                    > USED AT LINE 1377
+UQ1:                025A DEFINED AT LINE 1385
+                    > USED AT LINE 1366
+UQ4:                026B DEFINED AT LINE 1399
+                    > USED AT LINE 1402
+UQ5:                0273 DEFINED AT LINE 1403
+                    > USED AT LINE 1400
+UDV0:               0276 DEFINED AT LINE 1408
+                    > USED AT LINE 1368
+                    > USED AT LINE 1371
+                    > USED AT LINE 1387
+                    > USED AT LINE 1391
+UDV1:               027D DEFINED AT LINE 1413
+                    > USED AT LINE 1421
+UDV2:               0288 DEFINED AT LINE 1420
+                    > USED AT LINE 1417
+RDNUM:              0290 DEFINED AT LINE 1571
+                    > USED AT LINE 705
+RDN1:               0293 DEFINED AT LINE 1572
+                    > USED AT LINE 1586
+SS0:                02A6 DEFINED AT LINE 1632
+                    > USED AT LINE 1636
+SKIPSTR:            02A7 DEFINED AT LINE 1633
+                    > USED AT LINE 1058
+                    > USED AT LINE 1638
+                    > USED AT LINE 1807
+SKIP:               02B2 DEFINED AT LINE 1739
+                    > USED AT LINE 798
+                    > USED AT LINE 815
+                    > USED AT LINE 861
+SKS:                02D6 DEFINED AT LINE 1766
+                    > USED AT LINE 1742
+                    > USED AT LINE 1750
+                    > USED AT LINE 1754
+SQ3:                02D8 DEFINED AT LINE 1778
+                    > USED AT LINE 1788
+                    > USED AT LINE 1811
+SQ1:                02D9 DEFINED AT LINE 1779
+                    > USED AT LINE 1782
+                    > USED AT LINE 1786
+                    > USED AT LINE 1793
+                    > USED AT LINE 1808
+                    > USED AT LINE 1810
+                    > USED AT LINE 1816
+SQQ:                02F7 DEFINED AT LINE 1807
+                    > USED AT LINE 1791
+SQB:                02FC DEFINED AT LINE 1809
+                    > USED AT LINE 1784
+SQC:                0306 DEFINED AT LINE 1814
+                    > USED AT LINE 1789
+SQ4:                0307 DEFINED AT LINE 1815
+                    > USED AT LINE 1813
+SQ9:                0325 DEFINED AT LINE 1851
+                    > USED AT LINE 1834
+SKCLR:              0328 DEFINED AT LINE 1855
+                    > USED AT LINE 2103
+SKC1:               032C DEFINED AT LINE 1857
+                    > USED AT LINE 1859
+MULQ:               0333 DEFINED AT LINE 1869
+                    > USED AT LINE 990
+MQ8:                033C DEFINED AT LINE 1878
+                    > USED AT LINE 1871
+MQ1:                0343 DEFINED AT LINE 1882
+                    > USED AT LINE 1886
+MQ2:                0348 DEFINED AT LINE 1886
+                    > USED AT LINE 1884
+MQ16:               034C DEFINED AT LINE 1889
+                    > USED AT LINE 1874
+MQ3:                0354 DEFINED AT LINE 1894
+                    > USED AT LINE 1899
+MQ4:                035B DEFINED AT LINE 1899
+                    > USED AT LINE 1897
+CLOSEQ:             035F DEFINED AT LINE 2055
+                    > USED AT LINE 905
+LOWQ:               036F DEFINED AT LINE 2068
+                    > USED AT LINE 718
+LWU:                0383 DEFINED AT LINE 2081
+                    > USED AT LINE 2077
+LWF:                0389 DEFINED AT LINE 2085
+                    > USED AT LINE 2073
+LWS:                0391 DEFINED AT LINE 2093
+                    > USED AT LINE 2075
+QSTART:             0398 DEFINED AT LINE 2102
+                    > USED AT LINE 356
+ST0:                039E DEFINED AT LINE 2124
+ST1:                03A1 DEFINED AT LINE 2131
+                    > USED AT LINE 2133
+PGRET:              0000 DEFINED AT LINE 2163
+                    > USED AT LINE 2167
+PGBRK:              0000 DEFINED AT LINE 2164
+                    > USED AT LINE 2167
+PGDEF:              0000 DEFINED AT LINE 2165
+                    > USED AT LINE 2167
+PGFET:              0001 DEFINED AT LINE 2166
+                    > USED AT LINE 2167
+NPG1:               0016 DEFINED AT LINE 2167
+                    > USED AT LINE 543
+PTAB:               03AD DEFINED AT LINE 2169
+                    > USED AT LINE 540
+                    > USED AT LINE 542
+                    > USED AT LINE 543
+PTABEND:            03CD DEFINED AT LINE 2171
+HEXC:               03CD DEFINED AT LINE 2177
+                    > USED AT LINE 667
+                    > USED AT LINE 677
+                    > USED AT LINE 681
+HC1:                03DD DEFINED AT LINE 2186
+                    > USED AT LINE 2180
+PSGN:               03DF DEFINED AT LINE 2190
+                    > USED AT LINE 1112
+                    > USED AT LINE 1248
+PDEC:               03E7 DEFINED AT LINE 2196
+                    > USED AT LINE 2191
+                    > USED AT LINE 2202
+RAWK:               FF06 DEFINED AT LINE 2239
+                    > USED AT LINE 2242
+                    > USED AT LINE 2256
+                    > USED AT LINE 2305
+POLLK:              03F9 DEFINED AT LINE 2242
+                    > USED AT LINE 748
+                    > USED AT LINE 2061
+PK1:                0400 DEFINED AT LINE 2245
+                    > USED AT LINE 2307
+CTLC:               0403 DEFINED AT LINE 2250
+CT0:                0407 DEFINED AT LINE 2252
+                    > USED AT LINE 2271
+CT1:                040E DEFINED AT LINE 2256
+                    > USED AT LINE 2261
+CT2:                0418 DEFINED AT LINE 2262
+                    > USED AT LINE 2257
+EVBRK:              0420 DEFINED AT LINE 2277
+EVB1:               042B DEFINED AT LINE 2284
+                    > USED AT LINE 2280
+EVBQ:               0435 DEFINED AT LINE 2290
+                    > USED AT LINE 2283
+EVB2:               043A DEFINED AT LINE 2293
+                    > USED AT LINE 2286
+                    > USED AT LINE 2289
+GETK:               0443 DEFINED AT LINE 2298
+                    > USED AT LINE 1129
+                    > USED AT LINE 1159
+BRK:                04A9 DEFINED AT LINE 2309
+                    > USED AT LINE 2252
+EVSTB:              0453 DEFINED AT LINE 3438
+                    > USED AT LINE 2295
+                    > USED AT LINE 3441
+                    > USED AT LINE 3510
+                    > USED AT LINE 3527
+                    > USED AT LINE 3530
+EVSTI:              0454 DEFINED AT LINE 3439
+                    > USED AT LINE 3573
+EVSTE:              0455 DEFINED AT LINE 3440
+                    > USED AT LINE 3441
+                    > USED AT LINE 3561
+EVPAGE:             0000 DEFINED AT LINE 3441
+EVDEF:              0456 DEFINED AT LINE 3449
+                    > USED AT LINE 847
+EVD1:               0462 DEFINED AT LINE 3456
+                    > USED AT LINE 3454
+EVD2:               0472 DEFINED AT LINE 3467
+                    > USED AT LINE 3464
+EVD3:               047A DEFINED AT LINE 3473
+                    > USED AT LINE 3452
+EVRP:               0480 DEFINED AT LINE 3485
+                    > USED AT LINE 3498
+                    > USED AT LINE 3507
+                    > USED AT LINE 3511
+                    > USED AT LINE 3562
+EVCALL:             048B DEFINED AT LINE 3493
+                    > USED AT LINE 2296
+                    > USED AT LINE 3574
+EVEND:              04A9 DEFINED AT LINE 3526
+                    > USED AT LINE 189
+                    > USED AT LINE 391
+                    > USED AT LINE 2309
+EVBR:               04BD DEFINED AT LINE 261
+                    > USED AT LINE 3531
+EVR:                04C7 DEFINED AT LINE 261
+                    > USED AT LINE 3536
+EVE2:               04CB DEFINED AT LINE 3550
+                    > USED AT LINE 3528
+                    > USED AT LINE 3533
+                    > USED AT LINE 3542
+EVIDLE:             04ED DEFINED AT LINE 3567
+                    > USED AT LINE 1180
+EVINI:              04FF DEFINED AT LINE 3581
+                    > USED AT LINE 2146
+IMGEND:             051B DEFINED AT LINE 4706

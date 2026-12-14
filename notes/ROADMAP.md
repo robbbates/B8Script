@@ -9,10 +9,8 @@ Nothing.
 
 ## Next
 
-- **The corpus stage** ([prompts/corpus.md](prompts/corpus.md)): `/;`, the events, the system cells and the
-  kits' current form across every program, and the events trial's five rewrites. Opus, medium.
 - **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
-  read from bit 0 of the version-and-flags cell;
+  read from bit 0 of the version-and-flags cell, and `/;` for its new lines;
   measure how much of the guard-and-count check can go.
 - **REVERSI pondering:** the search runs in idle slices on the player's time.
 - **An EVENTS tour program** for `programs/` and the web player: each event in turn, Ctrl-C with its "continue?" flag
@@ -22,7 +20,6 @@ Nothing.
 
 Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the freeze comes last.
 
-- **The corpus stage** (in Next above).
 - **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
   `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
   same (`b8strip.py --same` for each program, tweets included): that is the whole test.
@@ -60,6 +57,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-14: PR 101, the corpus: `/;` for new lines, idle in the Random kit's K, the cursor shown again in `[2`,
+  `[1` in TINYBAS and IDOL, the events trial's five rewrites (its programs folder gone), home-made kit words replaced,
+  RPS clears its table, HEXDUMP and LEDIT test the version-and-flags cell. Most programs are smaller. TBSPEED and
+  TBSIZE are retired from building and testing (Robb).
 - 2026-12-14: PR 100, the 1.0 interpreters: the version-and-flags cell in every build (`0_2+@`; `ref.py` and the web
   player give CPU 0); the break-off cell gone; a program and its system cells fit below the heap limit, checked by
   every loader that checks a size; the Z80 and 8080 checked builds' return stack keeps 8 bytes of guard in its page

@@ -57,10 +57,10 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** nothing. **Next:** the corpus stage (`notes/prompts/corpus.md`, Opus medium),
+**Running:** nothing. **Next:**
 B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
 
-**The 1.0 interpreters landed (PR 100).** Left before the freeze: the corpus stage, B8SCALC, REVERSI pondering, the
+**The 1.0 interpreters (PR 100) and the corpus (PR 101) landed.** Left before the freeze: B8SCALC, REVERSI pondering, the
 EVENTS tour, the reformat, the last rethink.md pass and the Objects kit.
 
 **Also decided 2026-12-14:** the trial's five rewrites go in with the corpus stage; kits are not expanded by

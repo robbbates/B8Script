@@ -105,6 +105,13 @@ CHK = [
 # can be a character late, and the sizes of the stacks differ from build to
 # build. No test may reach the "no" (it would be in the output twice).
 PLACE = rb'\r\nErr %c @ \d+,\d+\r\n'
+
+
+def shortpat(pat):
+    """A pattern of ERRS for a build that gives the short report: what comes
+    before the report, then CR LF, the letter and an offset."""
+    i = pat.index(rb'\r\nErr ') + len(rb'\r\nErr ')
+    return pat[:i - 4] + pat[i:i + 1] + rb'\d+'
 ERRS = [
     # data stack: s underflow (the stack then counts as empty), S overflow
     ('e_under', b'1 2+ ;; "no"$', b'', PLACE % b's' + rb'D:0:\r\nR:0\r\n'),

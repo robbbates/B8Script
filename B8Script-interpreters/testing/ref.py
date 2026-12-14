@@ -7,7 +7,8 @@ input as a byte queue.
 
 With checked=True it behaves as a checked build: variables start at 0, words
 start undefined, and every error in the spec's table stops the program with
-the four-line report (see report() for what the stack lines show).
+the full report (see report() for what the stack lines show), or with
+short=True the short one: CR LF, the letter and the place as a byte offset.
 
 The events (the spec's "Events"):
     [d body]   gives the routine to event d (0-3); [d] clears it
@@ -90,7 +91,7 @@ DS_MAX, RS_MAX = 250, 120      # only so that a runaway test ends: the real
 class Ref:
     def __init__(self, prog, inp=b'', prog_at=0x9000, let=0x8000, linebuf=0x8100,
                  heaplim=0xE000, retbyte=0xC9, cpm=False, checked=False, filepad=None, timed=(),
-                 vcell=None):
+                 vcell=None, short=False):
         self.m = bytearray(65536)
         self.pad = cpm if filepad is None else filepad
         if self.pad:
@@ -109,6 +110,7 @@ class Ref:
         self.heaplim = heaplim
         self.retbyte = retbyte
         self.checked = checked
+        self.short = short
         self.heapcell = let + 0x7C
         self.progend = prog_at + len(prog) + 1      # the first byte after the NUL
         self.w(self.heapcell, self.progend)
@@ -339,6 +341,11 @@ class Ref:
                 start = a + 1
         return line, place - start + 1
 
+    def offset(self, place):
+        """The short report's place: its distance from the program's first
+        byte, or from the line buffer's when it is below the program."""
+        return (place - (self.lb if place < self.prog_at else self.prog_at)) & 0xFFFF
+
     def report(self, code, place):
         """The error report. The stack lines show the stacks as they were
         before the failing character ran. Three kinds of error can't do that:
@@ -346,6 +353,9 @@ class Ref:
         or a Q from an unclosed string is found after the opener took its
         flag or pushed its address; and a break comes when it comes."""
         o = self.out
+        if self.short:
+            o += b'\r\n%c%d' % (ord(code), self.offset(place))
+            return
         line, col = self.linecol(place)
         o += b'\r\nErr %c @ %d,%d\r\n' % (ord(code), line, col)
         o += b'D:%d:' % len(self.ds)
@@ -676,6 +686,11 @@ def run(prog, inp=b'', **kw):
 
 
 if __name__ == '__main__':
-    src = open(sys.argv[1], 'rb').read()
-    inp = sys.argv[2].encode().decode('unicode_escape').encode('latin-1') if len(sys.argv) > 2 else b''
-    sys.stdout.buffer.write(run(src, inp))
+    # ref.py [--checked] [--short] PROG [INPUT]: --checked runs it as a
+    # checked build (full report), --short with the short report
+    flags = {a for a in sys.argv[1:] if a.startswith('--')}
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    src = open(args[0], 'rb').read()
+    inp = args[1].encode().decode('unicode_escape').encode('latin-1') if len(args) > 1 else b''
+    sys.stdout.buffer.write(run(src, inp, checked=bool(flags & {'--checked', '--short'}),
+                                short='--short' in flags))

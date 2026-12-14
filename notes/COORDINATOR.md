@@ -57,12 +57,11 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** nothing. **Next:** the 1.0 interpreter stage (`notes/prompts/one-oh.md`, Opus high), then the corpus stage,
+**Running:** nothing. **Next:** the corpus stage (`notes/prompts/corpus.md`, Opus medium),
 B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
 
-**Decided 2026-12-14** (in the ROADMAP's "Decided, not built"): the version-and-flags cell, the break-off cell
-dropped, fresh heap memory undefined, the 6502 small checked builds under 2K, and "1.x only adds". Left before the
-freeze: the last rethink.md pass, the corpus stage, the reformat, and the Objects kit.
+**The 1.0 interpreters landed (PR 100).** Left before the freeze: the corpus stage, B8SCALC, REVERSI pondering, the
+EVENTS tour, the reformat, the last rethink.md pass and the Objects kit.
 
 **Also decided 2026-12-14:** the trial's five rewrites go in with the corpus stage; kits are not expanded by
 `b8strip.py` (it only strips), but every program is brought up to the kits it uses, in the corpus stage.

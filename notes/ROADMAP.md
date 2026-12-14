@@ -9,12 +9,8 @@ Nothing.
 
 ## Next
 
-- **Use `/;` and the events across the corpus** (also: RPS clears its table, and
-  HEXDUMP and LEDIT test the version-and-flags cell for an 8080 or Z80 under CP/M): the newline escape where it saves bytes (about 188 bytes measured),
-  idle in the Random kit's K, the cursor restored in `[2`, all five of the trial's rewrites
-  (`experiments/events/programs/`, Robb 2026-12-14; the folder goes once they're in). And every program carries the
-  kit code it uses written out in its own `.TXT`, in the kits' current form: only the parts it uses, in the form that
-  suits it (Robb, 2026-12-14). `b8strip.py` only strips; it never adds or changes an author's code.
+- **The corpus stage** ([prompts/corpus.md](prompts/corpus.md)): `/;`, the events, the system cells and the
+  kits' current form across every program, and the events trial's five rewrites. Opus, medium.
 - **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
   read from bit 0 of the version-and-flags cell;
   measure how much of the guard-and-count check can go.
@@ -64,6 +60,11 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-14: PR 100, the 1.0 interpreters: the version-and-flags cell in every build (`0_2+@`; `ref.py` and the web
+  player give CPU 0); the break-off cell gone; a program and its system cells fit below the heap limit, checked by
+  every loader that checks a size; the Z80 and 8080 checked builds' return stack keeps 8 bytes of guard in its page
+  (108 entries); the 6502 small checked builds all under 2,048 (1,999 to 2,047), from cold code only. Every checked
+  small and base runner fits 2,048 but the 6502 base builds. The Cortex-M0+ size of the C core is still to re-measure.
 - 2026-12-14: PR 98, the C interpreter in `B8Script-interpreters/c/`: a C99 core with no OS (`b8s.c`, `b8s.h`), the
   `b8s` runner for POSIX and Windows, and an Arduino example (Tiny BASIC over serial, built for the Pico, not run on a
   board); every result equals `ref.py`'s, checked and unchecked. Appendix G of implementing.md. The Windows runner and

@@ -185,12 +185,12 @@ MAZE3D_1 = 'ijiiliijiilijiijilijijililijijiiiijijilijiji'
 MAZE3D_3 = 'ijiiliijijiiiliiiiililijijiijiliijililijilijilijijiijililiiiliiililii'
 
 TESTS += [
-    ('MAZE3D', 'size 1 walked out', b'1' + MAZE3D_1.encode() + b'n',
+    ('MAZE3D', 'size 1 walked out', b'\0' b'1' + MAZE3D_1.encode() + b'n',
      [b'Size 1: 8 by 5', b'You found the exit in 26 steps!', b'Bye.']),
-    ('MAZE3D', 'size 3 walked out', b'3' + MAZE3D_3.encode() + b'n',
+    ('MAZE3D', 'size 3 walked out', b'\0' b'3' + MAZE3D_3.encode() + b'n',
      [b'Size 3: 18 by 9', b'You found the exit in 43 steps!', b'Bye.']),
-    ('MAZE3D', 'walls hold', b'1iikkqn', [b'Steps 2\x1b[K\x1b[23;1H', b'Play again? (y/n)', b'Bye.']),
-    ('MAZE3D', 'size key must be 1 to 5', b'x9\0' + b'1qn',
+    ('MAZE3D', 'walls hold', b'\0' b'1iikkqn', [b'Steps 2\x1b[K\x1b[23;1H', b'Play again? (y/n)', b'Bye.']),
+    ('MAZE3D', 'size key must be 1 to 5', waited(b'x9') + b'\0\0' b'1qn',
      [b'Size 1 (small) to 5 (large)?', b'Size 1: 8 by 5', b'Play again? (y/n)', b'Bye.']),
 ]
 

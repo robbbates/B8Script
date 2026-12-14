@@ -15,8 +15,8 @@ The Windows source takes its switches (`CHECKED`, `EDITOR`, `SPEED`) as NASM def
 `SPEED` picks one of three tiers, which every CPU has (see [Speed](#speed)):
 
 - **small** (`SPEED = 0`) is tuned for size: the smallest build of each CPU.
-- **base** (`SPEED = 1`, the default) adds the speed-ups that cost least: about 120 to 350 bytes more than small, for 1.1 to 1.6 times its speed.
-- **fast** (`SPEED = 2`) is base and everything else, size no object: 4 to 10 KB, and 1.7 to 4.6 times the speed of small. It is built for running benchmarks. It goes with every build except the Z80's line editor.
+- **base** (`SPEED = 1`, the default) adds the speed-ups that cost least: about 120 to 350 bytes more than small, for 1.1 to 1.9 times its speed.
+- **fast** (`SPEED = 2`) is base and everything else, size no object: 4 to 10 KB, and 1.8 to 5.1 times the speed of small. It is built for running benchmarks. It goes with every build except the Z80's line editor.
 
 `ANSI` decides what the console escapes of `$` (`/{` `/}` `/|` `` /` `` `/~`) do. With `ANSI = 1` they send ANSI (VT100) sequences through `CONOUT`. With `ANSI = 0` they call four routines of the machine's own (see the machine interface below). The generic builds default to `ANSI = 0`; the CP/M builds always send ANSI, whatever the switch says; the Windows builds always send ANSI, in the console mode they set.
 
@@ -480,8 +480,8 @@ The zero-page one is smaller because a cell that holds an address is used as the
 Every source builds in three tiers, set by `SPEED`. They come from the same source, pass the same tests and run any program the same way, with the same machine interface but for the differences named below; [Speed tiers](../docs/implementing.md#speed-tiers) in implementing.md says what each idea does and why, and [benchmarks.md](../docs/benchmarks.md) what it is worth.
 
 - **small** (`SPEED = 0`) is tuned for size. Its files are in each CPU's `small/`.
-- **base** (`SPEED = 1`, the default) adds the speed-ups that cost least, about 120 to 350 bytes, and is 1.1 to 1.6 times as fast as small. It goes with every build. Its files are in each CPU's `base/`.
-- **fast** (`SPEED = 2`) is base and everything else, size no object: 4 to 10 KB, 1.7 to 3 times as fast as small on the 8-bit CPUs and 2.7 to 4.6 times on Windows. It is built for running benchmarks. It goes with every build except the Z80's line editor; Windows has fast editor builds. Its files are in each CPU's `fast/`.
+- **base** (`SPEED = 1`, the default) adds the speed-ups that cost least, about 120 to 350 bytes, and is 1.1 to 1.9 times as fast as small. It goes with every build. Its files are in each CPU's `base/`.
+- **fast** (`SPEED = 2`) is base and everything else, size no object: 4 to 10 KB, 1.8 to 3.3 times as fast as small on the 8-bit CPUs and 3.4 to 5.1 times on Windows. It is built for running benchmarks. It goes with every build except the Z80's line editor; Windows has fast editor builds. Its files are in each CPU's `fast/`.
 
 **What base adds:**
 
@@ -525,30 +525,30 @@ A checked fast build can be smaller than its unchecked one: the unchecked one's 
 | 6809 | 256 whole addresses | `LDB ,Y+ / LDX #table / ABX / ABX / JMP [,X]`, 21 cycles | The image starts at E000h, and the heap limit and skip cache are at DF00h |
 | Windows | 256 whole addresses, plus one for the character after a digit | `movzx eax,byte [esi] / inc esi / jmp [table+eax*4]` | Its own copy of the indirect jump at the end of every hot handler, which also suits a modern CPU's branch prediction |
 
-**How much faster**, against the small build of the same CPU, on the generic builds (Windows: the runner), with the same output every time. Measured in clock cycles, except on Windows, where the count is instructions:
+**How much faster**, against the small build of the same CPU, on the unchecked generic builds (Windows: the unchecked runner), measured with `testing/bench.py`, with the same output as `ref.py` every time. Measured in clock cycles, except on Windows, where the count is instructions:
 
 | Program | Z80 | 8080 | 6502 | 6502, zero page | 6809 | Windows |
 |---|---|---|---|---|---|---|
 | **base** | | | | | | |
-| SIEVE, 1 iteration | 1.19× | 1.21× | 1.17× | 1.18× | 1.19× | 1.17× |
-| PI, 100 digits | 1.21× | 1.16× | 1.20× | 1.21× | 1.14× | 1.12× |
-| MANDEL | 1.36× | 1.40× | 1.37× | 1.38× | 1.40× | 1.22× |
-| Tiny BASIC, a short program | 1.42× | 1.44× | 1.49× | 1.51× | 1.42× | 1.57× |
-| Robots, scripted play | 1.18× | 1.18× | 1.17× | 1.18× | 1.16× | 1.19× |
-| Reversi, scripted play | 1.47× | 1.49× | 1.49× | 1.51× | 1.52× | 1.49× |
-| Qubic, scripted play | 1.26× | 1.28× | 1.28× | 1.29× | 1.28× | 1.28× |
-| Tetris, scripted play | 1.13× | 1.12× | 1.16× | 1.16× | 1.16× | 1.10× |
+| SIEVE, 1 iteration | 1.19× | 1.21× | 1.18× | 1.18× | 1.19× | 1.17× |
+| PI, 100 digits | 1.21× | 1.15× | 1.19× | 1.20× | 1.13× | 1.12× |
+| MANDEL | 1.36× | 1.40× | 1.38× | 1.38× | 1.41× | 1.22× |
+| Tiny BASIC, a short program | 1.36× | 1.38× | 1.33× | 1.34× | 1.32× | 1.46× |
+| Robots, scripted play | 1.63× | 1.66× | 1.65× | 1.66× | 1.58× | 1.87× |
+| Reversi, scripted play | 1.51× | 1.54× | 1.50× | 1.52× | 1.48× | 1.57× |
+| Qubic, scripted play | 1.23× | 1.26× | 1.25× | 1.25× | 1.24× | 1.28× |
+| Tetris, scripted play | 1.46× | 1.44× | 1.44× | 1.46× | 1.39× | 1.41× |
 | **fast** | | | | | | |
-| SIEVE, 1 iteration | 2.49× | 2.56× | 2.40× | 2.46× | 2.46× | 3.52× |
-| PI, 100 digits | 2.05× | 1.98× | 1.90× | 1.87× | 1.94× | 3.12× |
-| MANDEL | 2.53× | 2.69× | 2.45× | 2.52× | 2.50× | 3.47× |
-| Tiny BASIC, a short program | 2.56× | 2.59× | 2.71× | 2.74× | 2.81× | 4.61× |
-| Robots, scripted play | 2.10× | 2.24× | 1.96× | 1.96× | 2.18× | 2.81× |
-| Reversi, scripted play | 2.56× | 2.65× | 2.66× | 2.72× | 2.95× | 3.92× |
-| Qubic, scripted play | 2.35× | 2.48× | 2.48× | 2.55× | 2.64× | 3.70× |
-| Tetris, scripted play | 1.69× | 1.76× | 1.78× | 1.76× | 2.05× | 2.68× |
+| SIEVE, 1 iteration | 2.49× | 2.54× | 2.42× | 2.45× | 2.46× | 3.50× |
+| PI, 100 digits | 2.09× | 2.01× | 1.87× | 1.84× | 1.94× | 3.40× |
+| MANDEL | 2.54× | 2.71× | 2.44× | 2.51× | 2.51× | 3.53× |
+| Tiny BASIC, a short program | 2.54× | 2.60× | 2.44× | 2.42× | 2.66× | 4.03× |
+| Robots, scripted play | 3.10× | 3.33× | 3.17× | 3.18× | 3.18× | 5.08× |
+| Reversi, scripted play | 2.82× | 2.95× | 2.80× | 2.85× | 2.92× | 4.37× |
+| Qubic, scripted play | 2.42× | 2.56× | 2.55× | 2.61× | 2.61× | 3.89× |
+| Tetris, scripted play | 2.62× | 2.61× | 2.46× | 2.44× | 2.60× | 3.63× |
 
-The small builds' own counts, for one iteration of SIEVE: 108.9 M cycles on the Z80, 110.7 M on the 8080, 71.4 M and 69.4 M on the two 6502s, 43.5 M on the 6809 and 9.2 M x86 instructions. Tetris gains least everywhere because much of its time is spent in `n?` waits, which are timed and rightly don't get shorter.
+The small builds' own counts, for one iteration of SIEVE: 109.4 M cycles on the Z80, 110.7 M on the 8080, 71.6 M and 69.2 M on the two 6502s, 43.7 M on the 6809 and 9.3 M x86 instructions. The games gain most everywhere, Robots above all: they skip many blocks, which the skip cache makes one lookup each.
 
 To build the tiers, see [Building](#building).
 

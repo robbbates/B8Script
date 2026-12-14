@@ -50,7 +50,7 @@ def simon(seed, rounds):
     for n in range(1, rounds + 1):
         r, digits = seed, b''
         for _ in range(n):
-            r = (r * 75 + 74) & 0xFFFF
+            r = (r * 25173 + 13849) & 0xFFFF
             sr = r - 65536 if r > 32767 else r
             digits += bytes([(int(sr / 256) & 7) + 49])
         keys += b'\0' + digits
@@ -157,16 +157,16 @@ TESTS = {'tweet140': [
     # Nim: start 24. Taking 3 leaves 21 (1 mod 4), and the player keeps it there
     ('NIM', 'perfect play wins', b'\0\0\0k3333333', [b'24 take 3, I 1', b'I lose'], 'end'),
     ('NIM', 'start 21 loses', b'k3333333333', [b'21 take 3', b'you lose'], 'end'),
-    ('REFLEX', 'early and on time', b'k' + N * 7 + b'x' + N * 5 + b'yzk' + N * 50 + b'a',
+    ('REFLEX', 'early and on time', b'k' + N * 8 + b'x' + N * 6 + b'yzk' + N * 51 + b'a',
      [b'GO! 7', b'early', b'GO! 50', b'total 2060'], 'end'),
     # Ski: nobody steers, so the course drifts into the skier
-    ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n37'], 'end'),
-    ('SKI', 'j steers left', b'\0\0j', [b'        |     V  |\r\n        |    V   |'], None),
+    ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n87'], 'end'),
+    ('SKI', 'j steers left', b'\0\0j', [b'          |   V    |\r\n          |  V     |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
     # table starts at 0, so it expects rock and plays paper until it learns
     ('RPS', 'it learns 1 2 3', b'1231231231231231231231', [b' -5'], 'end'),
     ('RPS', 'beat its prediction', b'33323', [b'? SP 1', b'? SP 5'], 'end'),
-    ('SIMON', 'eight rounds', simon(7, 8), [b'31824664', b'score 8'], 'end'),
+    ('SIMON', 'eight rounds', simon(7, 8), [b'88544163', b'score 8'], 'end'),
     # Pig: the roll is the key's timing mod 6; five empty looks roll a 1
     ('PIG', 'pig, then hold at 102', b'r' + N * 5 + b'r' + (N * 4 + b'r') * 17 + b'h',
      [b'PIG to 100', b'0+2 1', b'0+96 6', b'2 turns'], 'end'),
@@ -186,17 +186,17 @@ TESTS = {'tweet140': [
     ('LIGHTK', 'upper case, stray keys', lightk(113)[0] + b' 0' + lightk(113)[1].upper() + b'0',
      [lightk(113)[2], lightk(113)[3]], 'end'),
 ], 'tweet280': [
-    # Reverse: seed 1 shuffles to 784239516; these eight flips sort it
-    ('REVERSE', 'solve seed 1', b'\0k69358245',
-     [b'Moves 0 784239516', b'YOU WIN! Moves 8'], 'end'),
+    # Reverse: seed 1 shuffles to 695723418; these eight flips sort it
+    ('REVERSE', 'solve seed 1', b'\0k29536286',
+     [b'Moves 0 695723418', b'YOU WIN! Moves 8'], 'end'),
     # Snake: the first food is next to the start, so it grows at once
     ('SNAKE', 'eat, grow, new food', N * 8 + b'.' + N * 4 + b',' + N * 30,
      [b'\x1b[1;2H*', b'\x1b[7;64H*', b'\x1b[1;2HO\x1b[1;1H \x1b[1;3HO\x1b[1;2H '], None),
     ('SNAKE', 'random steering, then a crash', mash(3, b'\0' * 6 + b',.', 20000), [b'\x1b[18;1Hscore 3', b'\x1b[18;1Hscore 4\x1b[?25h'], 'end'),
-    # Mastermind: seed 1 picks 4321
-    ('MASTER28', 'crack 4321', b'k1122\r3344\r5566\r1234\r4321\r',
+    # Mastermind: seed 64 (63 empty looks, then the key) picks 4321
+    ('MASTER28', 'crack 4321', N * 63 + b'k1122\r3344\r5566\r1234\r4321\r',
      [b'1122 1B1W', b'5566 0B0W', b'1234 0B4W', b'4321 4B0W 4321'], 'end'),
-    ('MASTER28', 'ten misses', b'k' + b'1111\r' * 10, [b'1111 1B0W 4321'], 'end'),
+    ('MASTER28', 'ten misses', N * 63 + b'k' + b'1111\r' * 10, [b'1111 1B0W 4321'], 'end'),
     # Nim 3-5-7: the nim-sum line (found by a model of the game) beats it
     ('NIM357', 'perfect play wins', b'1121111121212121', [b'2 5 6 ?', b'you win'], 'end'),
     ('NIM357', 'it punishes a mistake', b'11' + b'31' * 10, [b'I win'], 'end'),
@@ -211,8 +211,8 @@ TESTS = {'tweet140': [
     ('TICTAC', 'it wins a sloppy game', b'1739', [b'\r\n.O.', b'OOO', b' I win'], 'end'),
     ('TICTAC', 'it blocks a fork', b'2938', [b' I win'], 'end'),
     ('BLACKJCK', 'eleven hands', b'k' + b'hs' * 8,
-     [b'You AT 21 Me 2AT8 21', b'$90 You AA 12 h?8 20 h? Me 6J3 19', b'$100 You J7 17 h?Q 27'], None),
-    ('COPTER', 'flap and crash', b'\0\0\0k' * 30, [b'COPTER', b'CRASH! score 8'], 'end'),
+     [b'$100 You QA 21 Me 4KA4 19', b'$90 You 5A 16 h? Me K59 24', b'$100 You K9 19 h?8 27'], None),
+    ('COPTER', 'flap and crash', b'\0\0\0k' * 30, [b'COPTER', b'CRASH! score 10'], 'end'),
     ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[21;', b'\x1b[22;1Hscore 1'], 'end'),
     ('HANGMN28', 'guess it', b'kbinary', [b'B_____ 0/6 ?', b'BINARY won'], 'end'),
     ('HANGMN28', 'six misses', b'kzqxjvw', [b'______ 5/6 ?', b'BINARY lost'], 'end'),

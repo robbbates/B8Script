@@ -308,7 +308,7 @@ Each build comes in the three tiers, in `B8Script-interpreters/z80/small/`, `bas
 | CP/M with the line editor, checked | `B8SE.COM` | 2,394, 2,579, none | `B8SE PROG.B8S`, or with no file |
 | The same, unchecked | `B8SUE.COM` | 1,923, 2,148, none |  |
 
-A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 185 to 240 bytes bigger than small and 1.1 to 1.6 times as fast; fast is about twice as fast as small, and has no editor (one can be added if there's enough interest). See [Speed tiers](#speed-tiers), [benchmarks.md](benchmarks.md) and the interpreters README.
+A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 185 to 240 bytes bigger than small and 1.2 to 1.6 times as fast; fast is 2.1 to 3.1 times as fast as small, and has no editor (one can be added if there's enough interest). See [Speed tiers](#speed-tiers), [benchmarks.md](benchmarks.md) and the interpreters README.
 
 **Registers.** BC is the reading position, HL is TOS, SP is the data stack ((SP) is NOS), IY is the return-stack pointer. A and DE are scratch. In the CP/M builds and the fast builds IX holds the inner loop's address, so a handler ends with `JP (IX)`. The alternate registers are not used, so an interrupt routine may use them.
 

@@ -60,7 +60,7 @@ Give every word a stack effect in its comment: what it takes, `--`, and what it 
 
 ```text
 "R: ( n -- r )  a random number from 0 to n-1";
-[Rr@75*74+:r!256/;255&%M]
+[Rr@25173*13849+:r!256/;255&%M]
 "S: ( x y -- )  make that cell alive (x 1-32, y 1-16)";
 [S 34*+g@+ 1%.]
 ```

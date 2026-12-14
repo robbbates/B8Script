@@ -120,26 +120,29 @@ Every kit word has a standard letter, the one most programs already give it, so 
 ### Random kit
 
 ```text
-"Random kit: K R. Needs M (Math kit). Uses r.";
+"Random kit: R, seeded by the idle event or by K. Needs M (Math kit). Uses r.";
 0r!
-"K: ( -- key )  wait for a key, counting in r: the player's timing seeds the generator";
-[K0 1(;1r^;1?:0=)]
+"[3: the idle event: count in r while any 0? waits: the player's timing seeds the generator";
+[3 1r^;]
 "R: ( n -- r )  a random number from 0 to n-1 (n from 1 to 256)";
-[Rr@75*74+:r!256/;255&%M]
+[Rr@25173*13849+:r!256/;255&%M]
+"K: ( -- key )  in place of [3, for a program whose [3 does something else: wait for a";
+"   key, counting in r";
+[K0 1(;1r^;1?:0=)]
 ```
 
-- **With the idle event, K can go.** `[3 1r^;]` counts in r while any `0?` waits, so every plain `0?` stirs the seed as K does, and the program needs no K at all: `0r! [3 1r^;]` at the top, then `0?` wherever it waits for a key. A program that uses `[3` for something else keeps K.
-
-- **Call K before the first R,** on a title screen's "press a key": without a key wait, the numbers come out the same every run. Use K for every key wait in a game, and each wait stirs the seed again.
-- **R uses the high byte** of a linear congruential generator, `r × 75 + 74`, because its low bits repeat quickly. n must be 1 to 256; never 0 (a divide by zero).
-- **Good enough for games only:** there are 65,536 states, in 31 cycles. For a walk that must reach every state, see *A generator that reaches every state* under [Random numbers](#random-numbers).
+- **Seed with the idle event.** `[3 1r^;]` counts in r while any `0?` waits, so every plain `0?` stirs the seed, and the program needs no word for it.
+- **Or seed with K,** where `[3` does something else (a program that animates while it waits, say). K counts in r as it waits; call it wherever the program waits for a key, and each wait stirs the seed again. Paste one of the two, not both.
+- **Wait for a key before the first R,** on a title screen's "press a key": without one, the numbers come out the same every run.
+- **R uses the high byte** of a linear congruential generator, `r × 25173 + 13849`, because its low bits repeat quickly. n must be 1 to 256; never 0 (a divide by zero).
+- **It goes through every one of the 65,536 states in one cycle,** whatever the seed. A step `r × a + c` on a 16-bit cell does that when c is odd and a − 1 divides by 4: 13849 is odd and 25172 is 4 × 6293. So a loop that runs until chance finishes it, such as a random walk, can't go round a short cycle for ever.
 
 ### Console kit
 
 ```text
 "Console kit: L Y S N D H. Needs nothing.";
 "L: ( -- )  new line";
-[L13'10']
+[L"/;"$]
 "Y: ( row col -- )  cursor to a row and column, both from 0";
 [Y"/~"$]
 "S: ( n -- )  print n spaces; nothing for 0 or less";
@@ -185,11 +188,12 @@ A text ends at a `"` or at any byte below 32, so a string in the program (which 
 ```text
 "Tables kit: F. Needs nothing.";
 "F: ( v1 ... vn n -- addr )  allocate n cells on the heap, store the values in order";
-"   (v1 in cell 0) and leave the table's address";
+"   (v1 in cell 0) and leave the table's address. The values ride on the data stack,";
+"   so one call takes no more than it holds: about 60, fewer inside words and blocks";
 [F:2*_%:2*{%}+%1({2-:{!}}1-:);]
 ```
 
-`100 300 320 500 900 5F v!` makes a table of five cells at v, and `v@i@:++@` reads cell i. That is CHESS's 100-character fill in about 25. The values ride on the data stack, so one call takes at most about 60 of them, fewer inside words and blocks. For bytes, or any data with no arithmetic to do, a string or the hex loader holds it in the program text instead (see [Memory and data layout](#memory-and-data-layout)).
+`100 300 320 500 900 5F v!` makes a table of five cells at v, and `v@i@:++@` reads cell i. CHESS fills its 16 piece values this way, with F's body written in place, since CHESS gives every letter a word of its own. For bytes, or any data with no arithmetic to do, a string or the hex loader holds it in the program text instead (see [Memory and data layout](#memory-and-data-layout)).
 
 ### Stack kit
 
@@ -705,6 +709,7 @@ v 1(
 | Error code, not unwinding | `(2x!0) x@\` | Set a code, keep the stack balanced, and leave at the next `x@\` (TINYBAS) |
 | Sort a command, then leave | `1( test:( act 0)\ test:( act 0)\ ... 0)` | A block run once: each test that holds acts, and its `\` leaves the block, so later tests aren't made (LEDIT) |
 | A break flag | `[1 r@k! 1]`, then `k@(0k!3x!0)` where it may stop | `[1` sets a flag and goes on; the program stops at a place of its own choosing. `r@` makes it only while something runs; a second quick Ctrl-C still ends the program (TINYBAS) |
+| Ask before the work is lost | `[1 Q q@0=]` | Ctrl-C runs the quit command, which asks whether to save first; the flag ends the program only if Q chose to quit, so any other answer carries on (LEDIT) |
 | Neighbourhood scan | `y@1-j! 1( x@1-i! 1( ... 1i^ x@2+<) 1j^ y@2+<)` | The 3×3 around x, y with no offset table (SUPERTRK) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -816,10 +821,13 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | --- | --- | --- |
 | Print a string | `"Hi"$` |  |
 | Comment | `"any text";` | A string whose address is dropped |
-| New line | `13'10'`, or `/M/J` inside a string | CR LF |
+| New line | `"Done./;"$` | CR LF at the end of the text: the shortest, where the line ends in a string you print anyway |
+| New line after a number | `#L`, with the Console kit's `[L"/;"$]` | One character at each place, for a program that ends many lines outside strings |
+| New line with no word | `13'10'` | CR and LF as codes: for one or two places in a program that doesn't load L |
+| CR or LF alone | `/M` or `/J` in a string | `/M/J` is `/;` spelled out. `/M` alone goes back to the start of the line, to write over it (SIMON's `/M/}`) |
 | A slash | `//` | `"n/s/e/w"` would print n, then the variables s, e and w |
 | A quote inside a string | `/"` |  |
-| A variable inside the text | `"Day /d of /t./M/J"$` | Prints d and t as `#` would, read when the string is printed |
+| A variable inside the text | `"Day /d of /t./;"$` | Prints d and t as `#` would, read when the string is printed |
 | ESC | `/[` | For a terminal's own sequences, beyond the console escapes |
 | Print a number | `#` | Signed, with no space after |
 | Trace a value | `:#" "$` | Prints the top, leaves it |
@@ -943,7 +951,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | A page drawn in place | `0 0"/~"$`, the rows, `"/}"$` for a row with nothing in it, and a status line that ends in `/}` | Clear once at the start; every page after overwrites the last, and nothing scrolls (HEXDUMP) |
 | Index straight to the cursor | `[P64/"/~"$]` | `/` leaves the quotient (the row) under the remainder (the column): the order `/~` takes them in (SNAKE, TRON, DUEL, DUNGEON) |
 | Cell to screen place | `[Q2*5+%4*29+Y]` | Scale and offset each half for Y (LIGHTS, BATTLE, G2048) |
-| Clear, then draw | `"/{IDOL/M/J/M/J..."$` | The clear and the first text in one string (IDOL) |
+| Clear, then draw | `"/{IDOL/;/;..."$` | The clear and the first text in one string (IDOL) |
 | Clear and place in one string | `1 0"/{/~+"$` | Clears, then puts the frame's first corner at row 1 (IDOL) |
 | Cursor back after drawing | `[Z p@P 64' p@P]` | Printing moves the cursor, so place it again (ROBOTS) |
 | Redraw only what changed | Compare with a shadow copy, or XOR rows | After a move most of the screen is not sent again (IDOL, G2048, LIGHTS) |
@@ -964,18 +972,18 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 
 ## Random numbers
 
-B8Script has no random command; the games carry a two-word kit, the [Random kit](#random-kit): K seeds from how long the player takes to press a key, and R draws numbers from a linear congruential generator.
+B8Script has no random command; the games carry the [Random kit](#random-kit): the idle event (or K) seeds from how long the player takes to press a key, and R draws numbers from a linear congruential generator.
 
 | Name | Code | Effect |
 | --- | --- | --- |
-| Seed from key timing | `0r! [K0 1(;1r^;1?:0=)]` | `( -- key )`: counts in r until a key comes |
-| Seed from every key wait | `0r! [3 1r^;]` | The idle event counts in r while any `0?` waits, so `0?` does K's job |
-| Random 0 to n−1 | `[Rr@75*74+:r!256/;255&%M]` | `( n -- r )`; needs M (BATTLE, MINES, MERCHANT and most games) |
-| Random, other constants | `[Rr@25173*13849+:r!256/;255&%/%;]` | The same shape, with the remainder inline (IDOL) |
+| Seed from every key wait | `0r! [3 1r^;]` | The idle event counts in r while any `0?` waits, so every `0?` stirs the seed |
+| Seed from key timing | `0r! [K0 1(;1r^;1?:0=)]` | `( -- key )`: counts in r until a key comes. For a program whose `[3` does something else |
+| Random 0 to n−1 | `[Rr@25173*13849+:r!256/;255&%M]` | `( n -- r )`; needs M (BATTLE, MINES, MERCHANT and most games) |
+| Random, remainder inline | `[Rr@25173*13849+:r!256/;255&%/%;]` | The same, with the modulo written in, for a program with no other use for M (IDOL, NIBBLE) |
 | A die | `6R1+` | 1 to 6 |
 
 - **Use the high byte.** The low bits of a 16-bit LCG repeat quickly, so R takes `256/;255&` before the modulo.
-- **Call K before the first R** (or `0?`, with the idle event counting). A title screen's "press a key" is the natural place; without a key wait the numbers come out the same every run.
+- **Wait for a key before the first R:** `0?` with the idle event counting, or K. A title screen's "press a key" is the natural place; without a key wait the numbers come out the same every run.
 - **Good enough for games only:** there are just 65,536 states.
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -1032,7 +1040,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Replay a sequence | `s@r!`, then the same draws | Store only the seed (SIMON) |
 | A world from a seed | `[H 0G@+ 25173*13849+ r! 1R;]` | Names, prices and maps are drawn again from seed and place, not stored (IDOL) |
 | Cheap sizes | `7&`, `31&`, `3&` on R's byte | Masks for power-of-two ranges skip the modulo (SIMON, BLACKJCK) |
-| A generator that reaches every state | `r@5*1+:r!4096/;` | A multiplier one more than a multiple of 4 and an odd increment go through all 65,536 states; `75*74+` splits them into 31 cycles, the longest 16,384. That matters when a loop runs until chance finishes it: a random walk driven by a short cycle can go round the same cells for ever. `4096/;` leaves bits 12 and 13 at the bottom for a `3&` (MAZE in tweet280) |
+| A shorter step that reaches every state | `r@5*1+:r!4096/;` | Any multiplier one more than a multiple of 4 with an odd increment goes through all 65,536 states, as the kit's R does; `5*1+` is the shortest. That matters when a loop runs until chance finishes it: a random walk driven by a short cycle can go round the same cells for ever. `4096/;` leaves bits 12 and 13 at the bottom for a `3&` (MAZE in tweet280) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
@@ -1112,7 +1120,7 @@ These are the slips that bite most, especially in the small games.
 | Values past 32767 wrap | Cap them, or keep two cells (KINGDOM, G2048) |
 | R's byte is one higher when the state is negative | Truncation toward zero; harmless, the result is still 0–255 (all games) |
 | A key ends a wait early | Frames with keypresses are shorter, so games speed up while keys are held (README) |
-| Counting polls is not a clock | `1?` lasts 15.6 ms on Windows without a high-resolution timer (REFLEX) |
+| Counting polls is not a clock | `1?` lasts 15.6 ms on Windows without a high-resolution timer. To time a key, count in the idle event: `[3 1t^;]`, then `0t!0?;` leaves the milliseconds in t (REFLEX) |
 | The last cell of the last row | Writing it can scroll some terminals; stop one column short (IDOL) |
 | A digit at the start of an editor line | It's taken as a line number; start the line with a space (tutorial) |
 | Stray keys as indexes | Mask them into range, or they write outside a table (LIGHTS14) |
@@ -1147,22 +1155,22 @@ Practice problems from the old tutorial, with one answer each. There is usually 
 | Problem | One answer |
 | --- | --- |
 | Print (7 + 5) × (10 − 6) | `7 5+10 6-*#` prints 48: each bracket leaves its answer, and `*` multiplies the two |
-| Print `3 + 4 = 7`, letting B8Script work out the 7, then `Easy!` on the next line | `"3 + 4 = "$ 3 4+# "/M/JEasy!"$` |
+| Print `3 + 4 = 7`, letting B8Script work out the 7, then `Easy!` on the next line | `"3 + 4 = "$ 3 4+# "/;Easy!"$` |
 | Print the cube of 6 with `:` and no variables | `6::**#` prints 216: two copies make three 6s, then two multiplies |
 | Is 100 divisible by 7? | `100 7/%;#` prints 2, the remainder, so no |
-| A 12 × 7 rectangle: print `Area: 84` from variables w and h, then `12 by 7` | `12w! 7h! "Area: "$ w@h@*# "/M/J/w by /h"$`: the area is worked out on the stack, so it needs `#`; w and h are plain variables, so the escape prints them |
+| A 12 × 7 rectangle: print `Area: 84` from variables w and h, then `12 by 7` | `12w! 7h! "Area: "$ w@h@*# "/;/w by /h"$`: the area is worked out on the stack, so it needs `#`; w and h are plain variables, so the escape prints them |
 | Print `Freezing!` below 0, else `Not freezing` | `10t! t@0<( "Freezing!"$ 0)( "Not freezing"$ 0)`; try `5~t!` too |
 | The five times table to 50 | `1i! 1( i@5*# " "$ 1i^ 11<)` |
 | The even numbers from 2 to 20 | `1i! 1( i@2/%;0=( i@# " "$ 0) 1i^ 21<)`, or count in twos: `2i! 1( i@# " "$ 2i^ 21<)` |
-| A word C that cubes with S (square), and L for a new line | `[S:*] [C:S*] [L"/M/J"$] 2C# L 3C#` prints 8 and 27 |
-| Add two numbers read with N, and say so if the total is over 100 | `"First: "$ N "/M/JSecond: "$ N + :t! "/M/JTotal: "$ # t@100>( "/M/JWow, that's a lot!"$ 0)`: `:t!` keeps a copy of the total to test after `#` has printed it |
+| A word C that cubes with S (square), and L for a new line | `[S:*] [C:S*] [L"/;"$] 2C# L 3C#` prints 8 and 27 |
+| Add two numbers read with N, and say so if the total is over 100 | `"First: "$ N "/;Second: "$ N + :t! "/;Total: "$ # t@100>( "/;Wow, that's a lot!"$ 0)`: `:t!` keeps a copy of the total to test after `#` has printed it |
 
 **Guess the number, made yours.** The game at the end of the [tutorial](tutorial.md) picks 1 to 99. For 1 to 999, change the three numbers that set the range. To give up after seven guesses, end the loop when the guess is right *or* the seventh guess is used, and let an if-else pick the message:
 
 ```text
    g@s@= t@7= | 0=)
-g@s@=( "/M/JGot it in /t tries!/M/J"$ 0)(
-   "/M/JOut of guesses! It was /s/M/J"$ 0)
+g@s@=( "Got it in /t tries!/;"$ 0)(
+   "Out of guesses! It was /s/;"$ 0)
 ```
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)

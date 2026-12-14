@@ -236,21 +236,27 @@ def runner_tests(checked, verbose):
 
 # The benchmark set (docs/benchmarks.md, "How they were measured"): SIEVE for
 # one iteration, PI for 100 digits, MANDEL, Tiny BASIC's session from
-# run_tests.py, and scripted play of four games, with test_games.py's keys.
+# run_tests.py, and scripted play of four games. The games' keys have no NUL
+# before a 0?, so the seed stays 0 and every build plays the same game as ref.py:
+# an emulator gives a waiting key at once, where ref.py counts an idle run for
+# each NUL. ROBOTS's and TETRIS's are test_games.py's with the first NUL left
+# out; REVERSI's and QUBIC's are wins found at seed 0 (a minimax player three
+# moves deep, and a player that takes a win, blocks a three and otherwise
+# weights its own lines), as the tests' wins are for their seeds.
 TINY = (b'10 FOR I=1 TO 5\r20 PRINT I*I;" ";\r30 NEXT I\r40 PRINT\r50 IF 3>2 THEN PRINT "YES"\r'
         b'60 GOSUB 100\r70 END\r100 PRINT "SUB",RND(1),ABS(-7)\r110 RETURN\rLIST\rRUN\r'
         b'200 LET A=7*(3+4)/2\r210 PRINT A,A-50,-A\rRUN 200\rBYE\r')
-QUBIC_WON = '322 333 231 232 211 121 341 221 222 332 223 342 142 122 124 123'
+QUBIC_WON = '144 124 441 111 233 312 122 121 141 143 323 414 412 222 241 211 221 231'
 BENCH = [
     ('SIEVE, 1 iteration', 'programs/SIEVE.B8S', b'1\r'),
     ('PI, 100 digits', 'programs/PI.B8S', b'100\r'),
     ('MANDEL', 'programs/MANDEL.B8S', b''),
     ('Tiny BASIC, a short program', 'programs/TINYBAS.B8S', TINY),
-    ('Robots, scripted play', 'games/ROBOTS.B8S', b'\0x' + b' t' * 40 + b'Qn'),
-    ('Reversi, scripted play', 'games/REVERSI.B8S', b'\0x\0yd3b6c2d1f5f3a5b1h3c7a3e1g6f1e2a4h5h7f6f8a7c4d7h1d8b8b2h2b7g7n'),
-    ('Qubic, scripted play', 'games/QUBIC.B8S', b'\0n' + b''.join(m.encode() + b'\r' for m in QUBIC_WON.split()) + b'n'),
+    ('Robots, scripted play', 'games/ROBOTS.B8S', b'x' + b' t' * 40 + b'Qn'),
+    ('Reversi, scripted play', 'games/REVERSI.B8S', b'xyd3f3f5f4h5h7d2c3c1e1g1d6h3g6b1h8a1g3a5a3f2b3h1b5c7c5d7a6e8f8a8b8n'),
+    ('Qubic, scripted play', 'games/QUBIC.B8S', b'n' + b''.join(m.encode() + b'\r' for m in QUBIC_WON.split()) + b'n'),
     ('Tetris, scripted play', 'games/TETRIS.B8S',
-     b'\0x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn'),
+     b'x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn'),
 ]
 
 

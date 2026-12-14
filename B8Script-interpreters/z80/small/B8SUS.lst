@@ -14,8 +14,11 @@
 0000                             ;    CHECKED  0 = no checks (spec: the programmer is responsible)
 0000                             ;             1 = starts with every variable at 0 and every word undefined,
 0000                             ;                 and stops on every error in the spec's table (and Ctrl-C)
-0000                             ;                 with a three-line report: the letter and the place as line
-0000                             ;                 and column, and both stacks. See `error`.
+0000                             ;                 with a report. The small and base runners give the short
+0000                             ;                 one, the letter and the place as a byte offset (Z6535);
+0000                             ;                 the editors and the fast build the full one, three lines:
+0000                             ;                 the letter, the place as line and column, and both
+0000                             ;                 stacks. See `error`.
 0000                             ;    SPEED    0 = small: the smallest build
 0000                             ;             1 = base, the default: the speed-ups that cost bytes: a skip
 0000                             ;                 cache, a faster skip, "*" and "/" quicker for small and
@@ -73,6 +76,9 @@
 0000                             ;   by edit0, for the same reason)
 0000                SBASEU:   EQU   QK*(1-CHECKED)*(1-FAST)   ; (and those that only the unchecked
 0000                             ;  builds take; the fast build has its own)
+0000                SHORTR:   EQU   CHECKED*(1-EDITOR)*(1-FAST)   ; (1: the short error report: the
+0000                             ;   small and base runners, checked)
+0000                FULLR:    EQU   CHECKED-SHORTR   ; (1: the full report: the rest, checked)
 0000                VERSION:   EQU   0   ; the spec's version, a count from 0: 1.0 is 0
 0000                VFLAGS:   EQU   VERSION*256+10h+CPM*2+CHECKED   ; the version-and-flags cell:
 0000                             ;   the version, CPU 1 (the Z80), sub ID 1
@@ -1238,10 +1244,15 @@
 02D3                PRAGAIN:   EQU   h_print   ; (and where /~ goes back to)
 02D3                          ENDIF      
 02D3                          IF   CHECKED   
-                                 ; (The checked build has the loop as a routine, prstr, which the error
-                                 ; report uses too. The address is kept meanwhile, for a report: it shows
-                                 ; the stack as it was before the "$". /~ comes back to hp1.)
-                    H_PRINT:   LD   (RSAVE),HL   
+                                 ; (The checked build has the loop as a routine, prstr, which the full error
+                                 ; report uses too. The address is kept meanwhile, for a full report: it
+                                 ; shows the stack as it was before the "$". /~ comes back to hp1.)
+                    H_PRINT:      
+02D3                          ENDIF      
+02D3                          IF   FULLR   
+                              LD   (RSAVE),HL   
+02D3                          ENDIF      
+02D3                          IF   CHECKED   
                     HP1:      CALL   prstr   
 02D3                          ENDIF      
 02D3                          IF   CHECKED*(1-CPM+CPM*FAST)   
@@ -1387,10 +1398,15 @@
                               JR   prstr   
                     PRLOOP:   EQU   prstr   ; (where the escapes go back to)
                     PRAGAIN:   EQU   hp1   ; (and where /~ goes back to)
-                                 ; pmsg: print the text that follows the CALL, to its closing quote. Keeps HL.
-                                 ; pnl: the same, on a new line.
+0333                          ENDIF      
+0333                             ; pmsg: print the text that follows the CALL, to its closing quote. Keeps HL.
+0333                             ; pnl: the same, on a new line. (The short report and the ANSI escapes use
+0333                             ; pmsg; only the full report uses pnl.)
+0333                          IF   FULLR   
                     PNL:      CALL   pmsg   ; (pmsg's own CR LF, then on into pmsg for
                               DB   13,10,22h   ;   the caller's text)
+0333                          ENDIF      
+0333                          IF   FULLR+CHECKED*ANS   
                     PMSG:     EX   (SP),HL   
                               CALL   prstr   
                               EX   (SP),HL   
@@ -2801,8 +2817,13 @@
                               EX   DE,HL   
                               POP   DE   
                               RET   C   
-                    E_HEAP:   OR   A   ; put the count back in TOS for the report
+                    E_HEAP:      
+04E8                          ENDIF      
+04E8                          IF   FULLR   
+                              OR   A   ; put the count back in TOS for the report
                               SBC   HL,DE   
+04E8                          ENDIF      
+04E8                          IF   CHECKED   
                               LD   A,"H"   
                               JR   errp   
                                  ; chkst: stop unless HL is in the program's own space: from the letter page
@@ -2832,21 +2853,29 @@
 04E8                          IF   CHECKED   
                                  ; Error entries. Each loads its letter and then hides the next entry inside
                                  ; a 3-byte LD DE,nn (the 11h), so they all fall through to `error`.
+04E8                          ENDIF      
+04E8                          IF   FULLR   
                     E_STORE:   LD   A,"O"   ; a store outside the program's space
                               DB   11h   
                     E_BREAK:   LD   A,"B"   ; Ctrl-C (found inside pollk or getk)
                                  ; errp: an error found inside a routine: drop its return address first.
                     ERRP:     POP   DE   
                               JR   error   
+04E8                          ENDIF      
+04E8                          IF   CHECKED   
                                  ; e_dollar: "$" ran into a NUL (in prstr): Q, with the string's address
-                                 ; back in TOS. prstr"s return address goes first. But if "$' had no
-                                 ; address at all (the stack was empty), it is s, found now: chkstk, called
-                                 ; one cell up, sees the stack past its empty place then.
+                                 ; back in TOS (for the full report). prstr's return address goes first. But
+                                 ; if "$" had no address at all (the stack was empty), it is s, found now:
+                                 ; chkstk, called one cell up, sees the stack past its empty place then.
                     E_DOLLAR:   POP   DE   
                               POP   HL   
                               CALL   chkstk   
+04E8                          ENDIF      
+04E8                          IF   FULLR   
                               PUSH   HL   
                               LD   HL,(RSAVE)   
+04E8                          ENDIF      
+04E8                          IF   CHECKED   
                               DB   11h   ; (LD DE,nn hides e_quote's first two bytes)
                     E_QUOTE:   LD   B,H   ; an unclosed string: HL is its address, one
                               LD   C,L   ;   past the opening quote, which is the place
@@ -2857,6 +2886,18 @@
                     E_ZERO:   LD   A,"Z"   ; dividing by zero
                               DB   11h   
                     E_BRACK:   LD   A,"W"   ; bad character after [
+04E8                          ENDIF      
+04E8                          IF   SHORTR   
+                                 ; (The short report shows no stacks, so an error found inside a routine
+                                 ; leaves its return address: the end clears the stacks.)
+                              DB   11h   
+                    E_STORE:   LD   A,"O"   ; a store outside the program's space
+                              DB   11h   
+                    E_BREAK:   LD   A,"B"   ; Ctrl-C (found inside pollk or getk)
+                    ERRP:        
+                                 ; error: CR LF, the letter, and the place as a byte offset (see error2)
+04E8                          ENDIF      
+04E8                          IF   FULLR   
                                  ; error: the report, then the end. A = the letter, BC = one past the place,
                                  ; HL = TOS, and both stacks as the report is to show them:
                                  ; 
@@ -2864,6 +2905,11 @@
                                  ;   D:n: the top 8 cells at most, bottom to top
                                  ;   R:n
                     ERROR:    PUSH   HL   ; now the whole data stack is in memory
+04E8                          ENDIF      
+04E8                          IF   SHORTR   
+                    ERROR:       
+04E8                          ENDIF      
+04E8                          IF   CHECKED   
                                  ; But first the error event: with [0 set, and not for a break, the stacks
                                  ; are cleared, the place and the code are pushed, and [0 runs instead of the
                                  ; report. It stays set. An error whose place is in [0's own text, from its
@@ -2919,6 +2965,51 @@
                               DS   (1-CPM)*(1-FAST),0F7h   
                               DS   CPM+FAST-CPM*FAST,0DDh   
                               DS   CPM+FAST-CPM*FAST,0E9h   
+04E8                          ENDIF      
+04E8                          IF   SHORTR   
+                                 ; error2, the short report: CR LF, the letter, and the place as a byte
+                                 ; offset: how far it is from the program's first byte, or from the line
+                                 ; buffer's for a place below the program (a line read by n~? and run).
+                    ERROR2:   LD   E,A   
+04E8                          ENDIF      
+04E8                          IF   SHORTR*ANS   
+                              CALL   pmsg   
+                              DB   13,10,22h   
+04E8                          ENDIF      
+04E8                          IF   SHORTR*(1-ANS)   
+                              ;*Macro unroll:  PUTK    0Dh
+                              DS   1-CPM,3Eh   
+                              DS   1-CPM,0Dh   
+                              DS   1-CPM,0EFh   
+                              DS   CPM,0CDh   
+                              DS   CPM,APTK&0FFh   
+                              DS   CPM,APTK/256   
+                              DS   CPM,0Dh   
+                              ;*Macro unroll:  PUTK    0Ah
+                              DS   1-CPM,3Eh   
+                              DS   1-CPM,0Ah   
+                              DS   1-CPM,0EFh   
+                              DS   CPM,0CDh   
+                              DS   CPM,APTK&0FFh   
+                              DS   CPM,APTK/256   
+                              DS   CPM,0Ah   
+04E8                          ENDIF      
+04E8                          IF   SHORTR   
+                              LD   A,E   
+                              ;*Macro unroll:  PUTA
+                              DS   1-CPM,0EFh   
+                              DS   CPM,0CDh   
+                              DS   CPM,APUT&0FFh   
+                              DS   CPM,APUT/256   
+                              LD   HL,(-PROG-1)&0FFFFh   
+                              ADD   HL,BC   ; a carry: the place is in the program, or above
+                              JR   C,er1   
+                              LD   DE,PROG-LINEBUF   
+                              ADD   HL,DE   
+                    ER1:      CALL   pdec   
+                              JP   evend   ; the end (with [2)
+04E8                          ENDIF      
+04E8                          IF   FULLR   
                     ERROR2:   LD   E,A   
                               CALL   pnl   
                               DB   "Err ",22h   
@@ -3032,13 +3123,13 @@
                               CALL   pnl   
                               DB   22h   
 04E8                          ENDIF      
-04E8                          IF   CHECKED*(1-EDITOR)   
+04E8                          IF   FULLR*(1-EDITOR)   
                               JP   evend   ; the end (with [2)
 04E8                          ENDIF      
-04E8                          IF   CHECKED*EDITOR   
+04E8                          IF   FULLR*EDITOR   
                               JP   edbrk   ; the end (with [2), and back to the editor,
 04E8                          ENDIF      ;   with both stacks cleared
-04E8                          IF   CHECKED   
+04E8                          IF   FULLR   
                                  ; phalf: print half of HL, and leave it in C.
                     PHALF:    SRL   H   
                               RR   L   
@@ -6726,1026 +6817,1033 @@
 05FE                IMGEND:      
 
 
-CPM:                0001 DEFINED AT LINE 41
-                    > USED AT LINE 48
-                    > USED AT LINE 48
-                    > USED AT LINE 49
-                    > USED AT LINE 53
-                    > USED AT LINE 57
-                    > USED AT LINE 57
-                    > USED AT LINE 66
-                    > USED AT LINE 69
-                    > USED AT LINE 73
-                    > USED AT LINE 78
-                    > USED AT LINE 192
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 328
-                    > USED AT LINE 329
-                    > USED AT LINE 330
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 279
-                    > USED AT LINE 280
-                    > USED AT LINE 281
-                    > USED AT LINE 282
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 333
-                    > USED AT LINE 333
-                    > USED AT LINE 334
-                    > USED AT LINE 334
-                    > USED AT LINE 335
-                    > USED AT LINE 335
-                    > USED AT LINE 336
-                    > USED AT LINE 336
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 279
-                    > USED AT LINE 280
-                    > USED AT LINE 281
-                    > USED AT LINE 282
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 268
-                    > USED AT LINE 269
-                    > USED AT LINE 269
-                    > USED AT LINE 270
-                    > USED AT LINE 270
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 268
-                    > USED AT LINE 269
-                    > USED AT LINE 269
-                    > USED AT LINE 270
-                    > USED AT LINE 270
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 291
-                    > USED AT LINE 292
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 297
-                    > USED AT LINE 285
-                    > USED AT LINE 286
-                    > USED AT LINE 287
-                    > USED AT LINE 288
-                    > USED AT LINE 285
-                    > USED AT LINE 286
-                    > USED AT LINE 287
-                    > USED AT LINE 288
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 268
-                    > USED AT LINE 269
-                    > USED AT LINE 269
-                    > USED AT LINE 270
-                    > USED AT LINE 270
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 285
-                    > USED AT LINE 286
-                    > USED AT LINE 287
-                    > USED AT LINE 288
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 291
-                    > USED AT LINE 292
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 297
-                    > USED AT LINE 291
-                    > USED AT LINE 292
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 297
-                    > USED AT LINE 291
-                    > USED AT LINE 292
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 297
-                    > USED AT LINE 291
-                    > USED AT LINE 292
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 297
-                    > USED AT LINE 300
-                    > USED AT LINE 301
-                    > USED AT LINE 302
-                    > USED AT LINE 303
-                    > USED AT LINE 304
-                    > USED AT LINE 300
-                    > USED AT LINE 301
-                    > USED AT LINE 302
-                    > USED AT LINE 303
-                    > USED AT LINE 304
-                    > USED AT LINE 291
-                    > USED AT LINE 292
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 297
-                    > USED AT LINE 291
-                    > USED AT LINE 292
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 297
-                    > USED AT LINE 291
-                    > USED AT LINE 292
-                    > USED AT LINE 293
-                    > USED AT LINE 294
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 297
-                    > USED AT LINE 279
-                    > USED AT LINE 280
-                    > USED AT LINE 281
-                    > USED AT LINE 282
-                    > USED AT LINE 300
-                    > USED AT LINE 301
-                    > USED AT LINE 302
-                    > USED AT LINE 303
-                    > USED AT LINE 304
-                    > USED AT LINE 333
-                    > USED AT LINE 333
-                    > USED AT LINE 334
-                    > USED AT LINE 334
-                    > USED AT LINE 335
-                    > USED AT LINE 335
-                    > USED AT LINE 336
-                    > USED AT LINE 336
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 261
-                    > USED AT LINE 262
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-CHECKED:            0000 DEFINED AT LINE 42
+CPM:                0001 DEFINED AT LINE 44
+                    > USED AT LINE 51
+                    > USED AT LINE 51
                     > USED AT LINE 52
-                    > USED AT LINE 53
-                    > USED AT LINE 57
-                    > USED AT LINE 66
-                    > USED AT LINE 69
-                    > USED AT LINE 73
-                    > USED AT LINE 75
-                    > USED AT LINE 78
-EDITOR:             0000 DEFINED AT LINE 43
-                    > USED AT LINE 49
-                    > USED AT LINE 53
-                    > USED AT LINE 57
-                    > USED AT LINE 66
-                    > USED AT LINE 69
-                    > USED AT LINE 73
-ANSI:               0000 DEFINED AT LINE 44
-                    > USED AT LINE 48
-                    > USED AT LINE 48
-SPEED:              0000 DEFINED AT LINE 45
-                    > USED AT LINE 46
-                    > USED AT LINE 47
-FAST:               0000 DEFINED AT LINE 46
-                    > USED AT LINE 47
                     > USED AT LINE 56
-                    > USED AT LINE 56
-                    > USED AT LINE 75
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 333
-                    > USED AT LINE 333
-                    > USED AT LINE 334
-                    > USED AT LINE 334
-                    > USED AT LINE 335
-                    > USED AT LINE 335
-                    > USED AT LINE 336
-                    > USED AT LINE 336
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
+                    > USED AT LINE 60
+                    > USED AT LINE 60
+                    > USED AT LINE 69
+                    > USED AT LINE 72
+                    > USED AT LINE 76
+                    > USED AT LINE 84
+                    > USED AT LINE 198
                     > USED AT LINE 267
                     > USED AT LINE 268
-                    > USED AT LINE 268
-                    > USED AT LINE 269
                     > USED AT LINE 269
                     > USED AT LINE 270
-                    > USED AT LINE 270
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 268
-                    > USED AT LINE 269
-                    > USED AT LINE 269
-                    > USED AT LINE 270
-                    > USED AT LINE 270
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 267
-                    > USED AT LINE 268
-                    > USED AT LINE 268
-                    > USED AT LINE 269
-                    > USED AT LINE 269
-                    > USED AT LINE 270
-                    > USED AT LINE 270
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 333
-                    > USED AT LINE 333
-                    > USED AT LINE 334
                     > USED AT LINE 334
                     > USED AT LINE 335
-                    > USED AT LINE 335
                     > USED AT LINE 336
-                    > USED AT LINE 336
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-                    > USED AT LINE 307
-                    > USED AT LINE 308
-                    > USED AT LINE 308
-                    > USED AT LINE 309
-                    > USED AT LINE 309
-SBASE:              0000 DEFINED AT LINE 47
-                    > USED AT LINE 56
-                    > USED AT LINE 56
-                    > USED AT LINE 57
-ANS:                0001 DEFINED AT LINE 48
-                    > USED AT LINE 53
-EDGEN:              0000 DEFINED AT LINE 49
-                    > USED AT LINE 52
-TABP0:              0000 DEFINED AT LINE 52
-                    > USED AT LINE 59
-PTLATE:             0001 DEFINED AT LINE 53
-QK:                 0000 DEFINED AT LINE 56
-                    > USED AT LINE 57
-                    > USED AT LINE 66
-                    > USED AT LINE 69
-                    > USED AT LINE 73
-                    > USED AT LINE 75
-                    > USED AT LINE 4714
-ELNO:               0000 DEFINED AT LINE 57
-                    > USED AT LINE 59
-ELIN:               0001 DEFINED AT LINE 59
-STLATE:             0000 DEFINED AT LINE 66
-CPST2:              0001 DEFINED AT LINE 69
-CPED2:              0000 DEFINED AT LINE 73
-SBASEU:             0000 DEFINED AT LINE 75
-VERSION:            0000 DEFINED AT LINE 77
-                    > USED AT LINE 78
-VFLAGS:             0012 DEFINED AT LINE 78
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 285
+                    > USED AT LINE 286
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 339
+                    > USED AT LINE 339
+                    > USED AT LINE 340
+                    > USED AT LINE 340
+                    > USED AT LINE 341
+                    > USED AT LINE 341
+                    > USED AT LINE 342
+                    > USED AT LINE 342
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 285
+                    > USED AT LINE 286
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 273
                     > USED AT LINE 274
+                    > USED AT LINE 274
+                    > USED AT LINE 275
+                    > USED AT LINE 275
                     > USED AT LINE 276
-BDOS:               0005 DEFINED AT LINE 141
-                    > USED AT LINE 2360
-                    > USED AT LINE 3364
-                    > USED AT LINE 3368
-                    > USED AT LINE 3371
-BASE:               0100 DEFINED AT LINE 142
-                    > USED AT LINE 344
-                    > USED AT LINE 2163
-                    > USED AT LINE 2164
-                    > USED AT LINE 2165
-                    > USED AT LINE 2166
-EXIT:               0000 DEFINED AT LINE 145
-                    > USED AT LINE 3566
-SKEND:              058E DEFINED AT LINE 189
-                    > USED AT LINE 1691
-MSLOOP:             0004 DEFINED AT LINE 192
-                    > USED AT LINE 1128
-                    > USED AT LINE 2255
-LET:                0800 DEFINED AT LINE 201
-                    > USED AT LINE 202
-                    > USED AT LINE 203
+                    > USED AT LINE 276
+                    > USED AT LINE 273
+                    > USED AT LINE 274
+                    > USED AT LINE 274
+                    > USED AT LINE 275
+                    > USED AT LINE 275
+                    > USED AT LINE 276
+                    > USED AT LINE 276
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 297
+                    > USED AT LINE 298
+                    > USED AT LINE 299
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 291
+                    > USED AT LINE 292
+                    > USED AT LINE 293
+                    > USED AT LINE 294
+                    > USED AT LINE 291
+                    > USED AT LINE 292
+                    > USED AT LINE 293
+                    > USED AT LINE 294
+                    > USED AT LINE 273
+                    > USED AT LINE 274
+                    > USED AT LINE 274
+                    > USED AT LINE 275
+                    > USED AT LINE 275
+                    > USED AT LINE 276
+                    > USED AT LINE 276
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 291
+                    > USED AT LINE 292
+                    > USED AT LINE 293
+                    > USED AT LINE 294
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 297
+                    > USED AT LINE 298
+                    > USED AT LINE 299
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 297
+                    > USED AT LINE 298
+                    > USED AT LINE 299
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 297
+                    > USED AT LINE 298
+                    > USED AT LINE 299
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 297
+                    > USED AT LINE 298
+                    > USED AT LINE 299
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 306
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 310
+                    > USED AT LINE 306
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 310
+                    > USED AT LINE 297
+                    > USED AT LINE 298
+                    > USED AT LINE 299
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 297
+                    > USED AT LINE 298
+                    > USED AT LINE 299
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 297
+                    > USED AT LINE 298
+                    > USED AT LINE 299
+                    > USED AT LINE 300
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 303
+                    > USED AT LINE 285
+                    > USED AT LINE 286
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 306
+                    > USED AT LINE 307
+                    > USED AT LINE 308
+                    > USED AT LINE 309
+                    > USED AT LINE 310
+                    > USED AT LINE 339
+                    > USED AT LINE 339
+                    > USED AT LINE 340
+                    > USED AT LINE 340
+                    > USED AT LINE 341
+                    > USED AT LINE 341
+                    > USED AT LINE 342
+                    > USED AT LINE 342
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 267
+                    > USED AT LINE 268
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+CHECKED:            0000 DEFINED AT LINE 45
+                    > USED AT LINE 55
+                    > USED AT LINE 56
+                    > USED AT LINE 60
+                    > USED AT LINE 69
+                    > USED AT LINE 72
+                    > USED AT LINE 76
+                    > USED AT LINE 78
+                    > USED AT LINE 80
+                    > USED AT LINE 82
+                    > USED AT LINE 84
+EDITOR:             0000 DEFINED AT LINE 46
+                    > USED AT LINE 52
+                    > USED AT LINE 56
+                    > USED AT LINE 60
+                    > USED AT LINE 69
+                    > USED AT LINE 72
+                    > USED AT LINE 76
+                    > USED AT LINE 80
+ANSI:               0000 DEFINED AT LINE 47
+                    > USED AT LINE 51
+                    > USED AT LINE 51
+SPEED:              0000 DEFINED AT LINE 48
+                    > USED AT LINE 49
+                    > USED AT LINE 50
+FAST:               0000 DEFINED AT LINE 49
+                    > USED AT LINE 50
+                    > USED AT LINE 59
+                    > USED AT LINE 59
+                    > USED AT LINE 78
+                    > USED AT LINE 80
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 339
+                    > USED AT LINE 339
+                    > USED AT LINE 340
+                    > USED AT LINE 340
+                    > USED AT LINE 341
+                    > USED AT LINE 341
+                    > USED AT LINE 342
+                    > USED AT LINE 342
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 273
+                    > USED AT LINE 274
+                    > USED AT LINE 274
+                    > USED AT LINE 275
+                    > USED AT LINE 275
+                    > USED AT LINE 276
+                    > USED AT LINE 276
+                    > USED AT LINE 273
+                    > USED AT LINE 274
+                    > USED AT LINE 274
+                    > USED AT LINE 275
+                    > USED AT LINE 275
+                    > USED AT LINE 276
+                    > USED AT LINE 276
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 273
+                    > USED AT LINE 274
+                    > USED AT LINE 274
+                    > USED AT LINE 275
+                    > USED AT LINE 275
+                    > USED AT LINE 276
+                    > USED AT LINE 276
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 339
+                    > USED AT LINE 339
+                    > USED AT LINE 340
+                    > USED AT LINE 340
+                    > USED AT LINE 341
+                    > USED AT LINE 341
+                    > USED AT LINE 342
+                    > USED AT LINE 342
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+                    > USED AT LINE 313
+                    > USED AT LINE 314
+                    > USED AT LINE 314
+                    > USED AT LINE 315
+                    > USED AT LINE 315
+SBASE:              0000 DEFINED AT LINE 50
+                    > USED AT LINE 59
+                    > USED AT LINE 59
+                    > USED AT LINE 60
+ANS:                0001 DEFINED AT LINE 51
+                    > USED AT LINE 56
+EDGEN:              0000 DEFINED AT LINE 52
+                    > USED AT LINE 55
+TABP0:              0000 DEFINED AT LINE 55
+                    > USED AT LINE 62
+PTLATE:             0001 DEFINED AT LINE 56
+QK:                 0000 DEFINED AT LINE 59
+                    > USED AT LINE 60
+                    > USED AT LINE 69
+                    > USED AT LINE 72
+                    > USED AT LINE 76
+                    > USED AT LINE 78
+                    > USED AT LINE 4786
+ELNO:               0000 DEFINED AT LINE 60
+                    > USED AT LINE 62
+ELIN:               0001 DEFINED AT LINE 62
+STLATE:             0000 DEFINED AT LINE 69
+CPST2:              0001 DEFINED AT LINE 72
+CPED2:              0000 DEFINED AT LINE 76
+SBASEU:             0000 DEFINED AT LINE 78
+SHORTR:             0000 DEFINED AT LINE 80
+                    > USED AT LINE 82
+FULLR:              0000 DEFINED AT LINE 82
+VERSION:            0000 DEFINED AT LINE 83
+                    > USED AT LINE 84
+VFLAGS:             0012 DEFINED AT LINE 84
+                    > USED AT LINE 280
+                    > USED AT LINE 282
+BDOS:               0005 DEFINED AT LINE 147
+                    > USED AT LINE 2376
+                    > USED AT LINE 3436
+                    > USED AT LINE 3440
+                    > USED AT LINE 3443
+BASE:               0100 DEFINED AT LINE 148
+                    > USED AT LINE 350
+                    > USED AT LINE 2179
+                    > USED AT LINE 2180
+                    > USED AT LINE 2181
+                    > USED AT LINE 2182
+EXIT:               0000 DEFINED AT LINE 151
+                    > USED AT LINE 3638
+SKEND:              058E DEFINED AT LINE 195
+                    > USED AT LINE 1707
+MSLOOP:             0004 DEFINED AT LINE 198
+                    > USED AT LINE 1139
+                    > USED AT LINE 2271
+LET:                0800 DEFINED AT LINE 207
                     > USED AT LINE 208
                     > USED AT LINE 209
-                    > USED AT LINE 210
-                    > USED AT LINE 212
                     > USED AT LINE 214
                     > USED AT LINE 215
                     > USED AT LINE 216
-                    > USED AT LINE 217
                     > USED AT LINE 218
                     > USED AT LINE 220
+                    > USED AT LINE 221
                     > USED AT LINE 222
-HEAP:               087C DEFINED AT LINE 202
-                    > USED AT LINE 643
-                    > USED AT LINE 651
-                    > USED AT LINE 3594
-RSAVE:              0834 DEFINED AT LINE 203
-                    > USED AT LINE 206
-                    > USED AT LINE 691
-                    > USED AT LINE 693
-KCNT:               0834 DEFINED AT LINE 206
-                    > USED AT LINE 1125
-                    > USED AT LINE 2290
-PCNT:               0836 DEFINED AT LINE 208
-                    > USED AT LINE 745
-SKPL:               083C DEFINED AT LINE 209
-NPEND:              0838 DEFINED AT LINE 210
-EDLN:               083A DEFINED AT LINE 212
-EV0:                083E DEFINED AT LINE 214
-EV1:                0874 DEFINED AT LINE 215
-                    > USED AT LINE 2250
-                    > USED AT LINE 2294
-                    > USED AT LINE 3551
-                    > USED AT LINE 3570
-                    > USED AT LINE 3606
-EV2:                0876 DEFINED AT LINE 216
-                    > USED AT LINE 3563
-                    > USED AT LINE 3571
-                    > USED AT LINE 3607
-EV3:                0878 DEFINED AT LINE 217
-                    > USED AT LINE 3548
-                    > USED AT LINE 3580
-                    > USED AT LINE 3585
-                    > USED AT LINE 3608
-KEYBUF:             087A DEFINED AT LINE 218
-                    > USED AT LINE 2244
-                    > USED AT LINE 2272
-                    > USED AT LINE 2299
-                    > USED AT LINE 3605
-ENDERR:             087E DEFINED AT LINE 220
-LINEBUF:            0880 DEFINED AT LINE 222
-                    > USED AT LINE 1158
-                    > USED AT LINE 1178
-RSGUARD:            0008 DEFINED AT LINE 223
-RSTOP:              06E0 DEFINED AT LINE 224
-                    > USED AT LINE 3413
-                    > USED AT LINE 3573
-DSTOP:              07FC DEFINED AT LINE 226
-                    > USED AT LINE 349
-                    > USED AT LINE 3572
-AROP:               04B8 DEFINED AT LINE 240
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-                    > USED AT LINE 263
-                    > USED AT LINE 264
-ANEG:               04C3 DEFINED AT LINE 241
-                    > USED AT LINE 281
-                    > USED AT LINE 282
-                    > USED AT LINE 281
-                    > USED AT LINE 282
-                    > USED AT LINE 281
-                    > USED AT LINE 282
-APUT:               04D2 DEFINED AT LINE 242
-                    > USED AT LINE 287
-                    > USED AT LINE 288
-                    > USED AT LINE 287
-                    > USED AT LINE 288
-                    > USED AT LINE 287
-                    > USED AT LINE 288
-                    > USED AT LINE 303
-                    > USED AT LINE 304
-                    > USED AT LINE 303
-                    > USED AT LINE 304
-                    > USED AT LINE 303
-                    > USED AT LINE 304
-APTK:               04CE DEFINED AT LINE 243
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-                    > USED AT LINE 295
-                    > USED AT LINE 296
-ANXT:               0121 DEFINED AT LINE 247
-                    > USED AT LINE 335
-                    > USED AT LINE 336
-                    > USED AT LINE 335
-                    > USED AT LINE 336
-ACHK:               0000 DEFINED AT LINE 252
-DTPG:               0000 DEFINED AT LINE 258
-H_FROMR:            0106 DEFINED AT LINE 398
-                    > USED AT LINE 533
-H_UPD:              010D DEFINED AT LINE 423
-                    > USED AT LINE 528
-CTL:                011A DEFINED AT LINE 444
-                    > USED AT LINE 472
-ENDPROG:            011E DEFINED AT LINE 446
-NEXT0:              0121 DEFINED AT LINE 463
-                    > USED AT LINE 247
-                    > USED AT LINE 445
-                    > USED AT LINE 490
-P5B:                0149 DEFINED AT LINE 498
-                    > USED AT LINE 484
-P3A:                014B DEFINED AT LINE 499
-                    > USED AT LINE 479
-PUNCT:              014D DEFINED AT LINE 540
-                    > USED AT LINE 474
-PU1:                015B DEFINED AT LINE 557
-                    > USED AT LINE 555
-H_OR:               015D DEFINED AT LINE 629
-                    > USED AT LINE 532
-H_NEG:              0166 DEFINED AT LINE 279
-                    > USED AT LINE 534
-H_ALLOC:            016B DEFINED AT LINE 643
-                    > USED AT LINE 529
-H_GRAVE:            0176 DEFINED AT LINE 667
-                    > USED AT LINE 530
-HX1:                017B DEFINED AT LINE 676
-                    > USED AT LINE 682
-HX2:                0189 DEFINED AT LINE 683
-                    > USED AT LINE 678
-JPHL:               018D DEFINED AT LINE 687
-                    > USED AT LINE 692
-EXEC:               018E DEFINED AT LINE 691
-                    > USED AT LINE 670
-DIGIT:              01A0 DEFINED AT LINE 703
-                    > USED AT LINE 477
-LOWER:              01A7 DEFINED AT LINE 711
-                    > USED AT LINE 486
-UPPER:              01AE DEFINED AT LINE 723
-                    > USED AT LINE 482
-RPUSHN:             01B8 DEFINED AT LINE 739
-                    > USED AT LINE 752
-                    > USED AT LINE 896
-RPOLL:              01C3 DEFINED AT LINE 744
-                    > USED AT LINE 917
-H_TOR:              01CE DEFINED AT LINE 751
-                    > USED AT LINE 531
-H_RET:              01D1 DEFINED AT LINE 261
-                    > USED AT LINE 800
-                    > USED AT LINE 2163
-                    > USED AT LINE 527
-BRK1:               01D6 DEFINED AT LINE 307
-                    > USED AT LINE 797
-                    > USED AT LINE 813
-                    > USED AT LINE 866
-H_BREAK:            01D8 DEFINED AT LINE 794
-                    > USED AT LINE 2164
-                    > USED AT LINE 526
-RDROP:              01E4 DEFINED AT LINE 261
-                    > USED AT LINE 903
-ELS:                01E9 DEFINED AT LINE 811
-                    > USED AT LINE 816
-H_DEF:              01F4 DEFINED AT LINE 832
-                    > USED AT LINE 2165
-                    > USED AT LINE 525
-DEF2:               020A DEFINED AT LINE 847
-                    > USED AT LINE 838
-SKIPNX:             020D DEFINED AT LINE 848
-                    > USED AT LINE 846
-                    > USED AT LINE 3485
-                    > USED AT LINE 3495
-SKIPO:              020D DEFINED AT LINE 860
-SKIPOP:             020D DEFINED AT LINE 861
-                    > USED AT LINE 893
-SKIPEL:             0210 DEFINED AT LINE 862
-                    > USED AT LINE 810
-H_FETCH:            021A DEFINED AT LINE 871
-                    > USED AT LINE 2166
-                    > USED AT LINE 524
-H_OPEN:             0220 DEFINED AT LINE 886
-                    > USED AT LINE 510
-OPN1:               0225 DEFINED AT LINE 895
-                    > USED AT LINE 868
-H_CLOSE:            0228 DEFINED AT LINE 900
-                    > USED AT LINE 511
-H_SUB:              0235 DEFINED AT LINE 279
-                    > USED AT LINE 515
-H_ADD:              0238 DEFINED AT LINE 923
-                    > USED AT LINE 513
-H_AND:              023C DEFINED AT LINE 927
-                    > USED AT LINE 508
-H_LT:               0245 DEFINED AT LINE 941
-                    > USED AT LINE 520
-H_GT:               0246 DEFINED AT LINE 942
-                    > USED AT LINE 522
-TF:                 0251 DEFINED AT LINE 950
-                    > USED AT LINE 961
-H_EQ:               0255 DEFINED AT LINE 953
-                    > USED AT LINE 521
-H_MUL:              025F DEFINED AT LINE 966
-                    > USED AT LINE 512
-MUL1:               0268 DEFINED AT LINE 979
-                    > USED AT LINE 984
-MUL2:               026F DEFINED AT LINE 984
-                    > USED AT LINE 982
-H_DIV:              0274 DEFINED AT LINE 997
-                    > USED AT LINE 517
-H_DUP:              0294 DEFINED AT LINE 1025
-                    > USED AT LINE 518
-H_SWAP:             0297 DEFINED AT LINE 1028
-                    > USED AT LINE 507
-H_CSTORE:           029A DEFINED AT LINE 1033
-                    > USED AT LINE 516
-H_DROP:             029C DEFINED AT LINE 267
-                    > USED AT LINE 519
-H_STORE:            029F DEFINED AT LINE 1041
-                    > USED AT LINE 503
-H_STR:              02A6 DEFINED AT LINE 1055
-                    > USED AT LINE 504
-H_PRINT:            02AE DEFINED AT LINE 1071
-                    > USED AT LINE 1089
-                    > USED AT LINE 1090
-                    > USED AT LINE 1091
-                    > USED AT LINE 506
-PR0:                02C2 DEFINED AT LINE 1083
-                    > USED AT LINE 1080
-PR0A:               02CC DEFINED AT LINE 1087
-                    > USED AT LINE 1084
-PR1:                02CE DEFINED AT LINE 285
-                    > USED AT LINE 1076
-PRLOOP:             02AE DEFINED AT LINE 1090
-                    > USED AT LINE 1233
-PRAGAIN:            02AE DEFINED AT LINE 1091
-                    > USED AT LINE 1290
-H_EMIT:             02D3 DEFINED AT LINE 1107
-                    > USED AT LINE 509
-PR9:                02D7 DEFINED AT LINE 267
-                    > USED AT LINE 1074
-                    > USED AT LINE 1117
-H_NUM:              02DA DEFINED AT LINE 1112
-                    > USED AT LINE 505
-H_KEY:              02DF DEFINED AT LINE 1125
-                    > USED AT LINE 523
-KT1:                02E6 DEFINED AT LINE 1128
-                    > USED AT LINE 1139
-                    > USED AT LINE 3583
-KT2:                02E8 DEFINED AT LINE 1129
-                    > USED AT LINE 1132
-KTRET:              02EB DEFINED AT LINE 1130
-                    > USED AT LINE 2279
-                    > USED AT LINE 2282
-H_CFETCH:           02FA DEFINED AT LINE 1141
-                    > USED AT LINE 514
-KT3:                02FB DEFINED AT LINE 1142
-                    > USED AT LINE 1130
-LINE:               0300 DEFINED AT LINE 1151
-                    > USED AT LINE 1127
-LN2:                030B DEFINED AT LINE 1159
-                    > USED AT LINE 1160
-                    > USED AT LINE 1168
-                    > USED AT LINE 1172
-                    > USED AT LINE 1176
-LNRET:              030E DEFINED AT LINE 1160
-                    > USED AT LINE 2285
-                    > USED AT LINE 2288
-LN3:                031F DEFINED AT LINE 285
-                    > USED AT LINE 1174
-LN4:                0324 DEFINED AT LINE 1173
-                    > USED AT LINE 1164
-LN5:                032B DEFINED AT LINE 1177
-                    > USED AT LINE 1162
-KTI:                0330 DEFINED AT LINE 1180
-                    > USED AT LINE 1135
-PESC:               0333 DEFINED AT LINE 1231
-                    > USED AT LINE 1082
-PAT:                0353 DEFINED AT LINE 1256
-                    > USED AT LINE 1232
-PSHOW:              036E DEFINED AT LINE 1293
-                    > USED AT LINE 1330
-PHIDE:              0371 DEFINED AT LINE 1295
-                    > USED AT LINE 1238
-PCON:               0384 DEFINED AT LINE 1329
-                    > USED AT LINE 1236
-CSIA:               0393 DEFINED AT LINE 1337
-                    > USED AT LINE 1322
-                    > USED AT LINE 1332
-                    > USED AT LINE 1334
-CSI:                0399 DEFINED AT LINE 1339
-                    > USED AT LINE 1281
-                    > USED AT LINE 1337
-UDIV:               03A4 DEFINED AT LINE 1351
-                    > USED AT LINE 1013
-                    > USED AT LINE 2197
-UDV0:               03B1 DEFINED AT LINE 1408
-                    > USED AT LINE 1354
-UDV1:               03B8 DEFINED AT LINE 1413
-                    > USED AT LINE 1421
-UDV2:               03C3 DEFINED AT LINE 1420
-                    > USED AT LINE 1417
-RDNUM:              03CB DEFINED AT LINE 1571
-                    > USED AT LINE 705
-RDN1:               03CE DEFINED AT LINE 1572
-                    > USED AT LINE 1586
-SS0:                03E1 DEFINED AT LINE 1632
-                    > USED AT LINE 1636
-SKIPSTR:            03E2 DEFINED AT LINE 1633
-                    > USED AT LINE 1058
-                    > USED AT LINE 1638
-                    > USED AT LINE 1700
-SKIP:               03ED DEFINED AT LINE 1674
-                    > USED AT LINE 798
-                    > USED AT LINE 815
-                    > USED AT LINE 861
-SK3:                03EF DEFINED AT LINE 1685
-                    > USED AT LINE 1702
-                    > USED AT LINE 1706
-SK1:                03F0 DEFINED AT LINE 1686
-                    > USED AT LINE 1708
-                    > USED AT LINE 1713
-SK4:                040A DEFINED AT LINE 1709
-                    > USED AT LINE 1704
-PGRET:              0000 DEFINED AT LINE 2163
-                    > USED AT LINE 2167
-PGBRK:              0000 DEFINED AT LINE 2164
-                    > USED AT LINE 2167
-PGDEF:              0000 DEFINED AT LINE 2165
-                    > USED AT LINE 2167
-PGFET:              0001 DEFINED AT LINE 2166
-                    > USED AT LINE 2167
-NPG1:               0016 DEFINED AT LINE 2167
-                    > USED AT LINE 543
-HEXC:               040E DEFINED AT LINE 2177
-                    > USED AT LINE 667
-                    > USED AT LINE 677
-                    > USED AT LINE 681
-HC1:                041E DEFINED AT LINE 2186
-                    > USED AT LINE 2180
-PSGN:               0420 DEFINED AT LINE 2190
-                    > USED AT LINE 1112
-                    > USED AT LINE 1248
-PDEC:               042B DEFINED AT LINE 2196
-                    > USED AT LINE 1283
-                    > USED AT LINE 1287
-                    > USED AT LINE 2191
-                    > USED AT LINE 2202
-PTPH:               003E DEFINED AT LINE 2211
-                    > USED AT LINE 2212
-                    > USED AT LINE 2213
-PTPX:               0000 DEFINED AT LINE 2212
-                    > USED AT LINE 2213
-PTPAD:              0000 DEFINED AT LINE 2213
-                    > USED AT LINE 2214
-PTAB:               043E DEFINED AT LINE 2215
-                    > USED AT LINE 540
-                    > USED AT LINE 542
-                    > USED AT LINE 543
-PTABEND:            045E DEFINED AT LINE 2217
-POLLK:              045E DEFINED AT LINE 2242
-                    > USED AT LINE 748
-PK1:                0465 DEFINED AT LINE 2245
-                    > USED AT LINE 2307
-CTLC:               0468 DEFINED AT LINE 2250
-CT0:                046C DEFINED AT LINE 2252
-                    > USED AT LINE 2271
-CT1:                0473 DEFINED AT LINE 2256
-                    > USED AT LINE 2261
-CT2:                047D DEFINED AT LINE 2262
-                    > USED AT LINE 2257
-EVBRK:              0485 DEFINED AT LINE 2277
-EVB1:               0490 DEFINED AT LINE 2284
-                    > USED AT LINE 2280
-EVBQ:               049A DEFINED AT LINE 2290
-                    > USED AT LINE 2283
-EVB2:               049F DEFINED AT LINE 2293
-                    > USED AT LINE 2286
-                    > USED AT LINE 2289
-GETK:               04A8 DEFINED AT LINE 2298
-                    > USED AT LINE 1129
-                    > USED AT LINE 1159
-BRK:                058E DEFINED AT LINE 2309
-                    > USED AT LINE 2252
-RPOP:               04B8 DEFINED AT LINE 2321
-                    > USED AT LINE 240
-NEG16:              04C3 DEFINED AT LINE 2326
-                    > USED AT LINE 241
-                    > USED AT LINE 1009
-                    > USED AT LINE 1012
-                    > USED AT LINE 1015
-                    > USED AT LINE 1019
-RAWK:               04CA DEFINED AT LINE 2343
-                    > USED AT LINE 2242
-                    > USED AT LINE 2256
-                    > USED AT LINE 2305
-PUTK:               04CE DEFINED AT LINE 2345
-                    > USED AT LINE 243
-PUTC:               04D2 DEFINED AT LINE 2353
-                    > USED AT LINE 242
-                    > USED AT LINE 2344
-START:              04E8 DEFINED AT LINE 3350
-                    > USED AT LINE 374
-LD1:                04F3 DEFINED AT LINE 3366
-                    > USED AT LINE 3381
-LD2:                0514 DEFINED AT LINE 3383
-                    > USED AT LINE 3374
-EVSTB:              0537 DEFINED AT LINE 3451
-                    > USED AT LINE 2295
-                    > USED AT LINE 3454
-                    > USED AT LINE 3523
-                    > USED AT LINE 3540
-                    > USED AT LINE 3543
-EVSTI:              0538 DEFINED AT LINE 3452
-                    > USED AT LINE 3586
-EVSTE:              0539 DEFINED AT LINE 3453
-                    > USED AT LINE 3454
-                    > USED AT LINE 3574
-EVPAGE:             0000 DEFINED AT LINE 3454
-EVDEF:              053A DEFINED AT LINE 3462
-                    > USED AT LINE 847
-EVD1:               0546 DEFINED AT LINE 3469
-                    > USED AT LINE 3467
-EVD2:               0556 DEFINED AT LINE 3480
-                    > USED AT LINE 3477
-EVD3:               055E DEFINED AT LINE 3486
-                    > USED AT LINE 3465
-EVRP:               0564 DEFINED AT LINE 3498
-                    > USED AT LINE 3511
-                    > USED AT LINE 3520
-                    > USED AT LINE 3524
-                    > USED AT LINE 3575
-EVCALL:             056F DEFINED AT LINE 3506
-                    > USED AT LINE 2296
-                    > USED AT LINE 3587
-EVEND:              058E DEFINED AT LINE 3539
-                    > USED AT LINE 189
-                    > USED AT LINE 446
-                    > USED AT LINE 2309
-EVBR:               05A4 DEFINED AT LINE 261
-                    > USED AT LINE 3544
-EVR:                05B0 DEFINED AT LINE 261
-                    > USED AT LINE 3549
-EVE2:               05B7 DEFINED AT LINE 3563
-                    > USED AT LINE 3541
-                    > USED AT LINE 3546
-                    > USED AT LINE 3555
-EVIDLE:             05DA DEFINED AT LINE 3580
-                    > USED AT LINE 1180
-EVINI:              05EC DEFINED AT LINE 3594
-                    > USED AT LINE 3409
-CPAGE:              0006 DEFINED AT LINE 4713
-                    > USED AT LINE 4714
-RSPAGE:             0006 DEFINED AT LINE 4714
+                    > USED AT LINE 223
                     > USED AT LINE 224
-                    > USED AT LINE 4715
-                    > USED AT LINE 4716
-DSPAGE:             0007 DEFINED AT LINE 4715
                     > USED AT LINE 226
-LETPAGE:            0008 DEFINED AT LINE 4716
-                    > USED AT LINE 201
-                    > USED AT LINE 714
-                    > USED AT LINE 727
-                    > USED AT LINE 840
-                    > USED AT LINE 1243
-                    > USED AT LINE 3471
-                    > USED AT LINE 4717
-PROG:               0900 DEFINED AT LINE 4717
-                    > USED AT LINE 3365
-                    > USED AT LINE 3382
-                    > USED AT LINE 3395
-IMGEND:             05FE DEFINED AT LINE 4719
-                    > USED AT LINE 4713
+                    > USED AT LINE 228
+HEAP:               087C DEFINED AT LINE 208
+                    > USED AT LINE 649
+                    > USED AT LINE 657
+                    > USED AT LINE 3666
+RSAVE:              0834 DEFINED AT LINE 209
+                    > USED AT LINE 212
+                    > USED AT LINE 697
+                    > USED AT LINE 699
+KCNT:               0834 DEFINED AT LINE 212
+                    > USED AT LINE 1136
+                    > USED AT LINE 2306
+PCNT:               0836 DEFINED AT LINE 214
+                    > USED AT LINE 751
+SKPL:               083C DEFINED AT LINE 215
+NPEND:              0838 DEFINED AT LINE 216
+EDLN:               083A DEFINED AT LINE 218
+EV0:                083E DEFINED AT LINE 220
+EV1:                0874 DEFINED AT LINE 221
+                    > USED AT LINE 2266
+                    > USED AT LINE 2310
+                    > USED AT LINE 3623
+                    > USED AT LINE 3642
+                    > USED AT LINE 3678
+EV2:                0876 DEFINED AT LINE 222
+                    > USED AT LINE 3635
+                    > USED AT LINE 3643
+                    > USED AT LINE 3679
+EV3:                0878 DEFINED AT LINE 223
+                    > USED AT LINE 3620
+                    > USED AT LINE 3652
+                    > USED AT LINE 3657
+                    > USED AT LINE 3680
+KEYBUF:             087A DEFINED AT LINE 224
+                    > USED AT LINE 2260
+                    > USED AT LINE 2288
+                    > USED AT LINE 2315
+                    > USED AT LINE 3677
+ENDERR:             087E DEFINED AT LINE 226
+LINEBUF:            0880 DEFINED AT LINE 228
+                    > USED AT LINE 1169
+                    > USED AT LINE 1189
+RSGUARD:            0008 DEFINED AT LINE 229
+RSTOP:              06E0 DEFINED AT LINE 230
+                    > USED AT LINE 3485
+                    > USED AT LINE 3645
+DSTOP:              07FC DEFINED AT LINE 232
+                    > USED AT LINE 355
+                    > USED AT LINE 3644
+AROP:               04B8 DEFINED AT LINE 246
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+                    > USED AT LINE 269
+                    > USED AT LINE 270
+ANEG:               04C3 DEFINED AT LINE 247
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+                    > USED AT LINE 287
+                    > USED AT LINE 288
+APUT:               04D2 DEFINED AT LINE 248
+                    > USED AT LINE 293
+                    > USED AT LINE 294
+                    > USED AT LINE 293
+                    > USED AT LINE 294
+                    > USED AT LINE 293
+                    > USED AT LINE 294
+                    > USED AT LINE 309
+                    > USED AT LINE 310
+                    > USED AT LINE 309
+                    > USED AT LINE 310
+                    > USED AT LINE 309
+                    > USED AT LINE 310
+APTK:               04CE DEFINED AT LINE 249
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+                    > USED AT LINE 301
+                    > USED AT LINE 302
+ANXT:               0121 DEFINED AT LINE 253
+                    > USED AT LINE 341
+                    > USED AT LINE 342
+                    > USED AT LINE 341
+                    > USED AT LINE 342
+ACHK:               0000 DEFINED AT LINE 258
+DTPG:               0000 DEFINED AT LINE 264
+H_FROMR:            0106 DEFINED AT LINE 404
+                    > USED AT LINE 539
+H_UPD:              010D DEFINED AT LINE 429
+                    > USED AT LINE 534
+CTL:                011A DEFINED AT LINE 450
+                    > USED AT LINE 478
+ENDPROG:            011E DEFINED AT LINE 452
+NEXT0:              0121 DEFINED AT LINE 469
+                    > USED AT LINE 253
+                    > USED AT LINE 451
+                    > USED AT LINE 496
+P5B:                0149 DEFINED AT LINE 504
+                    > USED AT LINE 490
+P3A:                014B DEFINED AT LINE 505
+                    > USED AT LINE 485
+PUNCT:              014D DEFINED AT LINE 546
+                    > USED AT LINE 480
+PU1:                015B DEFINED AT LINE 563
+                    > USED AT LINE 561
+H_OR:               015D DEFINED AT LINE 635
+                    > USED AT LINE 538
+H_NEG:              0166 DEFINED AT LINE 285
+                    > USED AT LINE 540
+H_ALLOC:            016B DEFINED AT LINE 649
+                    > USED AT LINE 535
+H_GRAVE:            0176 DEFINED AT LINE 673
+                    > USED AT LINE 536
+HX1:                017B DEFINED AT LINE 682
+                    > USED AT LINE 688
+HX2:                0189 DEFINED AT LINE 689
+                    > USED AT LINE 684
+JPHL:               018D DEFINED AT LINE 693
+                    > USED AT LINE 698
+EXEC:               018E DEFINED AT LINE 697
+                    > USED AT LINE 676
+DIGIT:              01A0 DEFINED AT LINE 709
+                    > USED AT LINE 483
+LOWER:              01A7 DEFINED AT LINE 717
+                    > USED AT LINE 492
+UPPER:              01AE DEFINED AT LINE 729
+                    > USED AT LINE 488
+RPUSHN:             01B8 DEFINED AT LINE 745
+                    > USED AT LINE 758
+                    > USED AT LINE 902
+RPOLL:              01C3 DEFINED AT LINE 750
+                    > USED AT LINE 923
+H_TOR:              01CE DEFINED AT LINE 757
+                    > USED AT LINE 537
+H_RET:              01D1 DEFINED AT LINE 267
+                    > USED AT LINE 806
+                    > USED AT LINE 2179
+                    > USED AT LINE 533
+BRK1:               01D6 DEFINED AT LINE 313
+                    > USED AT LINE 803
+                    > USED AT LINE 819
+                    > USED AT LINE 872
+H_BREAK:            01D8 DEFINED AT LINE 800
+                    > USED AT LINE 2180
+                    > USED AT LINE 532
+RDROP:              01E4 DEFINED AT LINE 267
+                    > USED AT LINE 909
+ELS:                01E9 DEFINED AT LINE 817
+                    > USED AT LINE 822
+H_DEF:              01F4 DEFINED AT LINE 838
+                    > USED AT LINE 2181
+                    > USED AT LINE 531
+DEF2:               020A DEFINED AT LINE 853
+                    > USED AT LINE 844
+SKIPNX:             020D DEFINED AT LINE 854
+                    > USED AT LINE 852
+                    > USED AT LINE 3557
+                    > USED AT LINE 3567
+SKIPO:              020D DEFINED AT LINE 866
+SKIPOP:             020D DEFINED AT LINE 867
+                    > USED AT LINE 899
+SKIPEL:             0210 DEFINED AT LINE 868
+                    > USED AT LINE 816
+H_FETCH:            021A DEFINED AT LINE 877
+                    > USED AT LINE 2182
+                    > USED AT LINE 530
+H_OPEN:             0220 DEFINED AT LINE 892
+                    > USED AT LINE 516
+OPN1:               0225 DEFINED AT LINE 901
+                    > USED AT LINE 874
+H_CLOSE:            0228 DEFINED AT LINE 906
+                    > USED AT LINE 517
+H_SUB:              0235 DEFINED AT LINE 285
+                    > USED AT LINE 521
+H_ADD:              0238 DEFINED AT LINE 929
+                    > USED AT LINE 519
+H_AND:              023C DEFINED AT LINE 933
+                    > USED AT LINE 514
+H_LT:               0245 DEFINED AT LINE 947
+                    > USED AT LINE 526
+H_GT:               0246 DEFINED AT LINE 948
+                    > USED AT LINE 528
+TF:                 0251 DEFINED AT LINE 956
+                    > USED AT LINE 967
+H_EQ:               0255 DEFINED AT LINE 959
+                    > USED AT LINE 527
+H_MUL:              025F DEFINED AT LINE 972
+                    > USED AT LINE 518
+MUL1:               0268 DEFINED AT LINE 985
+                    > USED AT LINE 990
+MUL2:               026F DEFINED AT LINE 990
+                    > USED AT LINE 988
+H_DIV:              0274 DEFINED AT LINE 1003
+                    > USED AT LINE 523
+H_DUP:              0294 DEFINED AT LINE 1031
+                    > USED AT LINE 524
+H_SWAP:             0297 DEFINED AT LINE 1034
+                    > USED AT LINE 513
+H_CSTORE:           029A DEFINED AT LINE 1039
+                    > USED AT LINE 522
+H_DROP:             029C DEFINED AT LINE 273
+                    > USED AT LINE 525
+H_STORE:            029F DEFINED AT LINE 1047
+                    > USED AT LINE 509
+H_STR:              02A6 DEFINED AT LINE 1061
+                    > USED AT LINE 510
+H_PRINT:            02AE DEFINED AT LINE 1077
+                    > USED AT LINE 1095
+                    > USED AT LINE 1096
+                    > USED AT LINE 1097
+                    > USED AT LINE 512
+PR0:                02C2 DEFINED AT LINE 1089
+                    > USED AT LINE 1086
+PR0A:               02CC DEFINED AT LINE 1093
+                    > USED AT LINE 1090
+PR1:                02CE DEFINED AT LINE 291
+                    > USED AT LINE 1082
+PRLOOP:             02AE DEFINED AT LINE 1096
+                    > USED AT LINE 1249
+PRAGAIN:            02AE DEFINED AT LINE 1097
+                    > USED AT LINE 1306
+H_EMIT:             02D3 DEFINED AT LINE 1118
+                    > USED AT LINE 515
+PR9:                02D7 DEFINED AT LINE 273
+                    > USED AT LINE 1080
+                    > USED AT LINE 1128
+H_NUM:              02DA DEFINED AT LINE 1123
+                    > USED AT LINE 511
+H_KEY:              02DF DEFINED AT LINE 1136
+                    > USED AT LINE 529
+KT1:                02E6 DEFINED AT LINE 1139
+                    > USED AT LINE 1150
+                    > USED AT LINE 3655
+KT2:                02E8 DEFINED AT LINE 1140
+                    > USED AT LINE 1143
+KTRET:              02EB DEFINED AT LINE 1141
+                    > USED AT LINE 2295
+                    > USED AT LINE 2298
+H_CFETCH:           02FA DEFINED AT LINE 1152
+                    > USED AT LINE 520
+KT3:                02FB DEFINED AT LINE 1153
+                    > USED AT LINE 1141
+LINE:               0300 DEFINED AT LINE 1162
+                    > USED AT LINE 1138
+LN2:                030B DEFINED AT LINE 1170
+                    > USED AT LINE 1171
+                    > USED AT LINE 1179
+                    > USED AT LINE 1183
+                    > USED AT LINE 1187
+LNRET:              030E DEFINED AT LINE 1171
+                    > USED AT LINE 2301
+                    > USED AT LINE 2304
+LN3:                031F DEFINED AT LINE 291
+                    > USED AT LINE 1185
+LN4:                0324 DEFINED AT LINE 1184
+                    > USED AT LINE 1175
+LN5:                032B DEFINED AT LINE 1188
+                    > USED AT LINE 1173
+KTI:                0330 DEFINED AT LINE 1191
+                    > USED AT LINE 1146
+PESC:               0333 DEFINED AT LINE 1247
+                    > USED AT LINE 1088
+PAT:                0353 DEFINED AT LINE 1272
+                    > USED AT LINE 1248
+PSHOW:              036E DEFINED AT LINE 1309
+                    > USED AT LINE 1346
+PHIDE:              0371 DEFINED AT LINE 1311
+                    > USED AT LINE 1254
+PCON:               0384 DEFINED AT LINE 1345
+                    > USED AT LINE 1252
+CSIA:               0393 DEFINED AT LINE 1353
+                    > USED AT LINE 1338
+                    > USED AT LINE 1348
+                    > USED AT LINE 1350
+CSI:                0399 DEFINED AT LINE 1355
+                    > USED AT LINE 1297
+                    > USED AT LINE 1353
+UDIV:               03A4 DEFINED AT LINE 1367
+                    > USED AT LINE 1019
+                    > USED AT LINE 2213
+UDV0:               03B1 DEFINED AT LINE 1424
+                    > USED AT LINE 1370
+UDV1:               03B8 DEFINED AT LINE 1429
+                    > USED AT LINE 1437
+UDV2:               03C3 DEFINED AT LINE 1436
+                    > USED AT LINE 1433
+RDNUM:              03CB DEFINED AT LINE 1587
+                    > USED AT LINE 711
+RDN1:               03CE DEFINED AT LINE 1588
+                    > USED AT LINE 1602
+SS0:                03E1 DEFINED AT LINE 1648
+                    > USED AT LINE 1652
+SKIPSTR:            03E2 DEFINED AT LINE 1649
+                    > USED AT LINE 1064
+                    > USED AT LINE 1654
+                    > USED AT LINE 1716
+SKIP:               03ED DEFINED AT LINE 1690
+                    > USED AT LINE 804
+                    > USED AT LINE 821
+                    > USED AT LINE 867
+SK3:                03EF DEFINED AT LINE 1701
+                    > USED AT LINE 1718
+                    > USED AT LINE 1722
+SK1:                03F0 DEFINED AT LINE 1702
+                    > USED AT LINE 1724
+                    > USED AT LINE 1729
+SK4:                040A DEFINED AT LINE 1725
+                    > USED AT LINE 1720
+PGRET:              0000 DEFINED AT LINE 2179
+                    > USED AT LINE 2183
+PGBRK:              0000 DEFINED AT LINE 2180
+                    > USED AT LINE 2183
+PGDEF:              0000 DEFINED AT LINE 2181
+                    > USED AT LINE 2183
+PGFET:              0001 DEFINED AT LINE 2182
+                    > USED AT LINE 2183
+NPG1:               0016 DEFINED AT LINE 2183
+                    > USED AT LINE 549
+HEXC:               040E DEFINED AT LINE 2193
+                    > USED AT LINE 673
+                    > USED AT LINE 683
+                    > USED AT LINE 687
+HC1:                041E DEFINED AT LINE 2202
+                    > USED AT LINE 2196
+PSGN:               0420 DEFINED AT LINE 2206
+                    > USED AT LINE 1123
+                    > USED AT LINE 1264
+PDEC:               042B DEFINED AT LINE 2212
+                    > USED AT LINE 1299
+                    > USED AT LINE 1303
+                    > USED AT LINE 2207
+                    > USED AT LINE 2218
+PTPH:               003E DEFINED AT LINE 2227
+                    > USED AT LINE 2228
+                    > USED AT LINE 2229
+PTPX:               0000 DEFINED AT LINE 2228
+                    > USED AT LINE 2229
+PTPAD:              0000 DEFINED AT LINE 2229
+                    > USED AT LINE 2230
+PTAB:               043E DEFINED AT LINE 2231
+                    > USED AT LINE 546
+                    > USED AT LINE 548
+                    > USED AT LINE 549
+PTABEND:            045E DEFINED AT LINE 2233
+POLLK:              045E DEFINED AT LINE 2258
+                    > USED AT LINE 754
+PK1:                0465 DEFINED AT LINE 2261
+                    > USED AT LINE 2323
+CTLC:               0468 DEFINED AT LINE 2266
+CT0:                046C DEFINED AT LINE 2268
+                    > USED AT LINE 2287
+CT1:                0473 DEFINED AT LINE 2272
+                    > USED AT LINE 2277
+CT2:                047D DEFINED AT LINE 2278
+                    > USED AT LINE 2273
+EVBRK:              0485 DEFINED AT LINE 2293
+EVB1:               0490 DEFINED AT LINE 2300
+                    > USED AT LINE 2296
+EVBQ:               049A DEFINED AT LINE 2306
+                    > USED AT LINE 2299
+EVB2:               049F DEFINED AT LINE 2309
+                    > USED AT LINE 2302
+                    > USED AT LINE 2305
+GETK:               04A8 DEFINED AT LINE 2314
+                    > USED AT LINE 1140
+                    > USED AT LINE 1170
+BRK:                058E DEFINED AT LINE 2325
+                    > USED AT LINE 2268
+RPOP:               04B8 DEFINED AT LINE 2337
+                    > USED AT LINE 246
+NEG16:              04C3 DEFINED AT LINE 2342
+                    > USED AT LINE 247
+                    > USED AT LINE 1015
+                    > USED AT LINE 1018
+                    > USED AT LINE 1021
+                    > USED AT LINE 1025
+RAWK:               04CA DEFINED AT LINE 2359
+                    > USED AT LINE 2258
+                    > USED AT LINE 2272
+                    > USED AT LINE 2321
+PUTK:               04CE DEFINED AT LINE 2361
+                    > USED AT LINE 249
+PUTC:               04D2 DEFINED AT LINE 2369
+                    > USED AT LINE 248
+                    > USED AT LINE 2360
+START:              04E8 DEFINED AT LINE 3422
+                    > USED AT LINE 380
+LD1:                04F3 DEFINED AT LINE 3438
+                    > USED AT LINE 3453
+LD2:                0514 DEFINED AT LINE 3455
+                    > USED AT LINE 3446
+EVSTB:              0537 DEFINED AT LINE 3523
+                    > USED AT LINE 2311
+                    > USED AT LINE 3526
+                    > USED AT LINE 3595
+                    > USED AT LINE 3612
+                    > USED AT LINE 3615
+EVSTI:              0538 DEFINED AT LINE 3524
+                    > USED AT LINE 3658
+EVSTE:              0539 DEFINED AT LINE 3525
+                    > USED AT LINE 3526
+                    > USED AT LINE 3646
+EVPAGE:             0000 DEFINED AT LINE 3526
+EVDEF:              053A DEFINED AT LINE 3534
+                    > USED AT LINE 853
+EVD1:               0546 DEFINED AT LINE 3541
+                    > USED AT LINE 3539
+EVD2:               0556 DEFINED AT LINE 3552
+                    > USED AT LINE 3549
+EVD3:               055E DEFINED AT LINE 3558
+                    > USED AT LINE 3537
+EVRP:               0564 DEFINED AT LINE 3570
+                    > USED AT LINE 3583
+                    > USED AT LINE 3592
+                    > USED AT LINE 3596
+                    > USED AT LINE 3647
+EVCALL:             056F DEFINED AT LINE 3578
+                    > USED AT LINE 2312
+                    > USED AT LINE 3659
+EVEND:              058E DEFINED AT LINE 3611
+                    > USED AT LINE 195
+                    > USED AT LINE 452
+                    > USED AT LINE 2325
+EVBR:               05A4 DEFINED AT LINE 267
+                    > USED AT LINE 3616
+EVR:                05B0 DEFINED AT LINE 267
+                    > USED AT LINE 3621
+EVE2:               05B7 DEFINED AT LINE 3635
+                    > USED AT LINE 3613
+                    > USED AT LINE 3618
+                    > USED AT LINE 3627
+EVIDLE:             05DA DEFINED AT LINE 3652
+                    > USED AT LINE 1191
+EVINI:              05EC DEFINED AT LINE 3666
+                    > USED AT LINE 3481
+CPAGE:              0006 DEFINED AT LINE 4785
+                    > USED AT LINE 4786
+RSPAGE:             0006 DEFINED AT LINE 4786
+                    > USED AT LINE 230
+                    > USED AT LINE 4787
+                    > USED AT LINE 4788
+DSPAGE:             0007 DEFINED AT LINE 4787
+                    > USED AT LINE 232
+LETPAGE:            0008 DEFINED AT LINE 4788
+                    > USED AT LINE 207
+                    > USED AT LINE 720
+                    > USED AT LINE 733
+                    > USED AT LINE 846
+                    > USED AT LINE 1259
+                    > USED AT LINE 3543
+                    > USED AT LINE 4789
+PROG:               0900 DEFINED AT LINE 4789
+                    > USED AT LINE 3437
+                    > USED AT LINE 3454
+                    > USED AT LINE 3467
+IMGEND:             05FE DEFINED AT LINE 4791
+                    > USED AT LINE 4785

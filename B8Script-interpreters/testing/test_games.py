@@ -249,11 +249,11 @@ TESTS += [
 # 15-puzzle by a weighted A* search (not the fewest moves), on a model of the
 # board read from the game. Then giving up
 TESTS += [
-    ('FIFTEEN', 'the 8-puzzle', b'x3ddwaawddsasawdsdwawan',
+    ('FIFTEEN', 'the 8-puzzle', waited(b'x3') + b'ddwaawddsasawdsdwawan',
      [b'Moves 20', b'Solved in 20 moves! Play again?', b'Bye.']),
-    ('FIFTEEN', 'the 15-puzzle', b'xywawwassawdsdsdwaasdwaasdwddwawdssawwdsssawwawasddwaassdddwwassawdwaasdsawwn',
+    ('FIFTEEN', 'the 15-puzzle', waited(b'xy') + b'wawwassawdsdsdwaasdwaasdwddwawdssawwdsssawwawasddwaassdddwwassawdwaasdsawwn',
      [b'Moves 74', b'Solved in 74 moves! Play again?', b'Bye.']),
-    ('FIFTEEN', 'three slides down, the rest blocked, give up', b'xywwwwwwddddddqn',
+    ('FIFTEEN', 'three slides down, the rest blocked, give up', waited(b'xy') + b'wwwwwwddddddqn',
      [b'Moves 3', b'Play again?', b'Bye.']),
 ]
 

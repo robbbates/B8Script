@@ -163,10 +163,17 @@ The uppercase letters are yours to define. `[` and a capital letter start a **wo
 This prints `49`: S squares a number. A word takes what it needs from the stack and leaves its results there, just like `+`. Define a word before you use it.
 
 ```text
-[L13'10'] "one"$ L "two"$ L
+[L"/;"$] 12# L 34# L
 ```
 
-L prints a new line (13 and 10 are the codes that `/;` stands for). Many programs need the same few words, such as L, so [idioms.md](idioms.md#kits) keeps them as **kits**: blocks of words to paste at the top of a program, each with a standard letter. The game below uses five of them.
+L prints a new line, here after each number. There are four ways to end a line, each with its place:
+
+- `/;` in a string, as in `"one/;two/;"$`: the shortest, where the line ends in text you print anyway.
+- `L`, a word that prints `/;`: one character at each place, for a program that ends many lines after numbers.
+- `13'10'`: the two codes that `/;` stands for, CR and LF, printed with `'`: for a place or two in a program with no L.
+- `/M/J` in a string: the same two codes as escapes. Alone, `/M` goes back to the start of the line, to print over it.
+
+Many programs need the same few words, such as L, so [idioms.md](idioms.md#kits) keeps them as **kits**: blocks of words to paste at the top of a program, each with a standard letter. The game below uses four of them.
 
 [↑ Back to top](#b8script-tutorial)
 
@@ -200,16 +207,18 @@ Type 21 and Return, and it prints `Double that is 42`. You don't need to follow 
 
 ## 9. Random numbers
 
-B8Script has no random numbers of its own, so the Random kit makes them from you. K waits for a key and counts in r while it waits, so the moment you press the key sets r. R then works out a new random number from r each time it is called. R needs M, the Math kit's remainder word.
+B8Script has no random numbers of its own, so the Random kit makes them from you. `[3 1r^;]` gives the **idle event** a job: while `0?` waits for a key, it runs over and over, adding 1 to r each time, so the moment you press the key sets r. R then works out a new random number from r each time it is called. R needs M, the Math kit's remainder word.
 
 ```text
 [M/%;]
-0r! [K0 1(;1r^;1?:0=)]
-[Rr@75*74+:r!256/;255&%M]
-"Press a key to roll."$ K; 6R1+#
+0r! [3 1r^;]
+[Rr@25173*13849+:r!256/;255&%M]
+"Press a key to roll."$ 0?; 6R1+#
 ```
 
-`6R` leaves 0 to 5, so `6R1+` is a die roll from 1 to 6. The `;` after K drops the key: only the time you took mattered.
+`6R` leaves 0 to 5, so `6R1+` is a die roll from 1 to 6. The `;` after `0?` drops the key: only the time you took mattered. Every `0?` in the program stirs r again.
+
+The kit's other way to seed is K, a word that waits for a key and counts in r as it waits: `0r! [K0 1(;1r^;1?:0=)]`, then `K;` in place of `0?;`. It suits a program whose idle event does something else.
 
 [↑ Back to top](#b8script-tutorial)
 
@@ -219,31 +228,32 @@ The computer picks a number from 1 to 99, and you guess it, with hints of higher
 
 ```text
 "GUESS: guess the number from 1 to 99.";
-"Kits: M (Math), K and R (Random), N and L (Console).";
+"Kits: M (Math), the idle event and R (Random), N and L (Console).";
 "M: ( n d -- r ) remainder";
 [M/%;]
-"K: ( -- key ) wait for a key, stirring r";
-0r! [K0 1(;1r^;1?:0=)]
+"[3: the idle event, stirring r while 0? waits for a key";
+0r! [3 1r^;]
 "R: ( n -- r ) random, 0 to n-1";
-[Rr@75*74+:r!256/;255&%M]
+[Rr@25173*13849+:r!256/;255&%M]
 "N: ( -- n ) read a number";
 [N0 1(0?:48<{:57>}|\:'48-%10*+1);]
 "L: ( -- ) new line";
-[L13'10']
+[L"/;"$]
 
-"I'm thinking of a number from 1 to 99. Press a key."$ L K;
+"I'm thinking of a number from 1 to 99. Press a key./;"$ 0?;
 99R1+s! 0t!
 1( "Your guess: "$ N g! L 1t^;
-   g@s@<( "Higher."$ L 0)
-   g@s@>( "Lower."$ L 0)
+   g@s@<( "Higher./;"$ 0)
+   g@s@>( "Lower./;"$ 0)
    g@s@-)
-"Got it in /t tries!"$ L
+"Got it in /t tries!/;"$
 ```
 
 Everything in it is something you've met:
 
-- **The top** pastes in the five kit words, each with a comment that gives its stack effect: what it takes, `--`, and what it leaves.
-- **`K;`** waits for a key, which seeds the random numbers.
+- **The top** pastes in the kit words and the idle event, each with a comment that gives its stack effect: what it takes, `--`, and what it leaves.
+- **`0?;`** waits for a key while the idle event counts, which seeds the random numbers.
+- **New lines** come from `/;` where a line ends in text, and from L after N, where it doesn't.
 - **`99R1+s!`** keeps the secret, 1 to 99, in s. t counts the tries.
 - **The loop** reads a guess into g, adds 1 to t, and gives a hint. Its last line, `g@s@-)`, goes round again while the guess minus the secret isn't 0: while the guess is wrong.
 - **The last line** prints the count with the `/t` escape.

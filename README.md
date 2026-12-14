@@ -7,7 +7,7 @@
 A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruction is one ASCII character, and the source text runs in place, with no compile step.
 
 ```
-"Hello, world!/M/J"$    "Prints Hello World";
+"Hello, world!/;"$      "Prints Hello World";
 [F :1>( :1-F* 0)] 7F#   "Recursive factorial function";
 ```
 

@@ -130,8 +130,8 @@ Two games, once the spec's examples, that are short enough to read in one sittin
 "R: n -- random 0..n-1, from a linear congruential generator in r";
 [R r@75*74+:r! 256/;255& %M]
 
-"K: wait for a key, stirring r while waiting";
-[K0 1(;1r^;1?:0=)]
+"[3: the idle event, stirring r while 0? waits for a key";
+[3 1r^;]
 
 "L: new line";
 [L13'10']
@@ -176,7 +176,7 @@ Two games, once the spec's examples, that are short enough to read in one sittin
 
 "T: photon torpedo, flies in a straight line until it hits something";
 [T t@1<:( "No torpedoes left."$ L 0)\ 1~t^;
-   "Direction (n//s//e//w)? "$ K:' L D x@a! y@b!
+   "Direction (n//s//e//w)? "$ 0?:' L D x@a! y@b!
    1( u@a^; o@b^; 0c! I f!
       f@( a@b@C,c! 0)
       f@0=( "Torpedo missed."$ L 0)
@@ -197,9 +197,7 @@ Two games, once the spec's examples, that are short enough to read in one sittin
 0r! 0q!
 
 "Print the instructions; the key wait seeds the random state";
-"STAR TREK"$ L L
-"Destroy the Klingons before your energy or stardates run out."$ L
-"Dock at a starbase (B) to refuel. Press any key to begin."$ L K;
+"STAR TREK/;/;Destroy the Klingons before your energy or stardates run out./;Dock at a starbase (B) to refuel. Press any key to begin./;"$ 0?;
 
 "Allocate the grid and clear it";
 64_g! 0i! 1( 0g@i@+. 1i^ 64<)
@@ -219,7 +217,7 @@ Two games, once the spec's examples, that are short enough to read in one sittin
 "let the Klingons fire, use up a stardate, then check for the end";
 1( S
    "Energy /e  Torpedoes /t  Klingons /k  Stardates /d"$ L
-   "Command: n s e w move, p phasers, t torpedo, q quit? "$ K:' L m!
+   "Command: n s e w move, p phasers, t torpedo, q quit? "$ 0?:' L m!
    m@112=( H 0)
    m@116=( T 0)
    m@113=( 1q! 0)

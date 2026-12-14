@@ -1279,7 +1279,6 @@ pe1:    CMP     #0E6h
         BCS     pvar
         LDY     #M_HIDE-MSG     ; `  ESC [ ? 2 5 l, and on into prs
         ENDIF
-SYSC:   DB      0,HEAPLIM,VFLAGS&0FFh,VFLAGS/256 ; the two system cells
         IF      CHECKED+ANSI
 ; prs: print the message at MSG+Y; its last byte has bit 7 set. Y ends just
 ; past it, at the next message.
@@ -2567,6 +2566,9 @@ evgo:   TXA
         PHA
         JMP     next
 eve9:   JMP     EXIT
+; SYSC: the two system cells, copied at the start of every run (no code
+; falls into it)
+SYSC:   DB      0,HEAPLIM,VFLAGS&0FFh,VFLAGS/256 ; the two system cells
 
 ; ldip: IP = the body in event cell Y. Returns with A = its high byte and
 ; the zero flag set if the cell is clear. Keeps X and Y.

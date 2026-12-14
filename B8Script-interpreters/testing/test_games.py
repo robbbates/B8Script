@@ -48,17 +48,17 @@ def waited(keys):
 # Hunt the Wumpus. Seed 1: you in room 1, the Wumpus in 4, pits in 5 and 14,
 # bats in 6 and 16
 TESTS += [
-    ('WUMPUS', 'shoot it from room 3', b'nm2\rm3\rs1\r4\rq',
+    ('WUMPUS', 'shoot it from room 3', b'\0nm2\rm3\rs1\r4\rq',
      [b'I smell a Wumpus!', b'Aha! You got the Wumpus!', b"Hee hee hee - the Wumpus'll getcha next time!!", b'Bye.']),
-    ('WUMPUS', 'a pit', b'nm5\rq', [b'I feel a draft!', b'fell in a pit!', b'Ha ha ha - you lose!']),
-    ('WUMPUS', 'walk into it, it moves off', b'nm2\rm3\rm4\rq', [b'Bumped a Wumpus!', b'You are in room 4']),
-    ('WUMPUS', 'bats, crooked arrows', b'nm8\rm7\rm6\rs3\r2\r3\r2\r',
+    ('WUMPUS', 'a pit', b'\0nm5\rq', [b'I feel a draft!', b'fell in a pit!', b'Ha ha ha - you lose!']),
+    ('WUMPUS', 'walk into it, it moves off', b'\0nm2\rm3\rm4\rq', [b'Bumped a Wumpus!', b'You are in room 4']),
+    ('WUMPUS', 'bats, crooked arrows', b'\0nm8\rm7\rm6\rs3\r2\r3\r2\r',
      [b'Bats nearby!', b'Super bat snatch!', b"Arrows aren't that crooked"]),
-    ('WUMPUS', 'five misses', b'n' + b's1\r8\r' * 5 + b'q',
+    ('WUMPUS', 'five misses', b'\0n' + b's1\r8\r' * 5 + b'q',
      [b'Missed.', b'You have no arrows left.', b'you lose!']),
-    ('WUMPUS', 'not a tunnel', b'nm7\r', [b'Not possible - ']),
+    ('WUMPUS', 'not a tunnel', b'\0nm7\r', [b'Not possible - ']),
     # Seed 9: you in room 3, the Wumpus in 1
-    ('WUMPUS', 'walk into it, eaten', b'\0' * 8 + b'nm2\rm1\rq', [b'Bumped a Wumpus!', b'the Wumpus got you!']),
+    ('WUMPUS', 'walk into it, eaten', b'\0' * 9 + b'nm2\rm1\rq', [b'Bumped a Wumpus!', b'the Wumpus got you!']),
 ]
 
 

@@ -60,35 +60,12 @@ B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says 
 **Running:** nothing. **Next:** the C interpreter (`notes/prompts/c-port.md`, Opus high), then the corpus stage,
 B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
 
-**Start here: system values (Robb comes back to it first).** Nothing is decided yet; the heap limit in the first heap
-cell (PR 93) stands until he chooses. What he has said:
-- they must not be overwritten and should be readable any time from one address;
-- he would rather the values be *in the loaded image* than written by startup code, and they must work in ROM builds;
-- none need to be writable (the break-off cell, the only writable one, goes now that `[1` exists), so read-only.
+**System values: decided (Robb, 2026-12-14).** No general table. The heap limit stays in the first heap cell; a
+program keeps it with `2_@` (in the spec and idioms.md). A version-and-flags cell (version in the high byte, flag bits
+such as checked in the low byte) is part of the 1.0 versioning item, and how a program finds it is decided there.
 
-Candidates laid out: version, build flags (bits: checked, editor, storage, native console or ANSI), heap limit, CPU or
-platform ID (for guarding `` ` `` machine code). Rejected before: screen size, tick counter, stack sizes. Proposed
-order, at fixed offsets so later cells never move the old ones: version first (fixed forever), flags, heap limit, CPU
-ID, then future cells. All constants except the CP/M heap limit (the BDOS page), which the CP/M loader patches into
-its own image (RAM).
-
-The open question is how a program finds them, since in-image cells sit at a per-build address:
-
-| Option | How | Cost |
-|---|---|---|
-| A. Below the heap's start | written at startup; the program saves `0_` | startup writes, which Robb would rather avoid |
-| E. In the image, address pushed at start | a run begins with the table's address on the stack; `s!` keeps it | a stray cell for programs that ignore it (shows in checked error reports); about 3–4 bytes |
-| B. In the image, address per build | appendix constant | not portable |
-| D. A character returns it | e.g. a `[` form | language change, bytes on every build |
-
-Last recommendation given: E (A the fallback). He had first picked A, before the in-image point came up; that pick is
-withdrawn.
-
-2K check for 8 bytes of in-image data (estimates from the README's sizes; generic builds also drop the heap-limit
-write): Z80, 8080 and 6809 fine; 8080 CP/M base 2,034 → 2,042; 6502 small pages 2–3 ANSI 0 2,039 → 2,047; 6502 small
-zero page ANSI 0 2,045 → 2,053, over unless the dropped write pays for it. Found: the 6502 small `ANSI = 1` checked
-builds are already over 2K (2,082 and 2,093), though the records name only the 6502 base as an exception; raise it
-with Robb. One Windows small file has 1 byte before its next 512-byte step.
+Raise with Robb: the 6502 small `ANSI = 1` checked builds are already over 2K (2,082 and 2,093), though the records
+name only the 6502 base as an exception. One Windows small file has 1 byte before its next 512-byte step.
 
 **Also open for Robb** (laid out to him already, with recommendations):
 - fresh heap memory: say in the spec that it's undefined? (recommended: yes);

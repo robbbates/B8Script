@@ -33,8 +33,9 @@ Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the 
   class table of anonymous blocks, a send word, about 40 bytes). An experiment first, in `experiments/`. Don't let
   this one slip.
 - **Versioning:** decide how a version is carried (spec, interpreters, programs), what happens on a mismatch, and the
-  compatibility policy after 1.0. Robb likes a version cell and a build-type cell (checked or not) beside the
-  heap-limit cell; the design is still to settle.
+  compatibility policy after 1.0. One 16-bit version-and-flags cell (version in the high byte, flag bits such as
+  checked in the low byte) is the only system value to add (Robb, 2026-12-14); how a program finds it is still to
+  settle.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known
@@ -62,7 +63,7 @@ Nothing.
 Under discussion, nothing decided unless the note says so:
 
 - [rethink.md](rethink.md): what B8Script lacks, gap by gap.
-- [system.md](system.md): system values and error recovery.
+- [system.md](system.md): system values and error recovery. Decided: no table; see Versioning above.
 - [overrides.md](overrides.md): overridable commands and events, `[` + punctuation.
 - [ports.md](ports.md): where B8Script could go next.
 - **Kits expanded by `b8strip.py`:** a `.TXT` names the kits it uses in a comment, each kit lives in one file, and the

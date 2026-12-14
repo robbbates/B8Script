@@ -466,8 +466,8 @@ TESTS += [
     ('MASTER', 'out of tries', b'\0x' + b'4321' * 10 + b'n',
      [b' 9: 4321   0 black, 4 white', b'10: 4321   0 black, 4 white', b'Out of tries. The code was 1234', b'Bye.']),
     # Hangman, seed 1: the word is abandon
-    ('HANGMAN', 'hanged', b'xetaoinshrn', [b'Misses: 1 of 6     Tried: e', b'Misses: 6 of 6', b'Hanged! The word was abandon', b'Bye.']),
-    ('HANGMAN', 'guessed', b'xeabndonn', [b'Misses: 1 of 6     Tried: abdeno', b'You got it!', b'Bye.']),
+    ('HANGMAN', 'hanged', b'\0xetaoinshrn', [b'Misses: 1 of 6     Tried: e', b'Misses: 6 of 6', b'Hanged! The word was abandon', b'Bye.']),
+    ('HANGMAN', 'guessed', b'\0xeabndonn', [b'Misses: 1 of 6     Tried: abdeno', b'You got it!', b'Bye.']),
     ('CONNECT4', 'it wins', waited(b'x111111122n'), [b'I played 1. Your move (1-7): ', b'I played 6.', b'I win!', b'Bye.']),
     # Merchant, seed 1: food at Lisbon, sold at Tunis
     ('MERCHANT', 'a trade, more stores', b'xb130\rt2s130\rfq',

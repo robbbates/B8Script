@@ -13,7 +13,8 @@ Nothing.
   report, without slowing them. Fable, high.
 - **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
   read from bit 0 of the version-and-flags cell, and `/;` for its new lines;
-  measure how much of the guard-and-count check can go.
+  measure how much of the guard-and-count check can go. Also: LEDIT's insert mode shows its line number again
+  after a cancelled Ctrl-C, as the command prompt shows `*` (Robb, 2026-12-14).
 - **REVERSI pondering:** the search runs in idle slices on the player's time.
 - **An EVENTS tour program** for `programs/` and the web player: each event in turn, Ctrl-C with its "continue?" flag
   included.

@@ -9,6 +9,9 @@ Nothing.
 
 ## Next
 
+- **After the corpus** ([prompts/corpus-follow.md](prompts/corpus-follow.md)): the kits' L as `/;` and R as
+  IDOL's full-period generator, CHESS on the Tables kit's F, REFLEX in milliseconds, LEDIT asking to save on Ctrl-C,
+  the docs showing each way of doing a thing, and the benchmarks measured again. Sonnet, high.
 - **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
   read from bit 0 of the version-and-flags cell, and `/;` for its new lines;
   measure how much of the guard-and-count check can go.

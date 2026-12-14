@@ -57,7 +57,7 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** nothing. **Next:**
+**Running:** nothing. **Next:** after the corpus (`notes/prompts/corpus-follow.md`, Sonnet high),
 B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
 
 **The 1.0 interpreters (PR 100) and the corpus (PR 101) landed.** Left before the freeze: B8SCALC, REVERSI pondering, the

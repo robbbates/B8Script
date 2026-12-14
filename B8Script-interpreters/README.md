@@ -50,16 +50,16 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Z80 | small | 1,088 | 1,139 | 1,362 | 1,415 |
 | Z80 | base | 1,307 | 1,358 | 1,548 | 1,601 |
 | Z80 | fast | 4,864 | 4,864 | 4,864 | 4,864 |
-| Z80 with the line editor | small | 1,623 | 1,673 | 2,071 | 2,117 |
-| Z80 with the line editor | base | 1,847 | 1,897 | 2,266 | 2,303 |
+| Z80 with the line editor | small | 1,623 | 1,673 | 2,071 \* | 2,117 \* |
+| Z80 with the line editor | base | 1,847 | 1,897 | 2,266 \* | 2,303 \* |
 | 8080 | small | 1,137 | 1,191 | 1,438 | 1,492 |
 | 8080 | base | 1,347 | 1,401 | 1,604 | 1,658 |
 | 8080 | fast | 4,608 | 4,864 | 5,120 | 5,120 |
 | 6502, stack in pages 2-3 | small | 1,451 | 1,508 | 1,778 | 1,832 |
-| 6502, stack in pages 2-3 | base | 1,796 | 1,853 | 2,050 | 2,104 |
+| 6502, stack in pages 2-3 | base | 1,796 | 1,853 | 2,050 \* | 2,104 \* |
 | 6502, stack in pages 2-3 | fast | 7,856 | 7,913 | 5,750 † | 5,793 † |
 | 6502, stack in zero page | small | 1,433 | 1,495 | 1,755 | 1,814 |
-| 6502, stack in zero page | base | 1,770 | 1,832 | 2,022 | 2,081 |
+| 6502, stack in zero page | base | 1,770 | 1,832 | 2,022 | 2,081 \* |
 | 6502, stack in zero page | fast | 7,500 | 7,562 | 5,365 † | 5,413 † |
 | 6809 | small | 1,082 | 1,143 | 1,373 | 1,422 |
 | 6809 | base | 1,245 | 1,306 | 1,496 | 1,545 |
@@ -72,8 +72,8 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Z80 | small | 1,278 | 1,575 |
 | Z80 | base | 1,515 | 1,760 |
 | Z80 | fast | 4,864 | 5,120 |
-| Z80 with the line editor | small | 1,923 | 2,394 |
-| Z80 with the line editor | base | 2,148 | 2,579 |
+| Z80 with the line editor | small | 1,923 | 2,394 \* |
+| Z80 with the line editor | base | 2,148 \* | 2,579 \* |
 | 8080 | small | 1,355 | 1,684 |
 | 8080 | base | 1,563 | 1,844 |
 | 8080 | fast | 4,864 | 5,120 |
@@ -90,6 +90,7 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | fast | Code and tables | 8,059 | 6,963 † | 8,815 | 7,735 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
+- \* Over 2,048 bytes, in the small and base tiers (every fast build is, and isn't marked). Every checked small and base runner must fit 2,048; the 6502 base checked builds are still being brought under. The line editors are outside the rule.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
 - A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 37, 455, 287 and 165 bytes to spare before their next step up.

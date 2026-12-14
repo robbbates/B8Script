@@ -188,6 +188,18 @@ The body's `]` returns to the stub. The inner loop reads the NUL there and goes 
 - A program can now carry on after an error. So a skip that fails must leave nothing in the skip cache that could match: the program may skip from the same place again.
 - Starting a body pushes three return entries before the next stack check. The guard band below the return stack must take them: a full return stack, plus what a handler pushes, plus those 3, must stay inside it and be caught as `R` at the next check. Where the return stack fills its page (the Z80 and the 8080), the guard is the page's bottom bytes: a checked build reports `R` once fewer than 8 bytes are left. The guard test in `test_events.py` fills the return stack and sets off each event.
 
+**Adding an event.** `[4` to `[9` are for events a machine adds, such as a timer, a frame, a byte on a serial port
+or a hardware line. A build that adds one:
+- takes the next free digit from 4, and gives it a cell like the others, in the letter page's gaps or beside them;
+- stops giving `W` on that digit, and stores the body as `[` and a digit does for 0 to 3;
+- never runs the body from an interrupt or a native routine. The hardware or the host sets a flag, and the body
+  starts at the next break poll, or when a waiting `?` is abandoned, as `[1` and `[3` do. A body that comes back
+  uses a stub like `[3`'s, which puts its cell back; one that ends the program uses the end stub, like `[0`;
+- keeps the re-entry rule: its cell is clear while its body runs;
+- says in its appendix the event's digit, when it fires, what its body gets and must leave on the stack, how any
+  setting is given (a timer's period, for example), and whether it comes back.
+Its three return entries are covered by the guard band, as for every event.
+
 **`/;`.** In `$`, after a `/`, a `;` prints CR and then LF. This costs 9 to 11 bytes in the existing builds.
 
 **The system cells.** At the start of every run, the interpreter writes two cells at the heap top, without moving the heap pointer: the heap limit in the first, and the [version-and-flags cell](b8script.md#memory-heap-and-machine-code) in the second. Under CP/M the limit is the BDOS page, read from 0007h. The second cell is a constant of the build, `VFLAGS` in each source: the version in its high byte, then the CPU in bits 4–7, the sub ID in bits 1–3 and bit 0 set in a checked build. An editor build writes both before every run it starts, and clears the four event cells then too, since a run starts with no event set. The program, its NUL and the two cells must fit below the limit, so a loader that checks a program's size leaves 4 bytes for the cells: the C core's `b8s_load` refuses a longer text, and the Windows builds refuse a longer file as if there were none. The CP/M loaders (the runners' and the editors') read a record at a time; once a record ends in the BDOS's page or above, there is no room left for the NUL and the cells (and an editor's CR LF), and the file loads as no program. A record starts at 00h or 80h in its page, so the test is only that the next record would start below the BDOS's page. The generic editors' ^R paste has no check.

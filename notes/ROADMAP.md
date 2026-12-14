@@ -9,9 +9,6 @@ Nothing.
 
 ## Next
 
-- **The short error report** ([prompts/short-report.md](prompts/short-report.md)): every checked build gives at
-  least the letter and the byte offset (`Z6535`); the small and base 8-bit runners give only that, the rest keep the
-  full report; `b8sloc.py` maps an offset to the `.TXT` (Robb, 2026-12-14). Opus, high.
 - **The 6502 base checked builds under 2 KB** ([prompts/squeeze-6502.md](prompts/squeeze-6502.md)), after the short
   report, without slowing them. Fable, high.
 - **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
@@ -62,6 +59,11 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-14: PR 103, the short error report: every checked build gives at least the letter and the byte offset
+  (`Z6535`); the small and base 8-bit runners give only that (142 to 244 bytes saved each), the rest keep the full
+  report; `ref.py --short`; `b8sloc.py NAME OFFSET` finds the `.TXT` line and column. LEDIT shows `*` after a
+  cancelled Ctrl-C. Sizes over 2,048 are marked in the interpreters README; implementing.md says how a machine adds
+  an event.
 - 2026-12-14: PR 102, after the corpus: the kits' L as `"/;"$` and R as IDOL's full-period generator in every program
   that carries them; CHESS on F; REFLEX in milliseconds; LEDIT asks on Ctrl-C; the docs show each way of doing a
   thing; the benchmarks measured again, with every build now playing the same game as `ref.py` (`bench.py` is back).

@@ -97,6 +97,12 @@ def windows_only(exe, checked, editor, verbose):
         r = Run(exe, b'9~?:,#1+,# 9~?:,#:1+,#2+,# 9~?# 9~?#', b'ab\rcd', console=False)
         o = r.run()
         ok(o == b'9798991001300' and r.ended == 'exit', 'n~? at the end: a last line with no CR, then 0', r)
+        # a 00h byte is the end of the input, for good: every read after it
+        # gives 0 too, for 0?, n? and n~? alike
+        for prog in (b'0?# 0?# 0?#', b'500?# 500?# 500?#', b'9~?:,# 9~?# 9~?#'):
+            r = Run(exe, prog, b'A\x00B', console=False)
+            o = r.run()
+            ok(o == b'6500' and r.ended == 'exit', f'a 00h ends a pipe for good: {prog.decode()}', r)
         # a 03h in a pipe is data, not the break (Ctrl-C at the console
         # still breaks: the tests above)
         r = Run(exe, b'0?# 0?# 0?# "ok"$', b'A\x03B', console=False)

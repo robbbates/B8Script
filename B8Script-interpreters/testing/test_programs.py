@@ -1,7 +1,8 @@
 """Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON.
 
 usage: test_programs.py            check them on ref.py
-       test_programs.py OUT        and on every build in OUT (as built by build.sh)
+       test_programs.py OUT        and on every build in OUT (as built by build.sh, and
+                                   run_c.py for out/c)
 
 ref.py's output is checked against models written here in Python: SIEVE's text,
 from Gilbreath's sieve, PI's digits (themselves checked against Machin's formula), MANDEL's picture
@@ -168,19 +169,28 @@ def runner(cpu, base, cpm):
             r = harness_6502.Run(base + '.hex', base + '.lst', p, inp, maxsteps=400_000_000)
         elif cpu == '6809':
             r = harness_6809.Run(base + '.hex', base + '.lst', p, inp, maxops=400_000_000)
+        elif cpu == 'c':                # its ` runs the test host's code: C9h returns
+            r = harness_c.Run(base, p, inp)
         else:
             r = harness_win32.Run(base + '.EXE', p, inp, maxinstr=4_000_000_000)
         return r.run()
     return run, ret
 
 
-def check_builds(out):
-    global harness_z80, harness_6502, harness_6809, harness_win32
-    import harness_z80, harness_6502, harness_6809, harness_win32
+def check_builds(out, cpus=('z80', '8080', '6502', '6809', 'win32', 'c')):
+    global harness_z80, harness_6502, harness_6809, harness_win32, harness_c
+    import importlib
     bad = 0
-    for cpu in ('z80', '8080', '6502', '6809', 'win32'):
-        for f in sorted(glob.glob(f'{out}/{cpu}/*.hex') + glob.glob(f'{out}/{cpu}/*.EXE')):
-            base, name = f[:-4], os.path.basename(f[:-4])
+    for cpu in cpus:
+        if cpu == 'c':
+            builds = sorted(glob.glob(f'{out}/c/harness*'))
+        else:
+            builds = sorted(glob.glob(f'{out}/{cpu}/*.hex') + glob.glob(f'{out}/{cpu}/*.EXE'))
+        if builds:                      # (the harness of a CPU that was built)
+            m = 'harness_' + {'8080': 'z80'}.get(cpu, cpu)
+            globals()[m] = importlib.import_module(m)
+        for f in builds:
+            base, name = (f, os.path.basename(f)) if cpu == 'c' else (f[:-4], os.path.basename(f[:-4]))
             if '-ed' in name or re.fullmatch(r'B8SU?[SF]?E', name):      # the editors run no file
                 continue
             cpm = '-cpm' in name

@@ -7,6 +7,7 @@ Everything here runs from this folder.
 - `npm install -g asm80@1.11.14`. Or set `ASM80=/path/to/asm80.js`. Version 0.9.x does not work: it assembles the inside of a false `IF`.
 - `pip install z80 py65 MC6809`. The `z80` package includes an 8080 machine.
 - For the Windows builds: NASM 2.16 (`apt-get install nasm`) and `pip install unicorn`.
+- For the C interpreter: gcc. `run_c.py --bench` also uses valgrind for the instruction counts and `arm-none-eabi-gcc` for the Cortex-M0+ size, if they are installed.
 
 ## Build and test
 
@@ -31,11 +32,13 @@ python3 run_6809.py out/6809                       # -nogames skips Tiny BASIC
 ./build_win32.sh                                   # the twelve Windows .EXE files (NASM), then chkpe.py
 python3 run_win32.py out/win32                     # --nogames skips Tiny BASIC
 
+python3 run_c.py                                   # builds the C interpreter into out/c and runs everything on it; --nogames, --bench
+
 python3 chktab.py out/z80/*.lst out/8080/*.lst     # layout rules (see ../README.md)
 python3 chktab09.py out/6809/*.lst
 python3 chktab6502.py out/6502/*.lst
 python3 chkbr6502.py out/6502/*.lst                # asm80 misses some bad 6502 branches
-python3 gamecheck.py out                           # every game on every build, briefly
+python3 gamecheck.py out                           # every game on every build, briefly (out/c too)
 python3 test_games.py                              # scripted games played to an end on ref.py
 python3 test_chess.py                              # the chess engine: perft and searches, on ref.py
 python3 test_programs.py out                       # SIEVE, PI, MANDEL and MON on ref.py and every build
@@ -71,6 +74,8 @@ python3 mkrel.py                                   # copy out/ to the .bin, .COM
 | `build_win32.sh` | Builds the twelve Windows programs, four in each tier (`B8S.EXE`, `B8SU.EXE`, `B8SE.EXE`, `B8SUE.EXE`, and the same with S or F after `B8S`), into `out/win32` (each with a listing and a map file of its symbols), then runs `chkpe.py` |
 | `harness_win32.py` | Runs a Windows .EXE in the Unicorn emulator: maps the file as Windows would, models the `kernel32` calls it makes, gives it a command line, a console (or redirected input) and a few files. Same interface as the others |
 | `run_win32.py` | Runs every Windows build through `check()`, the editor builds through `test_editor.py`, and all of them through a few Windows-only tests |
+| `harness_c.c`, `harness_c.py` | The C interpreter's test host: the core with callbacks that take the program and its keys (typed, timed and pressed, or redirected) and return the output. Same interface as the others |
+| `run_c.py` | Builds the C interpreter with gcc (`-std=c99 -Wall -Wextra -pedantic`, no warnings), checked and unchecked, and runs `check()` on each, with the console escapes as ANSI and through the callbacks; then the C-only cases (the grave with no host code, redirected input to its end, Ctrl-C with redirected input), the runner `b8s` as a process (a pipe, a file, the report, Ctrl-C as a signal, and a pseudo-terminal), `gamecheck.py`'s comparison, `test_programs.py` and `test_tinybas.py`'s sessions. It also checks that the Arduino example's `program.h` is up to date. `--bench` measures the benchmark set and the core's size instead |
 | `chkpe.py` | Checks a Windows .EXE's header against the rules: alignments, sizes, the section, the entry point, the import table |
 | `gamecheck.py` | Runs every full-size game in `games/`, and every program in `programs/` but MON, both `.B8S` and `.TXT` (IDOL's `.TXT` is documentation only, so it is left out), on every build for a short while and compares the output with `ref.py` |
 | `test_web.py` | Runs the suite, Tiny BASIC, the programs, the scripted games and the cases of `test_events.py` (with their timed keys) on the web player's interpreter (`../../web/b8s.js`) under Node, through `web_run.js`, and checks every run against `ref.py`, byte for byte. It also checks that `../../web/b8script.html` is up to date |

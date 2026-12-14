@@ -9,12 +9,14 @@ Nothing.
 
 ## Next
 
-- **The C interpreter** ([prompts/c-port.md](prompts/c-port.md), PR 94): a portable, embeddable C99 core and a `b8s`
-  runner, tested against `ref.py`. The first new port ([ports.md](ports.md)). Opus, high.
-- **Use `/;` and the events across the corpus:** the newline escape where it saves bytes (about 188 bytes measured),
+- **The 1.0 interpreter stage** ([prompts/one-oh.md](prompts/one-oh.md)): the version-and-flags cell, the break-off
+  cell dropped, the events' guard band checked, the 6502 small checked builds under 2K. Opus, high.
+- **Use `/;` and the events across the corpus** (after the 1.0 interpreter stage; also: RPS clears its table, and
+  HEXDUMP and LEDIT test the version-and-flags cell for an 8080 or Z80 under CP/M): the newline escape where it saves bytes (about 188 bytes measured),
   idle in the Random kit's K, the cursor restored in `[2`, and whichever of the trial's rewrites Robb adopts
   (`experiments/events/programs/`).
-- **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build;
+- **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
+  read from bit 0 of the version-and-flags cell;
   measure how much of the guard-and-count check can go.
 - **REVERSI pondering:** the search runs in idle slices on the player's time.
 - **An EVENTS tour program** for `programs/` and the web player: each event in turn, Ctrl-C with its "continue?" flag
@@ -24,7 +26,7 @@ Nothing.
 
 Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the freeze comes last.
 
-- **The C interpreter** and **the corpus stage** (in Next above).
+- **The corpus stage** (in Next above).
 - **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
   `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
   same (`b8strip.py --same` for each program, tweets included): that is the whole test.
@@ -32,10 +34,7 @@ Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the 
 - **The Objects kit:** dig into objects, messages, properties and methods as an idiom kit (a heap block per object, a
   class table of anonymous blocks, a send word, about 40 bytes). An experiment first, in `experiments/`. Don't let
   this one slip.
-- **Versioning:** decide how a version is carried (spec, interpreters, programs), what happens on a mismatch, and the
-  compatibility policy after 1.0. One 16-bit version-and-flags cell (version in the high byte, flag bits such as
-  checked in the low byte) is the only system value to add (Robb, 2026-12-14); how a program finds it is still to
-  settle.
+- **Versioning:** decided (see Decided, not built); the 1.0 interpreter stage builds it.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known
@@ -56,7 +55,19 @@ Small items, none of them language changes.
 
 ## Decided, not built
 
-Nothing.
+All Robb, 2026-12-14; the 1.0 interpreter stage builds them.
+
+- **The version-and-flags cell** is the second heap cell, `0_2+@`, written at the start of every run like the heap
+  limit; `4_` keeps both cells. Bits 8–15: the version, a count from 0 (1.0 is 0), with its table in the docs.
+  Bits 4–7: the CPU, one exact ID: 1 Z80, 2 8080, 3 6502, 4 6809, 5 x86, 6 C host; $F means the ID is in the next
+  heap cell (`0_4+@`), written only then. Bits 1–3: a sub ID whose meaning is per CPU: Z80 and 8080, 0 generic and 1
+  CP/M; x86, 0 generic and 1 Windows; the others 0 until a program needs one. Bit 0: 1 in a checked build.
+- **The break-off cell is dropped**: `[1` is how a program handles the break key.
+- **Fresh heap memory is undefined**: the spec says so, and a program clears what it reads (RPS).
+- **The 6502 small checked builds fit 2,048 bytes**, `ANSI = 1` too; only if that can't be done without slowing them
+  are they named as an exception.
+- **After 1.0, a 1.x only adds**: new meanings only for characters the spec calls unsafe now; anything that would
+  break a 1.0 program waits for 2.0. A program checks that the version is at least the one it needs.
 
 ## Ideas
 
@@ -72,6 +83,11 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-14: PR 98, the C interpreter in `B8Script-interpreters/c/`: a C99 core with no OS (`b8s.c`, `b8s.h`), the
+  `b8s` runner for POSIX and Windows, and an Arduino example (Tiny BASIC over serial, built for the Pico, not run on a
+  board); every result equals `ref.py`'s, checked and unchecked. Appendix G of implementing.md. The Windows runner and
+  macOS are still to run. Robb chose `U` for `` ` `` with no callback (2026-12-14).
+  The same PR: a 00h byte ends redirected input for good, in the Windows and C builds (as the spec says). PR 97, the `2_@` idiom; no table of system values.
 - 2026-12-13: PR 93, events (`[0` error, `[1` break, `[2` end, `[3` idle), the `/;` newline escape and the heap limit
   in the first heap cell, in the spec, `ref.py`, the web player and every interpreter; every checked small and base
   runner fits 2,048 bytes (the 6502 base builds excepted). TINYBAS reads its limit (3,821 bytes). The trial's record is

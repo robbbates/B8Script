@@ -53,11 +53,11 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-13, night)
+## Where things stand (2026-12-14)
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** nothing. **Next:** the C interpreter (`notes/prompts/c-port.md`, Opus high), then the corpus stage,
+**Running:** nothing. **Next:** the corpus stage,
 B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
 
 **System values: decided (Robb, 2026-12-14).** No general table. The heap limit stays in the first heap cell; a

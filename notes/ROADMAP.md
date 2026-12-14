@@ -9,8 +9,6 @@ Nothing.
 
 ## Next
 
-- **The C interpreter** ([prompts/c-port.md](prompts/c-port.md), PR 94): a portable, embeddable C99 core and a `b8s`
-  runner, tested against `ref.py`. The first new port ([ports.md](ports.md)). Opus, high.
 - **Use `/;` and the events across the corpus:** the newline escape where it saves bytes (about 188 bytes measured),
   idle in the Random kit's K, the cursor restored in `[2`, and whichever of the trial's rewrites Robb adopts
   (`experiments/events/programs/`).
@@ -24,7 +22,7 @@ Nothing.
 
 Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the freeze comes last.
 
-- **The C interpreter** and **the corpus stage** (in Next above).
+- **The corpus stage** (in Next above).
 - **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
   `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
   same (`b8strip.py --same` for each program, tweets included): that is the whole test.
@@ -72,6 +70,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-14: PR 98, the C interpreter in `B8Script-interpreters/c/`: a C99 core with no OS (`b8s.c`, `b8s.h`), the
+  `b8s` runner for POSIX and Windows, and an Arduino example (Tiny BASIC over serial, built for the Pico, not run on a
+  board); every result equals `ref.py`'s, checked and unchecked. Appendix G of implementing.md. The Windows runner and
+  macOS are still to run. PR 97, the `2_@` idiom; no table of system values.
 - 2026-12-13: PR 93, events (`[0` error, `[1` break, `[2` end, `[3` idle), the `/;` newline escape and the heap limit
   in the first heap cell, in the spec, `ref.py`, the web player and every interpreter; every checked small and base
   runner fits 2,048 bytes (the 6502 base builds excepted). TINYBAS reads its limit (3,821 bytes). The trial's record is

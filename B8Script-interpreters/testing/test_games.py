@@ -102,7 +102,7 @@ TESTS += [
 ]
 
 
-# Minesweeper, seed 1, first cell (7,7): visit every cell row by row from the
+# Minesweeper, seed 1 (the NUL first), first cell (7,7): visit every cell row by row from the
 # top left and open each one that has no mine, as laid out by that seed
 MINES_ROWS = [
     '...*.....*.*..*.', '........*.*..*.*', '.*..............', '..**.......*....',
@@ -112,7 +112,7 @@ MINES_ROWS = [
 
 
 def sweep():
-    keys, x = b'x ' + b'w' * 7 + b'a' * 7, 0
+    keys, x = b'\0x ' + b'w' * 7 + b'a' * 7, 0
     for y, row in enumerate(MINES_ROWS):
         if y:
             keys += b's'
@@ -125,7 +125,7 @@ def sweep():
 
 TESTS += [
     ('MINES', 'clear the field', sweep() + b'n', [b'You cleared the field!', b'Bye.']),
-    ('MINES', 'flags, then a mine', b'x ' + b'w' * 7 + b'a' * 4 + b'f af' + b'd' * 6 + b'ffd n',
+    ('MINES', 'flags, then a mine', b'\0x ' + b'w' * 7 + b'a' * 4 + b'f af' + b'd' * 6 + b'ffd n',
      [b'Mines 39', b'Mines 38', b'Mines 37', b'BOOM! You hit a mine.', b"\x1b[4;11H'", b'\x1b[4;9HX', b'Bye.']),
 ]
 

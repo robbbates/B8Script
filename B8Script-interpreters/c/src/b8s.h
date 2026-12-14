@@ -35,12 +35,17 @@ extern "C" {
 #define B8S_EV2      0x0176u
 #define B8S_EV3      0x0178u
 #define B8S_HELD     0x017Au    /* the held key */
-#define B8S_BRKOFF   0x017Bu    /* the break-off cell */
 #define B8S_HEAPP    0x017Cu    /* the heap pointer */
 #define B8S_LINEBUF  0x0180u    /* n~?'s line buffer: 127 characters and CR */
 #define B8S_PROG     0x0200u    /* the program text */
 #define B8S_HEAPLIM  0xFF00u    /* the heap limit */
 #define B8S_RETBYTE  0xC9u      /* what the hex loader writes after its bytes */
+
+/* The version-and-flags cell, the second heap cell: the spec's version (a
+ * count from 0: 0 is 1.0), the CPU (6, the C interpreter) and its sub ID
+ * (0), and bit 0 set in a checked build. */
+#define B8S_VERSION  0
+#define B8S_VCELL(checked)  ((B8S_VERSION << 8) | (6 << 4) | ((checked) ? 1 : 0))
 
 /* The stacks, outside the 64 KB. A checked build stops past these depths;
  * an unchecked one holds 256 of each and wraps round past that. */

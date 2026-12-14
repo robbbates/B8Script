@@ -6,7 +6,7 @@ Every game in [`games/`](../games/) and every program in [`programs/`](../progra
 
 ## Keys
 
-- Ctrl-C, or **Break**, is the break key: it stops a program, unless the program takes it for itself (with the break event `[1`, or the break-off cell). Two quick presses always stop it.
+- Ctrl-C, or **Break**, is the break key: it stops a program, unless the program takes it for itself with the break event `[1`. Two quick presses always stop it.
 - **Stop** stops a program at once, as two quick presses do. Its end event `[2` still runs; Stop again stops that too.
 - The arrow keys send Esc `[` and a letter, as on an ANSI terminal.
 - Pasting types the text, so a BASIC program can be pasted into Tiny BASIC.
@@ -21,7 +21,8 @@ Every game in [`games/`](../games/) and every program in [`programs/`](../progra
 - **The interpreter** is [`b8s.js`](b8s.js), a JavaScript translation of the reference interpreter (`B8Script-interpreters/testing/ref.py`), step for step.
 - **Checked** runs it as a checked build: an error stops the program with the spec's report, or runs the error event `[0`. Unchecked, it accepts `[0` and never runs it, and takes `[4` to `[9` as `[` and a space; checked, `[4` to `[9` stop with `W`.
 - **Events:** `[0` to `[3` work as in `ref.py`. A body of `[1` or `[3` returns to a stub, a NUL byte at 0010h (break) or 0011h (idle); `[0` and `[2` return to the end stub at 0012h, below the letter cells, in memory nothing else uses.
-- **The break key:** the page types every key but Ctrl-C into the queue that `?` reads, and presses Ctrl-C for the break poll, which looks at every word call, `{`, and true `)`, not one time in 256 as the builds do. So typing ahead, and pasting into Tiny BASIC, are never lost to a poll. With `[1` or the break-off cell set, a Ctrl-C waits 250 ms by the clock for a second key, as the builds do. The break-off cell is at LET+7Bh: 017Bh (379).
+- **The break key:** the page types every key but Ctrl-C into the queue that `?` reads, and presses Ctrl-C for the break poll, which looks at every word call, `{`, and true `)`, not one time in 256 as the builds do. So typing ahead, and pasting into Tiny BASIC, are never lost to a poll. With `[1` set, a Ctrl-C waits 250 ms by the clock for a second key, as the builds do.
+- **The version-and-flags cell** (`0_2+@`) holds version 0 (1.0), CPU 0 (the web player runs on no CPU of its own) and sub ID 0, and bit 0 is 1 when **Checked** is on.
 - **Machine code:** there's no CPU to run it, so a grave that would execute code stops the program. The hex loader still stores bytes, and writes the RET byte C9h.
 - **Memory:**
 

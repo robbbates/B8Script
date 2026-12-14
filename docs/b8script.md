@@ -1,6 +1,6 @@
 # B8Script Spec
 
-Dec 13, 2026 · @ROB8S
+Dec 14, 2026 · @ROB8S
 
 B8Script is a postfix stack language for 64 KB 8-bit computers. Every instruction is one ASCII character, and the source text runs directly, with no compile step.
 
@@ -26,6 +26,7 @@ This spec says what every implementation must do. The other documents:
 - [The break key](#the-break-key)
 - [Events](#events)
 - [The console](#the-console)
+- [Versions](#versions)
 - [Traps](#traps)
 - [Appendix F: The family](#appendix-f-the-family)
 - [Moved from this spec](#moved-from-this-spec)
@@ -259,9 +260,20 @@ The digit after `[` is passed over like any other character: an event's definiti
 
 **Variables.** `a`–`z` are one cell each: `5x!` stores, `x@` fetches. Their starting values are undefined.
 
-**Heap.** `_` moves the heap top by a signed count and pushes the old top. The heap starts just past the program text. `n_` allocates n bytes and leaves the block's address; `0_` reads the heap top; a negative count releases. One call moves the top by at most 32767 bytes. Growing the heap past its limit, or releasing it below the program's end, is a heap collision: unsafe, and a checked build stops with `H`. The limit is implementation-defined (see the appendices in [implementing.md](implementing.md)), and a program can read it.
+**Heap.** `_` moves the heap top by a signed count and pushes the old top. The heap starts just past the program text. `n_` allocates n bytes and leaves the block's address; `0_` reads the heap top; a negative count releases. One call moves the top by at most 32767 bytes. Growing the heap past its limit, or releasing it below the program's end, is a heap collision: unsafe, and a checked build stops with `H`. The limit is implementation-defined (see the appendices in [implementing.md](implementing.md)), and a program can read it. Memory past the program and its two system cells (below) holds anything at the start of a run, as variables do: a program clears what it reads.
 
 **The heap limit is in the first heap cell.** At the start of every run (a run from a prompt or an editor too), the interpreter writes the heap limit in the cell at the heap top, without moving the top, so `0_@` reads it. The limit is the first address the heap may not reach. Read it before the first allocation, which may overwrite it: a kit that allocates as it loads (the Stack kit) comes after. To keep it, allocate the cell first: `2_` pushes its address, so `2_@` reads the limit and nothing overwrites it. The memory left is the limit minus `0_`, in bytes; it can pass 32767, so compare it unsigned. Marking and releasing are under [Memory and data](idioms.md#memory-and-data-layout) in idioms.md.
+
+**The version-and-flags cell is the second heap cell.** It is written at the same time as the limit, beside it, so `0_2+@` reads it, and the heap top doesn't move. `4_` keeps both cells, as `2_` keeps the limit. It says which version of this spec the build follows and what the build is:
+
+| Bits | Field | Values |
+|---|---|---|
+| 8–15 | Version | A count from 0: see [Versions](#versions) |
+| 4–7 | CPU | 1 Z80, 2 8080, 3 6502, 4 6809, 5 x86, 6 the C interpreter on any host. 0 in the reference interpreter and the web player, which run on no CPU of their own. Fh means the ID is a cell of its own, the third heap cell (`0_4+@`), which is written only then (`6_` keeps all three) |
+| 1–3 | Sub ID | Its meaning is per CPU. Z80 and 8080: 0 generic, 1 CP/M. x86: 0 generic, 1 Windows. The others: 0 |
+| 0 | Checked | 1 in a checked build, 0 in an unchecked one |
+
+Reading the fields is under [Memory and data](idioms.md#memory-and-data-layout) in idioms.md. A program that needs a CPU, an environment or a checked build tests for it here; a program that needs a version tests that the version is at least the one it needs, never that it is equal.
 
 **The grave (`` ` ``)** does two jobs, chosen by the next character.
 
@@ -347,8 +359,7 @@ Every build, checked or not, stops a running program on Ctrl-C (03h).
 - A poll that reads a key other than Ctrl-C holds it for the next `?`, and a newer key replaces the held one. A program never sees Ctrl-C.
 - Only the keyboard or terminal breaks. When the input is a file or a pipe, its 03h bytes are data, which `?` gives the program like any other byte (see `?` under [Marked characters](#marked-characters)), and the break check never reads that input.
 - A checked build reports `B` with the place, which shows where an endless loop was spinning. What an unchecked build prints is implementation-defined.
-- A program can take the break key for itself with the break event `[1` (see [Events](#events)).
-- An implementation may let a program turn the break key off, through a system address given in its appendix, so that the program reads Ctrl-C as an ordinary key (03h). Even then, Ctrl-C pressed twice in quick succession always breaks, so a runaway program can always be stopped.
+- A program can take the break key for itself with the break event `[1` (see [Events](#events)). Even then, Ctrl-C pressed twice in quick succession always breaks.
 
 How an interpreter keeps the host's stack safe across a stop is under [Host stacks](implementing.md#host-stacks) in implementing.md.
 
@@ -369,9 +380,9 @@ An event is a routine the interpreter runs when something happens: an error, the
 
 **Safe moments.** An event's routine runs between commands, never in the middle of one. The break event comes at the break poll (see [The break key](#the-break-key)) or while `?` waits; a `?` it interrupts runs again from the start, with the same count, when the routine carries on (a line being read starts again, empty). The idle event runs as if `?` had stopped waiting for a moment and then started again.
 
-**Re-entry.** While `[1` or `[3` runs, that same event behaves as if it were unset: a Ctrl-C in the break routine stops the program, and `0?` in the idle routine just waits. The routine is put back when its `]` is reached. `[2` is cleared when it runs, and so are `[1` and the break-off address (see [The break key](#the-break-key)), so a Ctrl-C during `[2` stops at once. `[0` stays set when it runs, so a program that recovers by calling back into itself is still covered for the next error; but an error in `[0`'s own text, from its first character to its `]`, doesn't run it again: the error is reported and the program ends.
+**Re-entry.** While `[1` or `[3` runs, that same event behaves as if it were unset: a Ctrl-C in the break routine stops the program, and `0?` in the idle routine just waits. The routine is put back when its `]` is reached. `[2` is cleared when it runs, and so is `[1`, so a Ctrl-C during `[2` stops at once. `[0` stays set when it runs, so a program that recovers by calling back into itself is still covered for the next error; but an error in `[0`'s own text, from its first character to its `]`, doesn't run it again: the error is reported and the program ends.
 
-**The break key with `[1` set** works as it does with the break key turned off: the interpreter waits a moment (about a quarter of a second) for a second key. A second Ctrl-C stops the program, as two quick presses always do; any other key is held for the next `?`. Then `[1` runs. If the program has also turned the break key off, that wins: the program reads Ctrl-C as 03h, and `[1` doesn't run.
+**The break key with `[1` set:** the interpreter waits a moment (about a quarter of a second) for a second key. A second Ctrl-C stops the program, so a runaway program can always be stopped; any other key is held for the next `?`. Then `[1` runs.
 
 **Unchecked builds** have `[1`, `[2` and `[3`. They accept `[0` but never run it, as they find no errors. On `[4` to `[9` they do what they do on any other character after `[`.
 
@@ -416,6 +427,18 @@ Because a program's screen control is in the escapes and not in a terminal's cod
 
 [↑ Back to top](#b8script-spec)
 
+## Versions
+
+The version is the high byte of the [version-and-flags cell](#memory-heap-and-machine-code), a count from 0:
+
+| Version | Spec |
+|---|---|
+| 0 | 1.0 |
+
+**A 1.x only adds.** After 1.0, a new minor version gives new meanings only to what this spec calls unsafe now (a reserved byte, `[` and a character it doesn't take, an event digit kept for later); anything that would change what a correct 1.0 program does waits for 2.0. So a program checks that the version is at least the one it needs, and a build of a later version runs it as well: `0_2+@256/; 1<( "Needs 1.1"$ 0)( ... 0)` runs the program in the second block only from version 1 on.
+
+[↑ Back to top](#b8script-spec)
+
 ## Traps
 
 <a id="tips-and-gotchas"></a>Behaviour the rules above imply, which surprises people. Advice on writing good B8Script is in [idioms.md](idioms.md) and [style.md](style.md).
@@ -433,7 +456,7 @@ Because a program's screen control is in the escapes and not in a terminal's cod
 - **The variable escape is for plain variables, read when printed.** `/x` prints the cell of variable x at the moment the string is printed, the same as `x@#`. It can't print an expression, a cell of an array or a value on the stack. A string printed later than it is built, or copied elsewhere and printed from there, prints the variable's value at that later time.
 - **Several `/~` in one string** each take a row and a column from under the string's address, in that order, the first pair nearest the address.
 - **A key ends a wait early.** `n?` returns as soon as a key comes, so a loop timed by `n?` runs faster while keys are pressed.
-- **System values live in the appendices.** The break-off address and similar values are per build (see [implementing.md](implementing.md)). A program that uses them is tied to that build. The heap limit is the exception: `0_@` reads it at the start of a run, on every build.
+- **System addresses live in the appendices.** They are per build (see [implementing.md](implementing.md)), and a program that uses them is tied to that build. Two values are on every build, in the first two heap cells at the start of a run: the heap limit (`0_@`) and the version-and-flags cell (`0_2+@`).
 - **A checked run is not proof.** A checked build zeros variables, and an unchecked build does not. A program that reads a variable before storing to it can work on one and fail on the other. Test once on an unchecked build too.
 
 ### Don't rely on
@@ -513,7 +536,7 @@ Forth is the family's common ancestor in spirit: postfix order, a data stack and
 | Parameters and locals | None: words share the 26 variables, and clobbering is the programmer's to avoid | Mouse passes parameters to macros |
 | Code as values | Anonymous blocks exist, but control flow doesn't use them | FALSE builds all its control flow on lambdas |
 | Leaving a word from inside a block | `\` leaves only the innermost block; see *Exit the caller from inside blocks* in [idioms.md](idioms.md#words-and-code-as-data) | Not checked for the other members |
-| System values | The heap-limit cell, read with `0_@` at the start of a run (the heap top and the remainder come from `0_` and `/` themselves) | MINT has more system variables: the carry, the heap pointer, loop indexes, the remainder and the stack depth |
+| System values | The heap-limit cell and the version-and-flags cell, read with `0_@` and `0_2+@` at the start of a run (the heap top and the remainder come from `0_` and `/` themselves) | MINT has more system variables: the carry, the heap pointer, loop indexes, the remainder and the stack depth |
 | Floating point | None | STABLE, as an option |
 | Storage | None of its own; machine code or the OS | STABLE saves blocks to a file |
 | Names | 26 words and 26 variables | The same limit across the family. Only Forth, outside it, has open-ended names |

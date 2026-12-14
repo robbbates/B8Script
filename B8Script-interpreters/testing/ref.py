@@ -19,8 +19,8 @@ The events (the spec's "Events"):
                0 ends the program (running [2), else it carries on
     [2  end    every ending: the end of the text, \\ at the top level, a stop
                by Ctrl-C, a stop by an error (after the report). Run with
-               both stacks cleared; [1, [2 and the break-off cell are cleared,
-               so a Ctrl-C during it stops at once. Its ] ends the program
+               both stacks cleared; [1 and [2 are cleared, so a Ctrl-C during
+               it stops at once. Its ] ends the program
     [3  idle   while 0? waits with no key; its ] goes back to the ?
 While [1 or [3 runs, its own cell is cleared: the event behaves as if it were
 unset, and the cell is put back when the body returns. An unchecked build
@@ -36,11 +36,10 @@ The model of the keyboard (what the builds do, and what the harnesses give):
    depend on exactly when a key is seen) and at each key read by ?.
  - A key from a poll other than Ctrl-C is held for the next ?, the newest
    winning. ? takes the held key first, then pressed keys, then typed input.
- - Ctrl-C with neither [1 nor the break-off cell set stops the program. With
-   either, the build waits about 250 ms for one more key: a second Ctrl-C
-   stops it; any other key is held. Typed input counts as that key (the
-   harnesses give a typed key to a tight loop of looks). Then the break-off
-   cell wins (Ctrl-C is the program's key, 3), or else [1 runs.
+ - Ctrl-C with [1 unset stops the program. With [1 set, the build waits
+   about 250 ms for one more key: a second Ctrl-C stops it; any other key is
+   held. Typed input counts as that key (the harnesses give a typed key to a
+   tight loop of looks). Then [1 runs.
  - [1 seen while ? waits abandons the ?, and the ? runs again when the body
    returns true, with its count (a line read starts again, empty).
 Endings: NUL, \\ with no closer, a stop by Ctrl-C, an error. NeedKey (0? or a
@@ -49,7 +48,10 @@ the run stops there, as the harnesses stop a build that waits for input.
 
 At the start of a run the heap limit (the first address the heap may not
 reach) is written in the first heap cell, without moving the heap top, so
-that 0_@ reads it.
+that 0_@ reads it, and beside it the version-and-flags cell (0_2+@): the
+version in the high byte, then the CPU (bits 4-7), the sub ID (bits 1-3) and
+the checked bit (bit 0). This model's CPU and sub ID are 0 unless a test
+gives the cell's whole value (vcell), as the runners do with the build's.
 """
 import sys
 
@@ -79,13 +81,16 @@ class Err(Exception):
         self.code, self.place = code, place
 
 
+VERSION = 0                    # the spec's version count: 0 is 1.0
+
 DS_MAX, RS_MAX = 250, 120      # only so that a runaway test ends: the real
                                # sizes differ from build to build
 
 
 class Ref:
     def __init__(self, prog, inp=b'', prog_at=0x9000, let=0x8000, linebuf=0x8100,
-                 heaplim=0xE000, retbyte=0xC9, cpm=False, checked=False, filepad=None, timed=()):
+                 heaplim=0xE000, retbyte=0xC9, cpm=False, checked=False, filepad=None, timed=(),
+                 vcell=None):
         self.m = bytearray(65536)
         self.pad = cpm if filepad is None else filepad
         if self.pad:
@@ -108,6 +113,8 @@ class Ref:
         self.progend = prog_at + len(prog) + 1      # the first byte after the NUL
         self.w(self.heapcell, self.progend)
         self.w(self.progend, heaplim)               # the heap limit, in the first heap cell
+        self.vcell = (VERSION << 8 | checked) if vcell is None else vcell
+        self.w(self.progend + 2, self.vcell)        # the version-and-flags cell, the second
         self.undef = set(range(0x41, 0x5B)) if checked else set()
         self.at = prog_at                           # where the character being run is
         self.ds = []
@@ -118,7 +125,6 @@ class Ref:
         self.keybuf = 0                             # a key held for the next ?
         self.timed = list(timed)
         self.pressed = []
-        self.brkoff = let + 0x7B                    # the break-off cell
         self.fired = []                             # (event, place) each time one runs: for tests
 
     # memory
@@ -240,17 +246,15 @@ class Ref:
         return self.pressed.pop(0) if self.pressed else 0
 
     def ctlc(self):
-        """Ctrl-C was read. Returns 'key' (the break key is off: 3 goes to the
-        program), or 'event' ([1 is to run); raises End to stop."""
-        if not self.m[self.brkoff] and not self.ev[1]:
+        """Ctrl-C was read. Returns 'event' ([1 is to run); raises End to
+        stop."""
+        if not self.ev[1]:
             raise End('break')
         second = self.look() or (self.inp.pop(0) if self.inp else 0)
         if second == 3:
             raise End('break')
         if second:
             self.keybuf = second
-        if self.m[self.brkoff]:
-            return 'key'
         if self.keybuf == 3:
             self.keybuf = 0
         return 'event'
@@ -261,12 +265,13 @@ class Ref:
         if not k:
             return
         self.keybuf = k
-        if k == 3 and self.ctlc() == 'event':
+        if k == 3:
+            self.ctlc()
             self.call(1, self.ip, STUB_BRK)
 
     def getk(self, typed=True):
-        """A key for ?, or 0. 3 only when the break key is off. Returns None
-        when [1 was started (the ? is to run again)."""
+        """A key for ?, or 0 (never Ctrl-C). Returns None when [1 was started
+        (the ? is to run again)."""
         k = self.keybuf
         self.keybuf = 0
         if not k:
@@ -274,7 +279,8 @@ class Ref:
         if not k and typed and self.inp:
             k = self.key()
         if k == 3:
-            return 3 if self.ctlc() == 'key' else None
+            self.ctlc()
+            return None
         return k
 
     # ---- events ---------------------------------------------------------
@@ -291,7 +297,6 @@ class Ref:
         if not body:
             return False
         self.ev[1] = self.ev[2] = 0
-        self.m[self.brkoff] = 0
         self.ds, self.rs = [], [STUB_END]
         self.ip = body
         self.fired.append((2, None))

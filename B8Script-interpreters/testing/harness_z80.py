@@ -70,11 +70,12 @@ def symbols(lst):
 
 def plat(lst, cpm=False):
     """A build's own addresses, for ref.py: where the program text, the
-    letter cells and the line buffer are, and the heap limit. (In the CP/M
-    runs the limit is the page of the BDOS entry, which is TRAP here.)"""
+    letter cells and the line buffer are, the heap limit and the
+    version-and-flags cell. (In the CP/M runs the limit is the page of the
+    BDOS entry, which is TRAP here.)"""
     sy = symbols(lst)
     return dict(prog_at=sy['PROG'], let=sy['LET'], linebuf=sy['LINEBUF'],
-                heaplim=(TRAP & 0xFF00) if cpm else sy['HEAPLIM'] << 8)
+                heaplim=(TRAP & 0xFF00) if cpm else sy['HEAPLIM'] << 8, vcell=sy.get('VFLAGS'))
 
 
 class Run:

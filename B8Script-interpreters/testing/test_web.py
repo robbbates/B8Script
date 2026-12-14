@@ -108,9 +108,9 @@ for layout, plat, pref in (('', None, {}), (' (page layout)', PAGE, PAGE_REF)):
     for n, p, i, t, which, _ in test_events.CASES:
         for checked in ((False,) if which == 'u' else (True,) if which == 'c' else (False, True)):
             name = f'events {n}' + (' (checked)' if checked else '') + layout
-            r = Ref(test_events.with_off(p, pref.get('let', 0x8000)), i, timed=t, checked=checked, **pref)
+            r = Ref(p, i, timed=t, checked=checked, **pref)
             exp = test_events.norm(r.run(20_000_000))
-            out, err = js(test_events.with_off(p, pref.get('let', 0x8000)), i, checked, steps=20_000_000,
+            out, err = js(p, i, checked, steps=20_000_000,
                           timed=t, plat=plat)
             got = test_events.norm(out)
             ok = got == exp and err == r.error

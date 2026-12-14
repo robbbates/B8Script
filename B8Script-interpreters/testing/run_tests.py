@@ -7,21 +7,52 @@ keys are pressed, whatever the program is doing, once it has printed n
 characters. If the runner keeps its last harness in runner.last, the number
 of times the keyboard was looked at (its .looks) is checked too.
 plat holds the build's own addresses for ref.py (prog_at, let, linebuf,
-heaplim), so that what a checked build reports can be compared exactly: a
-place, a heap limit, an address on the stack.
+heaplim, and vcell, the version-and-flags cell's value), so that what a
+checked build reports can be compared exactly: a place, a heap limit, an
+address on the stack.
 """
 import sys, os, re
 sys.path.insert(0, os.path.dirname(__file__))
 from ref import Ref
 from tests import SUITE, MC, ERRS, LOOSE, CHK
-from test_events import check_events
+from test_events import check_events, check_guard
 
 def expected(prog, inp, cpm, retbyte, plat, checked=False):
     return Ref(prog, inp, cpm=cpm, retbyte=retbyte, checked=checked, **plat).run(50_000_000)
 
+# The version-and-flags cell, as the spec gives it: the version (bits 8-15),
+# the CPU (4-7), the sub ID (1-3: CP/M on the Z80 and 8080, Windows on x86)
+# and the checked bit (0).
+VERSION = 0
+CPU_ID = {'z80': 1, '8080': 2, '6502': 3, '6809': 4, 'win32': 5, 'c': 6}
+
+def vcell(cpu, cpm, checked):
+    sub = 1 if cpm or cpu == 'win32' else 0
+    return VERSION << 8 | CPU_ID[cpu] << 4 | sub << 1 | int(checked)
+
+# A program reads the cell and its fields with the idioms of docs/idioms.md.
+VPROG = (b'0_2+@v! v@# 32\' v@256/;# 32\' v@240&16/;# 32\' v@14&2/;# 32\' v@1&# 32\' '
+         b'4_ 9_; 2+@ v@=#')
+
+def check_vcell(runner, cpu, cpm, checked, verbose=False):
+    """The cell holds the build's own value, by the spec's table, not by the
+    build's listing; 4_ keeps it."""
+    v = vcell(cpu, cpm, checked)
+    exp = b'%d %d %d %d %d -1' % (v, v >> 8, v >> 4 & 15, v >> 1 & 7, v & 1)
+    out, ended = runner(VPROG, b'')
+    if out != exp or ended != 'exit':
+        print(f'  FAIL vcell: ended={ended}\n    got {out!r}\n    exp {exp!r}')
+        return 1
+    if verbose:
+        print('  ok vcell', out)
+    return 0
+
 def check(runner, name, cpu, cpm, checked, retbyte, games=True, verbose=False, plat=None):
     fails = 0
-    plat = plat or {}
+    plat = dict(plat or {})
+    if plat.get('vcell') is None:
+        plat['vcell'] = vcell(cpu, cpm, checked)
+    fails += check_vcell(runner, cpu, cpm, checked, verbose)
     cases = list(SUITE) + [(n, p, i) for n, p, i, _ in MC.get(cpu, [])]
     cases += CHK if checked else LOOSE
     for n, p, i in cases:
@@ -57,8 +88,10 @@ def check(runner, name, cpu, cpm, checked, retbyte, games=True, verbose=False, p
                 print(f'  FAIL {n}: ended={ended}\n    got {out[-200:]!r}\n    exp {exp[-200:]!r}')
             elif verbose:
                 print('  ok', n, out[-40:])
-    fails += check_break(runner, checked, plat.get('let', 0x8000) + 0x7B, verbose)
+    fails += check_break(runner, checked, verbose)
     fails += check_events(runner, checked, plat, cpm, retbyte, verbose)
+    if checked:
+        fails += check_guard(runner, verbose)
     print(f'{name}: {"PASS" if not fails else str(fails)+" FAILED"}')
     return fails
 
@@ -70,11 +103,10 @@ LOOP = b'0i! 1( i@1+:i! 3000<) '       # busy for 3000 loop-backs: a dozen looks
 GOTO = b'[G};{] [L}:{] L x! x@:G'      # an endless loop made of word calls only
 CC = b'\x03'
 
-def break_tests(off):
+def break_tests():
     """(name, program, input, timed keys, output). An output of None means
     the program is stopped: an unchecked build prints nothing and ends, a
-    checked one reports B. off is the address of the break-off cell."""
-    on = b'1 %d. ' % off                # turn the break key off
+    checked one reports B."""
     return [
         # Ctrl-C stops a loop, a chain of word calls, and a program waiting for a key
         ('b_loop', b'1( 1)', b'', [(0, CC)], None),
@@ -87,21 +119,11 @@ def break_tests(off):
         ('b_newest', LOOP + b'0?# 1?#', b'', [(0, b'AB')], b'660'),
         ('b_first', LOOP + b'"x"$ 0?# 0?#', b'', [(0, b'A'), (1, b'B')], b'x6566'),
         ('b_typed', LOOP + b'0?# 0?#', b'CD', [], b'6768'),
-        # the break-off cell: Ctrl-C is a key like any other ...
-        ('b_off', on + LOOP + b'0?#', b'', [(0, CC)], b'3'),
-        ('b_offread', on + b'0?# 0?#', b'', [(0, CC + b'A')], b'365'),
-        ('b_offnewest', on + LOOP + b'0?# 1?#', b'', [(0, CC + b'A')], b'650'),
-        ('b_offslow', on + b'0?# "x"$ 0?#', b'', [(0, CC), (2, CC)], b'3x3'),
-        # ... but two of them in quick succession still stop the program
-        ('b_offtwice', on + b'1( 1)', b'', [(0, CC + CC)], None),
-        ('b_offtwice2', on + b'0?# "no"$', b'', [(0, CC + CC)], None),
-        # and the program can turn the break key on again
-        ('b_onagain', on + b'0 %d. 1( 1)' % off, b'', [(0, CC)], None),
     ]
 
-def check_break(runner, checked, off, verbose=False):
+def check_break(runner, checked, verbose=False):
     fails = 0
-    for n, p, i, timed, exp in break_tests(off):
+    for n, p, i, timed, exp in break_tests():
         out, ended = runner(p, i, timed=timed)
         if exp is not None:
             ok = out == exp

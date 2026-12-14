@@ -2950,12 +2950,14 @@ M_HIDE: DB      27,'[','?','2','5','l'+80h
 M_EOL:  DB      27,'[','K'+80h
 M_CSI:  DB      27,'['+80h
         ENDIF
+        IF      FULLR
+M_ERR:  DB      13,10,'Err',' '+80h
+        DB      ' @',' '+80h
+        ENDIF
         IF      FULLR+SHORTR*ANSI
 M_NL:   DB      13,10+80h
         ENDIF
         IF      FULLR
-M_ERR:  DB      13,10,'Err',' '+80h
-        DB      ' @',' '+80h
 M_STK:  DB      13,10,'D',':'+80h
 M_CD:   DB      ': ..','.'+80h
 M_C:    DB      ':'+80h

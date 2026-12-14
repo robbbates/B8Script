@@ -468,7 +468,7 @@
 011D                             ; ctl: the inner loop comes here for characters below 21h. A = c - 21h.
 011D   C6 21        CTL:      ADD   A,21h   ; back to c; zero only for NUL
 011F   20 03                  JR   NZ,next0   ; the rest are ignored
-0121   C3 16 08     ENDPROG:   JP   evend   ; the program has ended (see Events)
+0121   C3 1E 08     ENDPROG:   JP   evend   ; the program has ended (see Events)
 0124                          ENDIF      
 0124                             ; =============================================================================
 0124                             ;  The inner loop: read one character and sort it by range.
@@ -959,7 +959,7 @@
 0202   78                     LD   A,B   
 0203   12                     LD   (DE),A   
 0204   18 03                  JR   skipnx   
-0206   C3 BC 07     DEF2:     JP   evdef   ; not a letter: an event, a block, or W
+0206   C3 C4 07     DEF2:     JP   evdef   ; not a letter: an event, a block, or W
 0209                SKIPNX:      
 0209                          IF   CHECKED   
 0209   0B                     DEC   BC   ; back onto the letter, so that skip finds its
@@ -1346,7 +1346,7 @@
 0307                          DS   (1-CPM)*(1-FAST),0F7h   
 0307   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
 0308   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
-0309   C3 62 08     KTI:      JP   evidle   ; 0? found no key for a millisecond
+0309   C3 6A 08     KTI:      JP   evidle   ; 0? found no key for a millisecond
 030C                             ; =============================================================================
 030C                             ;  More routines (no handler starts past this point)
 030C                             ; =============================================================================
@@ -2028,7 +2028,7 @@
 0472                          IF   QK*CHECKED   
 0472   0B                     DEC   BC   ; NUL: the IP stays on it
 0473   CB 53                  BIT   2,E   ; the text ran out:
-0475   C2 16 08               JP   NZ,SKEND   ;   "\" with no closer ends the program
+0475   C2 1E 08               JP   NZ,SKEND   ;   "\" with no closer ends the program
 0478   ED 4B 3C 0C  SQ7:      LD   BC,(SKPL)   ; N. The place is the opener
 047C   3E 4E                  LD   A,"N"   
 047E   C3 5E 06               JP   errp   ; (errp drops skip's return address)
@@ -2635,8 +2635,8 @@
 0595   0B                     DEC   BC   ; back on the "?"
 0596   E1           EVB2:     POP   HL   
 0597   11 74 0C               LD   DE,EV1   
-059A   3E B9                  LD   A,evstb&0FFh   
-059C   C3 F7 07               JP   evcall   
+059A   3E C1                  LD   A,evstb&0FFh   
+059C   C3 FF 07               JP   evcall   
 059F                             ; getk: a key for "?", or A = 0 and the zero flag if there is none.
 059F   E5           GETK:     PUSH   HL   ; a held key goes first, and is taken out of
 05A0   21 7A 0C               LD   HL,KEYBUF   ;   the buffer
@@ -2913,8 +2913,8 @@
 06AD   6F                     LD   L,A   
 06AE   26 00                  LD   H,0   ; and the code on top
 06B0   FD 21 E0 0A            LD   IY,RSTOP   
-06B4   11 BB 07               LD   DE,evste   
-06B7   CD EC 07               CALL   evrp   
+06B4   11 C3 07               LD   DE,evste   
+06B7   CD F4 07               CALL   evrp   
 06BA                          ;*Macro unroll:  NEXT
 06BA                          DS   (1-CPM)*(1-FAST),0F7h   
 06BA   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
@@ -3033,7 +3033,7 @@
 0752   22                     DB   22h   
 0753                          ENDIF      
 0753                          IF   CHECKED*(1-EDITOR)   
-0753   C3 16 08               JP   evend   ; the end (with [2)
+0753   C3 1E 08               JP   evend   ; the end (with [2)
 0756                          ENDIF      
 0756                          IF   CHECKED*EDITOR   
                               JP   edbrk   ; the end (with [2), and back to the editor,
@@ -3712,16 +3712,25 @@
                                  ; load: read the file into PROG. No such file: no program. The text ends at
                                  ; the file"s first ^Z (1Ah), which pads a text file"s last record; one more
                                  ; goes after the last record, so the search always stops. And every line
-                                 ; must end in LF: a last line without one is given a CR LF. (The FCB is
-                                 ; clear after its name: the CCP left it so, or setname did.)
+                                 ; must end in LF: a last line without one is given a CR LF. A file that
+                                 ; leaves no room below the BDOS for that, its NUL and the two system cells
+                                 ; is no program: once a record ends in the BDOS's page or above, no more is
+                                 ; read. (A record starts at 00h or 80h in its page, so 7 bytes after it fit
+                                 ; if the next record starts below the BDOS's page.) (The FCB is clear after
+                                 ; its name: the CCP left it so, or setname did.)
                     LOAD:     LD   C,15   ; open (no such file: the first read fails
                               CALL   fbdos   ;   too)
                               LD   DE,PROG   
                     LD1:      LD   C,20   ; read the next 128 bytes
                               CALL   frec   
                               OR   A   
-                              JR   Z,ld1   
-                              LD   (HL),1Ah   ; (HL = where the record that failed would be)
+                              JR   NZ,ld3   ; the end of the file
+                              LD   A,(0007h)   ; the BDOS's page
+                              DEC   A   
+                              CP   D   
+                              JR   NC,ld1   ; the next record starts below it: room
+                              LD   HL,PROG   ; too long: no program
+                    LD3:      LD   (HL),1Ah   ; (HL = where the record that failed would be)
                               LD   HL,PROG-1   
                               LD   A,10   ; (a file with no text needs nothing added)
                     TR1:      INC   HL   
@@ -3756,8 +3765,8 @@
 0769                          IF   CPM*(1-EDITOR)   
 0769   11 5C 00               LD   DE,005Ch   ; open the file named on the command line
 076C   0E 0F                  LD   C,15   ; (no such file: the first read fails too,
-076E   CD 05 00               CALL   BDOS   ;   and the program is empty)
-0771   11 00 0D               LD   DE,PROG   
+076E   CD 05 00               CALL   BDOS   ;   and the program is empty; so is a file
+0771   11 00 0D               LD   DE,PROG   ;   too long to fit below the BDOS)
 0774   D5           LD1:      PUSH   DE   
 0775   0E 1A                  LD   C,26   ; set the DMA address
 0777   CD 05 00               CALL   BDOS   
@@ -3766,254 +3775,258 @@
 077F   CD 05 00               CALL   BDOS   
 0782   E1                     POP   HL   ; HL = the address this record went to
 0783   B7                     OR   A   
-0784   20 07                  JR   NZ,ld2   
+0784   20 0F                  JR   NZ,ld2   
 0786   11 80 00               LD   DE,128   
 0789   19                     ADD   HL,DE   
-078A   EB                     EX   DE,HL   
-078B   18 E7                  JR   ld1   
-078D   AF           LD2:      XOR   A   
-078E   77                     LD   (HL),A   ; the end of the file counts as NUL
-078F   23                     INC   HL   ; the heap starts after it, and its first
-0790   77                     LD   (HL),A   ;   cell holds the heap limit: the BDOS's
-0791   23                     INC   HL   ;   page; the second the version-and-flags
-0792   3A 07 00               LD   A,(0007h)   ;   cell
-0795   77                     LD   (HL),A   
-0796                          ;*Macro unroll:  VCELL
-0796   23                     INC   HL   
-0797   36 13                  LD   (HL),VFLAGS&0FFh   
-0799   23                     INC   HL   
-079A   36 00                  LD   (HL),VFLAGS/256   
-079C   2B                     DEC   HL   
-079D   2B                     DEC   HL   
-079E   2B                     DEC   HL   
-079F   AF                     XOR   A   
-07A0   01 00 0D               LD   BC,PROG   ; the IP
-07A3                          ENDIF      
-07A3                          IF   CPM*(1-EDITOR)*QK   
-07A3   CD BB 04               CALL   skclr   ; an empty skip cache (keeps A and HL)
-07A6                          ENDIF      
-07A6                          IF   CPM*(1-EDITOR)*(1-CPST2)   
+078A   EB                     EX   DE,HL   ; DE = where the next one goes: it, a NUL
+078B   3A 07 00               LD   A,(0007h)   ;   and the two system cells fit below the
+078E   3D                     DEC   A   ;   BDOS if it starts below the BDOS's page
+078F   BA                     CP   D   ;   (it starts at 00h or 80h in a page)
+0790   30 E2                  JR   NC,ld1   
+0792   21 00 0D               LD   HL,PROG   ; too long: no program
+0795   AF           LD2:      XOR   A   
+0796   77                     LD   (HL),A   ; the end of the file counts as NUL
+0797   23                     INC   HL   ; the heap starts after it, and its first
+0798   77                     LD   (HL),A   ;   cell holds the heap limit: the BDOS's
+0799   23                     INC   HL   ;   page; the second the version-and-flags
+079A   3A 07 00               LD   A,(0007h)   ;   cell
+079D   77                     LD   (HL),A   
+079E                          ;*Macro unroll:  VCELL
+079E   23                     INC   HL   
+079F   36 13                  LD   (HL),VFLAGS&0FFh   
+07A1   23                     INC   HL   
+07A2   36 00                  LD   (HL),VFLAGS/256   
+07A4   2B                     DEC   HL   
+07A5   2B                     DEC   HL   
+07A6   2B                     DEC   HL   
+07A7   AF                     XOR   A   
+07A8   01 00 0D               LD   BC,PROG   ; the IP
+07AB                          ENDIF      
+07AB                          IF   CPM*(1-EDITOR)*QK   
+07AB   CD BB 04               CALL   skclr   ; an empty skip cache (keeps A and HL)
+07AE                          ENDIF      
+07AE                          IF   CPM*(1-EDITOR)*(1-CPST2)   
                               JP   st2   ; (in the first page)
-07A6                          ENDIF      
-07A6                          IF   CPST2*CHECKED   
-07A6   22 7C 0C               LD   (HEAP),HL   
-07A9                          ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
-07A9                          DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
-07A9   CD                     DS   CPM,0CDh   
-07AA   BA                     DS   CPM,ANEG&0FFh   
-07AB   05                     DS   CPM,ANEG/256   
-07AC   22 38 0C               LD   (NPEND),HL   ;   release below it
-07AF                          ENDIF      
-07AF                          IF   CPST2*(1-CHECKED)   
+07AE                          ENDIF      
+07AE                          IF   CPST2*CHECKED   
+07AE   22 7C 0C               LD   (HEAP),HL   
+07B1                          ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
+07B1                          DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
+07B1   CD                     DS   CPM,0CDh   
+07B2   BA                     DS   CPM,ANEG&0FFh   
+07B3   05                     DS   CPM,ANEG/256   
+07B4   22 38 0C               LD   (NPEND),HL   ;   release below it
+07B7                          ENDIF      
+07B7                          IF   CPST2*(1-CHECKED)   
                               CALL   evini   ; the heap, no key held, no event (the
-07AF                          ENDIF      ;   checked build has cleared the rest)
-07AF                          IF   CPST2   
-07AF                          ;*Macro unroll:  SETIX
-07AF   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
-07B0   21                     DS   CPM+FAST-CPM*FAST,21h   
-07B1   24                     DS   CPM+FAST-CPM*FAST,ANXT&0FFh   
-07B2   01                     DS   CPM+FAST-CPM*FAST,ANXT/256   
-07B3   FD 21 E0 0A            LD   IY,RSTOP   ; the return stack is empty
-07B7                          ;*Macro unroll:  NEXT                    ; (its return address is thrown away)
-07B7                          DS   (1-CPM)*(1-FAST),0F7h   ; (its return address is thrown away)
+07B7                          ENDIF      ;   checked build has cleared the rest)
+07B7                          IF   CPST2   
+07B7                          ;*Macro unroll:  SETIX
 07B7   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
-07B8   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
-07B9                          ENDIF      
-07B9                             ; =============================================================================
-07B9                             ;  Events (the spec's "Events")
-07B9                             ; 
-07B9                             ;    [d body]  gives the body to event d, 0-3; [d] clears it. [4 to [9 are
-07B9                             ;              reserved: the checked build stops with W, the unchecked one
-07B9                             ;              takes them as "[ ".
-07B9                             ;    [0 error  checked builds: the stacks are cleared, ( addr code -- ) is
-07B9                             ;              pushed, and its "]" ends the program (running [2). Not B. It
-07B9                             ;              stays set; but an error in its own text, from its body's
-07B9                             ;              first character to its "]", is reported as usual. An
-07B9                             ;              unchecked build stores the body and never runs it.
-07B9                             ;    [1 break  Ctrl-C, at the break poll or while "?" waits. Its "]" takes a
-07B9                             ;              flag: 0 ends the program (running [2), else it carries on.
-07B9                             ;    [2 end    every ending: the NUL, "\" with no closer, a stop by Ctrl-C or
-07B9                             ;              an error. Both stacks are cleared first, and so are [1 and
-07B9                             ;              [2, so a Ctrl-C during it stops at once.
-07B9                             ;    [3 idle   while 0? waits with no key; its "]" goes back to the "?".
-07B9                             ; 
-07B9                             ;  While [1 or [3 runs, its own cell is clear: the event behaves as unset.
-07B9                             ;  It is put back when the body returns. A body is called with three entries
-07B9                             ;  on the return stack: where to carry on, the body (to put back), and a
-07B9                             ;  stub, a NUL in this image. "]" reaches the NUL, the inner loop goes to
-07B9                             ;  endprog as for any NUL, and evend tells the stubs apart by the IP. [0 and
-07B9                             ;  [2 push only the end stub: they never come back.
-07B9                             ; 
-07B9                             ;  An event body runs between commands: at the break poll (rpoll, closeq,
-07B9                             ;  and the fast build's fs_close and word entries), at an ending, or after
-07B9                             ;  "?" has been abandoned, with the IP back on the "?" so that it runs again
-07B9                             ;  when the body returns.
-07B9                             ; 
-07B9                             ;  Every run starts with no event set: the unchecked startup clears the cells
-07B9                             ;  (evini), the checked one clears the letter page's lower half, and the
-07B9                             ;  editor clears them before each run (st0).
-07B9                             ; =============================================================================
-07B9   00           EVSTB:    DB   0   ; a break body returns here,
-07BA   00           EVSTI:    DB   0   ;   an idle body here,
-07BB   00           EVSTE:    DB   0   ;   and an error or end body here: the end
-07BC                EVPAGE:   EQU   evste/256-evstb/256   ; (the stubs must share a page: evend
-07BC                          IF   EVPAGE   ;   looks at it once for all three. This
+07B8   21                     DS   CPM+FAST-CPM*FAST,21h   
+07B9   24                     DS   CPM+FAST-CPM*FAST,ANXT&0FFh   
+07BA   01                     DS   CPM+FAST-CPM*FAST,ANXT/256   
+07BB   FD 21 E0 0A            LD   IY,RSTOP   ; the return stack is empty
+07BF                          ;*Macro unroll:  NEXT                    ; (its return address is thrown away)
+07BF                          DS   (1-CPM)*(1-FAST),0F7h   ; (its return address is thrown away)
+07BF   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
+07C0   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
+07C1                          ENDIF      
+07C1                             ; =============================================================================
+07C1                             ;  Events (the spec's "Events")
+07C1                             ; 
+07C1                             ;    [d body]  gives the body to event d, 0-3; [d] clears it. [4 to [9 are
+07C1                             ;              reserved: the checked build stops with W, the unchecked one
+07C1                             ;              takes them as "[ ".
+07C1                             ;    [0 error  checked builds: the stacks are cleared, ( addr code -- ) is
+07C1                             ;              pushed, and its "]" ends the program (running [2). Not B. It
+07C1                             ;              stays set; but an error in its own text, from its body's
+07C1                             ;              first character to its "]", is reported as usual. An
+07C1                             ;              unchecked build stores the body and never runs it.
+07C1                             ;    [1 break  Ctrl-C, at the break poll or while "?" waits. Its "]" takes a
+07C1                             ;              flag: 0 ends the program (running [2), else it carries on.
+07C1                             ;    [2 end    every ending: the NUL, "\" with no closer, a stop by Ctrl-C or
+07C1                             ;              an error. Both stacks are cleared first, and so are [1 and
+07C1                             ;              [2, so a Ctrl-C during it stops at once.
+07C1                             ;    [3 idle   while 0? waits with no key; its "]" goes back to the "?".
+07C1                             ; 
+07C1                             ;  While [1 or [3 runs, its own cell is clear: the event behaves as unset.
+07C1                             ;  It is put back when the body returns. A body is called with three entries
+07C1                             ;  on the return stack: where to carry on, the body (to put back), and a
+07C1                             ;  stub, a NUL in this image. "]" reaches the NUL, the inner loop goes to
+07C1                             ;  endprog as for any NUL, and evend tells the stubs apart by the IP. [0 and
+07C1                             ;  [2 push only the end stub: they never come back.
+07C1                             ; 
+07C1                             ;  An event body runs between commands: at the break poll (rpoll, closeq,
+07C1                             ;  and the fast build's fs_close and word entries), at an ending, or after
+07C1                             ;  "?" has been abandoned, with the IP back on the "?" so that it runs again
+07C1                             ;  when the body returns.
+07C1                             ; 
+07C1                             ;  Every run starts with no event set: the unchecked startup clears the cells
+07C1                             ;  (evini), the checked one clears the letter page's lower half, and the
+07C1                             ;  editor clears them before each run (st0).
+07C1                             ; =============================================================================
+07C1   00           EVSTB:    DB   0   ; a break body returns here,
+07C2   00           EVSTI:    DB   0   ;   an idle body here,
+07C3   00           EVSTE:    DB   0   ;   and an error or end body here: the end
+07C4                EVPAGE:   EQU   evste/256-evstb/256   ; (the stubs must share a page: evend
+07C4                          IF   EVPAGE   ;   looks at it once for all three. This
                               DW   evstubs_split   ;   stops the assembly if they don't.)
-07BC                          ENDIF      
-07BC                             ; evdef: "[" and not a letter (E = the character - "A"). A digit 0-3 is an
-07BC                             ; event: its cell gets the body"s address, or 0 for "[d]'. A space (or, in
-07BC                             ; the unchecked build, anything else) is an anonymous block.
-07BC   7B           EVDEF:    LD   A,E   
-07BD   C6 11                  ADD   A,"A"-"0"   ; a digit gives 0-9
-07BF   FE 04                  CP   4   
-07C1   30 1D                  JR   NC,evd3   
-07C3   87                     ADD   A,A   ; the cell: 0 at +3Eh, 1-3 at +74h, +76h, +78h
-07C4   20 02                  JR   NZ,evd1   
-07C6   3E CC                  LD   A,3Eh-72h   
-07C8   C6 72        EVD1:     ADD   A,72h   
-07CA   5F                     LD   E,A   
-07CB   16 0C                  LD   D,LETPAGE   
-07CD   E5                     PUSH   HL   
-07CE   60                     LD   H,B   
-07CF   69                     LD   L,C   ; the body,
-07D0   0A                     LD   A,(BC)   
-07D1   FE 5D                  CP   "]"   
-07D3   20 03                  JR   NZ,evd2   
-07D5   2E 00                  LD   L,0   ;   or 0 for an empty one (the high byte is
-07D7   65                     LD   H,L   ;   enough, but both are cleared)
-07D8   EB           EVD2:     EX   DE,HL   
-07D9   73                     LD   (HL),E   
-07DA   2C                     INC   L   
-07DB   72                     LD   (HL),D   
-07DC   E1                     POP   HL   
-07DD   C3 09 02               JP   skipnx   
-07E0                EVD3:        
-07E0                          IF   CHECKED   
-07E0   7B                     LD   A,E   
-07E1   FE DF                  CP   " "-"A"+256   
-07E3   C2 76 06               JP   NZ,e_brack   ; anything but a letter, a space or 0-3
-07E6                          ENDIF      
-07E6   E5                     PUSH   HL   ; an anonymous block: push its address
-07E7   60                     LD   H,B   
-07E8   69                     LD   L,C   
-07E9   C3 09 02               JP   skipnx   
-07EC                             ; evrp: push DE on the return stack.
-07EC   FD 2B        EVRP:     DEC   IY   
-07EE   FD 2B                  DEC   IY   
-07F0   FD 73 00               LD   (IY+0),E   
-07F3   FD 72 01               LD   (IY+1),D   
-07F6   C9                     RET      
-07F7                             ; evcall: run the body of [1 or [3 and come back. DE -> its cell (not 0),
-07F7                             ; BC = where to carry on afterwards, A = the stub's low byte. TOS is kept.
-07F7   E5           EVCALL:   PUSH   HL   
-07F8   F5                     PUSH   AF   
-07F9   D5                     PUSH   DE   
-07FA   50                     LD   D,B   
-07FB   59                     LD   E,C   
-07FC   CD EC 07               CALL   evrp   ; where to carry on
-07FF   E1                     POP   HL   
-0800   4E                     LD   C,(HL)   ; the body ...
-0801   36 00                  LD   (HL),0   
-0803   2C                     INC   L   
-0804   46                     LD   B,(HL)   
-0805   36 00                  LD   (HL),0   ; ... and its cell is clear while it runs
-0807   50                     LD   D,B   
-0808   59                     LD   E,C   
-0809   CD EC 07               CALL   evrp   ; the body, to put back
-080C   F1                     POP   AF   
-080D   5F                     LD   E,A   
-080E   16 07                  LD   D,evstb/256   
-0810   CD EC 07               CALL   evrp   ; the stub
-0813   E1                     POP   HL   
-0814                          ;*Macro unroll:  NEXT
-0814                          DS   (1-CPM)*(1-FAST),0F7h   
-0814   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
-0815   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
-0816                             ; evend: every ending comes here: endprog (the NUL), SKEND ("\" with no
-0816                             ; closer), brk (an unchecked build's break) and the end of the report. A NUL
-0816                             ; that was one of the stubs is a body returning. (In the editor build a run
-0816                             ; that stopped on an error or a break comes in at edbrk, and one that ended
-0816                             ; inside skip at skend, which drops skip's return address.)
-0816                          IF   EDITOR   
+07C4                          ENDIF      
+07C4                             ; evdef: "[" and not a letter (E = the character - "A"). A digit 0-3 is an
+07C4                             ; event: its cell gets the body"s address, or 0 for "[d]'. A space (or, in
+07C4                             ; the unchecked build, anything else) is an anonymous block.
+07C4   7B           EVDEF:    LD   A,E   
+07C5   C6 11                  ADD   A,"A"-"0"   ; a digit gives 0-9
+07C7   FE 04                  CP   4   
+07C9   30 1D                  JR   NC,evd3   
+07CB   87                     ADD   A,A   ; the cell: 0 at +3Eh, 1-3 at +74h, +76h, +78h
+07CC   20 02                  JR   NZ,evd1   
+07CE   3E CC                  LD   A,3Eh-72h   
+07D0   C6 72        EVD1:     ADD   A,72h   
+07D2   5F                     LD   E,A   
+07D3   16 0C                  LD   D,LETPAGE   
+07D5   E5                     PUSH   HL   
+07D6   60                     LD   H,B   
+07D7   69                     LD   L,C   ; the body,
+07D8   0A                     LD   A,(BC)   
+07D9   FE 5D                  CP   "]"   
+07DB   20 03                  JR   NZ,evd2   
+07DD   2E 00                  LD   L,0   ;   or 0 for an empty one (the high byte is
+07DF   65                     LD   H,L   ;   enough, but both are cleared)
+07E0   EB           EVD2:     EX   DE,HL   
+07E1   73                     LD   (HL),E   
+07E2   2C                     INC   L   
+07E3   72                     LD   (HL),D   
+07E4   E1                     POP   HL   
+07E5   C3 09 02               JP   skipnx   
+07E8                EVD3:        
+07E8                          IF   CHECKED   
+07E8   7B                     LD   A,E   
+07E9   FE DF                  CP   " "-"A"+256   
+07EB   C2 76 06               JP   NZ,e_brack   ; anything but a letter, a space or 0-3
+07EE                          ENDIF      
+07EE   E5                     PUSH   HL   ; an anonymous block: push its address
+07EF   60                     LD   H,B   
+07F0   69                     LD   L,C   
+07F1   C3 09 02               JP   skipnx   
+07F4                             ; evrp: push DE on the return stack.
+07F4   FD 2B        EVRP:     DEC   IY   
+07F6   FD 2B                  DEC   IY   
+07F8   FD 73 00               LD   (IY+0),E   
+07FB   FD 72 01               LD   (IY+1),D   
+07FE   C9                     RET      
+07FF                             ; evcall: run the body of [1 or [3 and come back. DE -> its cell (not 0),
+07FF                             ; BC = where to carry on afterwards, A = the stub's low byte. TOS is kept.
+07FF   E5           EVCALL:   PUSH   HL   
+0800   F5                     PUSH   AF   
+0801   D5                     PUSH   DE   
+0802   50                     LD   D,B   
+0803   59                     LD   E,C   
+0804   CD F4 07               CALL   evrp   ; where to carry on
+0807   E1                     POP   HL   
+0808   4E                     LD   C,(HL)   ; the body ...
+0809   36 00                  LD   (HL),0   
+080B   2C                     INC   L   
+080C   46                     LD   B,(HL)   
+080D   36 00                  LD   (HL),0   ; ... and its cell is clear while it runs
+080F   50                     LD   D,B   
+0810   59                     LD   E,C   
+0811   CD F4 07               CALL   evrp   ; the body, to put back
+0814   F1                     POP   AF   
+0815   5F                     LD   E,A   
+0816   16 07                  LD   D,evstb/256   
+0818   CD F4 07               CALL   evrp   ; the stub
+081B   E1                     POP   HL   
+081C                          ;*Macro unroll:  NEXT
+081C                          DS   (1-CPM)*(1-FAST),0F7h   
+081C   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
+081D   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
+081E                             ; evend: every ending comes here: endprog (the NUL), SKEND ("\" with no
+081E                             ; closer), brk (an unchecked build's break) and the end of the report. A NUL
+081E                             ; that was one of the stubs is a body returning. (In the editor build a run
+081E                             ; that stopped on an error or a break comes in at edbrk, and one that ended
+081E                             ; inside skip at skend, which drops skip's return address.)
+081E                          IF   EDITOR   
                     EDBRK:    LD   A,1   ; the editor clears both stacks when this
                               LD   (ENDERR),A   ;   run is over (see edx)
                               DB   3Eh   ; (LD A,n: steps over the POP)
                     SKEND:    POP   DE   
-0816                          ENDIF      
-0816   78           EVEND:    LD   A,B   
-0817   FE 07                  CP   evstb/256   
-0819   20 24                  JR   NZ,eve2   
-081B   79                     LD   A,C   
-081C   D6 BA                  SUB   (evstb+1)&0FFh   ; 0: the break stub, 1: the idle stub
-081E   28 0C                  JR   Z,evbr   
-0820   3D                     DEC   A   
-0821   20 1C                  JR   NZ,eve2   
-0823                          ;*Macro unroll:  POPR                    ; idle: put [3 back, and run the '?' again
-0823                          DS   1-CPM,0CFh   ; idle: put [3 back, and run the "?" again
-0823   CD                     DS   CPM,0CDh   
-0824   AF                     DS   CPM,AROP&0FFh   
-0825   05                     DS   CPM,AROP/256   
-0826   ED 53 78 0C            LD   (EV3),DE   
-082A   18 0C                  JR   evr   
-082C                          ;*Macro unroll: evbr:   POPR                    ; break: put [1 back, and look at the flag
-082C                EVBR:     DS   1-CPM,0CFh   ; break: put [1 back, and look at the flag
-082C   CD                     DS   CPM,0CDh   
-082D   AF                     DS   CPM,AROP&0FFh   
-082E   05                     DS   CPM,AROP/256   
-082F   ED 53 74 0C            LD   (EV1),DE   
-0833   7C                     LD   A,H   
-0834   B5                     OR   L   
-0835   E1                     POP   HL   
-0836   28 07                  JR   Z,eve2   ; 0: the end
-0838                          ;*Macro unroll: evr:    POPR                    ; carry on
-0838                EVR:      DS   1-CPM,0CFh   ; carry on
-0838   CD                     DS   CPM,0CDh   
-0839   AF                     DS   CPM,AROP&0FFh   
-083A   05                     DS   CPM,AROP/256   
-083B   42                     LD   B,D   
-083C   4B                     LD   C,E   
-083D                          ;*Macro unroll:  NEXT
-083D                          DS   (1-CPM)*(1-FAST),0F7h   
-083D   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
-083E   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
-083F                             ; The end: run [2 if it is set, with both stacks cleared. [1 and [2 are
-083F                             ; cleared, so a Ctrl-C now stops at once. With no [2,
-083F                             ; EXIT gets TOS as it was (the editor's edend keeps it).
-083F   ED 5B 76 0C  EVE2:     LD   DE,(EV2)   
-0843   7A                     LD   A,D   
-0844   B3                     OR   E   
-0845   CA 00 00               JP   Z,EXIT   
-0848   42                     LD   B,D   
-0849   4B                     LD   C,E   ; the IP: the body
-084A   21 00 00               LD   HL,0   
-084D   22 74 0C               LD   (EV1),HL   
-0850   22 76 0C               LD   (EV2),HL   
-0853   31 FC 0B               LD   SP,DSTOP   
-0856   FD 21 E0 0A            LD   IY,RSTOP   
-085A   11 BB 07               LD   DE,evste   
-085D   CD EC 07               CALL   evrp   
-0860                          ;*Macro unroll:  NEXT
-0860                          DS   (1-CPM)*(1-FAST),0F7h   
-0860   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
-0861   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
-0862                             ; evidle: 0? found no key in a millisecond (HL = 0, the count). With [3 set,
-0862                             ; the "?" is left with its 0 on top, and runs again when the body returns.
-0862   ED 5B 78 0C  EVIDLE:   LD   DE,(EV3)   
-0866   7A                     LD   A,D   
-0867   B3                     OR   E   
-0868   CA BF 02               JP   Z,kt1   
-086B   0B                     DEC   BC   ; back on the "?"
-086C   11 78 0C               LD   DE,EV3   
-086F   3E BA                  LD   A,evsti&0FFh   
-0871   C3 F7 07               JP   evcall   
-0874                          IF   (1-CHECKED)*(1-EDITOR)   
+081E                          ENDIF      
+081E   78           EVEND:    LD   A,B   
+081F   FE 07                  CP   evstb/256   
+0821   20 24                  JR   NZ,eve2   
+0823   79                     LD   A,C   
+0824   D6 C2                  SUB   (evstb+1)&0FFh   ; 0: the break stub, 1: the idle stub
+0826   28 0C                  JR   Z,evbr   
+0828   3D                     DEC   A   
+0829   20 1C                  JR   NZ,eve2   
+082B                          ;*Macro unroll:  POPR                    ; idle: put [3 back, and run the '?' again
+082B                          DS   1-CPM,0CFh   ; idle: put [3 back, and run the "?" again
+082B   CD                     DS   CPM,0CDh   
+082C   AF                     DS   CPM,AROP&0FFh   
+082D   05                     DS   CPM,AROP/256   
+082E   ED 53 78 0C            LD   (EV3),DE   
+0832   18 0C                  JR   evr   
+0834                          ;*Macro unroll: evbr:   POPR                    ; break: put [1 back, and look at the flag
+0834                EVBR:     DS   1-CPM,0CFh   ; break: put [1 back, and look at the flag
+0834   CD                     DS   CPM,0CDh   
+0835   AF                     DS   CPM,AROP&0FFh   
+0836   05                     DS   CPM,AROP/256   
+0837   ED 53 74 0C            LD   (EV1),DE   
+083B   7C                     LD   A,H   
+083C   B5                     OR   L   
+083D   E1                     POP   HL   
+083E   28 07                  JR   Z,eve2   ; 0: the end
+0840                          ;*Macro unroll: evr:    POPR                    ; carry on
+0840                EVR:      DS   1-CPM,0CFh   ; carry on
+0840   CD                     DS   CPM,0CDh   
+0841   AF                     DS   CPM,AROP&0FFh   
+0842   05                     DS   CPM,AROP/256   
+0843   42                     LD   B,D   
+0844   4B                     LD   C,E   
+0845                          ;*Macro unroll:  NEXT
+0845                          DS   (1-CPM)*(1-FAST),0F7h   
+0845   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
+0846   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
+0847                             ; The end: run [2 if it is set, with both stacks cleared. [1 and [2 are
+0847                             ; cleared, so a Ctrl-C now stops at once. With no [2,
+0847                             ; EXIT gets TOS as it was (the editor's edend keeps it).
+0847   ED 5B 76 0C  EVE2:     LD   DE,(EV2)   
+084B   7A                     LD   A,D   
+084C   B3                     OR   E   
+084D   CA 00 00               JP   Z,EXIT   
+0850   42                     LD   B,D   
+0851   4B                     LD   C,E   ; the IP: the body
+0852   21 00 00               LD   HL,0   
+0855   22 74 0C               LD   (EV1),HL   
+0858   22 76 0C               LD   (EV2),HL   
+085B   31 FC 0B               LD   SP,DSTOP   
+085E   FD 21 E0 0A            LD   IY,RSTOP   
+0862   11 C3 07               LD   DE,evste   
+0865   CD F4 07               CALL   evrp   
+0868                          ;*Macro unroll:  NEXT
+0868                          DS   (1-CPM)*(1-FAST),0F7h   
+0868   DD                     DS   CPM+FAST-CPM*FAST,0DDh   
+0869   E9                     DS   CPM+FAST-CPM*FAST,0E9h   
+086A                             ; evidle: 0? found no key in a millisecond (HL = 0, the count). With [3 set,
+086A                             ; the "?" is left with its 0 on top, and runs again when the body returns.
+086A   ED 5B 78 0C  EVIDLE:   LD   DE,(EV3)   
+086E   7A                     LD   A,D   
+086F   B3                     OR   E   
+0870   CA BF 02               JP   Z,kt1   
+0873   0B                     DEC   BC   ; back on the "?"
+0874   11 78 0C               LD   DE,EV3   
+0877   3E C2                  LD   A,evsti&0FFh   
+0879   C3 FF 07               JP   evcall   
+087C                          IF   (1-CHECKED)*(1-EDITOR)   
                                  ; evini: the unchecked startup, with HL = the heap's first address and A = 0:
                                  ; the heap pointer, the heap limit and the version-and-flags cell in the
                                  ; first two heap cells (in a CP/M build the loader has written them), no key
                                  ; held, no event set.
                     EVINI:    LD   (HEAP),HL   
-0874                          ENDIF      
-0874                          IF   (1-CHECKED)*(1-EDITOR)*(1-CPM)   
+087C                          ENDIF      
+087C                          IF   (1-CHECKED)*(1-EDITOR)*(1-CPM)   
                               LD   (HL),A   
                               INC   HL   
                               LD   (HL),HEAPLIM   
@@ -4022,8 +4035,8 @@
                               LD   (HL),VFLAGS&0FFh   
                               INC   HL   
                               LD   (HL),VFLAGS/256   
-0874                          ENDIF      
-0874                          IF   (1-CHECKED)*(1-EDITOR)   
+087C                          ENDIF      
+087C                          IF   (1-CHECKED)*(1-EDITOR)   
                               LD   H,A   
                               LD   L,A   
                               LD   (KEYBUF),HL   
@@ -4031,8 +4044,8 @@
                               LD   (EV2),HL   
                               LD   (EV3),HL   
                               RET      
-0874                          ENDIF      
-0874                          IF   FAST   
+087C                          ENDIF      
+087C                          IF   FAST   
                                  ; =============================================================================
                                  ;  The fast build (SPEED = 2)
                                  ; 
@@ -5395,8 +5408,8 @@
                               DS   FAST,66h   
                               DS   FAST,6Fh   
                               DS   FAST,0E9h   
-0874                          ENDIF      
-0874                          IF   FAST*(1-CHECKED)   
+087C                          ENDIF      
+087C                          IF   FAST*(1-CHECKED)   
                                  ; a-z, unchecked: a variable followed by "@" or "!" is fetched or stored in
                                  ; the same step.
                     FVA:      LD   HL,LET+40h+0   ; a
@@ -6162,8 +6175,8 @@
                               DS   FAST,0E9h   
                     FSTORE:   EQU   fs_store   
                     FCSTORE:   EQU   fs_cstore   
-0874                          ENDIF      
-0874                          IF   FAST*CHECKED   
+087C                          ENDIF      
+087C                          IF   FAST*CHECKED   
                                  ; a-z, checked: push the cell's address (a checked build checks the stacks
                                  ; between the variable and what follows it, so it keeps them apart)
                     FVA:      LD   HL,LET+40h+0   ; a
@@ -6614,8 +6627,8 @@
                     FSTORE:   EQU   ftstore   
                     FCSTORE:   EQU   ftcstore   
                     FUPD:     EQU   ftupd   
-0874                          ENDIF      
-0874                          IF   FAST   
+087C                          ENDIF      
+087C                          IF   FAST   
                     FNUL:     EX   DE,HL   ; NUL: the end of the program (or a body
                               JP   evend   ;   returning to its stub: see Events)
                     FIGN:     EX   DE,HL   ; 01h-20h and DEL (and 80h-FFh unchecked): nothing
@@ -6701,16 +6714,16 @@
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; E8h
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; F0h
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; F8h
-0874                          ENDIF      
-0874                          IF   CPM   
-0874                             ; RAM pages, after the image
-0874                CPAGE:    EQU   (imgend + 255) / 256   ; the skip cache (QK builds), first, so
-0874                RSPAGE:   EQU   CPAGE + QK   ;   that the letter page is still the one
-0874                DSPAGE:   EQU   RSPAGE + 1   ;   just below the program text
-0874                LETPAGE:   EQU   RSPAGE + 2   
-0874                PROG:     EQU   LETPAGE*256 + 256   
-0874                          ENDIF      
-0874                IMGEND:      
+087C                          ENDIF      
+087C                          IF   CPM   
+087C                             ; RAM pages, after the image
+087C                CPAGE:    EQU   (imgend + 255) / 256   ; the skip cache (QK builds), first, so
+087C                RSPAGE:   EQU   CPAGE + QK   ;   that the letter page is still the one
+087C                DSPAGE:   EQU   RSPAGE + 1   ;   just below the program text
+087C                LETPAGE:   EQU   RSPAGE + 2   
+087C                PROG:     EQU   LETPAGE*256 + 256   
+087C                          ENDIF      
+087C                IMGEND:      
 
 
 CPM:                0001 DEFINED AT LINE 41
@@ -7245,7 +7258,7 @@ QK:                 0001 DEFINED AT LINE 56
                     > USED AT LINE 69
                     > USED AT LINE 73
                     > USED AT LINE 75
-                    > USED AT LINE 4701
+                    > USED AT LINE 4714
 ELNO:               0000 DEFINED AT LINE 57
                     > USED AT LINE 59
 ELIN:               0001 DEFINED AT LINE 59
@@ -7260,9 +7273,9 @@ VFLAGS:             0013 DEFINED AT LINE 78
                     > USED AT LINE 276
 BDOS:               0005 DEFINED AT LINE 141
                     > USED AT LINE 2360
-                    > USED AT LINE 3355
-                    > USED AT LINE 3359
-                    > USED AT LINE 3362
+                    > USED AT LINE 3364
+                    > USED AT LINE 3368
+                    > USED AT LINE 3371
 BASE:               0100 DEFINED AT LINE 142
                     > USED AT LINE 344
                     > USED AT LINE 2163
@@ -7270,8 +7283,8 @@ BASE:               0100 DEFINED AT LINE 142
                     > USED AT LINE 2165
                     > USED AT LINE 2166
 EXIT:               0000 DEFINED AT LINE 145
-                    > USED AT LINE 3553
-SKEND:              0816 DEFINED AT LINE 189
+                    > USED AT LINE 3566
+SKEND:              081E DEFINED AT LINE 189
                     > USED AT LINE 1801
 MSLOOP:             0004 DEFINED AT LINE 192
                     > USED AT LINE 1128
@@ -7290,11 +7303,11 @@ LET:                0C00 DEFINED AT LINE 201
                     > USED AT LINE 218
                     > USED AT LINE 220
                     > USED AT LINE 222
-                    > USED AT LINE 3346
+                    > USED AT LINE 3355
 HEAP:               0C7C DEFINED AT LINE 202
                     > USED AT LINE 643
                     > USED AT LINE 651
-                    > USED AT LINE 3391
+                    > USED AT LINE 3404
 RSAVE:              0C34 DEFINED AT LINE 203
                     > USED AT LINE 206
                     > USED AT LINE 1097
@@ -7313,22 +7326,22 @@ SKPL:               0C3C DEFINED AT LINE 209
                     > USED AT LINE 1831
 NPEND:              0C38 DEFINED AT LINE 210
                     > USED AT LINE 2448
-                    > USED AT LINE 3393
+                    > USED AT LINE 3406
 EDLN:               0C3A DEFINED AT LINE 212
 EV0:                0C3E DEFINED AT LINE 214
                     > USED AT LINE 2525
 EV1:                0C74 DEFINED AT LINE 215
                     > USED AT LINE 2250
                     > USED AT LINE 2294
-                    > USED AT LINE 3538
-                    > USED AT LINE 3557
+                    > USED AT LINE 3551
+                    > USED AT LINE 3570
 EV2:                0C76 DEFINED AT LINE 216
-                    > USED AT LINE 3550
-                    > USED AT LINE 3558
+                    > USED AT LINE 3563
+                    > USED AT LINE 3571
 EV3:                0C78 DEFINED AT LINE 217
-                    > USED AT LINE 3535
-                    > USED AT LINE 3567
-                    > USED AT LINE 3572
+                    > USED AT LINE 3548
+                    > USED AT LINE 3580
+                    > USED AT LINE 3585
 KEYBUF:             0C7A DEFINED AT LINE 218
                     > USED AT LINE 2244
                     > USED AT LINE 2272
@@ -7345,8 +7358,8 @@ RSTOP:              0AE0 DEFINED AT LINE 224
                     > USED AT LINE 2397
                     > USED AT LINE 2566
                     > USED AT LINE 2652
-                    > USED AT LINE 3400
-                    > USED AT LINE 3560
+                    > USED AT LINE 3413
+                    > USED AT LINE 3573
 DSTOP:              0BFC DEFINED AT LINE 226
                     > USED AT LINE 349
                     > USED AT LINE 1259
@@ -7354,7 +7367,7 @@ DSTOP:              0BFC DEFINED AT LINE 226
                     > USED AT LINE 2404
                     > USED AT LINE 2561
                     > USED AT LINE 2620
-                    > USED AT LINE 3559
+                    > USED AT LINE 3572
 AROP:               05AF DEFINED AT LINE 240
                     > USED AT LINE 263
                     > USED AT LINE 264
@@ -7481,8 +7494,8 @@ DEF2:               0206 DEFINED AT LINE 847
                     > USED AT LINE 838
 SKIPNX:             0209 DEFINED AT LINE 848
                     > USED AT LINE 846
-                    > USED AT LINE 3472
-                    > USED AT LINE 3482
+                    > USED AT LINE 3485
+                    > USED AT LINE 3495
 SKIPO:              020A DEFINED AT LINE 860
 SKIPOP:             020A DEFINED AT LINE 861
                     > USED AT LINE 893
@@ -7542,7 +7555,7 @@ H_KEY:              02B8 DEFINED AT LINE 1125
                     > USED AT LINE 523
 KT1:                02BF DEFINED AT LINE 1128
                     > USED AT LINE 1139
-                    > USED AT LINE 3570
+                    > USED AT LINE 3583
 KT2:                02C1 DEFINED AT LINE 1129
                     > USED AT LINE 1132
 KTRET:              02C4 DEFINED AT LINE 1130
@@ -7677,7 +7690,7 @@ SQ4:                0491 DEFINED AT LINE 1815
 SQ9:                04B8 DEFINED AT LINE 1851
                     > USED AT LINE 1834
 SKCLR:              04BB DEFINED AT LINE 1855
-                    > USED AT LINE 3385
+                    > USED AT LINE 3398
 SKC1:               04BF DEFINED AT LINE 1857
                     > USED AT LINE 1859
 MULQ:               04C6 DEFINED AT LINE 1869
@@ -7821,7 +7834,7 @@ E_RESV:             0670 DEFINED AT LINE 2505
 E_ZERO:             0673 DEFINED AT LINE 2507
                     > USED AT LINE 1001
 E_BRACK:            0676 DEFINED AT LINE 2509
-                    > USED AT LINE 3477
+                    > USED AT LINE 3490
 ERROR:              0678 DEFINED AT LINE 2517
                     > USED AT LINE 2406
                     > USED AT LINE 2418
@@ -7850,84 +7863,85 @@ ER8:                073D DEFINED AT LINE 2648
 PHALF:              0756 DEFINED AT LINE 2668
                     > USED AT LINE 2623
                     > USED AT LINE 2656
-START:              0760 DEFINED AT LINE 3341
+START:              0760 DEFINED AT LINE 3350
                     > USED AT LINE 374
-INI1:               0764 DEFINED AT LINE 3348
-                    > USED AT LINE 3350
-LD1:                0774 DEFINED AT LINE 3357
-                    > USED AT LINE 3369
-LD2:                078D DEFINED AT LINE 3370
-                    > USED AT LINE 3365
-EVSTB:              07B9 DEFINED AT LINE 3438
+INI1:               0764 DEFINED AT LINE 3357
+                    > USED AT LINE 3359
+LD1:                0774 DEFINED AT LINE 3366
+                    > USED AT LINE 3381
+LD2:                0795 DEFINED AT LINE 3383
+                    > USED AT LINE 3374
+EVSTB:              07C1 DEFINED AT LINE 3451
                     > USED AT LINE 2295
-                    > USED AT LINE 3441
-                    > USED AT LINE 3510
-                    > USED AT LINE 3527
-                    > USED AT LINE 3530
-EVSTI:              07BA DEFINED AT LINE 3439
-                    > USED AT LINE 3573
-EVSTE:              07BB DEFINED AT LINE 3440
-                    > USED AT LINE 2567
-                    > USED AT LINE 3441
-                    > USED AT LINE 3561
-EVPAGE:             0000 DEFINED AT LINE 3441
-EVDEF:              07BC DEFINED AT LINE 3449
-                    > USED AT LINE 847
-EVD1:               07C8 DEFINED AT LINE 3456
                     > USED AT LINE 3454
-EVD2:               07D8 DEFINED AT LINE 3467
-                    > USED AT LINE 3464
-EVD3:               07E0 DEFINED AT LINE 3473
-                    > USED AT LINE 3452
-EVRP:               07EC DEFINED AT LINE 3485
-                    > USED AT LINE 2568
-                    > USED AT LINE 3498
-                    > USED AT LINE 3507
-                    > USED AT LINE 3511
-                    > USED AT LINE 3562
-EVCALL:             07F7 DEFINED AT LINE 3493
-                    > USED AT LINE 2296
+                    > USED AT LINE 3523
+                    > USED AT LINE 3540
+                    > USED AT LINE 3543
+EVSTI:              07C2 DEFINED AT LINE 3452
+                    > USED AT LINE 3586
+EVSTE:              07C3 DEFINED AT LINE 3453
+                    > USED AT LINE 2567
+                    > USED AT LINE 3454
                     > USED AT LINE 3574
-EVEND:              0816 DEFINED AT LINE 3526
+EVPAGE:             0000 DEFINED AT LINE 3454
+EVDEF:              07C4 DEFINED AT LINE 3462
+                    > USED AT LINE 847
+EVD1:               07D0 DEFINED AT LINE 3469
+                    > USED AT LINE 3467
+EVD2:               07E0 DEFINED AT LINE 3480
+                    > USED AT LINE 3477
+EVD3:               07E8 DEFINED AT LINE 3486
+                    > USED AT LINE 3465
+EVRP:               07F4 DEFINED AT LINE 3498
+                    > USED AT LINE 2568
+                    > USED AT LINE 3511
+                    > USED AT LINE 3520
+                    > USED AT LINE 3524
+                    > USED AT LINE 3575
+EVCALL:             07FF DEFINED AT LINE 3506
+                    > USED AT LINE 2296
+                    > USED AT LINE 3587
+EVEND:              081E DEFINED AT LINE 3539
                     > USED AT LINE 189
                     > USED AT LINE 446
                     > USED AT LINE 2661
-EVBR:               082C DEFINED AT LINE 261
-                    > USED AT LINE 3531
-EVR:                0838 DEFINED AT LINE 261
-                    > USED AT LINE 3536
-EVE2:               083F DEFINED AT LINE 3550
-                    > USED AT LINE 3528
-                    > USED AT LINE 3533
-                    > USED AT LINE 3542
-EVIDLE:             0862 DEFINED AT LINE 3567
+EVBR:               0834 DEFINED AT LINE 261
+                    > USED AT LINE 3544
+EVR:                0840 DEFINED AT LINE 261
+                    > USED AT LINE 3549
+EVE2:               0847 DEFINED AT LINE 3563
+                    > USED AT LINE 3541
+                    > USED AT LINE 3546
+                    > USED AT LINE 3555
+EVIDLE:             086A DEFINED AT LINE 3580
                     > USED AT LINE 1180
-CPAGE:              0009 DEFINED AT LINE 4700
+CPAGE:              0009 DEFINED AT LINE 4713
                     > USED AT LINE 1747
                     > USED AT LINE 1839
                     > USED AT LINE 1856
-                    > USED AT LINE 4701
-RSPAGE:             000A DEFINED AT LINE 4701
+                    > USED AT LINE 4714
+RSPAGE:             000A DEFINED AT LINE 4714
                     > USED AT LINE 224
                     > USED AT LINE 2390
-                    > USED AT LINE 4702
-                    > USED AT LINE 4703
-DSPAGE:             000B DEFINED AT LINE 4702
+                    > USED AT LINE 4715
+                    > USED AT LINE 4716
+DSPAGE:             000B DEFINED AT LINE 4715
                     > USED AT LINE 226
-LETPAGE:            000C DEFINED AT LINE 4703
+LETPAGE:            000C DEFINED AT LINE 4716
                     > USED AT LINE 201
                     > USED AT LINE 714
                     > USED AT LINE 727
                     > USED AT LINE 840
                     > USED AT LINE 1243
                     > USED AT LINE 2468
-                    > USED AT LINE 3458
-                    > USED AT LINE 4704
-PROG:               0D00 DEFINED AT LINE 4704
+                    > USED AT LINE 3471
+                    > USED AT LINE 4717
+PROG:               0D00 DEFINED AT LINE 4717
                     > USED AT LINE 1741
                     > USED AT LINE 1833
                     > USED AT LINE 2584
-                    > USED AT LINE 3356
+                    > USED AT LINE 3365
                     > USED AT LINE 3382
-IMGEND:             0874 DEFINED AT LINE 4706
-                    > USED AT LINE 4700
+                    > USED AT LINE 3395
+IMGEND:             087C DEFINED AT LINE 4719
+                    > USED AT LINE 4713

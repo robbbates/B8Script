@@ -3161,7 +3161,8 @@
 07F5                             ; CP/M: the RAM pages follow the image; the heap may grow to the BDOS
 07F5   11 5C 00               LXI   D,005Ch   ; open the file named on the command line
 07F8   0E 0F                  MVI   C,15   ; (no such file: the first read fails too,
-07FA   CD 05 00               CALL   BDOS   ;   and the program is empty)
+07FA   CD 05 00               CALL   BDOS   ;   and the program is empty; so is a file
+07FD                             ;   too long to fit below the BDOS)
 07FD   11 00 0C               LXI   D,PROG   
 0800   D5           LD1:      PUSH   D   
 0801   0E 1A                  MVI   C,26   ; set the DMA address
@@ -3171,61 +3172,65 @@
 080B   CD 05 00               CALL   BDOS   
 080E   E1                     POP   H   ; HL = the address this record went to
 080F   B7                     ORA   A   
-0810   C2 1B 08               JNZ   ld2   
+0810   C2 23 08               JNZ   ld2   
 0813   11 80 00               LXI   D,128   
 0816   19                     DAD   D   
-0817   EB                     XCHG      
-0818   C3 00 08               JMP   ld1   
-081B   AF           LD2:      XRA   A   
-081C   77                     MOV   M,A   ; the end of the file counts as NUL
-081D   23                     INX   H   ; the heap starts after it
-081E                          ENDIF      
-081E                          IFN   CPM   
+0817   EB                     XCHG      ; DE = where the next one goes: it, a NUL
+0818   3A 07 00               LDA   0007h   ;   and the two system cells fit below the
+081B   3D                     DCR   A   ;   BDOS if it starts below the BDOS's page
+081C   BA                     CMP   D   ;   (it starts at 00h or 80h in a page)
+081D   D2 00 08               JNC   ld1   
+0820   21 00 0C               LXI   H,PROG   ; too long: no program
+0823   AF           LD2:      XRA   A   
+0824   77                     MOV   M,A   ; the end of the file counts as NUL
+0825   23                     INX   H   ; the heap starts after it
+0826                          ENDIF      
+0826                          IFN   CPM   
                               LXI   H,PROG   ; the heap starts after the program's NUL
                     FNUL:     MOV   A,M   
                               INX   H   
                               ORA   A   
                               JNZ   fnul   
-081E                          ENDIF      
-081E   22 7C 0B               SHLD   HEAP   
-0821   77                     MOV   M,A   ; (A = 0) the heap limit goes in the first
-0822   23                     INX   H   ;   heap cell, where 0_@ reads it: HEAPLIM,
-0823                          IFN   CPM   ;   or the BDOS page
+0826                          ENDIF      
+0826   22 7C 0B               SHLD   HEAP   
+0829   77                     MOV   M,A   ; (A = 0) the heap limit goes in the first
+082A   23                     INX   H   ;   heap cell, where 0_@ reads it: HEAPLIM,
+082B                          IFN   CPM   ;   or the BDOS page
                               MVI   M,HEAPLIM   
-0823                          ENDIF      
-0823                          IF   CPM   
-0823   3A 07 00               LDA   0007h   
-0826   77                     MOV   M,A   
-0827                          ENDIF      
-0827   23                     INX   H   ; and the version-and-flags cell in the
-0828   36 23                  MVI   M,VFLAGS&0FFh   ;   second, where 0_2+@ reads it
-082A   23                     INX   H   
-082B   36 00                  MVI   M,VFLAGS/256   
-082D                          IF   CHECKED   
-082D   2A 7C 0B               LHLD   HEAP   
-0830                          ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
-0830                          DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
-0830   CD                     DS   CPM,0CDh   
-0831   21                     DS   CPM,ANEG&0FFh   
-0832   01                     DS   CPM,ANEG/256   
-0833   22 74 0B               SHLD   NPEND   ;   release below it
-0836                          ENDIF      
-0836   21 E0 09               LXI   H,RSTOP   ; the return stack is empty
-0839   22 34 0B               SHLD   RSP   
-083C                          IF   1-CHECKED   
+082B                          ENDIF      
+082B                          IF   CPM   
+082B   3A 07 00               LDA   0007h   
+082E   77                     MOV   M,A   
+082F                          ENDIF      
+082F   23                     INX   H   ; and the version-and-flags cell in the
+0830   36 23                  MVI   M,VFLAGS&0FFh   ;   second, where 0_2+@ reads it
+0832   23                     INX   H   
+0833   36 00                  MVI   M,VFLAGS/256   
+0835                          IF   CHECKED   
+0835   2A 7C 0B               LHLD   HEAP   
+0838                          ;*Macro unroll:  NEGH                    ; minus the heap's first address: '_' may not
+0838                          DS   1-CPM,0E7h   ; minus the heap"s first address: "_' may not
+0838   CD                     DS   CPM,0CDh   
+0839   21                     DS   CPM,ANEG&0FFh   
+083A   01                     DS   CPM,ANEG/256   
+083B   22 74 0B               SHLD   NPEND   ;   release below it
+083E                          ENDIF      
+083E   21 E0 09               LXI   H,RSTOP   ; the return stack is empty
+0841   22 34 0B               SHLD   RSP   
+0844                          IF   1-CHECKED   
                               LXI   H,0   ; no key is held, and
                               SHLD   KEYBUF   ;   no event is set (the checked build has
                               SHLD   EV1   ;   cleared these)
                               SHLD   EV2   
                               SHLD   EV3   
-083C                          ENDIF      
-083C   01 00 0C               LXI   B,PROG   ; the IP
-083F                          ;*Macro unroll:  NEXT                    ; (its return address is thrown away)
-083F                          DS   (1-CPM)*(1-FAST),0F7h   ; (its return address is thrown away)
-083F   C3                     DS   CPM+FAST-CPM*FAST,0C3h   
-0840   30                     DS   CPM+FAST-CPM*FAST,ANXT&0FFh   
-0841   01                     DS   CPM+FAST-CPM*FAST,ANXT/256   
-0842                          IF   FAST   
+0844                          ENDIF      
+0844   01 00 0C               LXI   B,PROG   ; the IP
+0847                          ;*Macro unroll:  NEXT                    ; (its return address is thrown away)
+0847                          DS   (1-CPM)*(1-FAST),0F7h   ; (its return address is thrown away)
+0847   C3                     DS   CPM+FAST-CPM*FAST,0C3h   
+0848   30                     DS   CPM+FAST-CPM*FAST,ANXT&0FFh   
+0849   01                     DS   CPM+FAST-CPM*FAST,ANXT/256   
+084A                          IF   FAST   
                                  ; =============================================================================
                                  ;  The fast build (SPEED = 2)
                                  ; 
@@ -4717,8 +4722,8 @@
                               DS   FAST,6Fh   
                               DS   FAST,0E9h   
                     FUEND:       
-0842                          ENDIF      
-0842                          IF   FAST*(1-CHECKED)   
+084A                          ENDIF      
+084A                          IF   FAST*(1-CHECKED)   
                                  ; a-z, unchecked: a variable followed by "@" or "!" is fetched or stored in
                                  ; the same step.
                     FVA:      LXI   H,LET+40h+0   ; a
@@ -5481,8 +5486,8 @@
                     FSTORE:   EQU   fs_store   
                     FCSTORE:   EQU   fs_cstore   
                     FUPD:     EQU   fs_upd   
-0842                          ENDIF      
-0842                          IF   FAST*CHECKED   
+084A                          ENDIF      
+084A                          IF   FAST*CHECKED   
                                  ; a-z, checked: push the cell's address (a checked build checks the stacks
                                  ; between the variable and what follows it, so it keeps them apart)
                     FVA:      LXI   H,LET+40h+0   ; a
@@ -5933,8 +5938,8 @@
                     FSTORE:   EQU   ftstore   
                     FCSTORE:   EQU   ftcstore   
                     FUPD:     EQU   ftupd   
-0842                          ENDIF      
-0842                          IF   FAST   
+084A                          ENDIF      
+084A                          IF   FAST   
                     FS_NUL:   XCHG      ; NUL: the end of the program (or a body
                               JMP   evend   ;   returning to its stub), with TOS in HL
                               ;*Macro unroll: fign:   NEXTD                   ; 01h-20h and DEL (and 80h-FFh unchecked): nothing
@@ -6020,16 +6025,16 @@
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; E8h
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; F0h
                               DB   FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256,FHIGH/256   ; F8h
-0842                          ENDIF      
-0842                          IF   CPM   
-0842                             ; RAM pages, after the image
-0842                CPAGE:    EQU   (imgend + 255) / 256   ; the skip cache (QK builds), first, so
-0842                RSPAGE:   EQU   CPAGE + QK   ;   that the letter page is still the one
-0842                DSPAGE:   EQU   RSPAGE + 1   ;   just below the program text
-0842                LETPAGE:   EQU   RSPAGE + 2   
-0842                PROG:     EQU   LETPAGE*256 + 256   
-0842                          ENDIF      
-0842                IMGEND:      
+084A                          ENDIF      
+084A                          IF   CPM   
+084A                             ; RAM pages, after the image
+084A                CPAGE:    EQU   (imgend + 255) / 256   ; the skip cache (QK builds), first, so
+084A                RSPAGE:   EQU   CPAGE + QK   ;   that the letter page is still the one
+084A                DSPAGE:   EQU   RSPAGE + 1   ;   just below the program text
+084A                LETPAGE:   EQU   RSPAGE + 2   
+084A                PROG:     EQU   LETPAGE*256 + 256   
+084A                          ENDIF      
+084A                IMGEND:      
 
 
 CPM:                0001 DEFINED AT LINE 40
@@ -6634,22 +6639,22 @@ ANS:                0001 DEFINED AT LINE 46
 QK:                 0000 DEFINED AT LINE 47
                     > USED AT LINE 48
                     > USED AT LINE 57
-                    > USED AT LINE 4014
+                    > USED AT LINE 4019
 SBASEU:             0000 DEFINED AT LINE 48
                     > USED AT LINE 50
 PTLATE:             0000 DEFINED AT LINE 50
 VERSION:            0000 DEFINED AT LINE 53
                     > USED AT LINE 54
 VFLAGS:             0023 DEFINED AT LINE 54
-                    > USED AT LINE 2855
-                    > USED AT LINE 2857
+                    > USED AT LINE 2860
+                    > USED AT LINE 2862
 ELIN:               0000 DEFINED AT LINE 57
 HRZ:                0000 DEFINED AT LINE 61
 BDOS:               0005 DEFINED AT LINE 137
                     > USED AT LINE 2202
                     > USED AT LINE 2818
-                    > USED AT LINE 2822
-                    > USED AT LINE 2825
+                    > USED AT LINE 2823
+                    > USED AT LINE 2826
 EXIT:               0000 DEFINED AT LINE 138
                     > USED AT LINE 2418
 BASE:               0100 DEFINED AT LINE 139
@@ -6678,8 +6683,8 @@ LET:                0B00 DEFINED AT LINE 180
 HEAP:               0B7C DEFINED AT LINE 181
                     > USED AT LINE 562
                     > USED AT LINE 568
-                    > USED AT LINE 2844
-                    > USED AT LINE 2859
+                    > USED AT LINE 2849
+                    > USED AT LINE 2864
 RSP:                0B34 DEFINED AT LINE 182
                     > USED AT LINE 369
                     > USED AT LINE 374
@@ -6691,7 +6696,7 @@ RSP:                0B34 DEFINED AT LINE 182
                     > USED AT LINE 2560
                     > USED AT LINE 2572
                     > USED AT LINE 2744
-                    > USED AT LINE 2864
+                    > USED AT LINE 2869
 BRKCNT:             0B36 DEFINED AT LINE 183
                     > USED AT LINE 2188
 EV0:                0B38 DEFINED AT LINE 184
@@ -6713,7 +6718,7 @@ EV3:                0B3E DEFINED AT LINE 187
                     > USED AT LINE 2406
 NPEND:              0B74 DEFINED AT LINE 188
                     > USED AT LINE 2468
-                    > USED AT LINE 2861
+                    > USED AT LINE 2866
 PSAVE:              0B76 DEFINED AT LINE 191
                     > USED AT LINE 963
                     > USED AT LINE 2606
@@ -6736,7 +6741,7 @@ RSTOP:              09E0 DEFINED AT LINE 198
                     > USED AT LINE 2567
                     > USED AT LINE 2571
                     > USED AT LINE 2746
-                    > USED AT LINE 2863
+                    > USED AT LINE 2868
 DSTOP:              0AFC DEFINED AT LINE 200
                     > USED AT LINE 352
                     > USED AT LINE 1650
@@ -7303,20 +7308,20 @@ START:              07EC DEFINED AT LINE 2788
                     > USED AT LINE 354
 INI1:               07F0 DEFINED AT LINE 2810
                     > USED AT LINE 2812
-LD1:                0800 DEFINED AT LINE 2820
-                    > USED AT LINE 2832
-LD2:                081B DEFINED AT LINE 2833
-                    > USED AT LINE 2828
-CPAGE:              0009 DEFINED AT LINE 4013
-                    > USED AT LINE 4014
-RSPAGE:             0009 DEFINED AT LINE 4014
+LD1:                0800 DEFINED AT LINE 2821
+                    > USED AT LINE 2836
+LD2:                0823 DEFINED AT LINE 2838
+                    > USED AT LINE 2829
+CPAGE:              0009 DEFINED AT LINE 4018
+                    > USED AT LINE 4019
+RSPAGE:             0009 DEFINED AT LINE 4019
                     > USED AT LINE 198
                     > USED AT LINE 2562
-                    > USED AT LINE 4015
-                    > USED AT LINE 4016
-DSPAGE:             000A DEFINED AT LINE 4015
+                    > USED AT LINE 4020
+                    > USED AT LINE 4021
+DSPAGE:             000A DEFINED AT LINE 4020
                     > USED AT LINE 200
-LETPAGE:            000B DEFINED AT LINE 4016
+LETPAGE:            000B DEFINED AT LINE 4021
                     > USED AT LINE 180
                     > USED AT LINE 708
                     > USED AT LINE 1633
@@ -7324,10 +7329,11 @@ LETPAGE:            000B DEFINED AT LINE 4016
                     > USED AT LINE 2167
                     > USED AT LINE 2383
                     > USED AT LINE 2488
-                    > USED AT LINE 4017
-PROG:               0C00 DEFINED AT LINE 4017
+                    > USED AT LINE 4022
+PROG:               0C00 DEFINED AT LINE 4022
                     > USED AT LINE 2678
-                    > USED AT LINE 2819
-                    > USED AT LINE 2872
-IMGEND:             0842 DEFINED AT LINE 4019
-                    > USED AT LINE 4013
+                    > USED AT LINE 2820
+                    > USED AT LINE 2837
+                    > USED AT LINE 2877
+IMGEND:             084A DEFINED AT LINE 4024
+                    > USED AT LINE 4018

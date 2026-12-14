@@ -1,31 +1,28 @@
-"""Tiny BASIC conformance: the original is the oracle.
+"""Tiny BASIC's typed sessions.
 
-usage: test_tinybas.py [NAME...]          the sessions on ref.py, unchecked and checked
-       test_tinybas.py --z80 DIR NAME...  the sessions on every generic Z80 build in DIR
+usage: test_tinybas.py            the sessions on ref.py, unchecked and checked
+       test_tinybas.py --z80 DIR  the sessions on every generic Z80 build in DIR
 
-The original, programs/TINYBAS.B8S, runs on ref.py and gives the expected output
-of each typed session below. Every other version (NAME: TBSPEED, TBSIZE, or a
-path to a .B8S or .TXT) must print exactly the same, keystroke for keystroke,
-both its .B8S and its .TXT. With no NAME the two versions in
-experiments/tinybas-opt/ are checked. Every version, the original too, must run
-clean on a checked ref.py and print there what it prints unchecked.
+programs/TINYBAS.B8S runs each typed session below on ref.py. It must run clean
+on a checked ref.py and print there what it prints unchecked, and TINYBAS.TXT
+must print exactly what the .B8S prints, keystroke for keystroke.
 
 Keys are typed as a person types them. 0? (the prompt and INPUT) reads the
-next key. 1? (the Break check, K, every 16th line run) sees no key, unless a
-Ctrl-B (2) follows the key just read: that one is pressed while the program
-runs, and the next 1? takes it. (Plain ref.py hands any waiting key to 1?, so
-a long RUN would eat the next command.)
+next key, and n? sees none. A Ctrl-C (3) after the key just read is pressed
+once the BASIC program runs (TINYBAS's variable r, its running flag, is
+set): the next break poll sees it, as the builds' do, and the break event [1
+runs. The key typed after it counts as the second key a build waits for, and
+is held for the next ?, as ref.py has it.
 
-Memory is the same for every version: each is loaded where its heap top at
-the first prompt lands at the same address (the letter page is moved down out
-of the way), so a session that runs out of memory does so at the same line in
-every version. Tiny BASIC's memory limit is the heap limit, which it reads
+Memory is fixed: the program is loaded where its heap top at the first prompt
+lands at a set address (the letter page is moved down out of the way), so a
+session that runs out of memory does so at a known line. Tiny BASIC's memory limit is the heap limit, which it reads
 from the first heap cell at start-up: DF00h here, so the bytes left for BASIC
 are 57088 minus that heap top. Two sessions put the heap top just below the
 limit: in 'limit' two 68-byte lines and the 4-byte sentinel fit; in 'limit2',
 one byte higher, the second line is SORRY. 'limit_low' and 'limit2_low' do the
-same with the heap limit at BF00h. Every version must show all four, which
-pins its limit to the heap limit.
+same with the heap limit at BF00h. TINYBAS must show all four, which pins its
+limit to the heap limit.
 
 With --z80, the sessions run on the Z80 builds and are compared with plain
 ref.py given the build's own layout, as run_tests.py does for TINYBAS: there
@@ -41,7 +38,6 @@ from b8strip import strip
 
 ROOT = os.path.normpath(os.path.join(here, '..', '..'))
 ORIG = os.path.join(ROOT, 'programs', 'TINYBAS.B8S')
-OPT = os.path.join(ROOT, 'experiments', 'tinybas-opt')
 STEPS = 400_000_000
 
 LET, LB, LIMIT = 0x1000, 0x1100, 0xDF00     # letter page, line buffer, heap limit
@@ -56,20 +52,24 @@ class Tiny(Ref):
     """ref.py with keys typed as a person types them (see the header)."""
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        self.held = []
+        self.brk = None
 
     def key(self):
         c = super().key()
-        while self.inp and self.inp[0] == 2:
-            self.held.append(self.inp.pop(0))
+        if self.inp and self.inp[0] == 3:
+            self.inp.pop(0)
+            self.brk = True
         return c
 
     def step(self):
+        if self.brk and self.r(self.let + 2 * (ord('r') - 0x41)):     # the program runs
+            self.pressed.append(3)
+            self.brk = None
         if self.m[self.ip] == 0x3F and self.ds and 0 < self.s(self.ds[-1]) < 0x8000:
             self.at = self.ip
             self.ip += 1
             self.ds.pop()
-            self.push(self.held.pop(0) if self.held else 0)
+            self.push(0)
             return
         super().step()
 
@@ -134,7 +134,7 @@ SESSIONS = [
                b'?"A"1\r10 X\r20 ? 1/0\r30 GOTO 77\rRUN\r10\rRUN\r20\rRUN\rLIST\r30\r40 RETURN\rRUN\r'
                b'40 NEXT J\rRUN\r40 PRINT 1:FOOD\rRUN\r40 ?(\rRUN\r40 ? 2:? 1/0:? 3\rRUN\r'
                b'40 GOSUB 40\rRUN\r40 FORI=1TO2:FORJ=1TO2:FORK=1TO2:FORL=1TO2:FORM=1TO2:FORN=1TO2\r'
-               b'41 FORO=1TO2:FORP=1TO2:FORQ=1TO2\rRUN\r40\r41\r\x02RUN\r\x02\r'),
+               b'41 FORO=1TO2:FORP=1TO2:FORQ=1TO2\rRUN\r40\r41\r\x03RUN\r\x03\r'),
     # FOR and NEXT: nesting, unwinding, negative STEP, the depth limit; the FOR stack is
     # emptied at every prompt, so a NEXT typed or reached after the prompt finds no FOR
     ('for', b'10 FOR I=1 TO 3\r20 FOR J=I TO 3\r30 PRINT I*10+J;" ";\r40 NEXT J\r50 NEXT I\r60 PRINT\r'
@@ -171,14 +171,14 @@ SESSIONS = [
               b'60 INPUT "X=" X\r70 PRINT X\r80 INPUT Y,\r90 ? Y\rRUN\r'
               b'5\r6\r7\r8*2\r-9\r1+\rRUN\rA\r2,3\r4\r5\r6\r7\rINPUT Q\r(1+2)*3\r? Q\r'
               b'INPUT "NO VAR"\rINPUT "P";P\rRND(1)\r? P\r'),
-    # BREAK: Ctrl-B while running, and a long running program
-    ('break', b'10 I=0\r20 I=I+1\r30 GOTO 20\rRUN\r\x02? I\rRUN\r\x02? I\r'
+    # BREAK: Ctrl-C while running, and a long running program
+    ('break', b'10 I=0\r20 I=I+1\r30 GOTO 20\rRUN\r\x03? I\rRUN\r\x03? I\r'
               b'NEW\r10 FOR I=1 TO 100\r20 S=S+I\r30 NEXT I\r40 PRINT S\rS=0\rRUN\r'),
     # BREAK stops a loop that never ends a line: GOTO, IF THEN, RUN n and GOSUB count, as line ends do
-    ('break2', b'10 GOTO 10\rRUN\r\x02? "A"\rGOTO 10\r\x02? "B"\r10 IF 1 THEN 10\rRUN\r\x02? "C"\r'
-               b'10 RUN 10\rRUN\r\x02? "D"\r10 A=A+1:GOTO 10\rRUN\r\x02? A\rGOTO 10\r\x02? A\r'
-               b'10 A=A+1:IF A<5 THEN 10\r20 GOTO 30\r30 A=A+1:GOTO 20\rRUN\r\x02? A\r'
-               b'NEW\r10 GOSUB 20:GOTO 10\r20 RETURN\rRUN\r\x02? "E"\r'),
+    ('break2', b'10 GOTO 10\rRUN\r\x03? "A"\rGOTO 10\r\x03? "B"\r10 IF 1 THEN 10\rRUN\r\x03? "C"\r'
+               b'10 RUN 10\rRUN\r\x03? "D"\r10 A=A+1:GOTO 10\rRUN\r\x03? A\rGOTO 10\r\x03? A\r'
+               b'10 A=A+1:IF A<5 THEN 10\r20 GOTO 30\r30 A=A+1:GOTO 20\rRUN\r\x03? A\r'
+               b'NEW\r10 GOSUB 20:GOTO 10\r20 RETURN\rRUN\r\x03? "E"\r'),
     # running out of memory: SORRY, and what is left still runs
     ('memory', b'10 PRINT "FIRST"\r' + FILL + b'LIST 1050\r20 PRINT "SECOND"\rRUN\r1000\r1001\r1002\r'
                b'1050 REM ' + b'Y' * 62 + b'\r1051 REM ' + b'Y' * 62 + b'\rLIST 1036\r'
@@ -211,17 +211,7 @@ SESSIONS = [
 ]
 
 
-def versions(names):
-    out = []
-    for n in names:
-        if os.path.exists(n):
-            out.append(n)
-        else:
-            out += [os.path.join(OPT, n.upper() + '.B8S'), os.path.join(OPT, n.upper() + '.TXT')]
-    return out
-
-
-def main_ref(names):
+def main_ref():
     orig = open(ORIG, 'rb').read()
     fails = 0
     exp = {}
@@ -238,60 +228,58 @@ def main_ref(names):
             fails += 1
             print(f'  FAIL TINYBAS\'s memory limit is not the heap limit (limit{low})')
     print(f'TINYBAS: {len(SESSIONS)} sessions{"" if fails else ", clean on a checked ref.py"}')
-    for f in versions(names):
-        prog = open(f, 'rb').read()
-        if f.endswith('.TXT'):
-            b = f[:-4] + '.B8S'
-            if os.path.exists(b) and strip(prog) != open(b, 'rb').read():
-                fails += 1
-                print(f'  FAIL {os.path.basename(b)} is not {os.path.basename(f)} stripped')
-        bad = 0
-        for name, keys in SESSIONS:
-            top, lim = TOPS.get(name, TOP), LOW if name.endswith('_low') else LIMIT
-            for checked in (False, True):
-                out, err = run(prog, keys, checked=checked, top=top, lim=lim)
-                if out != exp[name] or err:
-                    bad += 1
-                    d = next((i for i in range(min(len(out), len(exp[name]))) if out[i] != exp[name][i]),
-                             min(len(out), len(exp[name])))
-                    print(f'  FAIL {os.path.basename(f)} {name} {"checked" if checked else ""} error {err}'
-                          f' at byte {d}:\n    got {out[max(0, d - 60):d + 40]!r}\n    exp {exp[name][max(0, d - 60):d + 40]!r}')
-                    break
-        fails += bad
-        print(f'{os.path.basename(f)}: {"PASS" if not bad else str(bad) + " FAILED"}')
+    f = ORIG[:-4] + '.TXT'
+    prog = open(f, 'rb').read()
+    if strip(prog) != orig:
+        fails += 1
+        print('  FAIL TINYBAS.B8S is not TINYBAS.TXT stripped')
+    bad = 0
+    for name, keys in SESSIONS:
+        top, lim = TOPS.get(name, TOP), LOW if name.endswith('_low') else LIMIT
+        for checked in (False, True):
+            out, err = run(prog, keys, checked=checked, top=top, lim=lim)
+            if out != exp[name] or err:
+                bad += 1
+                d = next((i for i in range(min(len(out), len(exp[name]))) if out[i] != exp[name][i]),
+                         min(len(out), len(exp[name])))
+                print(f'  FAIL {os.path.basename(f)} {name} {"checked" if checked else ""} error {err}'
+                      f' at byte {d}:\n    got {out[max(0, d - 60):d + 40]!r}\n    exp {exp[name][max(0, d - 60):d + 40]!r}')
+                break
+    fails += bad
+    print(f'{os.path.basename(f)}: {"PASS" if not bad else str(bad) + " FAILED"}')
     sys.exit(1 if fails else 0)
 
 
-Z80_TICKS = 40_000_000_000      # TBSIZE is slow: some sessions pass the harness's 4 billion
+Z80_TICKS = 40_000_000_000      # a ceiling well past any session, not a budget
 
 
-def main_z80(d, names):
+def main_z80(d):
     import harness_z80
     fails = 0
-    for f in versions(names):
-        prog = open(f, 'rb').read()
-        for hexf in sorted(glob.glob(f'{d}/*-gen*.hex')):
-            base = hexf[:-4]
-            plat = harness_z80.plat(base + '.lst')
-            bad = 0
-            for name, keys in SESSIONS:
-                checked = base.endswith('-chk')
-                exp = Ref(prog, keys, checked=checked, **plat).run(STEPS)
-                r = harness_z80.Run(hexf, base + '.lst', prog, keys, maxticks=Z80_TICKS)
-                got = r.run()
-                if got != exp:
-                    bad += 1
-                    d0 = next((i for i in range(min(len(got), len(exp))) if got[i] != exp[i]), min(len(got), len(exp)))
-                    print(f'  FAIL {os.path.basename(base)} {os.path.basename(f)} {name} ({r.ended}) at {d0}:'
-                          f'\n    got {got[max(0, d0 - 40):d0 + 40]!r}\n    exp {exp[max(0, d0 - 40):d0 + 40]!r}')
-            fails += bad
-            print(f'{os.path.basename(base):24} {os.path.basename(f):12} {"PASS" if not bad else str(bad) + " FAILED"}')
+    f = ORIG
+    prog = open(f, 'rb').read()
+    for hexf in sorted(glob.glob(f'{d}/*-gen*.hex')):
+        base = hexf[:-4]
+        plat = harness_z80.plat(base + '.lst')
+        bad = 0
+        for name, keys in SESSIONS:
+            checked = base.endswith('-chk')
+            exp = Ref(prog, keys, checked=checked, **plat).run(STEPS)
+            r = harness_z80.Run(hexf, base + '.lst', prog, keys, maxticks=Z80_TICKS)
+            got = r.run()
+            if got != exp:
+                bad += 1
+                d0 = next((i for i in range(min(len(got), len(exp))) if got[i] != exp[i]), min(len(got), len(exp)))
+                print(f'  FAIL {os.path.basename(base)} {os.path.basename(f)} {name} ({r.ended}) at {d0}:'
+                      f'\n    got {got[max(0, d0 - 40):d0 + 40]!r}\n    exp {exp[max(0, d0 - 40):d0 + 40]!r}')
+        fails += bad
+        print(f'{os.path.basename(base):24} {os.path.basename(f):12} {"PASS" if not bad else str(bad) + " FAILED"}')
     sys.exit(1 if fails else 0)
 
 
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['--z80']:
-        main_z80(a[1], a[2:] or [ORIG])
+        main_z80(a[1])
     else:
-        main_ref(a or ['TBSPEED', 'TBSIZE'])
+        main_ref()

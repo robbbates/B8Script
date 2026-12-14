@@ -40,28 +40,33 @@ class Play(Ref):
 TESTS = []     # (game, what it shows, keys, texts that must all be printed)
 
 
+def waited(keys):
+    """Each key after a NUL: every wait for a key stirs the seed once before it comes."""
+    return b''.join(b'\0' + bytes([k]) for k in keys)
+
+
 # Hunt the Wumpus. Seed 1: you in room 1, the Wumpus in 4, pits in 5 and 14,
 # bats in 6 and 16
 TESTS += [
-    ('WUMPUS', 'shoot it from room 3', b'nm2\rm3\rs1\r4\rq',
+    ('WUMPUS', 'shoot it from room 3', b'\0nm2\rm3\rs1\r4\rq',
      [b'I smell a Wumpus!', b'Aha! You got the Wumpus!', b"Hee hee hee - the Wumpus'll getcha next time!!", b'Bye.']),
-    ('WUMPUS', 'a pit', b'nm5\rq', [b'I feel a draft!', b'fell in a pit!', b'Ha ha ha - you lose!']),
-    ('WUMPUS', 'walk into it, it moves off', b'nm2\rm3\rm4\rq', [b'Bumped a Wumpus!', b'You are in room 4']),
-    ('WUMPUS', 'bats, crooked arrows', b'nm8\rm7\rm6\rs3\r2\r3\r2\r',
+    ('WUMPUS', 'a pit', b'\0nm5\rq', [b'I feel a draft!', b'fell in a pit!', b'Ha ha ha - you lose!']),
+    ('WUMPUS', 'walk into it, it moves off', b'\0nm2\rm3\rm4\rq', [b'Bumped a Wumpus!', b'You are in room 4']),
+    ('WUMPUS', 'bats, crooked arrows', b'\0nm8\rm7\rm6\rs3\r2\r3\r2\r',
      [b'Bats nearby!', b'Super bat snatch!', b"Arrows aren't that crooked"]),
-    ('WUMPUS', 'five misses', b'n' + b's1\r8\r' * 5 + b'q',
+    ('WUMPUS', 'five misses', b'\0n' + b's1\r8\r' * 5 + b'q',
      [b'Missed.', b'You have no arrows left.', b'you lose!']),
-    ('WUMPUS', 'not a tunnel', b'nm7\r', [b'Not possible - ']),
+    ('WUMPUS', 'not a tunnel', b'\0nm7\r', [b'Not possible - ']),
     # Seed 9: you in room 3, the Wumpus in 1
-    ('WUMPUS', 'walk into it, eaten', b'\0' * 8 + b'nm2\rm1\rq', [b'Bumped a Wumpus!', b'the Wumpus got you!']),
+    ('WUMPUS', 'walk into it, eaten', b'\0' * 9 + b'nm2\rm1\rq', [b'Bumped a Wumpus!', b'the Wumpus got you!']),
 ]
 
 
 # Robots, seed 1. Waiting and teleporting clears the first wave; standing still
 # is fatal
 TESTS += [
-    ('ROBOTS', 'wave 2', b'x' + b' t' * 40 + b'Qn', [b'Wave   2', b'Robots 20', b'Bye.']),
-    ('ROBOTS', 'caught', b'x' + b's' * 13 + b'n', [b'Score  20', b'AARRrrgghhhh....  Score 20, wave 1.', b'Bye.']),
+    ('ROBOTS', 'wave 2', b'\0x' + b' t' * 40 + b'Qn', [b'Wave   2', b'Robots 20', b'Bye.']),
+    ('ROBOTS', 'caught', b'\0x' + b's' * 13 + b'n', [b'Score  20', b'AARRrrgghhhh....  Score 20, wave 1.', b'Bye.']),
 ]
 
 
@@ -87,17 +92,17 @@ WIN2048 = (
 TESTS += [
     # Seed 1 starts with 2s in the top left and bottom right cells. Each key must
     # move them its own way (upper case too); the cell rubbed out shows which way
-    ('G2048', 'W slides up', b'xW', [b'\x1b[6;28H   2   ', b'\x1b[18;28H       ']),
-    ('G2048', 's slides down', b'xs', [b'\x1b[18;4H   2   ', b'\x1b[6;4H       ']),
-    ('G2048', 'a slides left', b'xa', [b'\x1b[18;4H   2   ', b'\x1b[18;28H       ']),
-    ('G2048', 'd slides right', b'xd', [b'\x1b[6;28H   2   ', b'\x1b[6;4H       ']),
-    ('G2048', 'no more moves', b'x' + b'sadw' * 25 + b'n', [b'No more moves. Score 732. Play again?', b'Bye.']),
-    ('G2048', 'make 2048', b'\0' * 5 + b'x' + WIN2048 + b'qn',
+    ('G2048', 'W slides up', b'\0xW', [b'\x1b[6;28H   2   ', b'\x1b[18;28H       ']),
+    ('G2048', 's slides down', b'\0xs', [b'\x1b[18;4H   2   ', b'\x1b[6;4H       ']),
+    ('G2048', 'a slides left', b'\0xa', [b'\x1b[18;4H   2   ', b'\x1b[18;28H       ']),
+    ('G2048', 'd slides right', b'\0xd', [b'\x1b[6;28H   2   ', b'\x1b[6;4H       ']),
+    ('G2048', 'no more moves', b'\0x' + b'sadw' * 25 + b'n', [b'No more moves. Score 732. Play again?', b'Bye.']),
+    ('G2048', 'make 2048', b'\0' * 6 + b'x' + WIN2048 + b'qn',
      [b'You made 2048! Keep going', b' 2048 ', b'Score 20468. Play again?', b'Bye.']),
 ]
 
 
-# Minesweeper, seed 1, first cell (7,7): visit every cell row by row from the
+# Minesweeper, seed 1 (the NUL first), first cell (7,7): visit every cell row by row from the
 # top left and open each one that has no mine, as laid out by that seed
 MINES_ROWS = [
     '...*.....*.*..*.', '........*.*..*.*', '.*..............', '..**.......*....',
@@ -107,7 +112,7 @@ MINES_ROWS = [
 
 
 def sweep():
-    keys, x = b'x ' + b'w' * 7 + b'a' * 7, 0
+    keys, x = b'\0x ' + b'w' * 7 + b'a' * 7, 0
     for y, row in enumerate(MINES_ROWS):
         if y:
             keys += b's'
@@ -120,15 +125,15 @@ def sweep():
 
 TESTS += [
     ('MINES', 'clear the field', sweep() + b'n', [b'You cleared the field!', b'Bye.']),
-    ('MINES', 'flags, then a mine', b'x ' + b'w' * 7 + b'a' * 4 + b'f af' + b'd' * 6 + b'ffd n',
+    ('MINES', 'flags, then a mine', b'\0x ' + b'w' * 7 + b'a' * 4 + b'f af' + b'd' * 6 + b'ffd n',
      [b'Mines 39', b'Mines 38', b'Mines 37', b'BOOM! You hit a mine.', b"\x1b[4;11H'", b'\x1b[4;9HX', b'Bye.']),
 ]
 
 
-# Breakout, seed 1: a whole wall cleared, as played by a small bot that read the
+# Breakout, seed 1 (the NUL first): a whole wall cleared, as played by a small bot that read the
 # ball and the paddle every frame. A number is that many frames with no key (NULs)
 BREAKOUT_WIN = (
-    'x 54aaaaa83ddd85dddd84aaaa84aa86dddddddd80aa94aaaa92ddddd91aaaaa83ddddd9'
+    '\0x 54aaaaa83ddd85dddd84aaaa84aa86dddddddd80aa94aaaa92ddddd91aaaaa83ddddd9'
     '1d95aaaaaaa177ddddd91aaaa100a87dddddd98a103aaaaa99dddddddd96aaaaaaaa96dd'
     'dddd215aaa75aaaa176a95dddddddd282aaaaaaa67ddd49dddddd46aaaaaaaaaa106dddd'
     'dddd80aaaaa95dddd40ddd81aaaaaaaaaa46ddddd219aaaaa51ddddd69aaaa70dddddd68'
@@ -143,7 +148,7 @@ def frames(s):
 TESTS += [
     ('BREAKOUT', 'clear the wall', frames(BREAKOUT_WIN) + b'\0n',
      [b'Score 252', b'Balls 3', b'You cleared the wall!  Score 252. Play again?', b'Bye.']),
-    ('BREAKOUT', 'out of balls', b'x' + (b' ' + b'\0' * 150) * 3 + b'\0n',
+    ('BREAKOUT', 'out of balls', b'\0x' + (b' ' + b'\0' * 150) * 3 + b'\0n',
      [b'Balls 2', b'Balls 1', b'Balls 0', b'Out of balls.  Score ', b'Bye.']),
 ]
 
@@ -155,20 +160,20 @@ NIBBLE_GHOST = 'x8i11j11i41j5i11l11i11j5l17i11j23k11j11i11j29k11l41i9'
 
 def nibble(s):
     """A key sequence for Nibble written in frames, as for frames(), turned into
-    waits: the speed key 3, one NUL for READY's pause, then each frame as four
+    waits: a NUL (the wait for the speed key stirs the seed once), the speed key 3, one NUL for READY's pause, then each frame as four
     waits (a key and three NULs, or four NULs)."""
     k = frames(s)
-    return b'3\0' + b''.join(bytes([c]) + b'\0' * 3 for c in k)
+    return b'\0' b'3\0' + b''.join(bytes([c]) + b'\0' * 3 for c in k)
 
 
 TESTS += [
     ('NIBBLE', 'eat dots', nibble('39q') + b'n', [b'SCORE 60', b'Bye.']),
     ('NIBBLE', 'eat a frightened ghost', nibble('7' + NIBBLE_GHOST[2:] + 'q') + b'n',
      [b'\x1b[34m"', b'SCORE 500', b'SCORE 700', b'Bye.']),
-    ('NIBBLE', 'caught three times', b'3' + b'\0' * 5000 + b'n',
+    ('NIBBLE', 'caught three times', b'\0' b'3' + b'\0' * 5000 + b'n',
      [b'LIVES 2', b'LIVES 1', b'LIVES 0', b'GAME OVER', b'Play again? (y/n)', b'Bye.']),
     ('NIBBLE', 'q quits', nibble('2q') + b'n', [b'Play again? (y/n)', b'Bye.']),
-    ('NIBBLE', 'speed key must be 1 to 5', b'x9\0' + b'3\0' + b'\0' * 8 + b'q\0\0\0n',
+    ('NIBBLE', 'speed key must be 1 to 5', waited(b'x9') + b'\0\0' b'3\0' + b'\0' * 8 + b'q\0\0\0n',
      [b'Speed 1 (slow) to 5 (fast)?', b'Play again? (y/n)', b'Bye.']),
 ]
 
@@ -180,12 +185,12 @@ MAZE3D_1 = 'ijiiliijiilijiijilijijililijijiiiijijilijiji'
 MAZE3D_3 = 'ijiiliijijiiiliiiiililijijiijiliijililijilijilijijiijililiiiliiililii'
 
 TESTS += [
-    ('MAZE3D', 'size 1 walked out', b'1' + MAZE3D_1.encode() + b'n',
+    ('MAZE3D', 'size 1 walked out', b'\0' b'1' + MAZE3D_1.encode() + b'n',
      [b'Size 1: 8 by 5', b'You found the exit in 26 steps!', b'Bye.']),
-    ('MAZE3D', 'size 3 walked out', b'3' + MAZE3D_3.encode() + b'n',
+    ('MAZE3D', 'size 3 walked out', b'\0' b'3' + MAZE3D_3.encode() + b'n',
      [b'Size 3: 18 by 9', b'You found the exit in 43 steps!', b'Bye.']),
-    ('MAZE3D', 'walls hold', b'1iikkqn', [b'Steps 2\x1b[K\x1b[23;1H', b'Play again? (y/n)', b'Bye.']),
-    ('MAZE3D', 'size key must be 1 to 5', b'x9\0' + b'1qn',
+    ('MAZE3D', 'walls hold', b'\0' b'1iikkqn', [b'Steps 2\x1b[K\x1b[23;1H', b'Play again? (y/n)', b'Bye.']),
+    ('MAZE3D', 'size key must be 1 to 5', waited(b'x9') + b'\0\0' b'1qn',
      [b'Size 1 (small) to 5 (large)?', b'Size 1: 8 by 5', b'Play again? (y/n)', b'Bye.']),
 ]
 
@@ -200,9 +205,9 @@ def typed(moves):
 
 
 TESTS += [
-    ('QUBIC', 'it wins', b'y' + typed(QUBIC_LOST) + b'n', [b'I play ', b'I win!', b'Bye.']),
-    ('QUBIC', 'you win', b'n' + typed(QUBIC_WON) + b'n', [b'I play ', b'You win!', b'Bye.']),
-    ('QUBIC', 'bad moves', b'y1 2 3\r12\r9 9 9\r123\r1x1x1\rqn',
+    ('QUBIC', 'it wins', b'\0y' + typed(QUBIC_LOST) + b'n', [b'I play ', b'I win!', b'Bye.']),
+    ('QUBIC', 'you win', b'\0n' + typed(QUBIC_WON) + b'n', [b'I play ', b'You win!', b'Bye.']),
+    ('QUBIC', 'bad moves', b'\0y1 2 3\r12\r9 9 9\r123\r1x1x1\rqn',
      [b'Type three digits, each 1 to 4', b'That cell is taken.', b'I play ']),
 ]
 
@@ -219,23 +224,23 @@ KLONDIKE_WIN = (
 )
 
 TESTS += [
-    ('KLONDIKE', 'all 52 home', b'1' + KLONDIKE_WIN.encode() + b'n',
+    ('KLONDIKE', 'all 52 home', b'\0' b'1' + KLONDIKE_WIN.encode() + b'n',
      [b'KS Kh Kd KC', b'All 52 are home. You win!', b'Bye.']),
-    ('KLONDIKE', 'bad moves', b'x173w3wf1f1xqn',
+    ('KLONDIKE', 'bad moves', waited(b'x1') + b'73w3wf1f1xqn',
      [b'KLONDIKE   draw 1', b"That doesn't go there.", b'The waste is empty.', b'Bye.']),
-    ('KLONDIKE', 'draw three, turn the waste over', b'3' + b'd' * 9 + b'qn',
+    ('KLONDIKE', 'draw three, turn the waste over', b'\0' b'3' + b'd' * 9 + b'qn',
      [b'3S 2C Ah', b'\x1b[3;3H  \x1b[3;6H0 ', b'Bye.']),
 ]
 
 
 # Lights Out, seed 1: three levels solved (by chasing the lights down from the
 # top row, with the best of the 32 first rows), then q. And a new puzzle, then q
-LIGHTS_WIN = b'xaaww sss dddd yaaww d dd aas ass ydww d aaaas dddd aas ds ds '
+LIGHTS_WIN = b'\0xaaww sss dddd \0yaaww d dd aas ass \0ydww d aaaas dddd aas ds ds '
 
 TESTS += [
     ('LIGHTS', 'three levels', LIGHTS_WIN + b'n',
      [b'Made with 3 presses.', b'Level 2', b'Made with 7 presses.', b'All out in 7 moves! Next level?', b'Bye.']),
-    ('LIGHTS', 'a new puzzle, then quit', b'x  n q',
+    ('LIGHTS', 'a new puzzle, then quit', b'\0x  n q',
      [b'Level 1    Moves 2', b'Level 1    Moves 0', b'Bye.']),
 ]
 
@@ -244,11 +249,11 @@ TESTS += [
 # 15-puzzle by a weighted A* search (not the fewest moves), on a model of the
 # board read from the game. Then giving up
 TESTS += [
-    ('FIFTEEN', 'the 8-puzzle', b'x3ddwaawddsasawdsdwawan',
+    ('FIFTEEN', 'the 8-puzzle', waited(b'x3') + b'ddwaawddsasawdsdwawan',
      [b'Moves 20', b'Solved in 20 moves! Play again?', b'Bye.']),
-    ('FIFTEEN', 'the 15-puzzle', b'xywawwassawdsdsdwaasdwaasdwddwawdssawwdsssawwawasddwaassdddwwassawdwaasdsawwn',
+    ('FIFTEEN', 'the 15-puzzle', waited(b'xy') + b'wawwassawdsdsdwaasdwaasdwddwawdssawwdsssawwawasddwaassdddwwassawdwaasdsawwn',
      [b'Moves 74', b'Solved in 74 moves! Play again?', b'Bye.']),
-    ('FIFTEEN', 'three slides down, the rest blocked, give up', b'xywwwwwwddddddqn',
+    ('FIFTEEN', 'three slides down, the rest blocked, give up', waited(b'xy') + b'wwwwwwddddddqn',
      [b'Moves 3', b'Play again?', b'Bye.']),
 ]
 
@@ -257,9 +262,9 @@ TESTS += [
 # from the game, taking the move that leaves it most moves next. You start in
 # the left column, where only d x c are open
 TESTS += [
-    ('GREED', 'no moves left', b'xdzxedzxeeddcxecdqqdzcwcwqwaaaazcaqdcczaeexqqxn',
+    ('GREED', 'no moves left', b'\0xdzxedzxeeddcxecdqqdzcwcwqwaaaazcaqdcczaeexqqxn',
      [b'Score 256  18.2%', b'No moves left. Play again?', b'Bye.']),
-    ('GREED', 'the moves shown, a blocked one, quit', b'xhwQn',
+    ('GREED', 'the moves shown, a blocked one, quit', b'\0xhwQn',
      [b'You can go: d x c ', b"You can't go that way.", b'Score 0  0.0%', b'Play again?', b'Bye.']),
 ]
 
@@ -267,13 +272,13 @@ TESTS += [
 # Reversi, seed 1: games against a small minimax player in Python, reading the
 # board from the game (three moves deep wins as X and as O; two deep loses)
 TESTS += [
-    ('REVERSI', 'you win as X', b'xyd3b6c2d1f5f3a5b1h3c7a3e1g6f1e2a4h5h7f6f8a7c4d7h1d8b8b2h2b7g7n',
+    ('REVERSI', 'you win as X', b'\0x\0yd3b6c2d1f5f3a5b1h3c7a3e1g6f1e2a4h5h7f6f8a7c4d7h1d8b8b2h2b7g7n',
      [b'You are X, I am O.', b'I play ', b'You win 37 to 27.', b'Bye.']),
-    ('REVERSI', 'you win as O', b'xnd6d3b3d8a5a3e1c1f4f8e2c2a1b5a7c5c8e3a8g4f1h3h5h1e6g5f6h7h8g2n',
+    ('REVERSI', 'you win as O', b'\0x\0nd6d3b3d8a5a3e1c1f4f8e2c2a1b5a7c5c8e3a8g4f1h3h5h1e6g5f6h7h8g2n',
      [b'You are O, I am X.', b'You win 48 to 16.', b'Bye.']),
-    ('REVERSI', 'it wins', b'xyd3b6c2d1d6g3b1g6h6h4a5e1c4c3a3a4g1d8h3h1a7c6e6f8f7f6b8b7g7h7n',
+    ('REVERSI', 'it wins', b'\0x\0yd3b6c2d1d6g3b1g6h6h4a5e1c4c3a3a4g1d8h3h1a7c6e6f8f7f6b8b7g7h7n',
      [b'I win 42 to 22.', b'Bye.']),
-    ('REVERSI', 'marks, a bad cell, the cursor, resign', b'xymd4a1 d3qn',
+    ('REVERSI', 'marks, a bad cell, the cursor, resign', b'\0x\0ymd4a1 d3qn',
      [b'\x1b[6;11H+', b"You can't play there.", b'I play ', b'X 4   O 1', b'You resign.', b'Bye.']),
 ]
 
@@ -317,71 +322,71 @@ BATTLE_MISS = (b'a0b0c0d0e0f0g0h0i0j0a1b1c1d1e1f1g1h1i1j1a2b2c2f2g2h2i2j2a3b3c3d
                b'a4g4h4i4j4a5b5c5d5e5g5h5i5a6b6c6e6g6h6i6a7b7c7e7g7h7i7a8b8c8e8g8h8i8j8a9b9c9d9e9f9g9h9i9j9')
 
 TESTS += [
-    ('BATTLE', 'you win', b'x     d2e2b4c4d4e4f4f5j5d6f6j6d7f7j7d8f8n',
+    ('BATTLE', 'you win', b'\0x     d2e2b4c4d4e4f4f5j5d6f6j6d7f7j7d8f8n',
      [b'You fire at D2: a hit.', b'You sank my destroyer!', b'I sank your battleship!',
       b'You sank my whole fleet. You win!', b'Bye.']),
-    ('BATTLE', 'it wins', b'xr' + BATTLE_MISS + b'n',
+    ('BATTLE', 'it wins', b'\0xr' + BATTLE_MISS + b'n',
      [b'You fire at A0: a miss.', b'I sank your carrier!', b'I sank your destroyer!',
       b'I sank your whole fleet. I win!', b'Bye.']),
-    ('BATTLE', 'placing, a cell twice, give up', b'x ww ss ra0a0qn',
+    ('BATTLE', 'placing, a cell twice, give up', b'\0x ww ss ra0a0qn',
      [b'Place your battleship (4 cells).', b"Ships can't overlap.", b'You fire at A0: a miss.',
       b'You already fired at A0.', b'You give up.', b'Bye.']),
 ]
 
 
-# Idol, seed 1 (n at once on the title starts a new game): home is Xeva (Industry, policed). The chart chooses the nearest
+# Idol, seed 1 (a NUL first stirs the seed once, as the title's wait does, then n starts a new game): home is Xeva (Industry, policed). The chart chooses the nearest
 # system in range; s steps to the next farther, Return jumps. Xeva makes
 # machinery (cheap) and Talo, the eighth system out, is agricultural and wants it
 TESTS += [
-    ('IDOL', 'fly: step, jump, refuel', b'nss\rf',
+    ('IDOL', 'fly: step, jump, refuel', b'\0nss\rf',
      [b'Docked at Xeva.', b'Docked at Kaxe.', b'Day 2', b'Fuel 4/7', b'Debt 5050',
       b'Refuelled 3 units for 60.', b'Cr 940']),
-    ('IDOL', 'a profitable trade', b'nmsssb\rcsssssss\rmsssx\r',
+    ('IDOL', 'a profitable trade', b'\0nmsssb\rcsssssss\rmsssx\r',
      [b'Buy Machinery: how many (Return for 20)? ', b'Bought 20 t of Machinery for 980.',
       b'Docked at Talo.', b'Sold 20 t of Machinery for 1400.', b'Cr 1420']),
-    ('IDOL', 'an upgrade, then too little money', b'nysbsbr',
+    ('IDOL', 'an upgrade, then too little money', b'\0nysbsbr',
      [b'Shield\x1b[5;17H0 of 2\x1b[5;46H  1000', b'Bought: Shield.',
       b'Courier L1 S1 M0', b'Cr 0\x1b', b"You can't pay for that.", b'The hull needs no repair.']),
-    ('IDOL', 'ships at a high-tech system, at the trade-in price', b'nsss\rysssssssb',
+    ('IDOL', 'ships at a high-tech system, at the trade-in price', b'\0nsss\rysssssssb',
      [b'Docked at Orelma.', b'Freighter\x1b[12;17H50 t, tank 8, hull 50\x1b[12;46H  6500',
       b'Clipper\x1b[14;17H70 t, tank 10, hull 80\x1b[14;46H 27500', b'You fly one already.']),
     # two missiles bought at home win against the level 0 pirate at Bequon
-    ('IDOL', 'a duel won with missiles', b'nyssbbc' + b's' * 11 + b'\rmm',
+    ('IDOL', 'a duel won with missiles', b'\0nyssbbc' + b's' * 11 + b'\rmm',
      [b'Bought: Missile.', b'Duel: pirate ship, level 0', b'Your missile hits for 15.',
       b'You win. A bounty of 250.', b'You salvage 3 t of Ore.', b'Docked at Bequon.']),
-    ('IDOL', 'a duel lost: game over', b'n' + b's' * 16 + b'\rc' + b'l' * 30 + b'x',
+    ('IDOL', 'a duel lost: game over', b'\0n' + b's' * 16 + b'\rc' + b'l' * 30 + b'x',
      [b'Duel: pirate ship, level 1', b'You close in.', b'The pirate hits you for ',
       b'Your ship is destroyed, and you with it. Game over.', b'Press a key.', b'Bye.']),
     # the police scan you on the way back home on day 3
-    ('IDOL', 'a police scan: submit', b'nmssssssb5\rc\r\rs',
+    ('IDOL', 'a police scan: submit', b'\0nmssssssb5\rc\r\rs',
      [b'Bought 5 t of Narcotics for 730.', b'The police find 5 t of contraband. s submits, r resists.',
       b'They take it and fine you 600.', b'Docked at Xeva.', b'Cr 0\x1b', b'Debt 5430']),
-    ('IDOL', 'a police scan: resist', b'nmssssssb5\rc\r\rrf',
+    ('IDOL', 'a police scan: resist', b'\0nmssssssb5\rc\r\rrf',
      [b'You resist the police!', b'Duel: police ship, level 3', b'Wanted 20']),
-    ('IDOL', 'pay the loan', b'nl500\rl\rl',
+    ('IDOL', 'pay the loan', b'\0nl500\rl\rl',
      [b'Pay how much (Return for 1000)? ', b'You pay 500 off the loan.', b'Debt 4500',
       b'Debt 4000', b'You have no cash.']),
     # the Heart of the idol lies at Usis, the 14th system out
-    ('IDOL', 'an idol part found, its price, then known', b'n' + b's' * 13 + b'\rtct\rt',
+    ('IDOL', 'an idol part found, its price, then known', b'\0n' + b's' * 13 + b'\rtct\rt',
      [b'Docked at Usis.', b"The Idol's Heart is here: 18 t of Medicine and 19 t of Textiles (t trades).",
       b"The Idol's Heart wants 18 t of Medicine and 19 t of Textiles.",
       b"The Idol's Heart lies at Usis: 18 t of Medicine and 19 t of Textiles."]),
     # offers and rumours on docking; the second offer at Kaxe goes to Qucelo, by way of Rasoar
-    ('IDOL', 'offers and a rumour', b'n\rk\r',
+    ('IDOL', 'offers and a rumour', b'\0n\rk\r',
      [b'Docked at Xeva.', b"Rumour: the Idol's RHand lies at Damige.", b'Docked at Orbuso.',
       b"Rumour: the Idol's LHand lies at Suelne.", b'Offer 1: 9 t of Food to Tixeta, by day 7, pay 880.',
       b'Take which? ']),
-    ('IDOL', 'a contract delivered', b'nss\rk2fcsssssssssssss\rfcssssssssssssssssssssssssssss\r',
+    ('IDOL', 'a contract delivered', b'\0nss\rk2fcsssssssssssss\rfcssssssssssssssssssssssssssss\r',
      [b'Offer 2: 5 t of Ore to Qucelo, by day 9, pay 900.', b'Contract taken.', b'5 t Ore',
       b'to Qucelo by day 9', b'Docked at Qucelo.', b'You deliver: 900.', b'Cr 840']),
-    ('IDOL', 'sealed cargo sold', b'nss\rk2mssssssssx',
+    ('IDOL', 'sealed cargo sold', b'\0nss\rk2mssssssssx',
      [b'Sealed Ore', b'You sell the sealed cargo for 180. You are wanted, and owe more.',
       b'Debt 5200', b'Wanted 20']),
     # a save code made, loaded back, and played on: the state cells and the stock
     # here are checked by idol_save() below; here the messages
-    ('IDOL', 'a save code', b'nmsssb\rcss\rv',
+    ('IDOL', 'a save code', b'\0nmsssb\rcss\rv',
      [b'Save code: cEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV8aE']),
-    ('IDOL', 'a mistyped save code refused, then the right one', b'lcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV9aE\rlcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV8aE\r',
+    ('IDOL', 'a mistyped save code refused, then the right one', b'\0lcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV9aE\rlcEIV9yvD-B9XmPXvydvjNOXj4as2fnBMuX4lS-7BseUuV8aE\r',
      [b'That code is not right.', b'Docked at Kaxe.', b'Cr 20\x1b', b'Debt 5050', b'Fuel 4/7', b'Cargo 20/20']),
 ]
 
@@ -391,9 +396,9 @@ TESTS += [
 # cells 0 to 33 and the stock where you are are compared, after loading and
 # again after playing on.
 IDOL_SAVES = [
-    (b'nmsssb\rcss\rv', b'mb\rcs\r'),
-    (b'nss\rk2mssssssssbcs\rv', b'\rf\r'),
-    (b'n' + b's' * 13 + b'\rtv', b'sss\rf'),
+    (b'\0nmsssb\rcss\rv', b'mb\rcs\r'),
+    (b'\0nss\rk2mssssssssbcs\rv', b'\rf\r'),
+    (b'\0n' + b's' * 13 + b'\rtv', b'sss\rf'),
 ]
 
 
@@ -433,17 +438,17 @@ def idol_cells(**kw):
 # Medicine and 13 t of Machinery
 IDOL_BASE = dict(pos=43, c4=26, c3=13, pods=2, cashlo=3000, day=50)
 TESTS += [
-    ('IDOL', 'an idol part traded', b'l' + idol_code(idol_cells(**IDOL_BASE), [60] * 8) + b'\rt',
+    ('IDOL', 'an idol part traded', b'\0l' + idol_code(idol_cells(**IDOL_BASE), [60] * 8) + b'\rt',
      [b"The Idol's Base is here: 26 t of Medicine and 13 t of Machinery (t trades).",
       b"You trade for the Idol's Base: 1 of 6.", b'Idol 1/6', b'Cargo 0/40']),
-    ('IDOL', 'the win', b'l' + idol_code(idol_cells(held=31, debt=0, **IDOL_BASE), [60] * 8) + b'\rt\r',
+    ('IDOL', 'the win', b'\0l' + idol_code(idol_cells(held=31, debt=0, **IDOL_BASE), [60] * 8) + b'\rt\r',
      [b"You trade for the Idol's Base: 6 of 6.", b' is whole and the loan is paid. You win in 50 days!',
       b'Press a key.', b'Bye.']),
-    ('IDOL', 'the end at day 999', b'l' + idol_code(idol_cells(day=998, held=5), [60] * 8) + b'\r\r\r',
+    ('IDOL', 'the end at day 999', b'\0l' + idol_code(idol_cells(day=998, held=5), [60] * 8) + b'\r\r\r',
      [b'Day 999', b'Day 999: the end. You held 2 of the six parts of the Idol of ', b'Bye.']),
     # a hull of 2 loses the first duel out (the 16th system): with an escape pod,
     # and without one
-    ('IDOL', 'a duel lost with an escape pod', b'l' + idol_code(idol_cells(hull=2, escape=1, c0=10), [60] * 8)
+    ('IDOL', 'a duel lost with an escape pod', b'\0l' + idol_code(idol_cells(hull=2, escape=1, c0=10), [60] * 8)
      + b'\r' + b's' * 16 + b'\rcl',
      [b'Duel: pirate ship', b'Your ship is lost. The escape pod takes you home to a new Courier.',
       b'Docked at Xeva.', b'Debt 10050', b'Cargo 0/20']),
@@ -454,31 +459,31 @@ TESTS += [
 # variable escapes of $ (/t, /m ...) print, against the numbers the same run
 # printed with # before the games used them.
 TESTS += [
-    # Mastermind, seed 1: the code is 1234
-    ('MASTER', 'cracked', b'x1111222233334444555566661234n',
+    # Mastermind, seed 1 (the NUL stirs it once): the code is 1234
+    ('MASTER', 'cracked', b'\0x1111222233334444555566661234n',
      [b' 1: 1111   1 black, 0 white', b' 5: 5555   0 black, 0 white', b' 7: 1234   4 black, 0 white',
       b'Cracked in 7 tries!', b'Bye.']),
-    ('MASTER', 'out of tries', b'x' + b'4321' * 10 + b'n',
+    ('MASTER', 'out of tries', b'\0x' + b'4321' * 10 + b'n',
      [b' 9: 4321   0 black, 4 white', b'10: 4321   0 black, 4 white', b'Out of tries. The code was 1234', b'Bye.']),
     # Hangman, seed 1: the word is abandon
-    ('HANGMAN', 'hanged', b'xetaoinshrn', [b'Misses: 1 of 6     Tried: e', b'Misses: 6 of 6', b'Hanged! The word was abandon', b'Bye.']),
-    ('HANGMAN', 'guessed', b'xeabndonn', [b'Misses: 1 of 6     Tried: abdeno', b'You got it!', b'Bye.']),
-    ('CONNECT4', 'it wins', b'x111111122n', [b'I played 1. Your move (1-7): ', b'I played 6.', b'I win!', b'Bye.']),
+    ('HANGMAN', 'hanged', b'\0xetaoinshrn', [b'Misses: 1 of 6     Tried: e', b'Misses: 6 of 6', b'Hanged! The word was abandon', b'Bye.']),
+    ('HANGMAN', 'guessed', b'\0xeabndonn', [b'Misses: 1 of 6     Tried: abdeno', b'You got it!', b'Bye.']),
+    ('CONNECT4', 'it wins', waited(b'x111111122n'), [b'I played 1. Your move (1-7): ', b'I played 6.', b'I win!', b'Bye.']),
     # Merchant, seed 1: food at Lisbon, sold at Tunis
-    ('MERCHANT', 'a trade, more stores', b'xb130\rt2s130\rfq',
+    ('MERCHANT', 'a trade, more stores', waited(b'xb130\rt2s130\rfq'),
      [b'Day 1 of 40', b'Ducats  320   Stores 17/20   Hold 30/30', b'Day 3 of 40', b'Stores filled.',
       b'Ducats  1115  Stores 20/20   Hold 0/30', b'GAME OVER on day 3', b'Final ducats: 1115',
       b'You made a profit of 615 ducats.']),
     # Super Star Trek, seed 1: one warp north-west finds a Klingon, which fires back
-    ('SUPERTRK', 'phasers, shields', b'xj41\rxp50\rxz500\rxq',
+    ('SUPERTRK', 'phasers, shields', waited(b'xj41\rxp50\rxz500\rxq'),
      [b'Stardates  53', b'Energy     3000', b'Klingons   23', b'Condition  RED', b'Klingon at 4,3 hit for 25.',
       b'Klingon at 4,3 fires: 37 units.', b'Shields    500', b'Time is up. The Klingons win.']),
-    ('DUNGEON', 'the monsters win', b'xddddddddssssssssaaaaaaaawwwwwwwwq',
+    ('DUNGEON', 'the monsters win', waited(b'xddddddddssssssssaaaaaaaawwwwwwwwq'),
      [b'DUNGEON  Level 1  HP 20/20  Gold 0  Potions 0  Sword none  Armor none', b'A monster hits you!',
       b'DUNGEON  Level 1  HP 9/20  Gold 0  Potions 0  Sword none  Armor none',
       b'You died on level 1 with 0 gold.']),
-    ('LIFE', 'ten generations, then a key', b'\0' * 10 + b'x', [b'Generation 0', b'Generation 10']),
-    ('TETRIS', 'two pieces, quit', b'x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn',
+    ('LIFE', 'ten generations, then a key', b'\0' * 11 + b'x', [b'Generation 0', b'Generation 10']),
+    ('TETRIS', 'two pieces, quit', b'\0x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn',
      [b'Level 0', b'Lines 0', b'GAME OVER. Lines: 0   Play again? (y/n) ']),
 ]
 
@@ -498,7 +503,7 @@ def idol_saves(path):
         code = re.findall(rb'Save code: ([A-Za-z0-9_-]{48})', out)[-1]
         for tail in (b'', more):
             a, _ = play(path, keys + tail)
-            b, _ = play(path, b'l' + code + b'\r' + tail)
+            b, _ = play(path, b'\0l' + code + b'\r' + tail)
             ok = idol_state(a) == idol_state(b) and a.error is None and b.error is None
             bad += not ok
             print(f'{"PASS" if ok else "FAIL"}  IDOL      save code {code.decode()} loads back'

@@ -57,22 +57,15 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** nothing. **Next:** a 00h ending redirected input (`notes/prompts/nul-input.md`, Opus high), the corpus stage,
+**Running:** nothing. **Next:** the 1.0 interpreter stage (`notes/prompts/one-oh.md`, Opus high), then the corpus stage,
 B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
 
-**System values: decided (Robb, 2026-12-14).** No general table. The heap limit stays in the first heap cell; a
-program keeps it with `2_@` (in the spec and idioms.md). A version-and-flags cell (version in the high byte, flag bits
-such as checked in the low byte) is part of the 1.0 versioning item, and how a program finds it is decided there.
+**Decided 2026-12-14** (in the ROADMAP's "Decided, not built"): the version-and-flags cell, the break-off cell
+dropped, fresh heap memory undefined, the 6502 small checked builds under 2K, and "1.x only adds". Left before the
+freeze: the last rethink.md pass, the corpus stage, the reformat, and the Objects kit.
 
-Raise with Robb: the 6502 small `ANSI = 1` checked builds are already over 2K (2,082 and 2,093), though the records
-name only the 6502 base as an exception. One Windows small file has 1 byte before its next 512-byte step.
-
-**Also open for Robb** (laid out to him already, with recommendations):
-- fresh heap memory: say in the spec that it's undefined? (recommended: yes);
-- the trial's program rewrites in `experiments/events/programs/`: adopt which, then delete the folder? (recommended:
-  all five, in the corpus stage);
-- the break-off cell: drop it now that `[1` exists? (recommended: yes, in the corpus stage);
-- kits expanded by `b8strip.py` (an idea he hasn't answered yet).
+**Also open for Robb:** the trial's program rewrites in `experiments/events/programs/` (recommended: all five, in the
+corpus stage); kits expanded by `b8strip.py` (not answered yet).
 
 **Recent decisions worth knowing:** events, `/;` and the heap-limit cell are in the spec and every build (PR 93). All
 unchecked builds stay (they're always faster). Checked small and base runners must fit 2,048 bytes; exceptions: fast,

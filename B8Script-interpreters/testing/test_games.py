@@ -454,11 +454,11 @@ TESTS += [
 # variable escapes of $ (/t, /m ...) print, against the numbers the same run
 # printed with # before the games used them.
 TESTS += [
-    # Mastermind, seed 1: the code is 1234
-    ('MASTER', 'cracked', b'x1111222233334444555566661234n',
+    # Mastermind, seed 1 (the NUL stirs it once): the code is 1234
+    ('MASTER', 'cracked', b'\0x1111222233334444555566661234n',
      [b' 1: 1111   1 black, 0 white', b' 5: 5555   0 black, 0 white', b' 7: 1234   4 black, 0 white',
       b'Cracked in 7 tries!', b'Bye.']),
-    ('MASTER', 'out of tries', b'x' + b'4321' * 10 + b'n',
+    ('MASTER', 'out of tries', b'\0x' + b'4321' * 10 + b'n',
      [b' 9: 4321   0 black, 4 white', b'10: 4321   0 black, 4 white', b'Out of tries. The code was 1234', b'Bye.']),
     # Hangman, seed 1: the word is abandon
     ('HANGMAN', 'hanged', b'xetaoinshrn', [b'Misses: 1 of 6     Tried: e', b'Misses: 6 of 6', b'Hanged! The word was abandon', b'Bye.']),

@@ -22,6 +22,7 @@ from ref import Ref
 INP = b'y12345 nswe\rabc\r3\r7\r' * 20
 DOCS_ONLY = {'IDOL.TXT', 'MON.B8S', 'MON.TXT'}   # (MON shows memory, which differs: test_programs.py)
 LONG = {'IDOL.B8S': 10}     # a big game: more work before the cut-off, so it gets past its start
+KEYS = {'LIFE': b''}        # LIFE runs while it waits for a key: no key, so its generations run
 RET = {'6502': 0x60, '6809': 0x39, 'win32': 0xC3}
 
 
@@ -48,8 +49,9 @@ def compare(name, run, programs, cpm=False, retbyte=0xC9):
     for g in programs:
         prog = open(g, 'rb').read()
         x = LONG.get(os.path.basename(g), 1)
-        exp = Ref(prog, INP, cpm=cpm, retbyte=retbyte).run(300_000 * x)
-        got = run(prog, INP, x)
+        inp = KEYS.get(os.path.splitext(os.path.basename(g))[0], INP)
+        exp = Ref(prog, inp, cpm=cpm, retbyte=retbyte).run(300_000 * x)
+        got = run(prog, inp, x)
         k = min(len(got), len(exp))
         if got[:k] != exp[:k] or k < 20:
             bad += 1

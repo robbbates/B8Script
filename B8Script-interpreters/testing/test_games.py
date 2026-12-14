@@ -477,7 +477,7 @@ TESTS += [
      [b'DUNGEON  Level 1  HP 20/20  Gold 0  Potions 0  Sword none  Armor none', b'A monster hits you!',
       b'DUNGEON  Level 1  HP 9/20  Gold 0  Potions 0  Sword none  Armor none',
       b'You died on level 1 with 0 gold.']),
-    ('LIFE', 'ten generations, then a key', b'\0' * 10 + b'x', [b'Generation 0', b'Generation 10']),
+    ('LIFE', 'ten generations, then a key', b'\0' * 11 + b'x', [b'Generation 0', b'Generation 10']),
     ('TETRIS', 'two pieces, quit', b'x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn',
      [b'Level 0', b'Lines 0', b'GAME OVER. Lines: 0   Play again? (y/n) ']),
 ]

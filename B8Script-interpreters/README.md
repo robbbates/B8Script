@@ -83,16 +83,16 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Tier | | Unchecked | Checked | With the editor, unchecked | With the editor, checked |
 |---|---|---|---|---|---|
 | small | The file | 2,560 | 3,584 | 3,584 | 4,096 |
-| small | Code and table | 1,631 | 2,237 | 2,377 | 3,015 |
+| small | Code and table | 1,639 | 2,245 | 2,389 | 3,023 |
 | base | The file | 3,072 | 3,584 | 3,584 | 4,096 |
-| base | Code and table | 1,837 | 2,385 | 2,591 | 3,159 |
+| base | Code and table | 1,845 | 2,393 | 2,599 | 3,171 |
 | fast | The file | 9,216 | 8,192 † | 9,728 | 8,704 † |
-| fast | Code and tables | 8,047 | 6,955 † | 8,807 | 7,727 † |
+| fast | Code and tables | 8,059 | 6,963 † | 8,815 | 7,735 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
-- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 45, 463, 299 and 173 bytes to spare before their next step up.
+- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 37, 455, 287 and 165 bytes to spare before their next step up.
 - The letter cells, stacks and line buffer are all in RAM, so they aren't counted.
 - The CP/M size is the .COM file, which includes the program loader.
 - Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key about 30 to 50; the events (with the wait for a second Ctrl-C when `[1` is set), `/;` and the two system cells about 280 (unchecked) or 330 (checked); a checked build's checks and report about 430 more; the line editor about 530 (generic) or 640 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
@@ -366,7 +366,7 @@ B8SE PROG.B8S
 
 - **They have not been run on Windows yet.** They are tested in an emulator, with the Windows calls they make modelled by hand, and their headers are checked against the documented rules (see How they were tested). The first run on a real machine is still to do.
 - **The machine is the spec's:** 64 KB of memory, 16-bit cells and addresses. The memory map is in [Appendix E](../docs/implementing.md#appendix-e-windows-32-bit-x86) of implementing.md. The language, the break key, the checked builds' errors and report, and the editor are the Z80's, key for key.
-- **The file.** A runner loads the file named on the command line, runs it and exits. With no file, or one that can't be opened, it exits without a word. An editor build starts with that file as its program, or empty. A file can hold up to 64,761 bytes, which leaves room below the heap limit for the CR LF an editor may add, the NUL and the two system cells; the rest of a longer file is not read.
+- **The file.** A runner loads the file named on the command line, runs it and exits. With no file, or one that can't be opened, it exits without a word. An editor build starts with that file as its program, or empty. A file can hold up to 64,761 bytes, which leaves room below the heap limit for the CR LF an editor may add, the NUL and the two system cells. A longer one is refused as if there were no file: a runner exits without a word, and an editor starts empty.
 - **Output** goes to standard output, so it can be redirected. A checked build's report goes to standard error.
 - **Keys** are read from the console raw: no echo, and Ctrl-C arrives as a key, so the interpreter's own break rules apply. The console's mode is put back on every way out. The left and right arrow keys work in the editor: they are read as the codes 1Ch and 1Eh, which a program reading keys with `?` sees too. The Delete key does nothing; Backspace deletes.
 - **Input that is not the console** (a pipe or a file) is read a byte at a time, and only by `?`, `n~?` and the editor: the break check does not read it. Every byte is data, 03h too: only a Ctrl-C at the console breaks. `n~?` doesn't echo it. `n?` gives the next byte at once, however small n is. At the end of the input, and on every read after it, `?` and `n?` give 0 at once and `n~?` gives address 0; a last line with no CR is a line. A 00h byte in the input is the end of it too, for good. The editor ends at the end of its input.

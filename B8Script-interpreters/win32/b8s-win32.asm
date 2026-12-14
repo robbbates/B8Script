@@ -143,8 +143,9 @@ LINEBUF equ     LET+80h         ; the n~? line buffer
 PROG    equ     0200h           ; the program text
 HEAPLIM equ     0FFh            ; the heap limit, as a page: FF00h
 LIMIT   equ     HEAPLIM*256
-MAXFILE equ     LIMIT-PROG-7    ; the most a file may bring (room for CR LF
-                                ;   NUL and the two system cells)
+MAXFILE equ     LIMIT-PROG-7    ; the most a file may bring (room for CR LF,
+                                ;   NUL and the two system cells); a longer
+                                ;   one is refused
 VERSION equ     0               ; the version: a count from 0 (1.0 is 0)
 VFLAGS  equ     VERSION*256+50h+2+CHECKED ; the version-and-flags cell: the
                                 ;   version, CPU 5 (x86), sub ID 1 (Windows),
@@ -398,7 +399,9 @@ token:  mov     edi,NAMEBUF
 
 ; load: read the file named in NAMEBUF into PROG, and end the text with a
 ; NUL. No such file (or no name): no text, since ReadFile on the failed
-; handle reads nothing (it sets the count to 0 first). The editor's ^R
+; handle reads nothing (it sets the count to 0 first). A file too long to
+; leave room for the NUL and the two system cells below the heap limit (more
+; than MAXFILE bytes: one more is read to tell) is no text too. The editor's ^R
 ; (cread) runs on into it, after setname.
 %if EDITOR
 cread:  call    setname
@@ -416,7 +419,7 @@ load:   xor     eax,eax
         push    0
         lea     ecx,[V(v_cnt)]
         push    ecx
-        push    MAXFILE
+        push    MAXFILE+1
         push    ARENA+PROG
         push    eax
         call    [V(iat_ReadFile)]
@@ -426,7 +429,10 @@ load:   xor     eax,eax
         pop     eax                     ; (the handle stays open)
 %endif
         mov     eax,[V(v_cnt)]
-        mov     byte [ARENA+PROG+eax],0 ; the end of the file counts as NUL
+        cmp     eax,MAXFILE
+        jbe     .ld0
+        xor     eax,eax                 ; too long: no text
+.ld0:   mov     byte [ARENA+PROG+eax],0 ; the end of the file counts as NUL
 %if EDITOR
         ; The editor's text ends at the file's first ^Z (as in the CP/M
         ; builds) or NUL, and every line must end in LF: a last line

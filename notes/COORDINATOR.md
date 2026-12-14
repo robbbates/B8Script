@@ -57,7 +57,7 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** nothing. **Next:** the corpus stage,
+**Running:** nothing. **Next:** a 00h ending redirected input (`notes/prompts/nul-input.md`, Opus high), the corpus stage,
 B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
 
 **System values: decided (Robb, 2026-12-14).** No general table. The heap limit stays in the first heap cell; a

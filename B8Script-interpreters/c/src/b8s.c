@@ -26,7 +26,7 @@
 #include "b8s.h"
 
 #ifndef CHECKED
-#define CHECKED 0
+#define CHECKED 1
 #endif
 
 #define STUB_BRK  0x0010u

@@ -14,15 +14,19 @@
  * an offset into it. The memory map is the Windows build's (Appendix E):
  * the B8S_ constants below.
  *
- * One switch, set when b8s.c is compiled: CHECKED (0, the default: no
- * checks; 1: every error in the spec's table stops the program with the
- * report). This header is the same for both.
+ * One switch, set when b8s.c is compiled: CHECKED (1, the default: every
+ * error in the spec's table stops the program with the report; 0: no
+ * checks). This header is the same for both.
  * ========================================================================== */
 #ifndef B8S_H
 #define B8S_H
 
 #include <stdint.h>
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* The memory map (B8Script addresses) */
 #define B8S_LET      0x0100u    /* letter page: A-Z at +00h, a-z at +40h */
@@ -144,4 +148,7 @@ void b8s_stop(b8s *s);
 void b8s_push(b8s *s, uint16_t v);
 uint16_t b8s_pop(b8s *s);
 
+#ifdef __cplusplus
+}
+#endif
 #endif

@@ -25,10 +25,14 @@ and the runners b8s and b8su as processes: a pipe, a file, the report on
 standard error, Ctrl-C as a signal, and a terminal (a pseudo-terminal: raw
 keys, echo, Ctrl-C as a key).
 
+It also checks that the Arduino example's program.h is what b8s2h.py makes
+from programs/TINYBAS.B8S.
+
 --nogames leaves out the games, the programs and Tiny BASIC. --bench measures
 instead: the benchmark set of docs/benchmarks.md on the unchecked build and
-on ref.py, in wall-clock time (and x86 instructions under valgrind, if it is
-installed).
+on ref.py, in wall-clock time (and the x86 instructions spent in
+b8s_steps() under valgrind, if it is installed); then the size of the core,
+for x86-64 and, if arm-none-eabi-gcc is installed, for the Cortex-M0+.
 """
 import os, sys, re, subprocess, time, glob
 here = os.path.dirname(os.path.abspath(__file__))
@@ -250,7 +254,8 @@ BENCH = [
 
 def bench(exes):
     """Each run on ref.py and on each test host: the time, the best of five;
-    and with valgrind, the x86 instructions of the whole process."""
+    and with valgrind, the x86 instructions spent in b8s_steps(), which is
+    the interpreter without the test host's loading and output."""
     import shutil
     root = os.path.normpath(os.path.join(here, '..', '..'))
     vg = shutil.which('valgrind')
@@ -271,7 +276,8 @@ def bench(exes):
             ins = None
             if vg:
                 parts = [b'0 4000000000 0\n', b'%d %d\n' % (len(prog), len(inp)), prog, inp]
-                p = subprocess.run([vg, '--tool=callgrind', '--callgrind-out-file=/dev/null', exe],
+                p = subprocess.run([vg, '--tool=callgrind', '--callgrind-out-file=/dev/null',
+                                    '--toggle-collect=b8s_steps', exe],
                                    input=b''.join(parts), capture_output=True)
                 m = re.search(rb'Collected : (\d+)', p.stderr)
                 ins = int(m.group(1)) if m else None
@@ -284,15 +290,51 @@ def bench(exes):
     return rows
 
 
+def sizes():
+    """The core's code and constant data (text) and its data (bss is the
+    b8s struct, which the host allocates), for each compiler and switch."""
+    import shutil, tempfile
+    core = os.path.join(CDIR, 'src', 'b8s.c')
+    targets = [('x86-64', 'gcc', 'size', ['-O2']), ('x86-64', 'gcc', 'size', ['-Os']),
+               ('Cortex-M0+', 'arm-none-eabi-gcc', 'arm-none-eabi-size', ['-Os', '-mcpu=cortex-m0plus', '-mthumb'])]
+    with tempfile.TemporaryDirectory() as d:
+        for name, cc, size, flags in targets:
+            if not shutil.which(cc):
+                print(f'{name}: {cc} is not installed')
+                continue
+            got = []
+            for chk in (0, 1):
+                o = os.path.join(d, 'b8s.o')
+                subprocess.run([cc, '-std=c99', '-fno-stack-protector', f'-DCHECKED={chk}'] + flags
+                               + ['-c', '-o', o, core], check=True)
+                text = int(subprocess.run([size, o], capture_output=True, text=True, check=True)
+                           .stdout.splitlines()[1].split()[0])
+                got.append(text)
+            print(f'{name:11} {" ".join(flags):30} unchecked {got[0]:6,} bytes, checked {got[1]:6,} bytes')
+
+
+def program_h():
+    """The Arduino example's program.h is b8s2h.py's output for TINYBAS.B8S."""
+    sys.path.insert(0, CDIR)
+    import b8s2h
+    src = os.path.normpath(os.path.join(here, '..', '..', 'programs', 'TINYBAS.B8S'))
+    want = b8s2h.header('TINYBAS.B8S', open(src, 'rb').read())
+    got = open(os.path.join(CDIR, 'examples', 'B8SSerial', 'program.h'), newline='').read()
+    ok = got == want
+    print(f'{"program.h":24} {"PASS" if ok else "FAILED: run b8s2h.py again (see its usage)"}')
+    return 0 if ok else 1
+
+
 def main():
     if '--bench' in sys.argv:
         build()
         bench([os.path.join(OUT, 'harness')] + [a for a in sys.argv[1:] if not a.startswith('-')])
+        sizes()
         return
     verbose = '-v' in sys.argv
     games = '--nogames' not in sys.argv
     build()
-    fails = 0
+    fails = program_h()
     for name, checked in (('harness-chk', True), ('harness', False)):
         exe = os.path.join(OUT, name)
         for console in (False, True):

@@ -53,20 +53,40 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-14)
+## Where things stand (2026-12-14, evening)
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** nothing. **Next:** the 6502 base squeeze (`notes/prompts/squeeze-6502.md`, Fable high),
-B8SCALC, REVERSI pondering and the EVENTS tour; and the 1.0 list.
+**Running:** the 6502 base squeeze (`notes/prompts/squeeze-6502.md`, Fable high), started late on 2026-12-14. When
+its PR lands: check every 6502 base checked build is under 2,048 (2,050, 2,104, 2,022, 2,081 before it), that the
+README's `*` marks and the key's 6502 note follow, and that nothing hot got slower; then update the ROADMAP (Landed,
+and the 2K rule's 6502 base exception gone from the "Recent decisions" line below and wherever the docs list it).
+If it stopped short, lay out its candidates for Robb.
 
-**The 1.0 interpreters (PR 100) and the corpus (PR 101) landed.** Left before the freeze: B8SCALC, REVERSI pondering, the
-EVENTS tour, the reformat, the last rethink.md pass and the Objects kit.
+**Next, prompts still to write:**
+- **B8SCALC** (Opus, medium): `[0` turns a bad formula into an `ERR` cell; it checks bit 0 of the version-and-flags
+  cell (`0_2+@1&`) and says it needs a checked build; `/;` for new lines (it still has `/M/J`); measure how much of the
+  guard-and-count check can go; released into `programs/` with a walk-through for Robb. Also LEDIT's insert mode
+  shows its line number again after a cancelled Ctrl-C.
+- **REVERSI pondering** and **the EVENTS tour** (Opus, medium each); they can run beside B8SCALC, as their files
+  don't meet. Each new or reworked program gets a walk-through for Robb.
 
-**Also decided 2026-12-14:** the trial's five rewrites go in with the corpus stage; kits are not expanded by
-`b8strip.py` (it only strips), but every program is brought up to the kits it uses, in the corpus stage.
+**Then, before the freeze:** the last rethink.md pass (a discussion with Robb here; start it any time), the Objects
+kit experiment (Opus, high: it may show a hole in the language), the reformat (last, once every program change is
+in), then the freeze itself.
+
+**Decided 2026-12-14** (all built): no table of system values; the heap limit in the first heap cell, kept with
+`2_@`; the version-and-flags cell in the second (`0_2+@`: version count from 0 in the high byte, CPU 1 Z80, 2 8080,
+3 6502, 4 6809, 5 x86, 6 C host in bits 4-7, a per-CPU sub ID in bits 1-3, checked in bit 0); "1.x only adds"; a 00h
+ends redirected input; the break-off cell gone; fresh heap memory undefined; the short report (`Z6535`, a byte
+offset from 0) in the small and base 8-bit runners, the full report elsewhere; `b8sloc.py`; the kits' L, R (IDOL's
+full-period generator) and F; TBSPEED and TBSIZE retired.
+
+**Known, not blocking 1.0:** the C core's Cortex-M0+ size to re-measure; `b8s.exe` never run on real Windows; the
+"What each idea is worth" table in benchmarks.md is from an earlier version; the 6809 fast size; the Storage section;
+the IDOL save codes; the fast XOR.
 
 **Recent decisions worth knowing:** events, `/;` and the heap-limit cell are in the spec and every build (PR 93). All
 unchecked builds stay (they're always faster). Checked small and base runners must fit 2,048 bytes; exceptions: fast,
-Windows, editor builds, the 6502 base. No other escapes. PR 96: the README's "Try it now" section comes first, and
-B8Script "was inspired by VTL".
+Windows, editor builds, the 6502 base (until the squeeze lands). No other escapes. PR 96: the README's "Try it now"
+section comes first, and B8Script "was inspired by VTL". The interpreters README marks sizes over 2,048 with `*`.

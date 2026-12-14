@@ -475,7 +475,7 @@ TESTS += [
       b'Ducats  1115  Stores 20/20   Hold 0/30', b'GAME OVER on day 3', b'Final ducats: 1115',
       b'You made a profit of 615 ducats.']),
     # Super Star Trek, seed 1: one warp north-west finds a Klingon, which fires back
-    ('SUPERTRK', 'phasers, shields', b'xj41\rxp50\rxz500\rxq',
+    ('SUPERTRK', 'phasers, shields', waited(b'xj41\rxp50\rxz500\rxq'),
      [b'Stardates  53', b'Energy     3000', b'Klingons   23', b'Condition  RED', b'Klingon at 4,3 hit for 25.',
       b'Klingon at 4,3 fires: 37 units.', b'Shields    500', b'Time is up. The Klingons win.']),
     ('DUNGEON', 'the monsters win', waited(b'xddddddddssssssssaaaaaaaawwwwwwwwq'),

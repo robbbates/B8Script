@@ -5,7 +5,9 @@ Two rewrites of [`programs/TINYBAS`](../../programs/TINYBAS.TXT), the Palo Alto-
 - **TBSPEED** is built for speed alone. It runs BASIC programs about 3 times as fast and stores typed lines 6.6 times as fast.
 - **TBSIZE** is built for size alone. It is 2,356 bytes stripped, 38% smaller than TINYBAS's 3,772.
 
-Both behave exactly as TINYBAS does, keystroke for keystroke: the same statements, functions, messages, limits, output, errors, LIST spacing, Ctrl-C and line editing. Only the insides differ. Neither replaces TINYBAS.
+Both behaved exactly as TINYBAS did, keystroke for keystroke: the same statements, functions, messages, limits, output, errors, LIST spacing, Ctrl-C and line editing. Only the insides differ. Neither replaced TINYBAS.
+
+**Retired** (Robb, 2026-12-14). They were experiments: they are no longer built or tested, and nothing keeps them in step with TINYBAS. The files are as they were last checked, when they matched TINYBAS keystroke for keystroke on `ref.py`, and the figures below were measured then.
 
 | File | What it is |
 |---|---|
@@ -28,17 +30,7 @@ Both behave exactly as TINYBAS does, keystroke for keystroke: the same statement
 
 Run either version the same way you run TINYBAS, for example `python3 ref.py ../../experiments/tinybas-opt/TBSPEED.B8S` from `B8Script-interpreters/testing`.
 
-`B8Script-interpreters/testing/test_tinybas.py` holds the check. It types 21 scripted sessions into the original TINYBAS and into a version, then compares every byte of output. The sessions cover run_tests' session, PRINT and expressions, LIST and crunching, line editing, every error, FOR (and the FOR stack emptied at the prompt), GOSUB, the other statements, INPUT, Ctrl-C, Ctrl-C in a loop that never ends a line, running out of memory, line 32767 as a target, RND(0), GOSUB and RETURN typed at the prompt, `RUN n`, the memory limit to the byte, and BYE.
-
-```bash
-python3 test_tinybas.py TBSPEED TBSIZE
-```
-
-```bash
-python3 test_tinybas.py --z80 out/z80 TBSPEED TBSIZE
-```
-
-The first runs on `ref.py`. The original is the oracle, and it must run clean on a checked `ref.py` too. Each version must match it both unchecked and on a checked `ref.py`, and its `.B8S` must equal what `b8strip.py` makes from its `.TXT`. The second compares each version with `ref.py` on every Z80 generic build in `out/z80` (small and fast, checked and unchecked). Both `.TXT` and `.B8S` are tested.
+`B8Script-interpreters/testing/test_tinybas.py` checked them until they were retired; it now checks TINYBAS alone. It typed 21 scripted sessions into the original TINYBAS and into a version, then compared every byte of output. The sessions cover run_tests' session, PRINT and expressions, LIST and crunching, line editing, every error, FOR (and the FOR stack emptied at the prompt), GOSUB, the other statements, INPUT, Ctrl-C, Ctrl-C in a loop that never ends a line, running out of memory, line 32767 as a target, RND(0), GOSUB and RETURN typed at the prompt, `RUN n`, the memory limit to the byte, and BYE.
 
 ```bash
 python3 ../../experiments/tinybas-opt/measure.py out

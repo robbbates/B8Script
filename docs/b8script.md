@@ -260,7 +260,7 @@ The digit after `[` is passed over like any other character: an event's definiti
 
 **Variables.** `a`–`z` are one cell each: `5x!` stores, `x@` fetches. Their starting values are undefined.
 
-**Heap.** `_` moves the heap top by a signed count and pushes the old top. The heap starts just past the program text. `n_` allocates n bytes and leaves the block's address; `0_` reads the heap top; a negative count releases. One call moves the top by at most 32767 bytes. Growing the heap past its limit, or releasing it below the program's end, is a heap collision: unsafe, and a checked build stops with `H`. The limit is implementation-defined (see the appendices in [implementing.md](implementing.md)), and a program can read it. Memory past the program and its two system cells (below) holds anything at the start of a run, as variables do: a program clears what it reads.
+**Heap.** `_` moves the heap top by a signed count and pushes the old top. The heap starts just past the program text. `n_` allocates n bytes and leaves the block's address; `0_` reads the heap top; a negative count releases. One call moves the top by at most 32767 bytes. Growing the heap past its limit, or releasing it below the program's end, is a heap collision: unsafe, and a checked build stops with `H`. The limit is implementation-defined (see the appendices in [implementing.md](implementing.md)), and a program can read it. Memory past the program and its system cells (below) holds anything at the start of a run, as variables do: a program clears what it reads.
 
 **The heap limit is in the first heap cell.** At the start of every run (a run from a prompt or an editor too), the interpreter writes the heap limit in the cell at the heap top, without moving the top, so `0_@` reads it. The limit is the first address the heap may not reach. Read it before the first allocation, which may overwrite it: a kit that allocates as it loads (the Stack kit) comes after. To keep it, allocate the cell first: `2_` pushes its address, so `2_@` reads the limit and nothing overwrites it. The memory left is the limit minus `0_`, in bytes; it can pass 32767, so compare it unsigned. Marking and releasing are under [Memory and data](idioms.md#memory-and-data-layout) in idioms.md.
 
@@ -269,11 +269,13 @@ The digit after `[` is passed over like any other character: an event's definiti
 | Bits | Field | Values |
 |---|---|---|
 | 8–15 | Version | A count from 0: see [Versions](#versions) |
-| 4–7 | CPU | 1 Z80, 2 8080, 3 6502, 4 6809, 5 x86, 6 the C interpreter on any host. 0 in the reference interpreter and the web player, which run on no CPU of their own. Fh means the ID is a cell of its own, the third heap cell (`0_4+@`), which is written only then (`6_` keeps all three) |
+| 4–7 | CPU | 1 Z80, 2 8080, 3 6502, 4 6809, 5 x86, 6 the C interpreter on any host. 0 in the reference interpreter and the web player, which run on no CPU of their own. Fh means the ID is a cell of its own, the third heap cell (`0_4+@`), a third system cell, written only then (`6_` keeps all three). No build uses Fh yet |
 | 1–3 | Sub ID | Its meaning is per CPU. Z80 and 8080: 0 generic, 1 CP/M. x86: 0 generic, 1 Windows. The others: 0 |
 | 0 | Checked | 1 in a checked build, 0 in an unchecked one |
 
-Reading the fields is under [Memory and data](idioms.md#memory-and-data-layout) in idioms.md. A program that needs a CPU, an environment or a checked build tests for it here; a program that needs a version tests that the version is at least the one it needs, never that it is equal.
+Reading the fields is under [Memory and data](idioms.md#memory-and-data-layout) in idioms.md. Only a program that reads the third cell needs to keep it; for every other program `4_` is enough. A program that needs a CPU, an environment or a checked build tests for it here; a program that needs a version tests that the version is at least the one it needs, never that it is equal.
+
+**A program and its system cells fit below the heap limit.** The program text, its NUL and the two system cells must all lie below the limit (three cells in a build whose CPU field is Fh). A loader that checks a program's size refuses one that doesn't leave that room.
 
 **The grave (`` ` ``)** does two jobs, chosen by the next character.
 

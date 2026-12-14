@@ -164,9 +164,10 @@ TESTS = {'tweet140': [
     ('SKI', 'j steers left', b'\0\0j', [b'        |     V  |\r\n        |    V   |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
     # table starts as whatever the heap held (the two system cells are there), so the
-    # first test checks only that it reaches -5
+    # first test checks only that it reaches -5, and the second's keys fit that table
+    # (until RPS clears it)
     ('RPS', 'it learns 1 2 3', b'1231231231231231231231', [b' -5'], 'end'),
-    ('RPS', 'beat its prediction', b'33323', [b'? SP 5'], 'end'),
+    ('RPS', 'beat its prediction', b'333233', [b'? SP 5'], 'end'),
     ('SIMON', 'eight rounds', simon(7, 8), [b'31824664', b'score 8'], 'end'),
     # Pig: the roll is the key's timing mod 6; five empty looks roll a 1
     ('PIG', 'pig, then hold at 102', b'r' + N * 5 + b'r' + (N * 4 + b'r') * 17 + b'h',

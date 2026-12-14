@@ -11,10 +11,11 @@ experiments/tinybas-opt/ are checked. Every version, the original too, must run
 clean on a checked ref.py and print there what it prints unchecked.
 
 Keys are typed as a person types them. 0? (the prompt and INPUT) reads the
-next key. 1? (the Break check, K, every 16th line run) sees no key, unless a
-Ctrl-B (2) follows the key just read: that one is pressed while the program
-runs, and the next 1? takes it. (Plain ref.py hands any waiting key to 1?, so
-a long RUN would eat the next command.)
+next key, and n? sees none. A Ctrl-C (3) after the key just read is pressed
+once the BASIC program runs (every version's variable r, its running flag, is
+set): the next break poll sees it, as the builds' do, and the break event [1
+runs. The key typed after it counts as the second key a build waits for, and
+is held for the next ?, as ref.py has it.
 
 Memory is the same for every version: each is loaded where its heap top at
 the first prompt lands at the same address (the letter page is moved down out
@@ -56,20 +57,24 @@ class Tiny(Ref):
     """ref.py with keys typed as a person types them (see the header)."""
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        self.held = []
+        self.brk = None
 
     def key(self):
         c = super().key()
-        while self.inp and self.inp[0] == 2:
-            self.held.append(self.inp.pop(0))
+        if self.inp and self.inp[0] == 3:
+            self.inp.pop(0)
+            self.brk = True
         return c
 
     def step(self):
+        if self.brk and self.r(self.let + 2 * (ord('r') - 0x41)):     # the program runs
+            self.pressed.append(3)
+            self.brk = None
         if self.m[self.ip] == 0x3F and self.ds and 0 < self.s(self.ds[-1]) < 0x8000:
             self.at = self.ip
             self.ip += 1
             self.ds.pop()
-            self.push(self.held.pop(0) if self.held else 0)
+            self.push(0)
             return
         super().step()
 
@@ -134,7 +139,7 @@ SESSIONS = [
                b'?"A"1\r10 X\r20 ? 1/0\r30 GOTO 77\rRUN\r10\rRUN\r20\rRUN\rLIST\r30\r40 RETURN\rRUN\r'
                b'40 NEXT J\rRUN\r40 PRINT 1:FOOD\rRUN\r40 ?(\rRUN\r40 ? 2:? 1/0:? 3\rRUN\r'
                b'40 GOSUB 40\rRUN\r40 FORI=1TO2:FORJ=1TO2:FORK=1TO2:FORL=1TO2:FORM=1TO2:FORN=1TO2\r'
-               b'41 FORO=1TO2:FORP=1TO2:FORQ=1TO2\rRUN\r40\r41\r\x02RUN\r\x02\r'),
+               b'41 FORO=1TO2:FORP=1TO2:FORQ=1TO2\rRUN\r40\r41\r\x03RUN\r\x03\r'),
     # FOR and NEXT: nesting, unwinding, negative STEP, the depth limit; the FOR stack is
     # emptied at every prompt, so a NEXT typed or reached after the prompt finds no FOR
     ('for', b'10 FOR I=1 TO 3\r20 FOR J=I TO 3\r30 PRINT I*10+J;" ";\r40 NEXT J\r50 NEXT I\r60 PRINT\r'
@@ -171,14 +176,14 @@ SESSIONS = [
               b'60 INPUT "X=" X\r70 PRINT X\r80 INPUT Y,\r90 ? Y\rRUN\r'
               b'5\r6\r7\r8*2\r-9\r1+\rRUN\rA\r2,3\r4\r5\r6\r7\rINPUT Q\r(1+2)*3\r? Q\r'
               b'INPUT "NO VAR"\rINPUT "P";P\rRND(1)\r? P\r'),
-    # BREAK: Ctrl-B while running, and a long running program
-    ('break', b'10 I=0\r20 I=I+1\r30 GOTO 20\rRUN\r\x02? I\rRUN\r\x02? I\r'
+    # BREAK: Ctrl-C while running, and a long running program
+    ('break', b'10 I=0\r20 I=I+1\r30 GOTO 20\rRUN\r\x03? I\rRUN\r\x03? I\r'
               b'NEW\r10 FOR I=1 TO 100\r20 S=S+I\r30 NEXT I\r40 PRINT S\rS=0\rRUN\r'),
     # BREAK stops a loop that never ends a line: GOTO, IF THEN, RUN n and GOSUB count, as line ends do
-    ('break2', b'10 GOTO 10\rRUN\r\x02? "A"\rGOTO 10\r\x02? "B"\r10 IF 1 THEN 10\rRUN\r\x02? "C"\r'
-               b'10 RUN 10\rRUN\r\x02? "D"\r10 A=A+1:GOTO 10\rRUN\r\x02? A\rGOTO 10\r\x02? A\r'
-               b'10 A=A+1:IF A<5 THEN 10\r20 GOTO 30\r30 A=A+1:GOTO 20\rRUN\r\x02? A\r'
-               b'NEW\r10 GOSUB 20:GOTO 10\r20 RETURN\rRUN\r\x02? "E"\r'),
+    ('break2', b'10 GOTO 10\rRUN\r\x03? "A"\rGOTO 10\r\x03? "B"\r10 IF 1 THEN 10\rRUN\r\x03? "C"\r'
+               b'10 RUN 10\rRUN\r\x03? "D"\r10 A=A+1:GOTO 10\rRUN\r\x03? A\rGOTO 10\r\x03? A\r'
+               b'10 A=A+1:IF A<5 THEN 10\r20 GOTO 30\r30 A=A+1:GOTO 20\rRUN\r\x03? A\r'
+               b'NEW\r10 GOSUB 20:GOTO 10\r20 RETURN\rRUN\r\x03? "E"\r'),
     # running out of memory: SORRY, and what is left still runs
     ('memory', b'10 PRINT "FIRST"\r' + FILL + b'LIST 1050\r20 PRINT "SECOND"\rRUN\r1000\r1001\r1002\r'
                b'1050 REM ' + b'Y' * 62 + b'\r1051 REM ' + b'Y' * 62 + b'\rLIST 1036\r'

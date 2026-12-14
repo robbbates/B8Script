@@ -9,17 +9,15 @@
 "  spells them out again.";
 "Errors: WHAT? (syntax)  HOW? (no such line, divide by 0, RND(0), RETURN or NEXT";
 "  without GOSUB or FOR)  SORRY (out of memory, which ends at the heap limit, or";
-"  stack)  BREAK (Ctrl-B while running).";
-"Ctrl-C ends Tiny BASIC itself (the interpreter's break key); Ctrl-B, which no arrow key";
-"  sends, stops the BASIC program and comes back to the prompt.";
-"K ( -- flag ): is the Break key down? It is here, first, so that it is easy to find and";
-"  to change; its note starts with ! so that the stripped program keeps it.";
-"! K tests Break key.";
-[K1?2=]
+"  stack)  BREAK (Ctrl-C while running).";
+"Ctrl-C stops the BASIC program and comes back to the prompt. Pressed twice quickly, it";
+"  ends Tiny BASIC itself (the interpreter's rule), and at the prompt it does nothing.";
+"[1, the break event: k = r (1 while a program runs), and carry on. The program then stops";
+"  with BREAK at the end of the line, or at the next GOTO, where it looks at k.";
+[1 r@k! 1]
 "A ( -- n ): the memory limit: lines are stored up to it. It is the heap limit, which the";
-"  interpreter leaves in the first heap cell; start-up reads it before it allocates";
-"  anything and keeps it at v+994.";
-[Av@994+@]
+"  interpreter leaves in the first heap cell; start-up keeps that cell (2_) just below v.";
+[Av@2-@]
 
 
 "DESIGN. M reads a line (G), crunches it (T) and runs it (X). A line starting with a number";
@@ -35,14 +33,15 @@
 "Memory. v is one block: v+0 variables A-Z, v+52 GOSUB stack (16 x c,t), v+116 FOR";
 "  stack (8 x var,limit,step,c,t), v+196 line buffer, v+276 INPUT buffer, v+356 the @";
 "  array, v+868 the expression operator stack, v+990 the keyword list's address,";
-"  v+992 the BYE flag, v+994 the memory limit. z is the character table: 4 bytes per";
-"  byte value c at z+4c: operator class, operand class, statement handler address.";
+"  v+992 the BYE flag; the cell below v holds the memory limit. z is the character";
+"  table: 4 bytes per byte value c at z+4c: operator class, operand class, statement";
+"  handler address.";
 "  The program runs from p to e, where a sentinel line 32767 sits. Each line: number";
 "  (2 bytes), length (1 byte, the whole line), text, CR. Keyword tokens are 80h + the";
 "  place in the keyword list (PRINT 80h ... ABS 94h).";
 "Globals: t text pointer, c current line, r running, q stop, x error (1 WHAT?, 2 SORRY,";
 "  3 BREAK, 4 HOW?: the order of O's messages), g GOSUB pointer,";
-"  f FOR pointer, b FOR stack base, k break counter, s random seed, y operator stack";
+"  f FOR pointer, b FOR stack base, k break flag (set by [1), s random seed, y operator stack";
 "  pointer. Temporaries: Q h, U m n d, G m n o a, T m n o a l j i u w, I u a i j l,";
 "  L j a o w i, P n, H a u, W a u, E d i h j l. E is never re-entered: V calls it";
 "  only for an @( target, and inside E @( is an operator.";
@@ -110,11 +109,11 @@
  "4: make room and store the new line";
  i@4>( e@i@+4+32768+ A32768+<0=(2x!0)
    x@0=( j@ j@i@+ e@4+j@ - U i@e^; u@j@! i@j@2+. a@ j@3+ i@3- U 0) 0)]
-"J ( n -- ) GOTO: c = line n, t = its text, r = 1, and every 16th jump (on the same";
-"  counter as X's line ends) K checks for Break, so BREAK stops a loop that never ends";
+"J ( n -- ) GOTO: c = line n, t = its text, r = 1, and k (set by [1) is looked at, as";
+"  at X's line ends, so BREAK stops a loop that never ends";
 "  a line; else HOW?. :1+0>& makes 32767 (and n < 0) into 0, which no line has, so";
 "  the sentinel is never a target.";
-[J :1+0>&Q:@h@=:(;:c!3+t!1r! 1k^15&0=(K(3x!0)0) 1 0)\ ;4x!]
+[J :1+0>&Q:@h@=:(;:c!3+t!1r! k@(0k!3x!0) 1 0)\ ;4x!]
 "L ( -- ) LIST [n]. o is the last character printed. A token: space first (unless o is";
 "  space : or (), word found by skipping token - 128 list words, space after unless next";
 "  is ( : CR or blank.";
@@ -128,7 +127,7 @@
      "other character: print it";
    a@'a@o! 0)
    1j^ ,13-)
-   1j^; 13'10'
+   1j^; "/;"$
  j@@32767-)]
 "Statements: P PRINT, Y INPUT, H FOR, W NEXT.";
 "P ( -- ) n = newline flag. Per item: string up to the quote, else E and #. ; or , (TAB)";
@@ -139,7 +138,7 @@
    B34=(1t^ ,:34=%13=|0=(t@,'1t^,:34=%13=|0=) t@,34=(1t^;0) 0)(E x@0=(#0) x@(;0) 0)
    "separator: ; or ,";
    0 59C(;1~ 0)44C(;9'1~ 0) :0=n! B4*z@+,:4>%7<&0=&)
- n@x@0=&(13'10' 0)]
+ n@x@0=&("/;"$ 0)]
 "Y ( -- ) INPUT: optional prompt; per variable: V, ? , G reads to v+276, T crunches, t";
 "  parked with {, E evaluates the typed text, } restores t. 0 0 and ; keep the stack";
 "  right (as in LET). Repeats on a comma.";
@@ -197,19 +196,19 @@
  13n@.]
 "X ( -- ) run statements. After S, if no error or stop, on the class l of the next";
 "  character: 5 colon: skip it; 6 CR: if running, c = next line, the sentinel (1+ makes";
-"  32767 negative) ends, else t = its text and every 16th line K checks for Break (Ctrl-B:";
+"  32767 negative) ends, else t = its text and k is looked at (set by [1, Ctrl-C:";
 "  BREAK); typed line: q = 1. Other: S runs on it.";
 [X 0q! 1( S
  "after a statement: next one, next line, or stop";
  x@q@|0=( B4*z@+,:l! 5=(1t^;0)
-   l@6=( r@( t@1+:c! @1+0<(1q!0r!0) q@0=( c@3+t! 1k^15&0=(K(3x!0)0) 0) 0)
+   l@6=( r@( t@1+:c! @1+0<(1q!0r!0) q@0=( c@3+t! k@(0k!3x!0) 0) 0)
    r@0=(1q!0) 0) 0)
  x@q@|0=)]
 "O ( -- ) print the message for x (and IN line when running), reset x, r, y. With";
 "  their quotes the messages take 7 bytes each (HOW?, shorter, is last), so message x";
 "  starts 7x-6 bytes after the block's address.";
 [O x@( [ "WHAT?""SORRY""BREAK""HOW?"]x@7*6-+$
-   r@(" IN "$c@@#0) 13'10' 0x!0r! v@868+y! 0)]
+   r@(" IN "$c@@#0) "/;"$ 0x!0r! v@868+y! 0)]
 "G ( buf -- ) read a line with echo. Delete or Backspace (8, 127): shorter, a removed quote";
 "  flips o, echo 8 32 8. Keys 32-126 under 72 long: quote flips o, a lowercase letter";
 "  outside a string is capitalised, stored and echoed. CR stores CR and ends.";
@@ -219,18 +218,18 @@
    "printable";
    a@31>a@127<&n@72<&( a@34=(o@0=o!0) o@0=a@96>&a@123<&(32~a^;0)
    a@m@n@+. 1n^; a@' 0)
- a@13-) 13m@n@+. 13'10']
+ a@13-) 13m@n@+. "/;"$]
 "M ( -- ) command loop: prompt >, G into v+196, T, t, r = 0, X, O; until the BYE flag.";
 "  Each typed line starts with c = 0 (the prompt's line) and the GOSUB and FOR stacks";
 "  empty, so a RETURN to a typed line sets r = c = 0, a RETURN typed with no GOSUB before";
 "  it is HOW?, and so is a NEXT typed with no FOR before it.";
-[M 0v@992+! 1( 62' v@196+:G T v@196+t! 0:r!c! v@52+g! b@f! X O v@992+@0=)]
-"START-UP. Read the heap limit (0_@) before anything is allocated; allocate v, keep the";
-"  limit at v+994, and allocate z. p = e = heap top; seed s; stacks g, b = f, y;";
+[M 0v@992+! 1( 62' v@196+:G T v@196+t! 0::r!c!k! v@52+g! b@f! X O v@992+@0=)]
+"START-UP. Keep the heap limit's cell, the first heap cell (2_, dropping its address);";
+"  allocate v just above it, and z. p = e = heap top; seed s; stacks g, b = f, y;";
 "  the sentinel (32767, length 4, CR: FF 7F 04 0D by the hex loader, whose RET byte";
 "  lands after it, in free memory) at p. The keyword list follows: words ending in";
 "  a blank; its closing quote ends T's and L's searches.";
-0_@ 996_:v!994+! 1024_z! 0_:p!e! 12345s! 0k!0x!0r!0q!
+2_; 994_v! 1024_z! 0_:p!e! 12345s! 0k!0x!0r!0q!
 v@52+g! v@116+:b!f! v@868+y!
 p@`FF7F040D;
 "PRINT IF GOTO GOSUB RETURN FOR NEXT INPUT REM LET END STOP LIST RUN NEW BYE THEN TO STEP RND ABS "
@@ -275,5 +274,5 @@ v@990+!
 "1t^;0B58=B13=|0=(;E1 0)52:(2-:v@+0%!:);v@52+g!b@f!(J0)(p@:c!@1+0<(1q!0)c@3+t!1r!0)]"141 4*z@+2+!
 "p@e!p@`FF7F040D;1q!0r!]"142 4*z@+2+!
 "1v@992+! 1q!]"143 4*z@+2+!
-"TINY BASIC"$ 13'10'
+"TINY BASIC/;"$
 M

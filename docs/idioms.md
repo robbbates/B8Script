@@ -704,7 +704,7 @@ v 1(
 | Check everything, decide at the end | `1~n@1(%0?:'D=&%1-:);` | Each test is ANDed into one flag under the counter (SIMON) |
 | Error code, not unwinding | `(2x!0) x@\` | Set a code, keep the stack balanced, and leave at the next `x@\` (TINYBAS) |
 | Sort a command, then leave | `1( test:( act 0)\ test:( act 0)\ ... 0)` | A block run once: each test that holds acts, and its `\` leaves the block, so later tests aren't made (LEDIT) |
-| Look for a key every 16 passes | `1k^15&0=(K(4x!0)0)`, with `[K1?2=]` | A masked counter makes a one-in-16 test; K is "is Ctrl-B down?". Use a key of your own for a program's own break: Ctrl-C belongs to the interpreter (TINYBAS) |
+| A break flag | `[1 r@k! 1]`, then `k@(0k!3x!0)` where it may stop | `[1` sets a flag and goes on; the program stops at a place of its own choosing. `r@` makes it only while something runs; a second quick Ctrl-C still ends the program (TINYBAS) |
 | Neighbourhood scan | `y@1-j! 1( x@1-i! 1( ... 1i^ x@2+<) 1j^ y@2+<)` | The 3×3 around x, y with no offset table (SUPERTRK) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)

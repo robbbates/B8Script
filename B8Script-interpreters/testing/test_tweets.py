@@ -138,7 +138,14 @@ def mash(seed, keys, n):
     return bytes(rnd.choice(keys) for _ in range(n))
 
 
+def wordy_words():
+    """WORDY's 16 words, decoded from its string by wordy.py."""
+    from wordy import decode
+    return decode(open(path('tweet280', 'WORDY'), 'rb').read().split(b'"')[1].decode())
+
+
 N = b'\0'
+WW = wordy_words()
 TESTS = {'tweet140': [
     # Hurkle: after 21 empty looks the target is column 3, row 2
     ('HURKLE', 'find the Hurkle', N * 21 + b'k32', [b'32 WIN'], 'end'),
@@ -242,6 +249,13 @@ TESTS = {'tweet140': [
     ('CHOMP', 'the winning first bite', b'34', [b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),
     ('CHOMP', 'it leaves only the poison', b'2111', [b'\x1b[H\x1b[J\r\n#\x1b[2;1HP You lose'], 'end'),
     ('CHOMP', 'a bite that takes nothing', b'1027', [b'#######\r\n######\x1b[2;1HP'], None),
+    # WORDY: the key after 15 empty looks picks word 0, the first key picks word 1.
+    # Guesses typed in capitals count as small letters. In the loss, the first
+    # guess has three of one letter, which the word holds twice
+    ('WORDY', 'a win', N * 15 + b'x' + WW[1].encode() + WW[0].upper().encode(),
+     [b'\r\n' + WW[0].encode() + b' ' + WW[0].upper().encode() + b' ' + WW[0].encode()], 'end'),
+    ('WORDY', 'a loss, and repeated letters', b'x' + b'sassyabcdeeeeeeqqqqqzzzzzrrrrr',
+     [b'sassy s..S.\r\nabcde ...de\r\neeeee ..E..', b'\r\nrrrrr .R... dress'], 'end'),
 ]}
 
 

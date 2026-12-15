@@ -9,8 +9,6 @@ Nothing.
 
 ## Next
 
-- **Tiny games** ([prompts/tiny-games.md](prompts/tiny-games.md)): Space Invaders, Nine Men's Morris and Chomp in
-  a tweet, then a Wordle-style word game with its list shifted and chained (4 or 3 bytes a word). Duet, Opus high.
 - **B8SCALC, reworked and released** ([prompts/b8scalc.md](prompts/b8scalc.md)): `[0` turns a bad formula into
   an `ERR` cell; it needs a checked build and says so; `/;`; the guards measured; moved to `programs/`. With it,
   LEDIT's insert mode shows its line number again after a cancelled Ctrl-C. Duet, Opus medium.
@@ -22,7 +20,7 @@ Nothing.
 - **The Double kit** ([prompts/double-kit.md](prompts/double-kit.md)): numbers in two cells, with add, subtract,
   multiply, divide, print and a scaled multiply. Decided (Robb, 2026-12-14). Docs and a test only. Duet, Opus medium.
 
-These and the tiny games share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
+These share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
 READMEs, `benchmarks.md` rows), so they run side by side; the coordinator merges those by hand.
 
 ## Toward 1.0
@@ -65,6 +63,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 107, four new games: INVADERS (280: four rows of eight as rotating cells, no bombs), CHOMP
+  (277: a perfect player from a 330-position table, checked against a Python solver), WORDY (277: 16 words chained
+  4 bytes apart, letters shifted by 49; `testing/wordy.py` makes the string), and MORRIS (928, full size: two
+  players, the full rules, no tables). Fifty-four games.
 - 2026-12-14: the last rethink.md pass (Robb): stack depth, more than 26 names and parameters left as is; code as
   values waits for the Objects kit; the Double kit decided; the free string escapes reserved in the spec, so a 1.x
   may use them; the Errors and System values rows marked settled.

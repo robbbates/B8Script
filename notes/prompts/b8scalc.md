@@ -46,10 +46,22 @@ command prompt shows `*` again (PR 103 did that part). Test it with `test_cpm.py
 
 ## Open questions for the plan
 
-1. **The help:** two pages of text are a large share of the bytes. Keep them as they are, shorten them, or keep one
+1. **Cell references as `A1`, not `1A`.** Robb would like the usual spreadsheet form, though he isn't set on it.
+   `1A` works today because column A is a word ( row -- value ), so it is plain postfix and costs nothing. The save
+   format already names cells letter first (`B3 1A 2A+`). Ways to get `A1`:
+   - Store the text as typed, and before running a formula, copy it into a buffer with each A to H plus its digits
+     turned into digits plus the letter. One routine, one direction, nothing changes on screen, but it costs time
+     on every formula in every pass.
+   - Turn it around when the cell is stored, and back when it is shown, edited or saved. Nothing extra at run time,
+     but two routines.
+   - Some other way you find.
+
+   Give each one's cost in bytes and in recalculation time. Also cover the edge cases: `A12`, a letter A to H with
+   no digits after it, a digit in a string. Robb decides.
+2. **The help:** two pages of text are a large share of the bytes. Keep them as they are, shorten them, or keep one
    page in the program and the rest in `programs/README.md`?
-2. **ERR's detail:** show only `ERR`, or the error's letter too (`ERR Z`), at a few bytes' cost?
-3. Anything else the rework turns up.
+3. **ERR's detail:** show only `ERR`, or the error's letter too (`ERR Z`), at a few bytes' cost?
+4. Anything else the rework turns up.
 
 ## Tests
 

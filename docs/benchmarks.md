@@ -144,7 +144,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | Program | Data stack | Return stack |
 |---|---|---|
 | `programs/B8SCALC` | full (7) | 15 |
-| `games/TETRIS` | 30 | 12 |
+| `games/TETRIS` | 30 | 13 |
 | `games/tweet280/TICTAC` | 26 | 30 |
 | `games/CHESS` | 23 | 27 |
 | `games/REVERSI` | 8 | 27 |
@@ -158,12 +158,12 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `programs/MON` | 13 | 10 |
 | `games/KLONDIKE` | 9 | 12 |
 | `games/MAZE3D` | 7 | 11 |
+| `games/BREAKOUT` | 9 | 10 |
 | `games/LIGHTS` | 6 | 10 |
 | `games/SUPERTRK` | 6 | 10 |
 | `games/WUMPUS` | 5 | 10 |
-| `programs/PI` | 4 | 10 |
 | `games/tweet280/CHOMP` | 10 | 7 |
-| `games/BREAKOUT` | 9 | 9 |
+| `programs/PI` | 4 | 10 |
 | `games/DUNGEON` | 7 | 9 |
 | `games/GREED` | 5 | 9 |
 | `games/MINES` | 6 | 9 |
@@ -176,32 +176,32 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `programs/EVENTS` | 5 | 8 |
 | `games/MASTER` | 4 | 7 |
 | `games/tweet280/HOPPER` | 7 | 5 |
+| `games/tweet280/INVADERS` | 7 | 5 |
 | `games/tweet140/LIGHTS14` | 6 | 3 |
 | `games/tweet140/SIMON` | 6 | 3 |
+| `games/tweet140/SKI` | 6 | 3 |
 | `games/tweet280/BLACKJCK` | 6 | 6 |
-| `games/tweet280/INVADERS` | 6 | 5 |
 | `games/tweet280/NIM357` | 6 | 5 |
 | `programs/MANDEL` | 6 | 4 |
 | `programs/SIEVE` | 6 | 6 |
 | `games/tweet140/HILO` | 5 | 3 |
 | `games/tweet140/LIGHTK` | 5 | 3 |
 | `games/tweet140/LIGHTR14` | 5 | 3 |
-| `games/tweet140/PIG` | 5 | 3 |
 | `games/tweet140/REFLEX` | 4 | 5 |
-| `games/tweet140/SKI` | 5 | 3 |
-| `games/tweet140/TRON` | 5 | 1 |
+| `games/tweet140/TRON` | 5 | 2 |
 | `games/tweet280/BRKOUT28` | 5 | 3 |
 | `games/tweet280/MAZE` | 5 | 2 |
 | `games/tweet280/REVERSE` | 5 | 4 |
 | `games/tweet280/SNAKE` | 5 | 5 |
 | `games/tweet280/WORDY` | 5 | 5 |
 | `games/tweet140/NIM` | 4 | 2 |
+| `games/tweet140/PIG` | 4 | 2 |
 | `games/tweet140/RPS` | 4 | 1 |
+| `games/tweet280/COPTER` | 4 | 3 |
 | `games/tweet280/DUEL` | 4 | 4 |
 | `games/tweet280/HANGMN28` | 4 | 3 |
 | `games/tweet280/KINGDOM` | 4 | 3 |
 | `games/tweet140/HURKLE` | 3 | 2 |
 | `games/tweet140/LANDER` | 3 | 1 |
-| `games/tweet280/COPTER` | 3 | 3 |
 
 [↑ Back to top](#b8script-benchmarks)

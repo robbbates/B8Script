@@ -71,6 +71,7 @@ If you enjoy it, or find a use for it on some small machine, that's the best out
 | [`programs/`](programs/) | Programs that aren't games: Tiny BASIC, B8SCALC (a spreadsheet whose formulas are B8Script), a memory monitor, the BYTE sieve benchmark, the digits of pi and the Mandelbrot set, and for CP/M a file viewer and a line editor. Its README also has short example programs |
 | [`experiments/`](experiments/) | Proofs of concept and studies that aren't ready for general use, such as a survey of how the programs fit small screens |
 | [`B8Script-interpreters/testing/`](B8Script-interpreters/testing/) | The reference interpreter, the test suite and emulator harnesses, which also run the games |
+| [`docs/programs/`](docs/programs/) | How the bigger programs work, from above: the idea, how the parts fit, the tricks |
 | [`docs/tweets.md`](docs/tweets.md) | Twenty-nine tiny games, each in a tweet: thirteen in 140 characters and sixteen in 280, with how each one fits |
 | [`editors/vscode-b8script/`](editors/vscode-b8script/) | Syntax highlighting for Visual Studio Code: words, variables, numbers, strings and their escapes, comments, and the command groups each in their own color |
 
@@ -81,6 +82,18 @@ B8Script is copyright 2026 Robb Bates ([@robbbates](https://github.com/robbbates
 - **Free for any non-commercial use:** run it, study it, change it, port it to your own machine, and share it, changed or not.
 - **The licence and the credit go with every copy,** including the `Required Notice:` line at the top of [`LICENSE.md`](LICENSE.md). Don't present the work, or your changes to it, as anyone else's.
 - **Commercial use needs permission first:** putting it in a product, selling it, or anything else that makes money from it. [Open an issue](https://github.com/robbbates/B8Script/issues) to ask.
+
+## AI content disclaimer
+
+I invented B8Script from scratch, knowing nothing of the other languages in its family ([the spec compares them](docs/b8script.md#appendix-f-the-family)). VTL was a vague inspiration, and the one thing I took from it was a single character for each command. I wrote the first interpreter, for the Z80 under CP/M, by hand. The current interpreters were created or refined with the help of AI, as was much of the rest of this repository.
+
+The AI tools were used for drafting code, generating test cases, writing documentation, and exploring design ideas. I see this as part of a long tradition. Scientific calculators replaced slide rules, assemblers replaced hand-coded opcodes, optimizers tightened loops, logic minimizers fitted GAL equations, and simulators replaced breadboarding every idea. Each of those tools let builders spend less time on the mechanical parts and more time on the interesting ones. AI is the latest tool of that kind.
+
+What hasn't changed is responsibility. The language, its concept, the architecture, the design decisions and the direction of the project are entirely mine. My instructions to the AI were specific: I must understand all the code, so it is written plainly, and every trick it uses is explained, so that I, or anyone else, can wrap their head around it. If you don't understand the code, you don't own it. Everything here has been reviewed, tested, and run. If something is wrong, that's on me, not the tool.
+
+I know some people prefer to build without AI, and I respect that. For me, it shortens the distance between an idea and a working machine, which leaves more time for exploring, and exploring is the part I enjoy.
+
+— Robb Bates
 
 > There once was a game small and sweet
 > That Mr. Bates crammed in a tweet

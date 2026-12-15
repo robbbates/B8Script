@@ -59,6 +59,13 @@ Work from B8Script-interpreters/testing/.
 - **Tiny games:** add a write-up to docs/tweets.md, with the code block matching the file exactly and its size.
 - **Idioms:** if the program shows a new idiom, add it to docs/idioms.md with the game as its source.
 
+## Explain the bigger ones
+
+A program over about 2.5 KB stripped, or one whose main idea isn't plain from its code, gets an overview in
+[`docs/programs/`](programs/): the idea, how the parts fit together, and the tricks that make it work, from above
+rather than word by word. Link it from the program's README row and from the top of its `.TXT`. A change to such a
+program updates its overview in the same pull request.
+
 ## Style
 - Docs describe the current state only. Write plainly and briefly, in the existing docs' manner.
 - In the .TXT, comment each word with its stack effect, as the existing games do: `"N: ( -- n )  ..."`. docs/style.md has the rest of the house style.

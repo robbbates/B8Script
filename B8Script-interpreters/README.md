@@ -544,7 +544,7 @@ A checked fast build can be smaller than its unchecked one: the unchecked one's 
 | MANDEL | 1.36× | 1.40× | 1.38× | 1.38× | 1.41× | 1.22× |
 | Tiny BASIC, a short program | 1.36× | 1.38× | 1.34× | 1.34× | 1.32× | 1.46× |
 | Robots, scripted play | 1.63× | 1.66× | 1.65× | 1.66× | 1.58× | 1.87× |
-| Reversi, scripted play | 1.51× | 1.54× | 1.51× | 1.52× | 1.48× | 1.57× |
+| Reversi, scripted play | 1.91× | 1.97× | 1.94× | 1.97× | 1.82× | 2.20× |
 | Qubic, scripted play | 1.23× | 1.26× | 1.25× | 1.25× | 1.24× | 1.28× |
 | Tetris, scripted play | 1.46× | 1.44× | 1.44× | 1.46× | 1.39× | 1.41× |
 | **fast** | | | | | | |
@@ -553,11 +553,11 @@ A checked fast build can be smaller than its unchecked one: the unchecked one's 
 | MANDEL | 2.54× | 2.71× | 2.44× | 2.50× | 2.51× | 3.53× |
 | Tiny BASIC, a short program | 2.54× | 2.60× | 2.44× | 2.42× | 2.66× | 4.03× |
 | Robots, scripted play | 3.10× | 3.33× | 3.17× | 3.18× | 3.18× | 5.08× |
-| Reversi, scripted play | 2.82× | 2.95× | 2.80× | 2.84× | 2.92× | 4.37× |
+| Reversi, scripted play | 3.55× | 3.73× | 3.52× | 3.57× | 3.55× | 6.28× |
 | Qubic, scripted play | 2.42× | 2.56× | 2.55× | 2.60× | 2.61× | 3.89× |
 | Tetris, scripted play | 2.62× | 2.61× | 2.45× | 2.44× | 2.60× | 3.63× |
 
-The small builds' own counts, for one iteration of SIEVE: 109.4 M cycles on the Z80, 110.7 M on the 8080, 71.5 M and 69.2 M on the two 6502s, 43.7 M on the 6809 and 9.3 M x86 instructions. The games gain most everywhere, Robots above all: they skip many blocks, which the skip cache makes one lookup each.
+The small builds' own counts, for one iteration of SIEVE: 109.4 M cycles on the Z80, 110.7 M on the 8080, 71.5 M and 69.2 M on the two 6502s, 43.7 M on the 6809 and 9.3 M x86 instructions. The games gain most everywhere, Reversi and Robots above all: they skip many blocks, which the skip cache makes one lookup each.
 
 To build the tiers, see [Building](#building).
 

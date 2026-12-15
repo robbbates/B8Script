@@ -42,11 +42,11 @@ Measured in Z80 clock cycles on the unchecked generic builds, against the small 
 | MANDEL | 162.3 M | 1.36× | 2.54× |
 | Tiny BASIC, a short program | 59.0 M | 1.36× | 2.54× |
 | Robots, scripted play | 594.8 M | 1.63× | 3.10× |
-| Reversi, scripted play | 656.8 M | 1.51× | 2.82× |
+| Reversi, scripted play | 686.4 M | 1.91× | 3.55× |
 | Qubic, scripted play | 247.4 M | 1.23× | 2.42× |
 | Tetris, scripted play | 37.6 M | 1.46× | 2.62× |
 
-The games gain most, Robots above all: they skip many blocks, which the skip cache makes one lookup each. PI gains least in the fast build.
+The games gain most, Reversi and Robots above all: they skip many blocks, which the skip cache makes one lookup each. PI gains least in the fast build.
 
 [↑ Back to top](#b8script-benchmarks)
 
@@ -71,12 +71,12 @@ Against the small build of the same CPU, on the same eight runs (in clock cycles
 
 | CPU | Base costs | Base | Fast | Fast size |
 |---|---|---|---|---|
-| Z80 | 185–237 bytes | 1.19–1.63× | 2.09–3.10× | 4,864–5,120 bytes |
-| 8080 | 160–210 bytes | 1.15–1.66× | 2.01–3.33× | 4,608–5,120 bytes |
-| 6502, stack in pages 2–3 | 255–337 bytes | 1.18–1.65× | 1.87–3.17× | 5,726–7,892 bytes |
-| 6502, stack in zero page | 249–337 bytes | 1.18–1.66× | 1.84–3.18× | 5,347–7,559 bytes |
-| 6809 | 123–163 bytes | 1.13–1.58× | 1.94–3.18× | 4,485–5,624 bytes |
-| Windows (x86) | 148–210 bytes of code | 1.12–1.87× | 3.40–5.08× | 8,192–9,728-byte files |
+| Z80 | 185–237 bytes | 1.19–1.91× | 2.09–3.55× | 4,864–5,120 bytes |
+| 8080 | 160–210 bytes | 1.15–1.97× | 2.01–3.73× | 4,608–5,120 bytes |
+| 6502, stack in pages 2–3 | 255–337 bytes | 1.18–1.94× | 1.87–3.52× | 5,726–7,892 bytes |
+| 6502, stack in zero page | 249–337 bytes | 1.18–1.97× | 1.84–3.57× | 5,347–7,559 bytes |
+| 6809 | 123–163 bytes | 1.13–1.82× | 1.94–3.55× | 4,485–5,624 bytes |
+| Windows (x86) | 148–210 bytes of code | 1.12–2.20× | 3.40–6.28× | 8,192–9,728-byte files |
 
 The [interpreters README](../B8Script-interpreters/README.md#speed) has every run on every CPU, and the small builds' own counts.
 
@@ -99,7 +99,7 @@ The C interpreter ([Appendix G](implementing.md#appendix-g-c)) on the same eight
 | MANDEL | 0.51 s | 1.44 ms | 26.0 M | 1.75 ms | 29.6 M |
 | Tiny BASIC, a short program | 0.16 s | 0.55 ms | 8.3 M | 0.63 ms | 9.5 M |
 | Robots, scripted play | 1.54 s | 4.20 ms | 71.0 M | 4.69 ms | 80.8 M |
-| Reversi, scripted play | 2.09 s | 5.20 ms | 88.0 M | 5.45 ms | 99.6 M |
+| Reversi, scripted play | 1.67 s | 4.22 ms | 66.9 M | 4.81 ms | 76.2 M |
 | Qubic, scripted play | 0.85 s | 2.35 ms | 38.3 M | 2.82 ms | 43.9 M |
 | Tetris, scripted play | 0.16 s | 0.37 ms | 4.9 M | 0.37 ms | 5.6 M |
 
@@ -116,11 +116,11 @@ The times vary by up to about 30% from one session to the next; the instruction 
 | MANDEL | 26.40 M | 25.96 M | 1.02× |
 | Tiny BASIC, a short program | 9.49 M | 8.31 M | 1.14× |
 | Robots, scripted play | 94.86 M | 71.02 M | 1.34× |
-| Reversi, scripted play | 104.51 M | 88.05 M | 1.19× |
+| Reversi, scripted play | 101.29 M | 66.93 M | 1.51× |
 | Qubic, scripted play | 41.43 M | 38.33 M | 1.08× |
 | Tetris, scripted play | 5.54 M | 4.95 M | 1.12× |
 
-The time gained was about the same, 1.0 to 1.37× (best of seven runs each; PI's 0.97× is within the noise).
+The time gained was about the same, 1.0 to 1.62× (best of seven runs each; PI's 0.97× is within the noise).
 
 **Size.** The core alone (`b8s.c`, code and constant data; the 64 KB and the stacks are in the host's `b8s` struct):
 
@@ -138,7 +138,7 @@ How deep each program's two stacks go, in cells (on the return stack, entries). 
 
 Every build holds at least 64 cells on each stack (see [Execution model](b8script.md#execution-model) in the spec), so everything here runs on every build. The table matters for a build with less RAM, such as a microcontroller. The figures are peaks under the tests' key sequences, not proven worst cases: a longer game or another position can go a little deeper, so leave some margin.
 
-- **The return stack** grows by one entry for each word called, each open block (a `(` keeps its start there until its `)`), and each value parked with `{`. Recursion is what drives it up: Tic-tac-toe's search holds four entries per level, and Chess's search is the other deep one.
+- **The return stack** grows by one entry for each word called, each open block (a `(` keeps its start there until its `)`), and each value parked with `{`. Recursion is what drives it up: Tic-tac-toe's search holds four entries per level, and Chess's search is the other deep one. Reversi's search goes as deep with no recursion: it runs from the idle event, on top of the game's wait for a key.
 - **The data stack** grows with what a program keeps stacked while it works. Tetris goes deepest.
 
 | Program | Data stack | Return stack |
@@ -146,6 +146,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/TETRIS` | 30 | 12 |
 | `games/tweet280/TICTAC` | 26 | 30 |
 | `games/CHESS` | 23 | 27 |
+| `games/REVERSI` | 8 | 27 |
 | `games/NIBBLE` | 25 | 18 |
 | `games/IDOL` | 11 | 17 |
 | `programs/TINYBAS` | 7 | 16 |
@@ -153,7 +154,6 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/BATTLE` | 7 | 14 |
 | `games/CONNECT4` | 4 | 13 |
 | `games/G2048` | 5 | 13 |
-| `games/REVERSI` | 8 | 13 |
 | `programs/MON` | 13 | 10 |
 | `games/KLONDIKE` | 9 | 12 |
 | `games/MAZE3D` | 7 | 11 |

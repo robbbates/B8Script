@@ -474,8 +474,8 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | Count down on a match | `:,93=z^;` | Adds the flag, −1 or 0, to z: a walk that stops when z reaches 0 has passed z `]` characters (TBSIZE) |
 | Case number from flags | `16 c@13=3*- c@58=-` | Start from the default and subtract each test's flag times its offset: 19 for a CR, 17 for a colon, else 16, with no branch. The number picks a handler (TBSIZE) |
 | Clamp at 0 from above | `:0<&` | A value ANDed with its own sign flag: itself when negative, else 0 (TBSIZE) |
-| Weighted score, no branches | `c@H 100&+ c@Q 3000&+ c@X 2000&-` | `flag n&` gives n or 0 to add or subtract (REVERSI, QUBIC) |
-| Random tie-break | `8* 8R+` | Equal scores are ordered by chance; unequal ones never swap (REVERSI, QUBIC) |
+| Weighted score, no branches | `z@64/;7&1>4096&+ z@512/;1>2048&+` | `flag n&` gives n or 0 to add or subtract (QUBIC) |
+| Random tie-break | `8* 8R+` | Equal scores are ordered by chance; unequal ones never swap (QUBIC) |
 | Keys to −1, 0, +1 | `:106=%108=-` | j gives −1, l gives +1, anything else 0 (SKI, BRKOUT28); `:46=%44=-` gives −1 for `.` and +1 for `,`, to turn one way or the other (TRON, SNAKE, DUEL) |
 | Bump 0 to 1 | `:0=-` | Adds 1 only when the value is 0 (NIM) |
 | Positive modulo | `c@-3+3/%;` | Add the modulus before the remainder so the dividend is positive (RPS) |
@@ -1002,13 +1002,13 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Try, then commit | `[T X0=:( e@x! f@y! g@o! 0)]` | Test a candidate position, keep it only if it fits (TETRIS) |
 | Hard drop | `1( x@e! y@1+f! o@g! U )` | Repeat the one-row move while it works (TETRIS) |
 | Look again after a clear | `F( ... 0)( 1~u^; 0)` | Step up a row only when the row wasn't full (TETRIS) |
-| Keep the best so far | `:e@>( :e! c@m! 0);` | Store the score and the move together (REVERSI, QUBIC) |
+| Keep the best so far | `:j@>( :j! i@m! 0);` | Store the score and the move together (QUBIC) |
 | Computer player | Place, test, take back; try for self, then for the opponent, else random | (CONNECT4, QUBIC) |
 | Negamax | Swap players with T and call N; save shared variables on the return stack | About 110 characters for perfect tic-tac-toe (TICTAC) |
 | Predict the player | `i@3*p@+9/%;` | Indexes what the player did last time after the same two moves (RPS) |
 | A puzzle by playing it | Shuffle from solved with legal moves | Always solvable (FIFTEEN, LIGHTS); LIGHTR14 presses every 8th cell, mod 25, until a key comes: `1(8+25/%;:QT1?0=)` |
 | The key as the seed | `0?1(:25/%;QT1-:)` | The key's code picks the start, so the same key always gives the same puzzle, and a player can name one: LIGHTK presses as many cells as the code, which gives 50 boards from the printable keys (LIGHTK) |
-| Walk to a sentinel | `1( t@b@+,o@=0=\ d@t^; 1k^; 1)` | Border bytes match nothing, so the walk stops at the edge (REVERSI) |
+| Walk to a sentinel | `c@d@+ 1( d@+ :,o@= )` | Border bytes match nothing, so the walk stops at the edge (REVERSI) |
 | Bounce | `d@~d!`, or `[Z:@~%!]` then `dZ` | Negate a velocity (BREAKOUT, BRKOUT28) |
 | Many speeds from one counter | `1t^%/%;0=` for row c | Row c moves when t is a multiple of c; t goes up once per row, 7 a frame, and 7 shares no factor with 2 to 6, so each row moves exactly every c frames (HOPPER) |
 | A lane in a cell | A set bit is a car; R moves it; drawing tests the top bit and doubles | Traffic both ways from one rotate word, and the collision test is the same rotate (HOPPER) |

@@ -84,9 +84,15 @@ B8Script is copyright 2026 Robb Bates ([@robbbates](https://github.com/robbbates
 
 ## AI content disclaimer
 
-Robb Bates invented B8Script from scratch, knowing nothing of the other languages in its family ([the spec compares them](docs/b8script.md#appendix-f-the-family)). VTL was a vague inspiration, and the one thing he took from it was a single character for each command. He wrote the first interpreter, for the Z80 under CP/M, by hand.
+I invented B8Script from scratch, knowing nothing of the other languages in its family ([the spec compares them](docs/b8script.md#appendix-f-the-family)). VTL was a vague inspiration, and the one thing I took from it was a single character for each command. I wrote the first interpreter, for the Z80 under CP/M, by hand. The current interpreters were created or refined with the help of AI, as was much of the rest of this repository.
 
-The current interpreters were created or refined by AI, and so was much of the rest of this repository: the spec's present wording, the reference interpreter and its tests, the web player, many of the games and programs, and the docs. All of it was done to Robb's direction: he makes every decision about the language, reviews the work, and plays the games.
+The AI tools were used for drafting code, generating test cases, writing documentation, and exploring design ideas. I see this as part of a long tradition. Assemblers replaced hand-coded opcodes, optimizers tightened loops, logic minimizers fitted GAL equations, and simulators replaced breadboarding every idea. Each of those tools let builders spend less time on the mechanical parts and more time on the interesting ones. AI is the latest tool of that kind.
+
+What hasn't changed is responsibility. The language, the architecture, the design decisions and the direction of the project are mine. My instructions to the AI were specific, so that I understand the code it wrote well enough to own it as my own work. Everything here has been reviewed, tested, and run. If something is wrong, that's on me, not the tool.
+
+I know some people prefer to build without AI, and I respect that. For me, it shortens the distance between an idea and a working machine, which leaves more time for exploring, and exploring is the part I enjoy.
+
+— Robb Bates
 
 > There once was a game small and sweet
 > That Mr. Bates crammed in a tweet

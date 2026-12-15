@@ -42,7 +42,9 @@ body) and its open questions.
 - **CHESS thinks on your time** ([prompts/chess-ponder.md](prompts/chess-ponder.md)): decided (Robb, 2026-12-15).
   The recursive search stays; it ponders its answer to your predicted reply while you type, and a key interrupts it.
   Also speed tweaks to the search; a tweak may change the moves if they stay legal and play is at least as strong
-  (proved by perft and a match against the old CHESS). Duet, Fable high.
+  (proved by perft and a match against the old CHESS). Duet, Fable high, quick tests only (Robb, 2026-12-15); then
+  **CHESS verified** ([prompts/chess-verify.md](prompts/chess-verify.md)): the long tests, the match and the builds,
+  on the CHESS branch. Duet, Opus high.
 
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS, SUPERTRK,

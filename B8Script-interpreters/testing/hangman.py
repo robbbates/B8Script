@@ -1,7 +1,9 @@
 """HANGMAN's word string: the chained, shifted list in HANGMAN.TXT.
 
-usage: hangman.py             print the string for the words below
-       hangman.py --show STRING   list the words a string holds
+usage: hangman.py                  print the string for the words below
+       hangman.py --show STRING     list the words a string holds
+       hangman.py --make WORD ...   the string for chained 7-letter words of your own
+       hangman.py --mixed N [SEED]  a string of N chained words from hangman.txt
 
 HANGMAN (games/) keeps its words in one string, hidden the way WORDY's are
 (docs/idioms.md, "Hiding words in a string"). The words are chained: each
@@ -14,7 +16,8 @@ The words are below, in their chain order; the tests use them to know which
 word a game picked.
 """
 
-import sys
+import sys, os, random
+from collections import defaultdict
 
 SHIFT = 49
 LEN = 7
@@ -39,7 +42,38 @@ def decode(s):
     return [text[(LEN - 1) * n:(LEN - 1) * n + LEN] for n in range((len(text) - 1) // (LEN - 1))]
 
 
+def mixed(n, rnd):
+    """n words from hangman.txt, each starting with the last one's last letter. A random walk
+    soon runs into a letter few words start with, so each step leans towards a word whose last
+    letter still has many words to go on with, and a walk that gets stuck starts again."""
+    pool = [w.strip() for w in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hangman.txt')) if w.strip()]
+    by_first = defaultdict(list)
+    for w in pool:
+        by_first[w[0]].append(w)
+    while True:
+        c = [rnd.choice(pool)]
+        used = set(c)
+        while len(c) < n:
+            nxt = [w for w in by_first[c[-1][-1]] if w not in used]
+            if not nxt:
+                break
+            nxt.sort(key=lambda w: rnd.random() * 3 - sum(x not in used for x in by_first[w[-1]]))
+            w = nxt[0] if rnd.random() < 0.7 else rnd.choice(nxt)
+            c.append(w)
+            used.add(w)
+        if len(c) == n:
+            return c
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--make']:
+        print(encode(sys.argv[2:]), f'({len(sys.argv) - 2} words: change 100R to {len(sys.argv) - 2}R)')
+        sys.exit()
+    if sys.argv[1:2] == ['--mixed']:
+        n = int(sys.argv[2])
+        rnd = random.Random(int(sys.argv[3]) if len(sys.argv) > 3 else None)
+        print(encode(mixed(n, rnd)))
+        sys.exit()
     if sys.argv[1:2] == ['--show']:
         print(' '.join(decode(sys.argv[2])))
     else:

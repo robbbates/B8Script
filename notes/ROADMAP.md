@@ -7,6 +7,14 @@ or closed.
 
 Nothing.
 
+## To play-test
+
+Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
+reminds him, and takes it off when he has played it.
+
+- INVADERS, CHOMP, WORDY (tweet280) and MORRIS (PR 107)
+- FORMP and FORMO, the Objects demo (PR 108; `experiments/objects/`, not in the web player)
+
 ## Next
 
 - **B8SCALC, reworked and released** ([prompts/b8scalc.md](prompts/b8scalc.md)): `[0` turns a bad formula into

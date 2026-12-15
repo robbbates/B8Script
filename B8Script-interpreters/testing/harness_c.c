@@ -15,7 +15,8 @@
  * The timed keys are pressed once the output holds n bytes, and each look
  * takes the next pressed key; Ctrl-C among them calls b8s_break(). The
  * input is typed: a key from it is given only to a look that waits (any but
- * B8S_POLL). A wait that gets nothing ends at once (the clock jumps), as
+ * B8S_POLL), and a typed Ctrl-C calls b8s_break() there, as a terminal's
+ * would. A wait that gets nothing ends at once (the clock jumps), as
  * ref.py's n? gives 0 at once; but one that waits with no time limit
  * (B8S_BLOCK) stops the run, as the harnesses stop a build that waits for
  * input: "needkey". A typed 00h is a look that finds no key.
@@ -112,6 +113,11 @@ static int h_key(void *c, int why)
         if (iinp < ninp && inp[iinp]) return inp[iinp++];
         if (iinp < ninp) iinp++;
         return B8S_EOF;
+    }
+    if (iinp < ninp && inp[iinp] == 3) {        /* a typed Ctrl-C is the terminal's */
+        iinp++;
+        b8s_break(&vm);
+        return 0;
     }
     if (iinp < ninp && inp[iinp]) return inp[iinp++];
     if (iinp < ninp) iinp++;            /* a typed 00h: no key */

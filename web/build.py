@@ -127,6 +127,72 @@ def table(readme, heading):
             rows[m.group(1)] = (t.group(1) if t else '', what, m.group(3))
     return rows
 
+# The menu: each program's name without .B8S, then a tagline short enough for a phone.
+# Keep each one under about 32 characters.
+TAG = {
+    'programs/TINYBAS.B8S': 'a BASIC interpreter',
+    'programs/B8SCALC.B8S': 'spreadsheet of B8Script formulas',
+    'programs/EVENTS.B8S': 'a tour of the four events',
+    'programs/FORM.B8S': 'settings dialog built of objects',
+    'programs/MANDEL.B8S': 'the Mandelbrot set in text',
+    'programs/MON.B8S': 'a memory monitor, like Wozmon',
+    'programs/PI.B8S': 'the digits of pi',
+    'programs/SIEVE.B8S': "BYTE's prime sieve benchmark",
+    'games/BATTLE.B8S': 'Battleship against the computer',
+    'games/BREAKOUT.B8S': 'knock out the wall',
+    'games/CHESS.B8S': 'chess, full rules, 3 levels',
+    'games/CONNECT4.B8S': 'four in a row, falling discs',
+    'games/DUNGEON.B8S': 'a small roguelike',
+    'games/FIFTEEN.B8S': 'slide the tiles into order',
+    'games/G2048.B8S': 'merge tiles up to 2048',
+    'games/GREED.B8S': 'eat a field of digits',
+    'games/HANGMAN.B8S': 'guess the word, a letter a time',
+    'games/IDOL.B8S': 'space trading and an old idol',
+    'games/KLONDIKE.B8S': 'Klondike solitaire',
+    'games/LIFE.B8S': "Conway's Life (a demo)",
+    'games/LIGHTS.B8S': 'Lights Out, levels',
+    'games/MASTER.B8S': 'Mastermind: break the code',
+    'games/MAZE3D.B8S': 'a maze in 3D wireframe',
+    'games/MERCHANT.B8S': 'trade by sail in 40 days',
+    'games/MINES.B8S': 'Minesweeper, 16 x 16',
+    'games/NIBBLE.B8S': 'eat the dots, dodge the ghosts',
+    'games/QUBIC.B8S': 'four in a row on a 4x4x4 cube',
+    'games/REVERSI.B8S': 'Othello; it thinks on your time',
+    'games/ROBOTS.B8S': 'make the robots crash',
+    'games/SUPERTRK.B8S': 'Super Star Trek',
+    'games/TETRIS.B8S': 'falling blocks',
+    'games/WUMPUS.B8S': 'Hunt the Wumpus',
+    'games/tweet140/HILO.B8S': 'guess a number, 7 tries',
+    'games/tweet140/HURKLE.B8S': 'find the Hurkle on a grid',
+    'games/tweet140/LANDER.B8S': 'land on the moon, little fuel',
+    'games/tweet140/LIGHTK.B8S': 'Lights Out, your key picks',
+    'games/tweet140/LIGHTR14.B8S': 'Lights Out, random start',
+    'games/tweet140/LIGHTS14.B8S': 'Lights Out, all on',
+    'games/tweet140/NIM.B8S': "don't take the last stick",
+    'games/tweet140/PIG.B8S': 'dice to 100; a 1 loses all',
+    'games/tweet140/REFLEX.B8S': 'test your reaction time',
+    'games/tweet140/RPS.B8S': 'rock paper scissors; it learns',
+    'games/tweet140/SIMON.B8S': 'repeat the growing digits',
+    'games/tweet140/SKI.B8S': 'slalom between the poles',
+    'games/tweet140/TRON.B8S': "a light cycle; don't crash",
+    'games/tweet280/BLACKJCK.B8S': 'beat the dealer to 21',
+    'games/tweet280/BRKOUT28.B8S': 'knock out the bricks',
+    'games/tweet280/CHOMP.B8S': "don't eat the poison square",
+    'games/tweet280/COPTER.B8S': 'fly down a narrowing cave',
+    'games/tweet280/DUEL.B8S': 'Tron against the computer',
+    'games/tweet280/HANGMN28.B8S': 'hangman, computer words',
+    'games/tweet280/HOPPER.B8S': 'get across the traffic',
+    'games/tweet280/INVADERS.B8S': 'shoot them before they land',
+    'games/tweet280/KINGDOM.B8S': 'rule for ten years (Hamurabi)',
+    'games/tweet280/MASTER28.B8S': 'Mastermind with pegs',
+    'games/tweet280/MAZE.B8S': 'find the way out',
+    'games/tweet280/NIM357.B8S': 'take the last stick to win',
+    'games/tweet280/REVERSE.B8S': 'sort 1-9 by reversing',
+    'games/tweet280/SNAKE.B8S': "grow; don't bite yourself",
+    'games/tweet280/TICTAC.B8S': 'noughts and crosses, unbeatable',
+    'games/tweet280/WORDY.B8S': 'guess the 5-letter word',
+}
+
 
 def build():
     groups = []
@@ -144,7 +210,7 @@ def build():
             src = open(os.path.join(ROOT, folder, f), 'rb').read().decode('latin-1')
             t = os.path.join(ROOT, folder, f[:-4] + '.TXT')         # the commented source, for Source
             txt = open(t, 'rb').read().decode('latin-1') if os.path.exists(t) else ''
-            items.append(dict(id=pid, name=f + (' — ' + title if title else ''), info=info, src=src, txt=txt,
+            items.append(dict(id=pid, name=f[:-4] + ' — ' + TAG.get(pid, title or ''), file=f, info=info, src=src, txt=txt,
                               keys=KEYS.get(pid, ([], []))))
         groups.append(dict(group=name, items=items))
     page = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
@@ -153,6 +219,10 @@ def build():
     assert '</script' not in core.lower()
     missing = set(KEYS) - {it['id'] for g in groups for it in g['items']}
     assert not missing, missing
+    untagged = {it['id'] for g in groups for it in g['items']} - set(TAG)
+    assert not untagged, ('give these a tagline in TAG:', untagged)
+    long = [t for t in TAG.values() if len(t) > 32]
+    assert not long, ('taglines over 32 characters:', long)
     return page.replace('/*PROGRAMS*/', progs, 1).replace('/*CORE*/', core, 1)
 
 

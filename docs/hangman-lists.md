@@ -11,9 +11,9 @@ The words aren't printed here, so you can play a list fresh. To see what a list 
 
 1. Open `games/HANGMAN.B8S` in a text editor. It is one line.
 2. Find the long string just before `"l!`. It starts like this: `;0)0)0)]0r!"74038=6A0E8CH>D=64A45A4B...`
-3. Replace everything between its quotes with a string from a table below. Copy it exactly: it is easy to lose a
+3. Replace everything between its quotes with a string from below. Copy it exactly: it is easy to lose a
    character such as `;` or `<`.
-4. Find `100R6*` (it comes soon after) and change `100` to the list's number of words, from the table. That is how
+4. Find `100R6*` (it comes soon after) and change `100` to the list's number of words, shown beside it. That is how
    many words the game picks from.
 5. Save it under a new name, such as `HANGFOOD.B8S`, so the original stays as it is, and run it with any runner. In
    the [web player](../web/b8script.html), paste the edited line into the program box and run it.
@@ -23,16 +23,53 @@ it with `b8strip.py`. The repository's own tests expect the shipped list, so kee
 
 ## Themed lists
 
-| Theme | Words | String |
-|---|---|---|
-| Space | 22 | `>A18C0;D=0C82A0C4ABC4;;0A>C0C4B0CDA=B7DCC;42;8?B4;;8?B4C4A=0;0=38=60B4>DBC0A;8CA02:4A0380=CA0=B8C4;BC0A>C0C>A>2:4CBC0C8>=4?CD=4@D8=>G` |
-| Computers | 30 | `8=34G4342>34A45A4B74034ABD1=4CBC0ACD?A>24BBC>A064=2>34A4@D4BC>66;4B46<4=CA02:4A4CDA=B?>>;4A41>>CB42C>AB4AE4ABCA40<BC02:434B:C>?A>6A0<>3D;4B>2:4CBCA8=6B20==4AD=C8<4<D;0C4G42DC4=2AH?C` |
-| Radio | 30 | `?A40<?B86=0;B?0A:43D<<84BC0C8>=4CF>A:4H;8=4<8CC4342>34A06274F40C74A4;0H438?>;4B@D4;27403B4CA05582>=C4BCD=8=6B?40:4A4?40CBF44?4A>C0C>A0380C4<8CC4A4248E4=2>34A0380;B:8??43868C0;>038=6` |
-| Animals | 26 | `1D550;>BCA8274AA8=68A0554A<8=4B4A?4=C0A?>=B?834AB406D;;>1BC4A0CC;4A0118CBF0;;>F8;320C86A4BBD=58B70<BC4A>>BC4A022>>=0AF70;4>?0A3>=:4HB?0AA>F78??4C>D20=B0A38=4` |
-| Food | 30 | `6A0=>;0?A82>CDA:4HB>H140=>>3;4B20;;>?40=DCBD=304B055A>=D664CB?8=027033>2:4C27D?82:;4B?A>DCB74A14CDA=8?B0A38=4=CA44BC4F?>C0<0;4B7A8<?B0DB06430<0<42;08ABCAD34;0B06=0E>203><4;4CB0;0<8B` |
-| Winter | 25 | `2>CC06466=>6B?AD24B78E4AB;4867B=>F8=6>66;4B;DB74BD=B4CB20AE4B:0C4AB=>F<4=DC<46B;4364BC0A;8CD=3A0B:8F40A811>=B=>F20CF8=:;4E4=8=68=64AB:0C8=6;8BC4=867C;H` |
-| Music | 18 | `<DB820;D;;01H>34;4A7HC7<B8=64ABCA8=6BC0=I0B>=0C0B>;>8BC4<?4BCAD<?4C0<1>DA06C8<4=2>A4B8=68=6D8C0AB>?A0=>2C0E4B` |
-| Garden | 17 | `C>?B>8;405;4CA44C>?;0=C4A>B41D307;80B40B>=B7>E4;B?A>DCB7AD11H0AA>FB44314308B84B0?;8=60A34=B?8=027>;;84B` |
+**Space** (22 words: use `22R`)
+
+```text
+>A18C0;D=0C82A0C4ABC4;;0A>C0C4B0CDA=B7DCC;42;8?B4;;8?B4C4A=0;0=38=60B4>DBC0A;8CA02:4A0380=CA0=B8C4;BC0A>C0C>A>2:4CBC0C8>=4?CD=4@D8=>G
+```
+
+**Computers** (30 words: use `30R`)
+
+```text
+8=34G4342>34A45A4B74034ABD1=4CBC0ACD?A>24BBC>A064=2>34A4@D4BC>66;4B46<4=CA02:4A4CDA=B?>>;4A41>>CB42C>AB4AE4ABCA40<BC02:434B:C>?A>6A0<>3D;4B>2:4CBCA8=6B20==4AD=C8<4<D;0C4G42DC4=2AH?C
+```
+
+**Radio** (30 words: use `30R`)
+
+```text
+?A40<?B86=0;B?0A:43D<<84BC0C8>=4CF>A:4H;8=4<8CC4342>34A06274F40C74A4;0H438?>;4B@D4;27403B4CA05582>=C4BCD=8=6B?40:4A4?40CBF44?4A>C0C>A0380C4<8CC4A4248E4=2>34A0380;B:8??43868C0;>038=6
+```
+
+**Animals** (26 words: use `26R`)
+
+```text
+1D550;>BCA8274AA8=68A0554A<8=4B4A?4=C0A?>=B?834AB406D;;>1BC4A0CC;4A0118CBF0;;>F8;320C86A4BBD=58B70<BC4A>>BC4A022>>=0AF70;4>?0A3>=:4HB?0AA>F78??4C>D20=B0A38=4
+```
+
+**Food** (30 words: use `30R`)
+
+```text
+6A0=>;0?A82>CDA:4HB>H140=>>3;4B20;;>?40=DCBD=304B055A>=D664CB?8=027033>2:4C27D?82:;4B?A>DCB74A14CDA=8?B0A38=4=CA44BC4F?>C0<0;4B7A8<?B0DB06430<0<42;08ABCAD34;0B06=0E>203><4;4CB0;0<8B
+```
+
+**Winter** (25 words: use `25R`)
+
+```text
+2>CC06466=>6B?AD24B78E4AB;4867B=>F8=6>66;4B;DB74BD=B4CB20AE4B:0C4AB=>F<4=DC<46B;4364BC0A;8CD=3A0B:8F40A811>=B=>F20CF8=:;4E4=8=68=64AB:0C8=6;8BC4=867C;H
+```
+
+**Music** (18 words: use `18R`)
+
+```text
+<DB820;D;;01H>34;4A7HC7<B8=64ABCA8=6BC0=I0B>=0C0B>;>8BC4<?4BCAD<?4C0<1>DA06C8<4=2>A4B8=68=6D8C0AB>?A0=>2C0E4B
+```
+
+**Garden** (17 words: use `17R`)
+
+```text
+C>?B>8;405;4CA44C>?;0=C4A>B41D307;80B40B>=B7>E4;B?A>DCB7AD11H0AA>FB44314308B84B0?;8=60A34=B?8=027>;;84B
+```
 
 ## Mixed lists
 

@@ -73,8 +73,8 @@ Against the small build of the same CPU, on the same eight runs (in clock cycles
 |---|---|---|---|---|
 | Z80 | 185–237 bytes | 1.19–1.63× | 2.09–3.10× | 4,864–5,120 bytes |
 | 8080 | 160–210 bytes | 1.15–1.66× | 2.01–3.33× | 4,608–5,120 bytes |
-| 6502, stack in pages 2–3 | 272–345 bytes | 1.18–1.65× | 1.87–3.17× | 5,750–7,913 bytes |
-| 6502, stack in zero page | 267–337 bytes | 1.18–1.66× | 1.84–3.18× | 5,365–7,562 bytes |
+| 6502, stack in pages 2–3 | 255–337 bytes | 1.18–1.65× | 1.87–3.17× | 5,726–7,892 bytes |
+| 6502, stack in zero page | 249–337 bytes | 1.18–1.66× | 1.84–3.18× | 5,347–7,559 bytes |
 | 6809 | 123–163 bytes | 1.13–1.58× | 1.94–3.18× | 4,485–5,624 bytes |
 | Windows (x86) | 148–210 bytes of code | 1.12–1.87× | 3.40–5.08× | 8,192–9,728-byte files |
 

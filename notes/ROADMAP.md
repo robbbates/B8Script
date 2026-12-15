@@ -5,7 +5,8 @@ or closed.
 
 ## Running now
 
-Nothing.
+- **CHESS verified** ([prompts/chess-verify.md](prompts/chess-verify.md)): the long tests for PR 124, which was merged
+  before them; it opens its own PR. Duet, Opus high.
 
 ## To play-test
 
@@ -23,28 +24,14 @@ reminds him, and takes it off when he has played it.
 
 ## To review with Robb
 
-Robb merged these quickly as they came in (2026-12-15); go through each with him later: its walk-through (in the PR
-body) and its open questions.
+The walk-throughs of PRs 107 to 113 were done with Robb on 2026-12-15 (now in `docs/programs/` where the program is
+big enough). Still open:
 
-- **PR 107, the tiny games:** the walk-throughs: INVADERS done; CHOMP and WORDY to go. MORRIS was removed (Robb).
-  INVADERS's speed: Robb picks the number in `s@4*?`.
-- **PR 108, Objects:** the walk-through (where it goes is decided: the idiom).
-- **PR 109, WORDY's lists:** settled: `wordy.py` refuses anything but a to z (PR 114).
-- **PR 110, EVENTS:** the walk-through of each event's routine.
-- **PR 111, B8SCALC:** the walk-through (recovery through `[0` and re-entering Y, the one guard, the A1 column
-  words that read their own digits, Ctrl-C as an error). Load now ignores trailing spaces (PR 114). Still open: the web
-  player can't copy a save out of its screen (a page change: a copy button, or a selectable screen).
-- **PR 113, REVERSI:** reviewed with Robb before merging (walk-through in the PR).
-- **PR 112, the Double kit:** the walk-through. Its letters stay as built (Robb).
+- **B8SCALC in the web player:** a save can't be copied out of the screen (a page change: a copy button, or a
+  selectable screen).
+- **CHESS (PR 124):** its walk-through, once the verify stage reports.
 
 ## Next
-
-- **CHESS thinks on your time** ([prompts/chess-ponder.md](prompts/chess-ponder.md)): decided (Robb, 2026-12-15).
-  The recursive search stays; it ponders its answer to your predicted reply while you type, and a key interrupts it.
-  Also speed tweaks to the search; a tweak may change the moves if they stay legal and play is at least as strong
-  (proved by perft and a match against the old CHESS). Duet, Fable high, quick tests only (Robb, 2026-12-15); then
-  **CHESS verified** ([prompts/chess-verify.md](prompts/chess-verify.md)): the long tests, the match and the builds,
-  on the CHESS branch. Duet, Opus high.
 
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS, SUPERTRK,
@@ -94,6 +81,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 124, CHESS thinks on your time (Fable): it notes the reply it expects, searches its answer to it
+  while your line is empty (up to level + 2), and a key unwinds the search at once; five speed tweaks and a bug fix.
+  8,203 -> 9,622 bytes. Merged before its long tests; the verify stage runs them.
 - 2026-12-15: PR 121, `n?` leaves `( key rest )` (a language change): spec, every interpreter, the web player, and
   every timed wait in the corpus. Steady frames in every real-time game, `32767?%;` seeds, every tweet within its
   limit. Every checked small and base runner still fits 2,048 (zero-page 6502 checked base 2,047); the pages 2-3

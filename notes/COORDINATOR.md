@@ -2,7 +2,7 @@
 
 Read this first when a new coordinating chat starts, then `notes/ROADMAP.md`. The coordinator is the chat Robb talks
 to between stages: it writes the stage prompts, checks each stage's pull request, lays out decisions for him, and
-records what he decides. **Updated 2026-12-13, at the end of the third coordinator chat.**
+records what he decides. **Updated 2026-12-15, at the end of the fourth coordinator chat.**
 
 ## How the work runs
 
@@ -21,7 +21,15 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
   remind him again of anything still there when a coordinator chat starts or ends.
 - **After a new program lands, offer Robb a walk-through** of how it works: its design, its main words and the tricks
   in it. He wants to understand what gets built, not only to have it. The same goes for any interpreter mechanism he
-  asks about (a "nerdy deep dive").
+  asks about (a "nerdy deep dive"). A program big enough for an overview gets one in `docs/programs/`
+  (`docs/new-program.md`, "Explain the bigger ones"): write the walk-through there, not only in the PR.
+- **Robb merges PRs himself and tells the coordinator when he has** (2026-12-15). Then check that everything pushed
+  to that PR is in `main` (`git merge-base --is-ancestor`): twice a push landed a minute after he merged, and had
+  to go in a new PR. Don't call a PR ready while still pushing to it.
+- **Code must be something Robb understands** (2026-12-15): plain, and every trick explained in its `.TXT` or an
+  overview. "If you don't understand the code, you don't own it." Prompts say so.
+- **Fable is for the hard, valuable work** (the 6502 squeeze, CHESS); to save its usage, a Fable stage runs only the
+  quick tests it needs and an Opus stage runs the long ones after it (`chess-verify.md` is the pattern).
 
 ## Checking a pull request
 
@@ -55,35 +63,47 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-14, night)
+## Where things stand (2026-12-15, afternoon)
 
-B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
+B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
+an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** whichever Duet stages Robb has started from the prompts below (the tiny games landed as PR 107).
+**Running:** the CHESS verify stage (`chess-verify.md`, Opus high). The CHESS stage itself (PR 124, Fable: thinking
+on your time and five speed tweaks) was merged before verifying, by mistake, so the verify stage opens its own PR
+into `main`. When it lands: review its numbers (the strength match above all), update the ROADMAP for PR 124 and it,
+retire both CHESS prompts, put CHESS on the play-test list, and give Robb CHESS's walk-through (PR 124's body has
+one) as `docs/programs/CHESS.md`.
 
-**Written, for Duet:** `b8scalc.md` (Opus medium), `reversi-ponder.md` (Opus high), `events-tour.md` (Opus
-medium). They run side by side; when their PRs meet, rebuild `web/b8script.html` with `web/build.py` and
-merge the list rows by hand. Each new or reworked program gets a walk-through for Robb.
+**Ready to start:** `program-overviews.md` (Opus medium): IDOL, TINYBAS, SUPERTRK, NIBBLE, MAZE3D, BATTLE and others
+by the rule, then CHESS's once verified.
 
-**Also written:** `double-kit.md` (Opus medium) and `objects.md` (Opus high), both for Duet; they meet only in
-idioms.md's kit tables. Kit letters may overlap between kits unlikely to be loaded together; users rename on a clash
-(Robb, 2026-12-14).
+**Then, before the freeze:**
+- **The checked C harness** differs from `ref.py` on B8SCALC and EVENTS and runs out of memory on an EVENTS test
+  (Known in the ROADMAP; on `main` before PR 121 too). Worth a small stage.
+- **The `.TXT` reformat** (Sonnet high, last of the program work), then the freeze itself.
 
-**Then, before the freeze:** the rethink pass is done (2026-12-14); the reformat (last, once every program change is
-in), then the freeze itself.
+**Waiting on Robb:**
+- his play-testing (the list in the ROADMAP): the real-time games all feel different since PR 121;
+- the INVADERS speed number (now `s@9*`, line 56 of its `.TXT`);
+- a look at the web player's menu taglines (`TAG` in `web/build.py`).
 
-**Decided 2026-12-14** (all built): no table of system values; the heap limit in the first heap cell, kept with
-`2_@`; the version-and-flags cell in the second (`0_2+@`: version count from 0 in the high byte, CPU 1 Z80, 2 8080,
-3 6502, 4 6809, 5 x86, 6 C host in bits 4-7, a per-CPU sub ID in bits 1-3, checked in bit 0); "1.x only adds"; a 00h
-ends redirected input; the break-off cell gone; fresh heap memory undefined; the short report (`Z6535`, a byte
-offset from 0) in the small and base 8-bit runners, the full report elsewhere; `b8sloc.py`; the kits' L, R (IDOL's
-full-period generator) and F; TBSPEED and TBSIZE retired.
+**Decided 2026-12-15** (all built unless said):
+- `n?` leaves `( key rest )`: steady frames, `32767?%;` seeds (PR 121);
+- the escapes `/` + 20h–3Fh (but `/`, `"`, `;`) reserved for a 1.x;
+- the Double kit; the Objects idiom, with FORM in `programs/` as its demo;
+- MORRIS removed; HANGMAN's words hidden and chained like WORDY's, 100 of them, and a dozen extra lists each in
+  `docs/wordy-lists.md` and `docs/hangman-lists.md`;
+- B8SCALC with A1 references, released;
+- the web menu without `.B8S`, with taglines;
+- the overviews in `docs/programs/`;
+- kit letters may overlap between kits unlikely to be loaded together;
+- a game built on objects (a creature ecosystem), deferred (ROADMAP, Later).
 
-**Known, not blocking 1.0:** the C core's Cortex-M0+ size to re-measure; `b8s.exe` never run on real Windows; the
-"What each idea is worth" table in benchmarks.md is from an earlier version; the 6809 fast size; the Storage section;
-the IDOL save codes; the fast XOR.
-
-**Recent decisions worth knowing:** events, `/;` and the heap-limit cell are in the spec and every build (PR 93). All
-unchecked builds stay (they're always faster). Checked small and base runners must fit 2,048 bytes; exceptions: fast,
-Windows, editor builds (the 6502 base fits since PR 105). No other escapes. PR 96: the README's "Try it now"
-section comes first, and B8Script "was inspired by VTL". The interpreters README marks sizes over 2,048 with `*`.
+**Earlier decisions worth knowing:**
+- the heap limit and the version-and-flags cell are the first two heap cells (`0_@`, `0_2+@`);
+- "1.x only adds";
+- events and `/;` are in every build;
+- checked small and base runners must fit 2,048 bytes (exceptions: fast, Windows, editor builds; the zero-page 6502
+  checked base is at 2,047);
+- all unchecked builds stay;
+- the C interpreter is already ported.

@@ -253,7 +253,7 @@ BENCH = [
     ('MANDEL', 'programs/MANDEL.B8S', b''),
     ('Tiny BASIC, a short program', 'programs/TINYBAS.B8S', TINY),
     ('Robots, scripted play', 'games/ROBOTS.B8S', b'x' + b' t' * 40 + b'Qn'),
-    ('Reversi, scripted play', 'games/REVERSI.B8S', b'xyd3f3f5f4h5h7d2c3c1e1g1d6h3g6b1h8a1g3a5a3f2b3h1b5c7c5d7a6e8f8a8b8n'),
+    ('Reversi, scripted play', 'games/REVERSI.B8S', b'xyd3f3f5f4h5h7f6g6h4h2g3f8h8d6e8b1h1f1c3a1a3b6d1c6d8a4a5a7c8b8a8n'),
     ('Qubic, scripted play', 'games/QUBIC.B8S', b'n' + b''.join(m.encode() + b'\r' for m in QUBIC_WON.split()) + b'n'),
     ('Tetris, scripted play', 'games/TETRIS.B8S',
      b'x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn'),

@@ -18,7 +18,7 @@ real-time game it is a frame with no key. The run ends when the keys do.
 Each test runs on a checked reference build, so a stack or bracket mistake
 stops it with a report, and must end without one.
 """
-import sys, os, re
+import sys, os, re, random
 here = os.path.dirname(os.path.abspath(__file__))
 GAMES = os.path.normpath(os.path.join(here, '..', '..', 'games'))   # games/ at the root of the repository
 sys.path.insert(0, here)
@@ -300,16 +300,20 @@ TESTS += [
 ]
 
 
-# Reversi, seed 2 (a NUL before the title's key and another before the side key): games against a small minimax
-# player in Python, reading the board from the game. One that values corners and edges and looks
-# three moves deep wins as X and as O; one that only counts discs, two deep, loses
+# Reversi. With no NULs between the moves the computer has no time to think on yours,
+# and looks one move deep on its own: solve_REVERSI.py's player (three moves deep, by
+# weight) beats it as X and as O. With 1000 NULs before each move (each one call of
+# the idle event, a tick of its search) it thinks on your time, and beats a player
+# that takes the most discs (solve_REVERSI.py y 1 disc test 1000)
+RV_GREEDY = b'd3b6f5d1h7a5e2c2f2e7f4h5f3c3f1b1d8h2g4g2f6f8c7b7g7b8c4b4b3b2'
 TESTS += [
-    ('REVERSI', 'you win as X', b'\0x\0yd3f3f5f4d6f6c6g6f1e1e8c8d7c1d2g7h8g8h5b1h1b8a1a8g4h2b5a4a6b4n',
-     [b'You are X, I am O.', b'I play ', b'You win 42 to 22.', b'Bye.']),
-    ('REVERSI', 'you win as O', b'\0x\0ne3c5b5c7b3d2d1f5b4e2c3f6e6a5f2e7d8g3h4g6g5b2g7a8a2b1b8b7h1g2n',
-     [b'You are O, I am X.', b'You win 38 to 26.', b'Bye.']),
-    ('REVERSI', 'it wins', b'\0x\0yd3f2f5b2g3h3b5g1b3b1h5d2e6g6g2e8c4a2f7c2a6c6e2b4g4d7g7h7b7b8n',
-     [b'I win 51 to 13.', b'Bye.']),
+    ('REVERSI', 'you win as X', b'\0x\0yd3e6c2c3d1b1c4d6f1e2c6a3a1a4g2h1a5a6b6d8b8e8f4a8f8f5g8h8g4h4g5h6n',
+     [b'You are X, I am O.', b'I play ', b'You win 53 to 11.', b'Bye.']),
+    ('REVERSI', 'you win as O', b'\0x\0nd6f3c6c4b4e6e3a4g8e2f1b5g1f8d8b3c8f6g4b1e1h6b2h8a8b7a2h2h5g2n',
+     [b'You are O, I am X.', b'You win 57 to 5.', b'Bye.']),
+    ('REVERSI', 'it thinks on your time, and wins',
+     b'\0x\0y' + b''.join(b'\0' * 1000 + RV_GREEDY[k:k + 2] for k in range(0, len(RV_GREEDY), 2)) + b'n',
+     [b'I win 54 to 10.', b'Bye.']),
     ('REVERSI', 'marks, a bad cell, the cursor, resign', b'\0x\0ymd4a1 d3qn',
      [b'\x1b[6;11H+', b"You can't play there.", b'I play ', b'X 4   O 1', b'You resign.', b'Bye.']),
 ]
@@ -544,7 +548,134 @@ def idol_saves(path):
     return bad
 
 
-STEPS = {'CHESS': 400_000_000}    # the step budget of a run, where a game needs more
+# Reversi: whole games against the computer, played here on a copy of the board kept
+# from the moves typed and the moves the game prints. Every move the computer makes
+# must be legal, it must pass only when it has no move, the end must count the discs
+# as the copy does, and it must beat the old computer's rule (rv_old)
+RV_DIRS = (-11, -10, -9, -1, 1, 9, 10, 11)
+RV_CELLS = [r * 10 + c for r in range(1, 9) for c in range(1, 9)]
+
+
+def rv_flips(b, c, p):
+    """The discs side p (1 X, 2 O) flips by playing at c, on a board of 100 bytes as the game's."""
+    out = []
+    if b[c] == 0:
+        for d in RV_DIRS:
+            t, line = c + d, []
+            while b[t] == 3 - p:
+                line.append(t)
+                t += d
+            if b[t] == p:
+                out += line
+    return out
+
+
+def rv_moves(b, p):
+    return [c for c in RV_CELLS if rv_flips(b, c, p)]
+
+
+def rv_old(b, p, rnd):
+    """The old computer's rule, before it searched: for each move the discs it flips,
+    plus 100 on an edge and 3000 more on a corner, less 2000 next to an empty corner,
+    times 8, plus a random 0 to 7; the first cell with the best score, row by row."""
+    best, m = -32000, 0
+    for c in RV_CELLS:
+        a = len(rv_flips(b, c, p))
+        if a:
+            r, k = divmod(c, 10)
+            edge, corner = r in (1, 8) or k in (1, 8), r in (1, 8) and k in (1, 8)
+            near = any(b[c + d] == 0 and (c + d) // 10 in (1, 8) and (c + d) % 10 in (1, 8) for d in RV_DIRS)
+            v = (a + 100 * edge + 3000 * corner - 2000 * near) * 8 + rnd.randrange(8)
+            if v > best:
+                best, m = v, c
+    return m
+
+
+def rv_game(path, you, chooser, idle, rnd, steps=50_000_000):
+    """One game of REVERSI on ref, you 1 (X) or 2 (O). chooser(board, you, rnd) picks
+    each of your moves; idle(rnd) NULs come before it, each one call of the idle event
+    (time the computer thinks on). Returns (your discs, mine, problems, the keys)."""
+    keys = b'\0x\0' + (b'y' if you == 1 else b'n')
+    r = Play(open(path, 'rb').read(), keys, checked=True)
+    out, pos, typed, me, bad = r.run(steps), 0, None, 3 - you, []
+    b = [3] * 100
+    for c in RV_CELLS:
+        b[c] = 0
+    b[44] = b[55] = 2
+    b[45] = b[54] = 1
+    while True:
+        if typed:
+            for t in rv_flips(b, typed, you) + [typed]:
+                b[t] = you
+        new, pos, typed = out[pos:], len(out), None
+        end = re.search(rb'You win (\d+) to (\d+)|I win (\d+) to (\d+)|A draw, (\d+) each', new)
+        for e in re.finditer(rb'I play ([A-H])([1-8])\.|I have no move|You have no move', new):
+            if e.group(1):
+                c = (e.group(2)[0] - 48) * 10 + e.group(1)[0] - 64
+                if c not in rv_moves(b, me):
+                    bad.append(f'it played {e.group(1).decode()}{e.group(2).decode()}, not a legal move')
+                    break
+                for t in rv_flips(b, c, me) + [c]:
+                    b[t] = me
+            elif rv_moves(b, me if e.group(0)[0] == 73 else you):
+                bad.append(f'{e.group(0).decode()}, but there is one')
+        if r.error or bad or end:
+            break
+        if not (r.m[r.ip] == ord('?') and not r.inp):
+            bad.append('it ran out of steps')
+            break
+        if not rv_moves(b, you):
+            bad.append('it asks for your move, and you have none')
+            break
+        typed = chooser(b, you, rnd)
+        k = b'\0' * idle(rnd) + b'abcdefgh'[typed % 10 - 1:typed % 10] + b'%d' % (typed // 10)
+        keys += k
+        r.inp += list(k)
+        out = r.run(steps)
+    if r.error:
+        bad.append('error ' + out[out.rfind(b'Err'):].decode('latin-1'))
+    yours, mine = sum(b[c] == you for c in RV_CELLS), sum(b[c] == me for c in RV_CELLS)
+    if end and not bad:
+        g = [int(x) for x in end.groups() if x]
+        said = (g[0], g[1]) if end.group(1) else (g[1], g[0]) if end.group(3) else (g[0], g[0])
+        if said != (yours, mine):
+            bad.append(f'it says {said}, the board has {yours} and {mine}')
+    return yours, mine, bad, keys + b'n'
+
+
+def reversi_games(path):
+    bad = 0
+    # legal moves: random games, your sides alternating, with a random idle time
+    # before each of your moves (none, a little, a lot), so the computer's answers
+    # come from every stage of its search
+    rnd, probs = random.Random(1), []
+    for g in range(16):
+        probs += rv_game(path, 1 + g % 2, lambda b, y, q: q.choice(rv_moves(b, y)),
+                         lambda q: q.choice((0, 0, 1, 3, 20, 100, 400, 2000)), rnd)[2]
+    bad += bool(probs)
+    print(f'{"PASS" if not probs else "FAIL"}  REVERSI   16 random games: every move legal, the counts right')
+    for p in probs[:5]:
+        print('     ', p)
+    # strength: the old rule (rv_old) against the computer, 24 games with no time to
+    # think on yours (it looks one move deep on its own: it must win more than it
+    # loses) and 24 with 2000 idle calls before each of your moves (it looks two or
+    # three moves deep: it must win at least four times as many as it loses)
+    for idle in (0, 2000):
+        rnd, w, d, l, probs = random.Random(2), 0, 0, 0, []
+        for g in range(24):
+            y, m, p, _ = rv_game(path, 1 + g % 2, rv_old, lambda q: idle, rnd)
+            probs += p
+            w, d, l = w + (m > y), d + (m == y), l + (m < y)
+        ok = not probs and (w > l if idle == 0 else w >= 4 * l)
+        bad += not ok
+        print(f'{"PASS" if ok else "FAIL"}  REVERSI   against the old rule, {idle} idle calls a move: '
+              f'it wins {w}, draws {d}, loses {l}')
+        for p in probs[:5]:
+            print('     ', p)
+    return bad
+
+
+STEPS = {'CHESS': 400_000_000, 'REVERSI': 60_000_000}    # the step budget of a run, where a game needs more
 
 
 def play(path, keys, steps=20_000_000):
@@ -590,5 +721,7 @@ if __name__ == '__main__':
             print('      missing:', t.decode('latin-1'))
     if not want or 'IDOL' in want:
         bad += idol_saves(os.path.join(GAMES, 'IDOL.B8S'))
+    if not want or 'REVERSI' in want:
+        bad += reversi_games(os.path.join(GAMES, 'REVERSI.B8S'))
     print('games:', 'all pass' if not bad else f'{bad} FAILED')
     sys.exit(1 if bad else 0)

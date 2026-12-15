@@ -55,12 +55,12 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | 8080 | small | 1,137 | 1,191 | 1,438 | 1,492 |
 | 8080 | base | 1,347 | 1,401 | 1,604 | 1,658 |
 | 8080 | fast | 4,608 | 4,864 | 5,120 | 5,120 |
-| 6502, stack in pages 2-3 | small | 1,451 | 1,508 | 1,778 | 1,832 |
-| 6502, stack in pages 2-3 | base | 1,796 | 1,853 | 2,050 \* | 2,104 \* |
-| 6502, stack in pages 2-3 | fast | 7,856 | 7,913 | 5,750 † | 5,793 † |
-| 6502, stack in zero page | small | 1,433 | 1,495 | 1,755 | 1,814 |
-| 6502, stack in zero page | base | 1,770 | 1,832 | 2,022 | 2,081 \* |
-| 6502, stack in zero page | fast | 7,500 | 7,562 | 5,365 † | 5,413 † |
+| 6502, stack in pages 2-3 | small | 1,437 | 1,494 | 1,738 | 1,789 |
+| 6502, stack in pages 2-3 | base | 1,774 | 1,831 | 1,993 | 2,044 |
+| 6502, stack in pages 2-3 | fast | 7,835 | 7,892 | 5,726 † | 5,769 † |
+| 6502, stack in zero page | small | 1,430 | 1,492 | 1,727 | 1,786 |
+| 6502, stack in zero page | base | 1,767 | 1,829 | 1,976 | 2,035 |
+| 6502, stack in zero page | fast | 7,497 | 7,559 | 5,347 † | 5,395 † |
 | 6809 | small | 1,082 | 1,143 | 1,373 | 1,422 |
 | 6809 | base | 1,245 | 1,306 | 1,496 | 1,545 |
 | 6809 | fast | 5,563 | 5,624 | 4,485 † | 4,534 † |
@@ -90,11 +90,11 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | fast | Code and tables | 8,059 | 6,963 † | 8,815 | 7,735 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
-- \* Over 2,048 bytes, in the small and base tiers (every fast build is, and isn't marked). Every checked small and base runner must fit 2,048; the 6502 base checked builds are still being brought under. The line editors are outside the rule.
+- \* Over 2,048 bytes, in the small and base tiers (every fast build is, and isn't marked). Every checked small and base runner must fit 2,048. The line editors are outside the rule.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
 - A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 37, 455, 287 and 165 bytes to spare before their next step up.
-- The checked small and base runners give the short error report; the checked fast builds and editors the full one (see [Checked builds](#checked-builds)). The full report costs a Z80 about 155 bytes, an 8080 about 175, a 6809 about 140 and a 6502 about 215 to 245.
+- The checked small and base runners give the short error report; the checked fast builds and editors the full one (see [Checked builds](#checked-builds)). The full report costs a Z80 about 155 bytes, an 8080 about 175, a 6809 about 140 and a 6502 about 250 to 270.
 - The letter cells, stacks and line buffer are all in RAM, so they aren't counted.
 - The CP/M size is the .COM file, which includes the program loader.
 - Where the bytes go, in the Z80's small builds: the console escapes take about 60 bytes with `ANSI = 0` and 110 with `ANSI = 1`; the break key about 30 to 50; the events (with the wait for a second Ctrl-C when `[1` is set), `/;` and the two system cells about 280 (unchecked) or 330 (checked); a checked build's checks and short report about 270 more (430 with the full report); the line editor about 530 (generic) or 640 (CP/M, with its file commands). The CP/M builds reach their five most-used routines with CALL and jumps instead of one-byte RSTs (page zero is the system's), which costs them about 60 bytes on the Z80 and 80 to 100 on the 8080.
@@ -253,10 +253,10 @@ To save the 32 bytes of a full address table, the Z80, the 8080, the unchecked 6
 
 - **Z80, 8080:** the handlers of the first `NPG1` characters (in code order) start in the image's second 256 bytes, the rest in its first. `NPG1` is worked out by the assembler from where `] \ [ @` landed, so the split moves by itself when code grows or shrinks.
 - **6809, unchecked:** the same idea with two 256-byte ranges after the table. The checked 6809 build is too big for that and keeps a table of whole addresses.
-- **6502, zero page:** three pages. The handlers of `! " # $ % & ' (` start in the image's first 256 bytes, those of `) * + , - . / : ; < = > ?` in its second, and the rest in its third. The split is fixed (`N1`, `N2`), so code that grows may have to move; the source marks the stretches where no handler starts, which are the places to move it to. The image must be assembled at a multiple of 512.
+- **6502, zero page:** three pages. The handlers of `! " # $ % & ' (` start in the image's second 256 bytes, those of `) * + , - . / : ; < = > ?` in its third, and the rest in its fourth. The first 256 bytes hold startup and the dispatch itself: `step`, the routines it branches to and the table, so that no branch of the dispatch and no read of the table crosses a page, which would cost a cycle each time. The split is fixed (`N1`, `N2`), so code that grows may have to move; the source marks the stretches where no handler starts, which are the places to move it to. The image must be assembled at a multiple of 512.
 - **Z80, 8080:** the RST routines must sit at their vectors.
 
-`testing/chktab.py` (Z80, 8080), `testing/chktab09.py` (6809) and `testing/chktab6502.py` check all of this on the listings. Run them after any change; each says how many bytes are to spare. `b8s-6502.asm` has a table of whole addresses and no such rules, and the fast builds of every CPU dispatch through a full table and have none either.
+`testing/chktab.py` (Z80, 8080), `testing/chktab09.py` (6809) and `testing/chktab6502.py` check all of this on the listings. Run them after any change; each says how many bytes are to spare. `b8s-6502.asm` has a table of whole addresses and one rule, that the table is all in one page; the fast builds of every CPU dispatch through a full table and have none.
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
 
@@ -449,7 +449,7 @@ R:0
 - **Store range.** "The program's space" runs from the letter page up to the heap limit, not just up to the heap top. Tiny BASIC keeps its program lines above the heap top without allocating them, so the stricter rule would stop it. On the Z80 and 8080 one test serves both bytes of a cell, so `.` can't store to the very last byte below the limit.
 - **The hex loader and machine code are never checked.**
 - **Stacks.** The stacks hold 127 data cells and 108 return entries (Z80/8080), 252 or 112 and about 110 (6502), or 125 and 96 (6809). A few spare bytes above each stack and a guard band below take what a character does before the check sees it, so an overrun can't reach the letter cells.
-- **Undefined words.** The word cells start at 0000h. On the Z80 and 8080 the byte there is a reserved one, and the reserved-byte path sees that the text pointer is in page zero; the 6502 reads a NUL there (the text pointer's own low byte) and its end-of-text path sees that the pointer is in page zero; the 6809 tests the cell at the call.
+- **Undefined words.** The word cells start at 0000h. On the Z80 and 8080 the byte there is a reserved one, and the reserved-byte path sees that the text pointer is in page zero; the 6809 and the 6502's small and base builds test the cell at the call; the 6502's fast builds read a NUL there (the text pointer's own low byte), and their end-of-text path sees that the pointer is in page zero.
 - **Unchecked builds and `[`.** A letter defines; anything else is taken as the space.
 - **Don't treat a checked run as proof.** What an unchecked build does with the same mistake is not defined. One example: an unclosed string in an unchecked build is skipped on through memory until some quote turns up.
 
@@ -478,7 +478,7 @@ R:0
 | Data stack | pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS in zero page | zero page $10-$EF, 112 cells, each cell two bytes side by side |
 | Zero page used | $00-$09 ($07 is the held key in the unchecked build, and with $06 the place of the character being run in the checked one) | $00, $01, $04-$06, $08, $09, and the stack ($0E-$0F are scratch when it is full). A checked fast build's full report also uses $02, $03, $0A and $0B, after the program has stopped |
 | Dispatch table (small and base) | whole addresses (64 bytes) | one byte each (32 bytes), with the layout rules above |
-| Size, small (`ANSI = 0`) | 1,451 / 1,778 checked | 1,433 / 1,755 checked |
+| Size, small (`ANSI = 0`) | 1,437 / 1,738 checked | 1,430 / 1,727 checked |
 
 The zero-page one is smaller because a cell that holds an address is used as the pointer where it lies (`(0,X)`), a drop is two `INX`, and the 16-bit operators work a byte at a time through one short routine called twice. Machine code written for one needs changing for the other: see the contracts below.
 
@@ -542,22 +542,22 @@ A checked fast build can be smaller than its unchecked one: the unchecked one's 
 | SIEVE, 1 iteration | 1.19× | 1.21× | 1.18× | 1.18× | 1.19× | 1.17× |
 | PI, 100 digits | 1.21× | 1.15× | 1.19× | 1.20× | 1.13× | 1.12× |
 | MANDEL | 1.36× | 1.40× | 1.38× | 1.38× | 1.41× | 1.22× |
-| Tiny BASIC, a short program | 1.36× | 1.38× | 1.33× | 1.34× | 1.32× | 1.46× |
+| Tiny BASIC, a short program | 1.36× | 1.38× | 1.34× | 1.34× | 1.32× | 1.46× |
 | Robots, scripted play | 1.63× | 1.66× | 1.65× | 1.66× | 1.58× | 1.87× |
-| Reversi, scripted play | 1.51× | 1.54× | 1.50× | 1.52× | 1.48× | 1.57× |
+| Reversi, scripted play | 1.51× | 1.54× | 1.51× | 1.52× | 1.48× | 1.57× |
 | Qubic, scripted play | 1.23× | 1.26× | 1.25× | 1.25× | 1.24× | 1.28× |
 | Tetris, scripted play | 1.46× | 1.44× | 1.44× | 1.46× | 1.39× | 1.41× |
 | **fast** | | | | | | |
-| SIEVE, 1 iteration | 2.49× | 2.54× | 2.42× | 2.45× | 2.46× | 3.50× |
+| SIEVE, 1 iteration | 2.49× | 2.54× | 2.41× | 2.45× | 2.46× | 3.50× |
 | PI, 100 digits | 2.09× | 2.01× | 1.87× | 1.84× | 1.94× | 3.40× |
-| MANDEL | 2.54× | 2.71× | 2.44× | 2.51× | 2.51× | 3.53× |
+| MANDEL | 2.54× | 2.71× | 2.44× | 2.50× | 2.51× | 3.53× |
 | Tiny BASIC, a short program | 2.54× | 2.60× | 2.44× | 2.42× | 2.66× | 4.03× |
 | Robots, scripted play | 3.10× | 3.33× | 3.17× | 3.18× | 3.18× | 5.08× |
-| Reversi, scripted play | 2.82× | 2.95× | 2.80× | 2.85× | 2.92× | 4.37× |
-| Qubic, scripted play | 2.42× | 2.56× | 2.55× | 2.61× | 2.61× | 3.89× |
-| Tetris, scripted play | 2.62× | 2.61× | 2.46× | 2.44× | 2.60× | 3.63× |
+| Reversi, scripted play | 2.82× | 2.95× | 2.80× | 2.84× | 2.92× | 4.37× |
+| Qubic, scripted play | 2.42× | 2.56× | 2.55× | 2.60× | 2.61× | 3.89× |
+| Tetris, scripted play | 2.62× | 2.61× | 2.45× | 2.44× | 2.60× | 3.63× |
 
-The small builds' own counts, for one iteration of SIEVE: 109.4 M cycles on the Z80, 110.7 M on the 8080, 71.6 M and 69.2 M on the two 6502s, 43.7 M on the 6809 and 9.3 M x86 instructions. The games gain most everywhere, Robots above all: they skip many blocks, which the skip cache makes one lookup each.
+The small builds' own counts, for one iteration of SIEVE: 109.4 M cycles on the Z80, 110.7 M on the 8080, 71.5 M and 69.2 M on the two 6502s, 43.7 M on the 6809 and 9.3 M x86 instructions. The games gain most everywhere, Robots above all: they skip many blocks, which the skip cache makes one lookup each.
 
 To build the tiers, see [Building](#building).
 

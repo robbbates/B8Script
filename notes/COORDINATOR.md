@@ -53,15 +53,13 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-14, evening)
+## Where things stand (2026-12-14, night)
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** the 6502 base squeeze (`notes/prompts/squeeze-6502.md`, Fable high), started late on 2026-12-14. When
-its PR lands: check every 6502 base checked build is under 2,048 (2,050, 2,104, 2,022, 2,081 before it), that the
-README's `*` marks and the key's 6502 note follow, and that nothing hot got slower; then update the ROADMAP (Landed,
-and the 2K rule's 6502 base exception gone from the "Recent decisions" line below and wherever the docs list it).
-If it stopped short, lay out its candidates for Robb.
+**Running:** the tiny games (`notes/prompts/tiny-games.md`, on Duet, Opus high): INVADERS, MORRIS, CHOMP, then a
+word game. It posts its four designs to Robb first. When its PR lands, check each tweet's size against its folder
+limit, that `docs/tweets.md` matches the files, and the counts in the READMEs; then offer the walk-throughs.
 
 **Next, prompts still to write:**
 - **B8SCALC** (Opus, medium): `[0` turns a bad formula into an `ERR` cell; it checks bit 0 of the version-and-flags
@@ -88,5 +86,5 @@ the IDOL save codes; the fast XOR.
 
 **Recent decisions worth knowing:** events, `/;` and the heap-limit cell are in the spec and every build (PR 93). All
 unchecked builds stay (they're always faster). Checked small and base runners must fit 2,048 bytes; exceptions: fast,
-Windows, editor builds, the 6502 base (until the squeeze lands). No other escapes. PR 96: the README's "Try it now"
+Windows, editor builds (the 6502 base fits since PR 105). No other escapes. PR 96: the README's "Try it now"
 section comes first, and B8Script "was inspired by VTL". The interpreters README marks sizes over 2,048 with `*`.

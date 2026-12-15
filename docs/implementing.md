@@ -117,7 +117,7 @@ These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are col
 
 **Dispatch tables**
 
-- **One byte per handler.** Instead of a 64-byte table of addresses, keep only each handler's low byte (32 bytes) and work out the high byte from the character's place in the table. On the Z80 and 8080 the handlers of the first NPG1 characters (in table order) start in the image's second 256 bytes and the rest in its first; the assembler works NPG1 out from where four handlers landed, so the split moves by itself as code grows. The 6809 uses two 256-byte ranges after the table, and the zero-page 6502 three pages, with a fixed split. A checker script on the listing must enforce the layout, because the assembler can't.
+- **One byte per handler.** Instead of a 64-byte table of addresses, keep only each handler's low byte (32 bytes) and work out the high byte from the character's place in the table. On the Z80 and 8080 the handlers of the first NPG1 characters (in table order) start in the image's second 256 bytes and the rest in its first; the assembler works NPG1 out from where four handlers landed, so the split moves by itself as code grows. The 6809 uses two 256-byte ranges after the table, and the zero-page 6502 three pages, with a fixed split, after a first page that holds the dispatch itself. A checker script on the listing must enforce the layout, because the assembler can't.
 - **Order handlers by size and reach.** Put handlers in table order so that each page boundary falls where it should, and so that short handlers fall into one another or reach a shared routine with a short relative jump.
 - **Packed letter cells.** One page holds both: A–Z at +00h, a–z at +40h, so a word's cell is always 64 bytes below its variable's, and folding case is one AND. The gaps between hold interpreter variables, and the top half of the page holds the n~? line buffer, so a byte offset in L alone is the place in the line.
 - **Put the cells over startup code.** A one-shot build (CP/M, or anything that loads one program and runs it) can place the word and variable cells on top of its own loader and startup code, which is finished before any B8Script runs. That saves up to 104 bytes; the cells then start holding leftover bytes, which the spec allows. A checked one-shot build can still do it, by putting its cell-filling loop outside that area, so that the loop overwrites the loader after the loader has run. Builds that run more than once (a prompt, an editor) can't.
@@ -169,7 +169,7 @@ Every interpreter here does the [events](b8script.md#events) the same way. Each 
 
 **`[` and a digit.** The definition code already looks at the character after `[`. A digit 0 to 3 stores the body's address in that event's cell (0 for `[d]`, with nothing in it) and skips to the `]` as any definition does. A checked build stops with `W` on 4 to 9; an unchecked one takes them as `[` and a space. The skipper needs nothing: it never looks at the character after `[`.
 
-**How a body is run.** Three NUL bytes in the image are the stubs: one for break, one for idle, one for error and end. They are consecutive and in one page, and the layout checks see to it. A body is started with three entries on the return stack:
+**How a body is run.** Three NUL bytes in the image are the stubs: one for break, one for idle, one for error and end. They are consecutive and in one page, and the layout checks see to it. (`b8s-6502.asm` has four, one for each event number: see [Appendix C](#appendix-c-6502).) A body is started with three entries on the return stack:
 1. where to carry on;
 2. the body, to put back in its cell;
 3. a stub, on top.
@@ -397,11 +397,11 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 | | `b8s-6502.asm` | `b8s-6502-zp.asm` |
 |---|---|---|
-| Bytes, small (unchecked, checked), `ANSI = 0` | 1,451 and 1,778 | 1,433 and 1,755 |
-| The same, `ANSI = 1` | 1,508 and 1,832 | 1,495 and 1,814 |
-| Base, `ANSI = 0` | 1,796 and 2,050 | 1,770 and 2,022 |
-| The same, `ANSI = 1` | 1,853 and 2,104 | 1,832 and 2,081 |
-| Fast, `ANSI = 0` | 7,856 and 5,750 | 7,500 and 5,365 |
+| Bytes, small (unchecked, checked), `ANSI = 0` | 1,437 and 1,738 | 1,430 and 1,727 |
+| The same, `ANSI = 1` | 1,494 and 1,789 | 1,492 and 1,786 |
+| Base, `ANSI = 0` | 1,774 and 1,993 | 1,767 and 1,976 |
+| The same, `ANSI = 1` | 1,831 and 2,044 | 1,829 and 2,035 |
+| Fast, `ANSI = 0` | 7,835 and 5,726 | 7,497 and 5,347 |
 | Data stack | Pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS at $02/$03 | Zero page $10–$EF, 112 cells, each cell two bytes side by side |
 | Return stack | Page 1 (the hardware stack), about 110 entries. A checked build reports `R` when S is below $20 between characters: the 32 bytes under it take what a handler pushes and an event body's 3 entries | Same |
 | Letter page | $0400 | $0400 |
@@ -416,7 +416,11 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 **The break key.** The keyboard is looked at on every word call, block entry and true `)`, one time in 256. Ctrl-C with `[1` set works as on the Z80. An unchecked build prints nothing when it is stopped.
 
-**Events.** An event is set when its cell's high byte isn't 0; the unchecked startup clears the high bytes of `[1` to `[3`, the checked one the whole lower half of the letter page. `evbrk` tells the break poll from a `?` by the return address on the hardware stack (`b8s-6502.asm` by its page; the zero-page small and base builds by its low byte, and the assembler stops if two of the three places share one), and the `?` saves its count where it already keeps it: on the data stack, with `n?` counting down a copy (in D0/D1 in `b8s-6502.asm`, under the top cell in the zero-page one) and `n~?` negating its count back. The base and fast builds' skip cache is cleared on a failed scan: `b8s-6502.asm` clears the entry's start, the zero-page one writes 0 over the start's high byte (and over entry 1's low byte for a skip below the program text). The two system cells are copied from a table of 4 bytes (`SYSC`) to the first bytes after the program's NUL, before the heap pointer is set there: the heap limit, 00h and then `HEAPLIM` (`0_@` gives DF00h in base and fast or E000h in small in `b8s-6502.asm`, E000h in the zero-page one), and the version-and-flags cell, 0030h, plus 1 when checked. The unchecked fast `b8s-6502.asm` image ends close to FF00h, where the machine's routines are (FEE8h with `ANSI = 1`, FEAFh with `ANSI = 0`); `chktab6502.py` checks that every 6502 image ends below them.
+**Page boundaries.** On a 6502 a taken branch, or an indexed read of a table, that crosses a page costs a cycle. `b8s-6502-zp.asm` keeps `step`, the routines it branches to and its table in the image's first page, right after startup, so the dispatch never pays it; its handlers start in the three pages after that. In `b8s-6502.asm` the 64-byte table must be all in one page, and the cold blocks (the grave, the keyboard, `/` and `_`) come last, which leaves the loops before them clear of the boundaries. `chktab6502.py` checks the first page and the table.
+
+**Undefined words.** The checked small and base builds test the word cell's high byte at the call, while the place is still the call letter. The checked fast builds find it at the NUL the call reads at 0000h (the text pointer's own low byte), and take the call back off the return stack.
+
+**Events.** An event is set when its cell's high byte isn't 0; the unchecked startup clears the high bytes of `[1` to `[3`, the checked one the whole letter page (and, in the same loop, the skip cache). `evbrk` tells the break poll from a `?` by the return address on the hardware stack (`b8s-6502.asm` by its page; the zero-page small and base builds by its low byte, and the assembler stops if two of the three places share one). `b8s-6502.asm` has one stub for each event number, four NULs from `evst`: the stub pushed is `evst` plus the event, and the end routine gets the event back from the IP (1 and 3 are bodies returning, 0 and 2 the end). The `?` saves its count where it already keeps it: on the data stack, with `n?` counting down a copy (in D0/D1 in `b8s-6502.asm`, under the top cell in the zero-page one) and `n~?` negating its count back. The base and fast builds' skip cache is cleared on a failed scan: 0 goes over the high byte of the entry's start (and over the low byte of entry 1's start for a skip below the program text, which has no entry: a value that entry's starts never have). The two system cells are copied from a table of 4 bytes (`SYSC`) to the first bytes after the program's NUL, before the heap pointer is set there: the heap limit, 00h and then `HEAPLIM` (`0_@` gives DF00h in base and fast or E000h in small in `b8s-6502.asm`, E000h in the zero-page one), and the version-and-flags cell, 0030h, plus 1 when checked. The unchecked fast `b8s-6502.asm` image ends close to FF00h, where the machine's routines are (FED3h with `ANSI = 1`, FE9Ah with `ANSI = 0`); `chktab6502.py` checks that every 6502 image ends below them.
 
 **The console escapes.** Switch `ANSI`: with `ANSI = 1` they send the ANSI sequences through `CONOUT`; with `ANSI = 0` (the default) they call four routines, by JSR, at addresses set by equates. All four must keep X, and may change A, Y and the flags.
 

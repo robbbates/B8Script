@@ -14,13 +14,25 @@ reminds him, and takes it off when he has played it.
 
 - INVADERS, CHOMP, WORDY (tweet280) and MORRIS (PR 107)
 - EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
+- B8SCALC, now in `programs/` and the web player (PR 111): A1 references, ERR cells, Ctrl-C in a formula
 - FORMP and FORMO, the Objects demo (PR 108; `experiments/objects/`, not in the web player)
+
+## To review with Robb
+
+Robb merged these quickly as they came in (2026-12-15); go through each with him later: its walk-through (in the PR
+body) and its open questions.
+
+- **PR 107, the tiny games:** the four walk-throughs. Open: a computer opponent for MORRIS (recommendation: no).
+- **PR 108, Objects:** the walk-through (where it goes is decided: the idiom).
+- **PR 109, WORDY's lists:** open: should `wordy.py` reject anything but a to z (a capital S encodes as a quote)?
+- **PR 110, EVENTS:** the walk-through of each event's routine.
+- **PR 111, B8SCALC:** the walk-through (recovery through `[0` and re-entering Y, the one guard, the A1 column
+  words that read their own digits, Ctrl-C as an error). Open: should load skip trailing spaces a terminal adds to
+  copied lines (about 10 bytes)? And the web player can't copy a save out of its screen (a page change: a copy
+  button, or a selectable screen).
 
 ## Next
 
-- **B8SCALC, reworked and released** ([prompts/b8scalc.md](prompts/b8scalc.md)): `[0` turns a bad formula into
-  an `ERR` cell; it needs a checked build and says so; `/;`; the guards measured; moved to `programs/`. With it,
-  LEDIT's insert mode shows its line number again after a cancelled Ctrl-C. Duet, Opus medium.
 - **REVERSI pondering** ([prompts/reversi-ponder.md](prompts/reversi-ponder.md)): a real search, run in idle slices
   on the player's time. Duet, Opus high.
 - **The Double kit** ([prompts/double-kit.md](prompts/double-kit.md)): numbers in two cells, with add, subtract,
@@ -66,6 +78,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 111, B8SCALC released to `programs/` (5,672 bytes, from 6,952): a bad formula is an `ERR` cell
+  with its letter and the sheet carries on (`[0` re-enters the main loop), one guard where two and a count were,
+  A1 references (row-first still works), one page of help, checked builds only. `gamecheck.py` compares every
+  checked build with a checked `ref.py`. LEDIT shows its line number again after a cancelled Ctrl-C.
 - 2026-12-15: PR 110, EVENTS (`programs/`, 2,436 bytes, 40 columns): a tour with one stop per event, `[0` shown on
   three deliberate mistakes on a checked build (skipped on an unchecked one). `gamecheck.py`, `test_programs.py` and
   `test_web.py` compare EVENTS with a checked `ref.py`. PR 109, `docs/wordy-lists.md`: six themed WORDY lists and how

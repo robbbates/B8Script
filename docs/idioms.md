@@ -711,6 +711,9 @@ v 1(
 | Sort a command, then leave | `1( test:( act 0)\ test:( act 0)\ ... 0)` | A block run once: each test that holds acts, and its `\` leaves the block, so later tests aren't made (LEDIT) |
 | A break flag | `[1 r@k! 1]`, then `k@(0k!3x!0)` where it may stop | `[1` sets a flag and goes on; the program stops at a place of its own choosing. `r@` makes it only while something runs; a second quick Ctrl-C still ends the program (TINYBAS) |
 | Ask before the work is lost | `[1 Q q@0=]` | Ctrl-C runs the quit command, which asks whether to save first; the flag ends the program only if Q chose to quit, so any other answer carries on (LEDIT) |
+| Carry on after an error | `[0 u@160<( %; :s@u@+160+. ... Y 0)( report 0)]` | When the error came from code the program ran for the user (a formula), the handler records it and calls the main loop again. The stacks are empty, so nothing piles up. Any other error is the program's own: it reports it, and the handler's `]` ends the program (B8SCALC) |
+| Re-arm `[1` from the main loop | `[Y [1 u@160<( 1d! 0:/ 0) 0] ... ]` | `[1` is restored only at its `]`, and a handler that leaves through `[0` never gets there. Defining it at the top of the loop the error handler calls puts it back every time (B8SCALC) |
+| Ctrl-C as an error | `[1 u@160<( 1d! 0:/ 0) 0]` | While user code runs, the break handler sets a flag and divides by zero, so the stop goes down the same path as any other error; `[0` sees the flag and records B in place of Z. At any other time the 0 ends the program (B8SCALC) |
 | Neighbourhood scan | `y@1-j! 1( x@1-i! 1( ... 1i^ x@2+<) 1j^ y@2+<)` | The 3×3 around x, y with no offset table (SUPERTRK) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
@@ -787,7 +790,8 @@ o@ 1G                              send message 1 (key) to it
 | Save the random state | `[Q r@{ ... }r!]` | A deterministic draw inside leaves the game's sequence untouched (IDOL) |
 | Neighbour chain | `[T:F:1-F:1+F:6-F6+F]` | Copy the base before each call; the last call consumes it (LIGHTS14) |
 | One mover for two players | `[S{D+1023&:64/"/~"$}':g@+:,%1%.]` | Both players share every line but the steering (DUEL) |
-| Eval that counts what it left | `30001 30002~ a@X 0e! 1( {:}%{:}% 30002~=%30001=&\ v! 1e^; 1);;` | Two guard values go under the code; values are popped, counted in e, until the guards are on top again. e = 1 is a good result, anything else an error, and the stack is as it was. Code that takes more than it pushes eats the guards, so this catches mistakes, not malice (B8SCALC) |
+| Eval that must leave one value | `t a@X v! t-(:1)` with `[0` set | An address goes under the code. Afterwards the top is the result and the address must be next. Code that took too much underflows at `v!` or `t-` (error s); code that left too much finds something else there, and `(:1)` fills the data stack (error S). Either way `[0` gets it. It catches mistakes, not malice: an extra value equal to the address passes (B8SCALC) |
+| A word that reads digits after it | `[L m!};}:n!,48-32767&10<( 0 1( n@,48-:32767&10<0=\ %10*+ 1n^; 1); 0) n@{ m@V]`, `[A0L]` | `A` calls L; L drops A's return and takes A's caller's, which points just after the `A` in the code. It reads the digits there as a number and pushes the address past them as its own return, so `A12` reads row 12 and goes on after the 2. With no digit it takes the number from the stack, so `3A` works too (B8SCALC) |
 | Flush the skip cache | `193_:q! 64 1( { 48{:}%. 1+ 40{:}%. 1+ 41{:}%. 1+ } 1-:); 93%.`, then `q@X` | The base and fast builds of the Z80, 8080, 6502 and 6809 remember where each skip ended, by the low 6 bits of its start address, for code in the heap too. Code rewritten in place can then be skipped by its old brackets. 64 empty `0()` skips 3 bytes apart start at every value of the low 6 bits, so running them evicts every entry (B8SCALC) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)

@@ -1128,8 +1128,10 @@ h_num:  CALL    psgn
         JR      pr9
         ENDIF
 
-; '?' ( n -- c ) or ( -n -- addr )
-;   n > 0: wait about n ms for a key; 0 if none came
+; '?' ( n -- key rest ), ( 0 -- c ) or ( -n -- addr )
+;   n > 0: wait about n ms for a key; leave it, or 0 if none came, and on
+;          top the ms that were left (HL, which counts down): n for a key
+;          in the first ms, 0 if the time ran out
 ;   n = 0: wait for a key
 ;   n < 0: read a line of at most -n characters, with echo. The buffer
 ;          holds 127 characters and the CR: a bigger count is taken as 127.
@@ -1138,7 +1140,7 @@ h_key:  LD      (KCNT),HL       ; (for evbrk)
         JR      NZ,line
 kt1:    LD      E,MSLOOP        ; one millisecond, roughly
 kt2:    CALL    getk
-ktret:  JR      NZ,kt3          ; (evbrk knows this return address)
+ktret:  JR      NZ,kt4          ; (evbrk knows this return address)
         DEC     E
         JR      NZ,kt2
         LD      A,H             ; 0? never counts down: it waits
@@ -1147,8 +1149,8 @@ ktret:  JR      NZ,kt3          ; (evbrk knows this return address)
         DEC     HL
         LD      A,H
         OR      L
-        JR      NZ,kt1          ; A = 0 if the time ran out
-        DB      0FEh            ; (CP n: steps over the one byte of ',')
+        JR      NZ,kt1
+        JR      kt5             ; the time ran out: E = 0, and none left
 h_cfetch:LD     A,(HL)          ; ',' shares '?'s ending: A becomes TOS
 kt3:    LD      L,A
         LD      H,0
@@ -1189,6 +1191,14 @@ ln5:    LD      (HL),A          ; the CR
         LD      L,LINEBUF & 0FFh
         NEXT       
 kti:    JP      evidle          ; 0? found no key for a millisecond
+kt4:    LD      E,A             ; a key: HL is 0 only for 0?, which leaves
+        LD      A,H             ;   the key alone
+        OR      L
+        LD      A,E
+        JR      Z,kt3
+kt5:    LD      D,0             ; n?: the key (E) under the rest (HL)
+        PUSH    DE
+        NEXT       
 
 ; =============================================================================
 ;  More routines (no handler starts past this point)

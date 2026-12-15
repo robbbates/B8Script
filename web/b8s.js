@@ -8,7 +8,8 @@
 //         browser its turn and come back when a key comes or the time is up.
 //         The wait for a second Ctrl-C (about 250 ms) is done the same way.
 //   test  (test_web.py): input is a list of keys, as in ref.py. 0? (or a line)
-//         with no keys left ends the run; n? with none left returns 0.
+//         with no keys left ends the run; n? with none left returns 0 0, and
+//         with a key it leaves all of n as the rest, as ref.py does.
 //         With play set, any ? with no keys left ends the run (test_games.py).
 // Output is bytes, the same bytes ref.py prints: the console escapes are ANSI.
 //
@@ -68,6 +69,11 @@ class B8 {
     this.rs = [];
     this.inp = Array.from(o.inp || []);      // typed keys not yet read
     this.timed = (o.timed || []).map(([n, k]) => [n, Array.from(typeof k === 'number' ? [k] : k)]);
+    // keys pressed when a test's clock gets to their ms: the clock (ms) moves only
+    // in a test's n? (not live), as ref.py's keys_at
+    this.keysAt = (o.keysAt || []).map(([t, k]) => [t, Array.from(typeof k === 'number' ? [k] : k)])
+      .sort((a, b) => a[0] - b[0]);
+    this.clock = 0;
     this.pressed = [];                       // pressed keys, for the next look
     this.keybuf = 0;                         // a key held for the next ?
     this.ev = [0, 0, 0, 0];                  // the event cells
@@ -158,6 +164,7 @@ class B8 {
 
   look() {                // one look at the keyboard: a pressed key, or 0
     while (this.timed.length && this.out.length >= this.timed[0][0]) this.pressed.push(...this.timed.shift()[1]);
+    while (this.keysAt.length && this.clock >= this.keysAt[0][0]) this.pressed.push(...this.keysAt.shift()[1]);
     return this.pressed.length ? this.pressed.shift() : 0;
   }
 
@@ -392,17 +399,34 @@ class B8 {
       else { this.pop(); this.push(l); }
       return;
     }
-    const k = this.getk();
+    let k = this.getk();
     if (k === null) { this.call(1, this.at, STUB_BRK); return; }
-    if (k || n > 0) {
-      if (!k && this.live) {                     // n?: wait by the clock
-        const t = this.now();
-        if (this.waitAt !== this.at) { this.waitAt = this.at; this.waitUntil = t + n; }
-        if (t < this.waitUntil) throw WAIT;
+    if (n > 0) {                               // n?: ( -- key rest )
+      let rest = k ? n : 0;                      // a key at the first look: all of n is left
+      if (this.live && this.waitAt === this.at) {  // waiting by the clock
+        const left = Math.ceil(this.waitUntil - this.now());
+        rest = k ? Math.max(0, Math.min(n, left)) : 0;
+        if (!k && left > 0) throw WAIT;
+      } else if (!k && this.live) {
+        this.waitAt = this.at; this.waitUntil = this.now() + n;
+        throw WAIT;
+      } else if (!k) {                         // a test: the clock runs to a key or the end
+        rest = n;
+        if (this.keysAt.length && this.keysAt[0][0] < this.clock + n) {
+          const t = Math.max(this.keysAt[0][0], this.clock);
+          rest -= t - this.clock;
+          this.clock = t;
+          let k2 = this.look();
+          if (k2 === 3) { this.ctlc(false); k2 = null; }
+          if (k2 === null) { this.line = null; this.call(1, this.at, STUB_BRK); return; }
+          k = k2;
+        }
+        if (!k) { this.clock += rest; rest = 0; }
       }
-      this.waitAt = -1; this.pop(); this.push(k);
+      this.waitAt = -1; this.pop(); this.push(k); this.push(rest);
       return;
     }
+    if (k) { this.pop(); this.push(k); return; }
     if (this.ev[3]) { this.call(3, this.at, STUB_IDLE); return; }   // 0? and no key
     this.noKey();
   }

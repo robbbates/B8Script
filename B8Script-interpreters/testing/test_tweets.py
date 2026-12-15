@@ -40,14 +40,57 @@ def path(folder, game, ext='.B8S'):
 
 
 def play(folder, game, keys, steps=200_000_000, ext='.B8S'):
-    r = Play(open(path(folder, game, ext), 'rb').read(), keys, checked=True)
+    """keys are bytes, typed (a NUL is a look that finds no key), or Timed keys."""
+    at = ()
+    if isinstance(keys, Timed):
+        keys, at = keys.keys, keys.at
+    r = Play(open(path(folder, game, ext), 'rb').read(), keys, checked=True, keys_at=at)
     return r, r.run(steps)
 
 
+class Timed:
+    """Keys with times, for programs whose n? waits leave the time that was left.
+    Each part is bytes, typed (each byte found by one look, taking no time; a NUL is
+    a look that finds none), or (key, rest, n): an n? that finds no key at first and
+    then gets key when rest ms of its n are left (key b'' lets it run out: rest 0).
+    Timed keys add with + (bytes too)."""
+    def __init__(self, *parts):
+        self.keys, self.at, clock = b'', [], 0
+        for p in parts:
+            if isinstance(p, Timed):
+                self.keys += p.keys
+                self.at += [(t + clock, k) for t, k in p.at]
+                clock += p.clock
+                continue
+            if isinstance(p, bytes):
+                self.keys += p
+                continue
+            key, rest, n = p
+            self.keys += b'\0'
+            clock += n - rest
+            if key:
+                self.at.append((clock, key))
+        self.clock = clock
+
+    def __add__(self, more):
+        return Timed(self, more)
+
+
+def seeded(rest, after=b'', key=b'k'):
+    """A program's first wait, 32767?, gets key when rest ms are left: its seed."""
+    return Timed((key, rest, 32767), after)
+
+
+def frames(keys):
+    """Keys for a steady frame, n? in a loop until no time is left: each key byte
+    becomes the key and a look that finds none, so it still takes one frame."""
+    return b''.join(bytes([k]) + b'\0' if k else b'\0' for k in keys)
+
+
 def simon(seed, rounds):
-    """Keys for Simon: the seed key after seed-1 empty looks, then each round's
-    digits (worked out with the game's own generator), then a wrong round."""
-    keys, r = b'\0' * (seed - 1) + b'k', seed
+    """Keys for Simon: the seed key, timed to leave seed, then each round's digits
+    (worked out with the game's own generator), then a wrong round."""
+    keys, r = b'', seed
     for n in range(1, rounds + 1):
         r, digits = seed, b''
         for _ in range(n):
@@ -55,7 +98,7 @@ def simon(seed, rounds):
             sr = r - 65536 if r > 32767 else r
             digits += bytes([(int(sr / 256) & 7) + 49])
         keys += b'\0' + digits
-    return keys + b'\0' + b'9' * (rounds + 1)
+    return seeded(seed, keys + b'\0' + b'9' * (rounds + 1))
 
 
 def lights(cells):
@@ -147,36 +190,40 @@ def wordy_words():
 N = b'\0'
 WW = wordy_words()
 TESTS = {'tweet140': [
-    # Hurkle: after 21 empty looks the target is column 3, row 2
-    ('HURKLE', 'find the Hurkle', N * 21 + b'k32', [b'32 WIN'], 'end'),
-    ('HURKLE', 'a hit on the fifth guess wins', N * 21 + b'k0009952232',
+    # Hurkle: a key that leaves 23 ms puts the target at column 3, row 2
+    ('HURKLE', 'find the Hurkle', seeded(23, b'32'), [b'32 WIN'], 'end'),
+    ('HURKLE', 'a hit on the fifth guess wins', seeded(23, b'0009952232'),
      [b'22E\n32 WIN'], 'end'),
-    ('HURKLE', 'five misses reveal its place', N * 21 + b'k0009952233',
+    ('HURKLE', 'five misses reveal its place', seeded(23, b'0009952233'),
      [b"00SE\n09NE\n95NW\n22E\n33N\nIt was 32"], 'end'),
-    # Hurkle: a long wait (past 32767 looks) still hides it on the grid
-    ('HURKLE', 'a long wait stays on the grid', N * 32790 + b'k0000000000',
-     [b"00SE\n00SE\n00SE\n00SE\n00SE\nIt was 29"], 'end'),
-    # Hi-Lo: the key after three empty looks picks 4; binary search finds it
-    ('HILO', 'binary search wins', b'\0\0\0k64\r32\r16\r8\r4\r', [b'64>', b'4= WIN'], 'end'),
-    ('HILO', 'seven misses lose', b'k100\r50\r25\r12\r6\r3\r2\r', [b'2> was 1'], 'end'),
+    # Hurkle: a key at once leaves all 32767 ms (67: column 7, row 6); a wait that
+    # runs out leaves 0, and it hides at 00
+    ('HURKLE', 'a key at once', b'k76', [b'76 WIN'], 'end'),
+    ('HURKLE', 'no key: the wait runs out', b'\x0000', [b'00 WIN'], 'end'),
+    # Hi-Lo: a key that leaves 4 ms picks 4; binary search finds it
+    ('HILO', 'binary search wins', seeded(4, b'64\r32\r16\r8\r4\r'), [b'64>', b'4= WIN'], 'end'),
+    ('HILO', 'seven misses lose', seeded(1, b'100\r50\r25\r12\r6\r3\r2\r'), [b'2> was 1'], 'end'),
+    ('HILO', 'a key at once picks 127', b'k127\r', [b'127= WIN'], 'end'),
     # Lander: free fall, then a suicide burn (found by search over every burn)
     ('LANDER', 'suicide burn lands', b'0' * 21 + b'99998999996', [b'h1000 v0 f99 ?0', b'?6 v1 LANDED'], 'end'),
     ('LANDER', 'no burn crashes', b'0' * 30, [b'CRASH'], 'end'),
     # Nim: start 24. Taking 3 leaves 21 (1 mod 4), and the player keeps it there
-    ('NIM', 'perfect play wins', b'\0\0\0k3333333', [b'24 take 3, I 1', b'I lose'], 'end'),
-    ('NIM', 'start 21 loses', b'k3333333333', [b'21 take 3', b'you lose'], 'end'),
+    ('NIM', 'perfect play wins', seeded(4, b'3333333'), [b'24 take 3, I 1', b'I lose'], 'end'),
+    ('NIM', 'start 21 loses', seeded(1, b'3333333333'), [b'21 take 3', b'you lose'], 'end'),
+    ('NIM', 'a key at once: 27', b'k3', [b'27 take 3'], None),
     ('REFLEX', 'early and on time', b'k' + N * 8 + b'x' + N * 6 + b'yzk' + N * 51 + b'a',
      [b'GO! 7', b'early', b'GO! 50', b'total 2060'], 'end'),
     # Ski: nobody steers, so the course drifts into the skier
     ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n87'], 'end'),
-    ('SKI', 'j steers left', b'\0\0j', [b'          |   V    |\r\n          |  V     |'], None),
+    ('SKI', 'j steers left', b'\0\0j\0\0', [b'          |   V    |\r\n          |  V     |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
     # table starts at 0, so it expects rock and plays paper until it learns
     ('RPS', 'it learns 1 2 3', b'1231231231231231231231', [b' -5'], 'end'),
     ('RPS', 'beat its prediction', b'33323', [b'? SP 1', b'? SP 5'], 'end'),
     ('SIMON', 'eight rounds', simon(7, 8), [b'88544163', b'score 8'], 'end'),
-    # Pig: the roll is the key's timing mod 6; five empty looks roll a 1
-    ('PIG', 'pig, then hold at 102', b'r' + N * 5 + b'r' + (N * 4 + b'r') * 17 + b'h',
+    # Pig: the roll is the key's timing, the ms left of 32767, mod 6, plus 1: a key
+    # at once rolls a 2, a wait that runs out a 1, and one that leaves 32765 a 6
+    ('PIG', 'pig, then hold at 102', Timed(b'r', (b'', 0, 32767), *[(b'r', 32765, 32767)] * 17, b'h'),
      [b'PIG to 100', b'0+2 1', b'0+96 6', b'2 turns'], 'end'),
     ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20 + b',' + N * 3 + b',' + N * 3 + b',' + N * 5,
      [b'\x1b[9;10HO', b'\x1b[1;14HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
@@ -198,18 +245,18 @@ TESTS = {'tweet140': [
     ('REVERSE', 'solve seed 1', b'\0k29536286',
      [b'Moves 0 695723418', b'YOU WIN! Moves 8'], 'end'),
     # Snake: the first food is next to the start, so it grows at once
-    ('SNAKE', 'eat, grow, new food', N * 8 + b'.' + N * 4 + b',' + N * 30,
+    ('SNAKE', 'eat, grow, new food', frames(N * 8 + b'.' + N * 4 + b',' + N * 30),
      [b'\x1b[1;2H*', b'\x1b[7;64H*', b'\x1b[1;2HO\x1b[1;1H \x1b[1;3HO\x1b[1;2H '], None),
-    ('SNAKE', 'random steering, then a crash', mash(3, b'\0' * 6 + b',.', 20000), [b'\x1b[18;1Hscore 3', b'\x1b[18;1Hscore 4\x1b[?25h'], 'end'),
-    # Mastermind: seed 64 (63 empty looks, then the key) picks 4321
-    ('MASTER28', 'crack 4321', N * 63 + b'k1122\r3344\r5566\r1234\r4321\r',
+    ('SNAKE', 'random steering, then a crash', frames(mash(3, b'\0' * 6 + b',.', 20000)), [b'\x1b[18;1Hscore 3', b'\x1b[18;1Hscore 4\x1b[?25h'], 'end'),
+    # Mastermind: seed 64 (the key with 64 ms of the wait left) picks 4321
+    ('MASTER28', 'crack 4321', seeded(64, b'1122\r3344\r5566\r1234\r4321\r'),
      [b'1122 1B1W', b'5566 0B0W', b'1234 0B4W', b'4321 4B0W 4321'], 'end'),
-    ('MASTER28', 'ten misses', N * 63 + b'k' + b'1111\r' * 10, [b'1111 1B0W 4321'], 'end'),
+    ('MASTER28', 'ten misses', seeded(64, b'1111\r' * 10), [b'1111 1B0W 4321'], 'end'),
     # Nim 3-5-7: the nim-sum line (found by a model of the game) beats it
     ('NIM357', 'perfect play wins', b'1121111121212121', [b'2 5 6 ?', b'you win'], 'end'),
     ('NIM357', 'it punishes a mistake', b'11' + b'31' * 10, [b'I win'], 'end'),
     ('DUEL', 'head on, the computer swerves', N * 40, [b'\x1b[18;1HO you, X me', b'\x1b[7;28HX', b'\x1b[K LOSE\x1b[?25h'], 'end'),
-    ('DUEL', 'the computer crashes', b',\0,\0\0\0\0,\0\0.\0\0\0\0\0,\0\0,\0\0\0\0\0\0\0.\0\0\0,\0\0\0\0\0\0,\0\0\0.\0\0',
+    ('DUEL', 'the computer crashes', frames(b',\0,\0\0\0\0,\0\0.\0\0\0\0\0,\0\0,\0\0\0\0\0\0\0.\0\0\0,\0\0\0\0\0\0,\0\0\0.\0\0'),
      [b' WIN'], 'end'),
     # Kingdom: steady feeding lasts ten years; greedy growth is overthrown
     ('KINGDOM', 'steady ruler', kingdom(0), [b'10: pop 99', b'\r\nscore 99'], 'end'),
@@ -218,32 +265,32 @@ TESTS = {'tweet140': [
     # Tic-tac-toe: it opens in the centre; --all checks every line
     ('TICTAC', 'it wins a sloppy game', b'1739', [b'\r\n.O.', b'OOO', b' I win'], 'end'),
     ('TICTAC', 'it blocks a fork', b'2938', [b' I win'], 'end'),
-    ('BLACKJCK', 'eleven hands', b'k' + b'hs' * 8,
+    ('BLACKJCK', 'eleven hands', seeded(1, b'hs' * 8),
      [b'$100 You QA 21 Me 4KA4 19', b'$90 You 5A 16 h? Me K59 24', b'$100 You K9 19 h?8 27'], None),
-    ('COPTER', 'flap and crash', b'\0\0\0k' * 30, [b'COPTER', b'CRASH! score 10'], 'end'),
+    ('COPTER', 'flap and crash', frames(b'\0\0\0k' * 30), [b'COPTER', b'CRASH! score 10'], 'end'),
     ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[21;', b'\x1b[22;1Hscore 1'], 'end'),
-    ('HANGMN28', 'guess it', b'kbinary', [b'B_____ 0/6 ?', b'BINARY won'], 'end'),
-    ('HANGMN28', 'six misses', b'kzqxjvw', [b'______ 5/6 ?', b'BINARY lost'], 'end'),
+    ('HANGMN28', 'guess it', seeded(1, b'binary'), [b'B_____ 0/6 ?', b'BINARY won'], 'end'),
+    ('HANGMN28', 'six misses', seeded(1, b'zqxjvw'), [b'______ 5/6 ?', b'BINARY lost'], 'end'),
     # Maze: walls hold; the shortest way out gets out, each maze with its own length
     # (the first maze's is 113, where the binary tree's was always 53); a bump counts
-    ('MAZE', 'walls hold', b'kiiiillll', [b'#######################################\r\n#', b'\x1b[2;38H@'], None),
-    ('MAZE', 'walk out', maze(b'k')[0], [b'\x1b[21;1HOut in 113 keys'], 'end'),
+    ('MAZE', 'walls hold', seeded(1, b'iiiillll'), [b'#######################################\r\n#', b'\x1b[2;38H@'], None),
+    ('MAZE', 'walk out', maze(seeded(1))[0], [b'\x1b[21;1HOut in 113 keys'], 'end'),
     *(('MAZE', what, keys, [end], 'end') for what, (keys, end) in (
-        ('another maze', maze(N * 5 + b'k')),
-        ('bumps count', maze(N * 9 + b'k', b'iil')))),
+        ('another maze', maze(seeded(6))),
+        ('bumps count', maze(seeded(10), b'iil')))),
     # Hopper: three crossings (found by a bot that looks two frames ahead), then
     # it steps into the bottom lane and waits there to be hit
     ('HOPPER', 'three crossings, then a car',
-     N * 7 + b'ki' + N * 5 + b'iiiii' + N * 5 + b'i' + N * 4 + b'ii' + N * 2 + b'iiiii' + N * 6 + b'iiii' + b'i' + N * 60,
+     seeded(1, frames(b'i' + N * 5 + b'iiiii' + N * 5 + b'i' + N * 4 + b'ii' + N * 2 + b'iiiii' + N * 6 + b'iiii' + b'i' + N * 60), key=b'\x08'),
      [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
-    ('HOPPER', 'straight up into a car', b'\0\0\0kiiiiii', [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
-    ('HOPPER', 'k stops at the bottom, j wraps', b'\0\0\0kk' + b'j' * 9, [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
+    ('HOPPER', 'straight up into a car', seeded(1, frames(b'iiiiii'), key=b'\x04'), [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
+    ('HOPPER', 'k stops at the bottom, j wraps', seeded(1, frames(b'k' + b'j' * 9), key=b'\x04'), [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
     # Invaders: all 32 shot (keys found by a bot that searches a few frames ahead);
     # no keys, and the formation lands; one shot takes only the lowest invader
-    ('INVADERS', 'shoot them all', b'k' + b'          l                 l      jj       l ', [b'INVADERS jl', b'A 0 left\x1b[?25h'], 'end'),
+    ('INVADERS', 'shoot them all', b'k' + frames(b'          l                 l      jj       l '), [b'INVADERS\x1b', b'A 0 left\x1b[?25h'], 'end'),
     ('INVADERS', 'they land', b'k' + N * 200, [b'W W W W W W W W \x1b[20;1H', b'A 32 left\x1b[?25h'], 'end'),
-    ('INVADERS', 'one shot, one invader', b'k ', [b'\x1b[5;1H\x1b[K\r\n\x1b[K      W W W   W W W W \x1b[4;1H\x1b[K\r\n\x1b[K      W W W W W W W W '], None),
-    ('INVADERS', 'j wraps', b'k' + b'j' * 8, [b'\x1b[K                              A '], None),
+    ('INVADERS', 'one shot, one invader', b'k' + frames(b' '), [b'\x1b[5;1H\x1b[K\r\n\x1b[K      W W W   W W W W \x1b[4;1H\x1b[K\r\n\x1b[K      W W W W W W W W '], None),
+    ('INVADERS', 'j wraps', b'k' + frames(b'j' * 8), [b'\x1b[K                              A '], None),
     # Chomp: wait shows while the table is worked out; 34 leaves 7 7 3 3, a lost
     # position, so it gives up at once; after 21 it leaves only the poison; 10 is not a bite, so it waits for another
     ('CHOMP', 'the winning first bite', b'34', [b'wait\x1b[H\x1b[J', b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),
@@ -252,9 +299,9 @@ TESTS = {'tweet140': [
     # WORDY: the key after 15 empty looks picks word 0, the first key picks word 1.
     # Guesses typed in capitals count as small letters. In the loss, the first
     # guess has three of one letter, which the word holds twice
-    ('WORDY', 'a win', N * 15 + b'x' + WW[1].encode() + WW[0].upper().encode(),
+    ('WORDY', 'a win', seeded(16, WW[1].encode() + WW[0].upper().encode(), key=b'x'),
      [b'\r\n' + WW[0].encode() + b' ' + WW[0].upper().encode() + b' ' + WW[0].encode()], 'end'),
-    ('WORDY', 'a loss, and repeated letters', b'x' + b'sassyabcdeeeeeeqqqqqzzzzzrrrrr',
+    ('WORDY', 'a loss, and repeated letters', seeded(1, b'sassyabcdeeeeeeqqqqqzzzzzrrrrr', key=b'x'),
      [b'sassy s..S.\r\nabcde ...de\r\neeeee ..E..', b'\r\nrrrrr .R... dress'], 'end'),
 ]}
 

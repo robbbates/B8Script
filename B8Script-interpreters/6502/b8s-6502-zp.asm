@@ -130,14 +130,15 @@ LN      EQU     0Ah             ; 0A-0B the line being reported
 ;    0000-000F  the variables above, and scratch
 ;    0010-00EF  the data stack: 112 cells. X = F0 when it is empty. (0E and
 ;               0F are the scratch under the top cell when it is full.)
+;    00FF       CDOWN, the break check's countdown
 ;    0100-01FF  hardware stack = return stack, S starts at FF
 ;    0200       CPAGE (QK builds only): the skip cache
 ;    0400       LET  letter cells: A..Z at +00..+33, a..z at +40..+73 (a word
 ;               cell is 64 bytes below its variable), heap pointer at +7C,
 ;               the n~? line buffer at +80..+FF. The checked build's cells
 ;               are in the gaps: RSV at +35, PEND at +7E;
-;               and every build's: the countdown CDOWN at +79, KEYBUF (the
-;               held key) at +7A, and the four event cells at +38..+3F.
+;               and every build's: KEYBUF (the held key) at +7A, and the
+;               four event cells at +38..+3F.
 ;    0500       PROG the program text, NUL-terminated; the heap follows. At
 ;               the start of a run the heap limit is written in the first
 ;               heap cell, so that 0_@ reads it, and the version-and-flags
@@ -178,7 +179,10 @@ VFLAGS  EQU     VERSION*256+30h+CHECKED ; the version-and-flags cell: the
                                 ;   if checked
 HEAP    EQU     LET+7Ch         ; the heap pointer (the heap top)
 KEYBUF  EQU     LET+7Ah         ; a key held back by the break check (0: none)
-CDOWN   EQU     LET+79h         ; the break check's countdown (see pnext)
+CDOWN   EQU     0FFh            ; the break check's countdown (see pnext): in
+                                ;   zero page, above the data stack, where
+                                ;   only an unchecked stack underflow could
+                                ;   reach it, and any value there does
 RSV     EQU     LET+35h         ; checked: S as it was before this character
 PEND    EQU     LET+7Eh         ; checked: the program's end, where the heap
                                 ;   starts: it may not be released below it
@@ -1472,6 +1476,17 @@ h_div:
         PLA
         JMP     negm            ; r's sign
 
+; kt3: the end of '?' with a key, or with none (A = 0). TOS is still the
+; count: 0 for 0?, which leaves the key alone. n? leaves the key, and on top
+; of it the rest, which is in the cell below it, where '?' counted it down.
+kt3:    LDY     0,X
+        BNE     kt6
+        LDY     1,X
+        BEQ     seta
+kt6:    JSR     seta
+        DEX
+        DEX
+        RTS
 h_cfetch:LDA    (0,X)           ; ','
 seta:   STA     0,X             ; TOS = A
         LDA     #0
@@ -1490,8 +1505,10 @@ h_close:JSR     flag
         JMP     closeq          ; (QK: see Speed-ups)
         ENDIF
 
-; '?' ( n -- c ) or ( -n -- addr )
-;   n > 0: wait about n ms for a key; 0 if none came
+; '?' ( n -- key rest ), ( 0 -- c ) or ( -n -- addr )
+;   n > 0: wait about n ms for a key; leave it, or 0 if none came, and on
+;          top the ms that were left: n for a key in the first ms, 0 if the
+;          time ran out
 ;   n = 0: wait for a key
 ;   n < 0: read a line of at most -n characters, with echo. The buffer
 ;          holds 127 characters and the CR: a bigger count is taken as 127.
@@ -1504,7 +1521,7 @@ h_key:  LDA     1,X
         STA     0FEh,X
 kt1:    LDY     #MSLOOP         ; one millisecond, roughly
 kt2:    JSR     getk
-ktret:  BNE     seta            ; (ktret: where getk returns to, for evbrk)
+ktret:  BNE     kt3             ; (ktret: where getk returns to, for evbrk)
         DEY
         BNE     kt2
         LDA     0FEh,X          ; count the millisecond off:
@@ -1516,7 +1533,7 @@ kt4:    DEC     0FEh,X
         BNE     kt1
         LDA     0FFh,X
         BNE     kt1
-        BEQ     seta            ; always: the time ran out, A = 0
+        BEQ     kt3             ; always: the time ran out, A = 0
 kti:    LDA     EV3+1           ; 0? found no key: with [3 set, it runs:
         BEQ     kt1             ;   the '?' is left with its 0 on top, and
         LDY     #EV3&0FFh       ;   runs again when the body returns
@@ -2900,7 +2917,16 @@ evgo:   TAY
         PHA
         JMP     next
 ; The stubs. The three must share a page: evend tests the page once, then
-; tells them apart by the IP's low byte (testing/chktab6502.py checks it).
+; tells them apart by the IP's low byte. The break stub's low byte may not be
+; 0 either: evcall's BNE evgo relies on it. The pad sees to both
+; (testing/chktab6502.py checks them).
+evpad:
+        IF      ((evpad&0FFh)+2)&100h
+        DS      257-(evpad&0FFh)
+        ENDIF
+        IF      (evpad&0FFh)=0
+        DS      1
+        ENDIF
 evstb:  DB      0               ; a break body returns here,
 evsti:  DB      0               ;   an idle body here,
 evste:  DB      0               ;   and an error or end body here: the end

@@ -992,34 +992,24 @@ h_break:LDD     ,U++
         PULS    D               ; the return address, written over the block
         STD     ,S              ;   start (dropped): then a '(' right after
         LBRA    opel            ;   the ')' is entered
-        IF      1-QK
+        IF      CHECKED*(1-QK)
 ; rdrop: a block completes (a false ')').
 ; Its start is dropped; then a '(' right after the ')' is an else block,
-; which is skipped as a false '(' skips (FOPF: the same skip, and in the
-; checked build the same check, with N reported at the else's own '('),
-; and so is every one that follows it directly: ")( )( )". Nothing is
-; stored: the else is the ")(" in the text. The way out is the dispatcher's
-; return address in X, as before, so a false ')' pays only the compare.
-; (base has its own, by its skip in the tail.)
+; which is skipped as a false '(' skips (FOPF: the same skip, and the same
+; check, with N reported at the else's own '('), and so is every one that
+; follows it directly: ")( )( )". Nothing is stored: the else is the ")("
+; in the text. The way out is the dispatcher's return address in X, so a
+; false ')' pays only the compare.
+; (Unchecked small's is in the tail, with its skip; base has its own, by its
+; skip in the tail.)
 rdrop:  PULS    X               ; the return address
         LEAS    2,S             ; and the block start, dropped
 els:    LDA     ,Y
         CMPA    #'('
         BNE     hjx             ; no else: back to the dispatcher
-        ENDIF
-        IF      CHECKED*(1-QK)
         STY     <AT             ; an N in its skip is reported at its '('
-        ENDIF
-        IF      1-QK
         LEAY    1,Y
-        ENDIF
-        IF      CHECKED*(1-QK)
         BSR     FOPF            ; (X is kept)
-        ENDIF
-        IF      (1-CHECKED)*(1-QK)
-        JSR     FOPF            ; (X is kept)
-        ENDIF
-        IF      1-QK
         BRA     els
         ENDIF
 
@@ -1133,12 +1123,23 @@ ssn:    SUBA    #1              ; the NUL: A = FFh, C = 1
         RTS
         ENDIF
 
+; kt3: the end of '?' with a key (in h_key, which follows; here, out of the
+; way of h_fetch's branch).
+kt3:    CLR     ,U
+        STA     1,U             ; TOS = the key
+        LEAX    ,X              ; X is 0 only for 0?, which leaves the key alone
+        BEQ     kt9
+kt8:    PSHU    X               ; n?: the rest on top
+kt9:    RTS
+
 h_fetch:LDX     ,U              ; '@' (the cell in memory is little-endian)
         LDA     1,X
         BRA     cf1
 
-; '?' ( n -- c ) or ( -n -- addr )
-;   n > 0: wait about n ms for a key; 0 if none came
+; '?' ( n -- key rest ), ( 0 -- c ) or ( -n -- addr )
+;   n > 0: wait about n ms for a key; leave it, or 0 if none came, and on
+;          top the ms that were left (X, which counts down): n for a key in
+;          the first ms, 0 if the time ran out
 ;   n = 0: wait for a key
 ;   n < 0: read a line of at most -n characters, with echo. The buffer
 ;          holds 127 characters and the CR: a bigger count is taken as 127.
@@ -1152,10 +1153,9 @@ ktret:  BNE     kt3             ; (evbrk knows getk's return by ktret)
         LEAX    ,X              ; 0? never counts down: it waits, and runs
         LBEQ    kti             ;   [3 if it is set
         LEAX    -1,X
-        BNE     kt1             ; A = 0 if the time ran out
-kt3:    CLR     ,U
-        STA     1,U
-        RTS
+        BNE     kt1
+        STX     ,U              ; the time ran out: 0, and none left (X = 0)
+        BRA     kt8
 
 ; Backspace takes the last character back (and is echoed as it is), CR ends
 ; (stored, not echoed), every other key is stored and echoed until the line
@@ -1826,6 +1826,18 @@ sk4:    DECB
         RTS                     ; the closer at this level
 sk3:    INCB
         BRA     sk1
+
+; rdrop, unchecked small: a block completes (a false ')'), as the checked
+; build's (with h_break), out here with its skip, past the dispatch ranges.
+rdrop:  PULS    X               ; the return address
+        LEAS    2,S             ; and the block start, dropped
+els:    LDA     ,Y
+        CMPA    #'('
+        BEQ     els1
+        JMP     ,X              ; no else: back to the dispatcher
+els1:   LEAY    1,Y
+        BSR     skip            ; (X is kept)
+        BRA     els
         ENDIF
 
         IF      QK

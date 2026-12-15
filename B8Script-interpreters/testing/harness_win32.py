@@ -9,7 +9,8 @@ before the RET runs. The functions modelled are the ones the builds import
 (chkpe.py lists them): GetStdHandle, GetConsoleMode, SetConsoleMode,
 GetCommandLineA, CreateFileA, ReadFile, WriteFile, CloseHandle,
 WaitForSingleObject, WaitForMultipleObjects, CreateWaitableTimerExW,
-SetWaitableTimer, ReadConsoleInputA, GetTickCount, ExitProcess. Anything
+SetWaitableTimer, ReadConsoleInputA, QueryPerformanceFrequency,
+QueryPerformanceCounter, GetTickCount, ExitProcess. Anything
 else the program calls, or a fault, ends the run. (The builds import neither
 GetTickCount nor WaitForSingleObject; they are modelled here for a build
 that might.) Each call returns its result in EAX and spoils ECX and EDX, which
@@ -53,7 +54,11 @@ loaded, so that the .EXE's own name doesn't shift it), plus the time that
 the waits spend: a wait with no key to give takes all of its time at once. A timed
 wait that finds a key (or a key-up event) returns at once, so n?, the
 250 ms window for a second Ctrl-C and the editor's 5 ms Esc wait behave as
-on the Z80 harness. With `console=False` the input is not a
+on the Z80 harness. The performance counter (QueryPerformanceCounter, QPF
+counts a second) counts the time the waits spend, and not the work, so that
+n?'s rest is the same on every run: n when a key is there at once, as in
+ref.py, and less by the time waited when a timed key comes later. With
+`console=False` the input is not a
 console (GetConsoleMode fails) and the keys are read with ReadFile, ending
 with the end of the input.
 """
@@ -67,7 +72,9 @@ import chkpe
 ARGS = {'GetStdHandle': 1, 'GetConsoleMode': 2, 'SetConsoleMode': 2, 'GetCommandLineA': 0,
         'CreateFileA': 7, 'ReadFile': 5, 'WriteFile': 5, 'CloseHandle': 1,
         'WaitForSingleObject': 2, 'ReadConsoleInputA': 4, 'GetTickCount': 0, 'ExitProcess': 1,
-        'WaitForMultipleObjects': 4, 'CreateWaitableTimerExW': 4, 'SetWaitableTimer': 6}
+        'WaitForMultipleObjects': 4, 'CreateWaitableTimerExW': 4, 'SetWaitableTimer': 6,
+        'QueryPerformanceFrequency': 1, 'QueryPerformanceCounter': 1}
+QPF = 10000000             # the performance counter's counts a second, as on most Windows
 TRAP = 0x7FF00000          # the trap page: function i at TRAP + 16 * i
 CMDLINE = 0x7FF10000       # the command line string
 STACK_TOP = 0x00300000     # the thread's stack: 1 MB below this
@@ -387,6 +394,14 @@ class Run:
 
     def k_GetTickCount(self):
         return self.now()
+
+    def k_QueryPerformanceFrequency(self, p):
+        self.wr(p, struct.pack('<q', QPF))
+        return 1
+
+    def k_QueryPerformanceCounter(self, p):
+        self.wr(p, struct.pack('<q', self.waited * (QPF // 1000)))
+        return 1
 
     def k_ExitProcess(self, code=0):
         self.stop('exit')

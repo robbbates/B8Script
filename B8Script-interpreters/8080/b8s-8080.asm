@@ -992,8 +992,10 @@ h_cfetch:MOV    L,M             ;   as late as the unchecked one does: see
         NEXT     
         ENDIF
 
-; '?' ( n -- c ) or ( -n -- addr )
-;   n > 0: wait about n ms for a key; 0 if none came
+; '?' ( n -- key rest ), ( 0 -- c ) or ( -n -- addr )
+;   n > 0: wait about n ms for a key; leave it, or 0 if none came, and on
+;          top the ms that were left (HL, which counts down): n for a key
+;          in the first ms, 0 if the time ran out
 ;   n = 0: wait for a key
 ;   n < 0: read a line of at most -n characters, with echo. The buffer
 ;          holds 127 characters and the CR: a bigger count is taken as 127.
@@ -1003,7 +1005,7 @@ h_key:  SHLD    KCNT            ; (if [1 stops the wait, the '?' runs again
         JM      line
 kt1:    MVI     E,MSLOOP        ; one millisecond, roughly
 kt2:    CALL    getk
-ktret:  JNZ     kt3             ; (ktret: evbrk knows '?' by it)
+ktret:  JNZ     kt4             ; (ktret: evbrk knows '?' by it)
         DCR     E
         JNZ     kt2
         MOV     A,H             ; 0? never counts down: it waits (and runs
@@ -1012,9 +1014,18 @@ ktret:  JNZ     kt3             ; (ktret: evbrk knows '?' by it)
         DCX     H
         MOV     A,H
         ORA     L
-        JNZ     kt1             ; A = 0 if the time ran out
+        JNZ     kt1
+        PUSH    H               ; the time ran out: 0, and none left (HL)
+        NEXT     
+kt4:    MOV     E,A             ; a key: HL is 0 only for 0?, which leaves
+        MOV     A,H             ;   the key alone
+        ORA     L
+        MOV     A,E
+        JZ      kt3
+        MVI     D,0
+        PUSH    D               ; n?: the key under the rest
+        NEXT     
         IF      1-CHECKED
-        DB      0FEh            ; (CPI: steps over the one byte of ',')
 h_cfetch:MOV    A,M             ; ',' shares '?'s ending: A becomes TOS
         ENDIF
 kt3:    MOV     L,A

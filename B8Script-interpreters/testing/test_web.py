@@ -7,7 +7,8 @@ ref.py prints, byte for byte, and stop with the same error (if any):
   - the suite (SUITE, LOOSE and CHK), unchecked and checked, and ERRS;
   - Tiny BASIC's session from run_tests.py;
   - the programs' runs from test_programs.py (PI to 250 digits among them), and EVENTS's cases;
-  - the scripted games of test_games.py (both versions) and test_tweets.py;
+  - the scripted games of test_games.py (both versions) and test_tweets.py,
+    with their keys timed by the model's clock where they have them;
   - every game and program, briefly, with gamecheck.py's keys;
   - the cases of test_events.py (the events, /; and the system cells),
     with their timed keys, in ref.py's layout and in the page's (the
@@ -27,9 +28,10 @@ node = subprocess.Popen(['node', os.path.join(here, 'web_run.js')], stdin=subpro
                         stdout=subprocess.PIPE, text=True)
 
 
-def js(prog, inp, checked=False, play=False, steps=5_000_000, timed=(), plat=None):
+def js(prog, inp, checked=False, play=False, steps=5_000_000, timed=(), plat=None, at=()):
     q = dict(prog=base64.b64encode(prog).decode(), inp=base64.b64encode(inp).decode(),
-             checked=checked, play=play, steps=steps, timed=[[n, list(k)] for n, k in timed])
+             checked=checked, play=play, steps=steps, timed=[[n, list(k)] for n, k in timed],
+             keysAt=[[t, list(k)] for t, k in at])
     if plat:
         q['plat'] = plat
     node.stdin.write(json.dumps(q) + '\n')
@@ -45,9 +47,12 @@ count = 0
 def same(name, prog, inp, checked=False, play=False, steps=5_000_000, ref=None):
     """ref is the reference run's class (Ref, or a Play of test_games/test_tweets)."""
     global bad, count
-    r = (ref or Ref)(prog, inp, checked=checked)
+    at = ()
+    if isinstance(inp, test_tweets.Timed):      # keys with times: keys_at
+        inp, at = inp.keys, inp.at
+    r = (ref or Ref)(prog, inp, checked=checked, keys_at=at)
     exp = r.run(steps)
-    got, err = js(prog, inp, checked, play, steps)
+    got, err = js(prog, inp, checked, play, steps, at=at)
     ok = got == exp and err == r.error
     count += 1
     bad += not ok

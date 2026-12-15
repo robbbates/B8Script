@@ -53,7 +53,12 @@ SUITE = [
     ('heapsigned', b'0_m! 100_; 30~_ m@- # " "$ 0_ m@- # " "$ 70~_; 0_ m@=# " "$ 0_ 0_=#', b''),
     ('hexload', b'4_:x! `414243 ; x@,# " "$ x@2+,# " "$ x@3+,#  4_:y! `4 ; y@,#', b''),
     ('key0', b'0?#" "$ 0?#', b'AB'),
-    ('keyt', b'5?#" "$ 3?#" "$ 2?#', b'Z'),
+    # n? leaves ( key rest ): a key that comes at once leaves rest = n; none leaves 0 0
+    ('keyt', b'5?#" "$#" "$ 3?#" "$#" "$ 2?#" "$#', b'Z'),
+    ('keyrest', b'1?#" "$#" "$ 32767?#" "$#" "$ 300?#" "$# " "$ 7 9?;;#', b'ab'),
+    ('keyrest0', b'5?#" "$#" "$ 1?#" "$# " "$ 7 300?;;#', b''),
+    # the steady frame: wait out the rest after each key, until it is 0
+    ('steady', b'20 1( ? % :( :\' 0) ; : ) ; "."$ 9 1( ? % :( :\' 0) ; : ) ; "."$', b'ab'),
     ('line', b'20~?a!1(a@,:#" "$13-a@1+a!)', b'hi\x01x\x08y\r'),
     ('line1', b'1~?a! a@,# " "$ a@1+,#', b'q\r'),
     ('linecap', b'3~?a! 1(a@,:#" "$13-a@1+a!)', b'abcdef\r'),

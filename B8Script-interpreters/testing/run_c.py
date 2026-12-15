@@ -86,16 +86,19 @@ BRPT = rb'\r\nErr B @ \d+,\d+\r\nD:\d+:[ \-\d.]*\r\nR:\d+\r\n'
 # data, 03h too; at the end 0? and n? give 0 at once and n~? gives 0; a last
 # line with no CR is a line; n~? doesn't echo; a 00h byte is the end of the
 # input, for good: every read after it gives 0 too, for 0?, n? and n~?
-# alike; 0? never waits, so [3 never runs. (program, input, output)
+# alike; 0? never waits, so [3 never runs; n?'s rest is always 0, so a
+# steady frame never waits on a pipe. (program, input, output)
 PIPE = [
-    (b'0?# 0i! 1( i@1+:i! 3000<) 0?# 9~?; 0?# 0?# 0?# 500?# "no"$', b'AB12\rC', b'656667000no'),
+    (b'0?# 0i! 1( i@1+:i! 3000<) 0?# 9~?; 0?# 0?# 0?# 500?;# "no"$', b'AB12\rC', b'656667000no'),
+    (b'500?#" "$#" "$ 500?#" "$#" "$ 500?#" "$#', b'AB', b'0 65 0 66 0 0'),
+    (b'20 1( ? % :( :\' 0) ; : ) ; "."$ 20 1( ? % :( :\' 0) ; : ) ; "."$', b'ab', b'a.b.'),
     (b'9~?:,#1+,# 9~?:,#:1+,#2+,# 9~?# 9~?#', b'ab\rcd', b'9798991001300'),
     (b'0?# 0?# 0?# "ok"$', b'A\x03B', b'65366ok'),
     (b'1( 72~?:a!( a@,\' 1 0)( 0 0) ) "!"$', b'ab\rcd\ref', b'ace!'),
     (b'0?:(\'0?:);"."$', b'hi\x03\r\nyo', b'hi\x03\r\nyo.'),
     (b'9~?:,#', b'a\x08b\r', b'98'),
     (b'0?# 0?# 0?#', b'A\x00B', b'6500'),
-    (b'500?# 500?# 500?#', b'A\x00B', b'6500'),
+    (b'500?;# 500?;# 500?;#', b'A\x00B', b'6500'),
     (b'9~?:,# 9~?# 9~?#', b'A\x00B', b'6500'),
     (b'[3 "no"$] 0?# 0?#', b'A', b'650'),
 ]

@@ -94,7 +94,7 @@ Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 
 ### Speed of the real-time tiny games
 
-Ski, Tron, Snake, Duel and Copter move one step per `99?` in their code: a wait of up to 99 ms for a key, so about ten steps a second. Breakout waits `250?`, about four steps a second, which keeps it playable but still a challenge. Hopper's wait is 320 / (score + 4) ms, 80 at the start and shorter after every crossing, and each lane moves once every 2 to 6 waits. Invaders waits 4 ms for each invader left, 128 at the start, so it speeds up as you shoot. To change the speed, change that number: bigger is slower. Up to `99?` it costs nothing; a three-digit wait costs one character, which still fits every limit. Pressing a key ends a wait early, so a game runs a little faster while you press keys.
+Ski, Tron, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Breakout's frame is 250 ms, about four steps a second, which keeps it playable but still a challenge. Hopper's frame is 320 / (score + 4) ms, 80 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. Invaders' frame is 9 ms for each invader left (`s@9*`), 288 at the start, so it speeds up as you shoot. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
 
 ## Two games to read
 

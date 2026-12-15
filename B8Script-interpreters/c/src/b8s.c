@@ -317,6 +317,8 @@ static int linekey(b8s *s, int k)
  * the end of redirected input is the end too. */
 static int qwait(b8s *s)
 {
+    uint32_t t = now(s);                        /* (before the look: a key at the first
+                                                 * look leaves all of n as the rest) */
     int k = s->m[B8S_HELD];
     if (k) {
         s->m[B8S_HELD] = 0;
@@ -339,11 +341,16 @@ static int qwait(b8s *s)
     }
     if (k != 0) {
         PUSH(k > 0 ? k : 0);
+        if (s->qn > 0) {                        /* n?: and the rest, 0 for redirected input */
+            uint32_t e = t - s->qt0;
+            PUSH(k < 0 || s->h.redirected || e >= (uint32_t)s->qn ? 0 : (uint16_t)(s->qn - (int32_t)e));
+        }
         s->qkind = 0;
         return 0;
     }
     if (s->qn > 0) {
         if ((uint32_t)(now(s) - s->qt0) >= (uint32_t)s->qn) {
+            PUSH(0);                            /* no key, and no time left */
             PUSH(0);
             s->qkind = 0;
         }

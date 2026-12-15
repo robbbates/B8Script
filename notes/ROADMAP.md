@@ -12,7 +12,9 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
-- INVADERS (too fast: Robb is picking the frame time), CHOMP and WORDY (tweet280; PR 107)
+- INVADERS (now `s@9*`, steady: Robb picks the final number), CHOMP and WORDY (tweet280; PR 107)
+- Every real-time game, now on a steady frame (PR 121): SKI, TRON, SNAKE, DUEL, COPTER, BRKOUT28, HOPPER, INVADERS,
+  BREAKOUT, TETRIS, NIBBLE
 - HANGMAN, now with a hundred hidden words (PR 114)
 - REVERSI, which now thinks on your time (PR 113): try taking a while over a move, then playing fast
 - EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
@@ -37,15 +39,9 @@ body) and its open questions.
 
 ## Next
 
-- **`n?` leaves the time that was left** ([prompts/wait-rest.md](prompts/wait-rest.md)): decided (Robb,
-  2026-12-15). `n?` leaves `( key rest )`, so a game can wait out the rest of its frame (steady frames however hard
-  keys are hammered), and `32767?%;` makes a seed. A language change: spec, every interpreter, about 31 corpus
-  sites. INVADERS, DUEL and SNAKE find room in their help and score code. After REVERSI (PR 113). Duet, Opus
-  high.
-
 - **CHESS thinks on your time** ([prompts/chess-ponder.md](prompts/chess-ponder.md)): decided (Robb, 2026-12-15).
   The recursive search stays; it ponders its answer to your predicted reply while you type, and a key interrupts it.
-  After the `n?` stage. Duet, Opus high.
+  Ready to start. Duet, Opus high.
 
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS, SUPERTRK,
@@ -72,6 +68,7 @@ Small items, none of them language changes.
 
 | Item | Where it stands |
 |---|---|
+| **The checked C harness** | Differs from `ref.py` on B8SCALC and EVENTS in `gamecheck.py`, and runs out of memory on EVENTS case 1 (Ctrl-C at the title) in `test_programs.py`. Not from PR 121: `main` fails the same way. Likely since PR 110/111 began comparing checked builds with a checked `ref.py`. Worth a small fix before 1.0 |
 | **Speed ratios** | Not re-measured since PR 54 (`^`/`~`) and PR 53 (case ladder); [benchmarks.md](../docs/benchmarks.md) says so. Re-measure when convenient |
 | **6809 fast build size** | Fusing `^` with each variable (PR 54) added about 702 bytes to the 6809 fast builds (the 6502 fast +260, the Windows fast .EXEs +512 to +1024). Decide whether the fusion is worth it there, or fuse less |
 | **Storage in implementing.md** | Docs only: a Storage section. Every build can load by paste and save by printing; optional storage routines a porter supplies, used by ^R and ^W when present |
@@ -94,6 +91,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 121, `n?` leaves `( key rest )` (a language change): spec, every interpreter, the web player, and
+  every timed wait in the corpus. Steady frames in every real-time game, `32767?%;` seeds, every tweet within its
+  limit. Every checked small and base runner still fits 2,048 (zero-page 6502 checked base 2,047); the pages 2-3
+  6502 moved four cells into zero page. INVADERS's title lost " jl" for room.
 - 2026-12-15: FORM (FORMO renamed) moved to `programs/` as the Objects idiom's demo, in the web player, with l and j
   in place of + and − (FORMP too); the web pad gained Tab and Esc. Plain B8Script stays the default; objects when there
   are many kinds that each act their own way (Robb, 2026-12-15).

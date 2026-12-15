@@ -157,10 +157,16 @@ def frames(s):
     return b''.join(b'\0' * int(n) if n else k.encode() for n, k in re.findall(r'(\d+)|([^\d.])', s))
 
 
+def steady(keys):
+    """Frames for a steady frame, n? in a loop until no time is left: each key byte
+    becomes the key and a look that finds none, so it still takes one frame."""
+    return b''.join(bytes([k]) + b'\0' if k else b'\0' for k in keys)
+
+
 TESTS += [
-    ('BREAKOUT', 'clear the wall', frames(BREAKOUT_WIN) + b'\0n',
+    ('BREAKOUT', 'clear the wall', b'\0x' + steady(frames(BREAKOUT_WIN)[2:] + b'\0') + b'n',
      [b'Score 252', b'Balls 3', b'You cleared the wall!  Score 252. Play again?', b'Bye.']),
-    ('BREAKOUT', 'out of balls', b'\0x' + (b' ' + b'\0' * 150) * 3 + b'\0n',
+    ('BREAKOUT', 'out of balls', b'\0x' + steady((b' ' + b'\0' * 150) * 3 + b'\0') + b'n',
      [b'Balls 2', b'Balls 1', b'Balls 0', b'Out of balls.  Score ', b'Bye.']),
 ]
 
@@ -172,10 +178,9 @@ NIBBLE_GHOST = 'x8i11j11i41j5i11l11i11j5l17i11j23k11j11i11j29k11l41i9'
 
 def nibble(s):
     """A key sequence for Nibble written in frames, as for frames(), turned into
-    waits: a NUL (the wait for the speed key stirs the seed once), the speed key 3, one NUL for READY's pause, then each frame as four
-    waits (a key and three NULs, or four NULs)."""
-    k = frames(s)
-    return b'\0' b'3\0' + b''.join(bytes([c]) + b'\0' * 3 for c in k)
+    waits: a NUL (the wait for the speed key stirs the seed once), the speed key 3, one NUL for READY's pause, then each frame as
+    a steady frame (a key and a NUL, or a NUL)."""
+    return b'\0' b'3\0' + steady(frames(s))
 
 
 TESTS += [
@@ -506,7 +511,7 @@ TESTS += [
       b'DUNGEON  Level 1  HP 9/20  Gold 0  Potions 0  Sword none  Armor none',
       b'You died on level 1 with 0 gold.']),
     ('LIFE', 'ten generations, then a key', b'\0' * 11 + b'x', [b'Generation 0', b'Generation 10']),
-    ('TETRIS', 'two pieces, quit', b'\0x' + b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'qn',
+    ('TETRIS', 'two pieces, quit', b'\0x' + steady(b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'q') + b'n',
      [b'Level 0', b'Lines 0', b'GAME OVER. Lines: 0   Play again? (y/n) ']),
 ]
 

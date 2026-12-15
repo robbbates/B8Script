@@ -30,12 +30,19 @@ by a key instead:
 ## Also: speed tweaks to the search (Robb, 2026-12-15)
 
 CHESS was built for speed, and this stage reads its search closely, so look for ways to make N, the move generator
-and make/unmake faster. A tweak goes in only if CHESS plays **exactly the same moves** at every level afterwards
-(the tests compare them), and only if it doesn't make the code something a reader can't follow: explain each one in
-the `.TXT`. Measure each tweak on its own (dispatches per search, and the Z80 time from `bench.py` or the
-benchmarks' method), and keep the ones that pay. Anything that would change the moves, such as move ordering that
-changes which of two equal moves is played, or a different pruning, goes to Robb as a proposal with its gain, not
-into the code.
+and make/unmake faster. Explain each tweak in the `.TXT`, so a reader can still follow the code. Measure each one on
+its own (dispatches per search, and the Z80 time from `bench.py` or the benchmarks' method), and keep the ones that
+pay. There are two kinds:
+
+- **Same moves:** the search finds exactly what it found before, only sooner. The tests prove it by comparing the
+  moves played at every level.
+- **Different moves are allowed too** (Robb): better move ordering, a cheaper cut-off, anything that changes which
+  move is chosen, as long as every move is still legal and play is at least as strong. Prove both:
+  - legality: `perft` gives the same counts, and many random games check every move;
+  - strength: a match of the new CHESS against the old at each level, enough games to mean something (as REVERSI's
+    test does against its old rule). The new must win at least as many as it loses.
+
+  Update the scripted tests whose expected moves change, and say which changed and why.
 
 ## Before writing code
 
@@ -51,7 +58,8 @@ Post a short design to Robb, and wait for his OK:
 ## Rules
 
 - Speed comes before size in CHESS (Robb): never slow the normal search for the sake of pondering.
-- The moves CHESS plays at each level with no pondering must be the same as now. The tests prove it.
+- With no pondering, CHESS plays the same moves as now, except where a speed tweak changes them as allowed
+  above, legal and at least as strong.
 - `CHESS.TXT` (17.7 KB) is close to `ref.py`'s room. Tighten comments if needed rather than drop any; say what you
   trimmed.
 

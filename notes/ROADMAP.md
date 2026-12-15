@@ -9,8 +9,8 @@ Nothing.
 
 ## Next
 
-- **The 6502 base checked builds under 2 KB** ([prompts/squeeze-6502.md](prompts/squeeze-6502.md)), after the short
-  report, without slowing them. Fable, high.
+- **Tiny games** ([prompts/tiny-games.md](prompts/tiny-games.md)): Space Invaders, Nine Men's Morris and Chomp in
+  a tweet, then a Wordle-style word game with its list shifted and chained (4 or 3 bytes a word). Duet, Opus high.
 - **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
   read from bit 0 of the version-and-flags cell, and `/;` for its new lines;
   measure how much of the guard-and-count check can go. Also: LEDIT's insert mode shows its line number again
@@ -60,6 +60,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-14: PR 105, the 6502 squeeze: every checked small and base 6502 runner fits 2,048 bytes (base checked
+  1,976 to 2,044), from cold code only; hot blocks laid out to stay inside a page, checked by `chktab6502.py`. The
+  zero-page fast builds are up to 0.15% slower from page crossings (Robb accepted). PR 104 (Copilot's INVADERS)
+  closed unmerged (Robb).
 - 2026-12-14: PR 103, the short error report: every checked build gives at least the letter and the byte offset
   (`Z6535`); the small and base 8-bit runners give only that (142 to 244 bytes saved each), the rest keep the full
   report; `ref.py --short`; `b8sloc.py NAME OFFSET` finds the `.TXT` line and column. LEDIT shows `*` after a
@@ -76,7 +80,7 @@ Under discussion, nothing decided unless the note says so:
   player give CPU 0); the break-off cell gone; a program and its system cells fit below the heap limit, checked by
   every loader that checks a size; the Z80 and 8080 checked builds' return stack keeps 8 bytes of guard in its page
   (108 entries); the 6502 small checked builds all under 2,048 (1,999 to 2,047), from cold code only. Every checked
-  small and base runner fits 2,048 but the 6502 base builds. The Cortex-M0+ size of the C core is still to re-measure.
+  small and base runner fits 2,048 but the 6502 base builds (until PR 105). The Cortex-M0+ size of the C core is still to re-measure.
 - 2026-12-14: PR 98, the C interpreter in `B8Script-interpreters/c/`: a C99 core with no OS (`b8s.c`, `b8s.h`), the
   `b8s` runner for POSIX and Windows, and an Arduino example (Tiny BASIC over serial, built for the Pico, not run on a
   board); every result equals `ref.py`'s, checked and unchecked. Appendix G of implementing.md. The Windows runner and

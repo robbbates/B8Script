@@ -43,6 +43,10 @@ body) and its open questions.
   sites. INVADERS, DUEL and SNAKE find room in their help and score code. After REVERSI (PR 113). Duet, Opus
   high.
 
+- **CHESS thinks on your time** ([prompts/chess-ponder.md](prompts/chess-ponder.md)): decided (Robb, 2026-12-15).
+  The recursive search stays; it ponders its answer to your predicted reply while you type, and a key interrupts it.
+  After the `n?` stage. Duet, Opus high.
+
 ## Later
 
 - **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way, such as a small

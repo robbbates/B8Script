@@ -19,7 +19,10 @@ Nothing.
 - **The EVENTS tour** ([prompts/events-tour.md](prompts/events-tour.md)): a tutorial program, one stop per event.
   Duet, Opus medium.
 
-These three and the tiny games share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
+- **The Double kit** ([prompts/double-kit.md](prompts/double-kit.md)): numbers in two cells, with add, subtract,
+  multiply, divide, print and a scaled multiply. Decided (Robb, 2026-12-14). Docs and a test only. Duet, Opus medium.
+
+These and the tiny games share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
 READMEs, `benchmarks.md` rows), so they run side by side; the coordinator merges those by hand.
 
 ## Toward 1.0
@@ -29,10 +32,9 @@ Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the 
 - **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
   `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
   same (`b8strip.py --same` for each program, tweets included): that is the whole test.
-- **A last pass through [rethink.md](rethink.md)**, with a final brainstorm for any hole not yet listed.
-- **The Objects kit:** dig into objects, messages, properties and methods as an idiom kit (a heap block per object, a
-  class table of anonymous blocks, a send word, about 40 bytes). An experiment first, in `experiments/`. Don't let
-  this one slip.
+- **The Objects kit** ([prompts/objects.md](prompts/objects.md)): is an object style ever better in B8Script, and
+  what is the smallest kit for it? An experiment in `experiments/objects/`, measured against plain versions. It may
+  show a hole in the language. Duet, Opus high.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known
@@ -63,6 +65,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-14: the last rethink.md pass (Robb): stack depth, more than 26 names and parameters left as is; code as
+  values waits for the Objects kit; the Double kit decided; the free string escapes reserved in the spec, so a 1.x
+  may use them; the Errors and System values rows marked settled.
 - 2026-12-14: PR 105, the 6502 squeeze: every checked small and base 6502 runner fits 2,048 bytes (base checked
   1,976 to 2,044), from cold code only; hot blocks laid out to stay inside a page, checked by `chktab6502.py`. The
   zero-page fast builds are up to 0.15% slower from page crossings (Robb accepted). PR 104 (Copilot's INVADERS)

@@ -65,8 +65,10 @@ limit, that `docs/tweets.md` matches the files, and the counts in the READMEs; t
 medium). They run beside the tiny games; when their PRs meet, rebuild `web/b8script.html` with `web/build.py` and
 merge the list rows by hand. Each new or reworked program gets a walk-through for Robb.
 
-**Then, before the freeze:** the last rethink.md pass (a discussion with Robb here; start it any time), the Objects
-kit experiment (Opus, high: it may show a hole in the language), the reformat (last, once every program change is
+**Also written:** `double-kit.md` (Opus medium) and `objects.md` (Opus high), both for Duet; neither meets the
+others' files but in the kit letters (only E, G and Z are free: whichever lands second takes what's left).
+
+**Then, before the freeze:** the rethink pass is done (2026-12-14); the reformat (last, once every program change is
 in), then the freeze itself.
 
 **Decided 2026-12-14** (all built): no table of system values; the heap limit in the first heap cell, kept with

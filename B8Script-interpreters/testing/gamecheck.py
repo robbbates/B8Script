@@ -46,8 +46,9 @@ def programs_for(want):
 
 def compare(name, run, programs, cpm=False, retbyte=0xC9, checked=False):
     """Run each program on one build, run(prog, inp, x) giving its output (x:
-    how much longer than usual), and compare it with ref.py's. Returns the
-    number that differ."""
+    how much longer than usual), and compare it with ref.py's (a checked
+    ref.py on a checked build, since a program may catch errors with [0).
+    Returns the number that differ."""
     bad = 0
     short = []
     for g in programs:

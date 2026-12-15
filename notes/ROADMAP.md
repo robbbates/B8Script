@@ -13,6 +13,7 @@ Robb wants to try every program the Duet stages build (2026-12-15). The coordina
 reminds him, and takes it off when he has played it.
 
 - INVADERS, CHOMP, WORDY (tweet280) and MORRIS (PR 107)
+- EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
 - FORMP and FORMO, the Objects demo (PR 108; `experiments/objects/`, not in the web player)
 
 ## Next
@@ -22,9 +23,6 @@ reminds him, and takes it off when he has played it.
   LEDIT's insert mode shows its line number again after a cancelled Ctrl-C. Duet, Opus medium.
 - **REVERSI pondering** ([prompts/reversi-ponder.md](prompts/reversi-ponder.md)): a real search, run in idle slices
   on the player's time. Duet, Opus high.
-- **The EVENTS tour** ([prompts/events-tour.md](prompts/events-tour.md)): a tutorial program, one stop per event.
-  Duet, Opus medium.
-
 - **The Double kit** ([prompts/double-kit.md](prompts/double-kit.md)): numbers in two cells, with add, subtract,
   multiply, divide, print and a scaled multiply. Decided (Robb, 2026-12-14). Docs and a test only. Duet, Opus medium.
 
@@ -68,6 +66,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 110, EVENTS (`programs/`, 2,436 bytes, 40 columns): a tour with one stop per event, `[0` shown on
+  three deliberate mistakes on a checked build (skipped on an unchecked one). `gamecheck.py`, `test_programs.py` and
+  `test_web.py` compare EVENTS with a checked `ref.py`. PR 109, `docs/wordy-lists.md`: six themed WORDY lists and how
+  to swap one in.
 - 2026-12-15: PR 108, the Objects experiment (`experiments/objects/`): a settings dialog written plainly (FORMP) and
   with a 22-byte kit (FORMO: `G` sends, `P` reaches a property of self). Same size, about 5% slower, and a new kind
   of widget is added without editing an old word; sharing is by copy ("has the same properties as"). No language

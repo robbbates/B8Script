@@ -38,6 +38,7 @@ HOW = {'programs/B8SCALC.B8S': 'i j k l move, Return edits the cell, /H is the h
 DIGITS = ['7 8 9', '4 5 6', '1 2 3', 'Bs 0 Ret']
 KEYS = {
     'programs/B8SCALC.B8S': (['. i .', 'j k l'], ['/ Ret', '. Bs']),
+    'programs/EVENTS.B8S': ([], ['y n', 'Spc']),
     'programs/MON.B8S': ([], ['Ret']),
     'programs/PI.B8S': ([], DIGITS),
     'programs/SIEVE.B8S': ([], DIGITS),

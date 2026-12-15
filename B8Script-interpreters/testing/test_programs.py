@@ -1,4 +1,4 @@
-"""Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON.
+"""Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON, EVENTS.
 
 usage: test_programs.py            check them on ref.py
        test_programs.py OUT        and on every build in OUT (as built by build.sh, and
@@ -9,12 +9,21 @@ from Gilbreath's sieve, PI's digits (themselves checked against Machin's formula
 with the same 16-bit arithmetic, and MON's lines. Then every build must print what
 ref.py prints. MON's start-up line names the heap top, which differs between
 builds, so its first line is left out; its R command runs one RET of the build's
-CPU, which ref.py can't, so that part is checked by the build alone."""
+CPU, which ref.py can't, so that part is checked by the build alone.
+
+EVENTS is played through its stops (EVENTS_CASES), each on a checked and an
+unchecked ref.py (or only the kind the case is for), and checked for the
+messages it must print; its .TXT and .B8S must print the same. On the builds,
+each case runs on checked and unchecked builds alike and is compared with a
+ref.py of the same kind, since EVENTS takes another road on a checked build.
+Ctrl-C is typed as a key, as the keyboard sends it; a break report is compared
+by its shape, as test_events.py does."""
 import re, sys, os, glob
 here = os.path.dirname(os.path.abspath(__file__))
 PROGS = os.path.normpath(os.path.join(here, '..', '..', 'programs'))
 sys.path.insert(0, here)
 from ref import Ref
+from test_events import norm
 
 
 def tdiv(a, b):                         # '/' truncates toward zero
@@ -135,6 +144,60 @@ def prog(name):
     return open(os.path.join(PROGS, name), 'rb').read()
 
 
+# ---- EVENTS ----
+CC = b'\x03'
+BYE = b'\x1b[?25h\r\n\r\nGoodbye from EVENTS, at stop %d of 4.\r\n'
+NEXT = b'Press a key for the next mistake.'
+
+
+def letter(c, at):
+    """What [0 prints for an error: its letter, and the character its place points at."""
+    return (b'[0 got the letter \x1b[K%s\x1b[16;1Hand the place, the address of the\x1b[K\x1b[17;1H'
+            b'character that failed: it points at \x1b[K%s' % (c, at))
+
+
+# (name, input, timed keys, which builds: 'c' checked, 'u' unchecked, 'b' both,
+#  check(output, checked): True if the output is right)
+EVENTS_CASES = [
+    ('Ctrl-C at the title: no [1 yet, so it ends at once', CC, [], 'b',
+     lambda o, c: o.endswith(BYE % 0) and (b'\r\nErr B @ ' in o) == c and b'Stop 1' not in o),
+    ('stop 1: [3 counts while 0? waits', b'a', [(1000, b'k')], 'b',
+     lambda o, c: idle_count(o)),
+    ('stop 1: a key typed before the wait: [3 never runs', b'ab', [], 'b',
+     lambda o, c: b'Count: 0\x1b[11;1H[3 ran 0 times' in o),
+    ('stop 2: Ctrl-C answered y, then Y: it carries on', b'abc' + CC + b'y' + CC + b'Yd', [], 'b',
+     lambda o, c: b'Ctrl-Cs so far: 1' in o and b'Ctrl-Cs so far: 2' in o and b'Stop 3 of 4' in o),
+    ('stop 2: other keys are read again until y', b'abc' + CC + b'q y' + b'd', [], 'b',
+     lambda o, c: o.count(b'Continue?') == 2 and b'Ctrl-Cs so far: 1' in o and b'Stop 3 of 4' in o),
+    ('stop 2: Ctrl-C answered n: the tour ends', b'abc' + CC + b'n', [], 'b',
+     lambda o, c: o.endswith(b'Continue? (y/n)\x1b[K' + BYE % 2) and b'Err' not in o),
+    ('stop 2: two quick Ctrl-Cs stop it, whatever [1 would say', b'abc' + CC + CC, [], 'b',
+     lambda o, c: o.endswith(BYE % 2) and b'Continue?\x1b' not in o and (b'\r\nErr B @ ' in o) == c),
+    ('stop 3, checked: three mistakes, each caught by [0', b'abcdxyzwv', [], 'c',
+     lambda o, c: (letter(b'Z', b'/') in o and letter(b's', b';') in o and letter(b'U', b'Q') in o
+                   and o.count(NEXT) == 2 and b'Stop 4 of 4' in o and o.endswith(BYE % 4) and b'Err' not in o)),
+    ('stop 3, checked: Ctrl-C in [0\'s wait, answered y', b'abcdx' + CC + b'yyzwv', [], 'c',
+     lambda o, c: b'Ctrl-Cs so far: 1' in o and letter(b'U', b'Q') in o and o.endswith(BYE % 4)),
+    ('stop 3, unchecked: [0 never runs, so the mistakes are skipped', b'abcdef', [], 'u',
+     lambda o, c: (b'This build is unchecked' in o and b'Mistake' not in o and b'Stop 4 of 4' in o
+                   and o.endswith(BYE % 4))),
+    ('stop 4: the whole tour, and [2 says goodbye', b'abcdxyzwv', [], 'b',
+     lambda o, c: o.endswith(b'Press a key to end the tour.' + BYE % 4)),
+]
+
+
+def idle_count(o):
+    """[3 ran some times, showed each count in turn, and the screen says how many."""
+    m = re.search(rb'\[3 ran (\d+) times', o)
+    n = int(m.group(1)) if m else 0
+    shown = [int(x) for x in re.findall(rb'Count: (\d+)', o)]
+    return n > 0 and shown == list(range(n + 1))
+
+
+def events_kinds(which):
+    return {'c': (True,), 'u': (False,), 'b': (False, True)}[which]
+
+
 def check_ref():
     bad = 0
     def ok(what, cond):
@@ -156,25 +219,41 @@ def check_ref():
     ok('MON    store, show, help, ranges', o[2:] == MON_OUT)
     o = Ref(prog('MON.B8S'), b'q\r').run(5_000_000)
     ok('MON    Q quits', o.endswith(b'*q\r\n'))
+    for name, inp, timed, which, good in EVENTS_CASES:
+        for checked in events_kinds(which):
+            outs = []
+            for f in ('EVENTS.B8S', 'EVENTS.TXT'):
+                r = Ref(prog(f), inp, timed=timed, checked=checked)
+                outs.append(r.run(20_000_000))
+            kind = 'checked' if checked else 'unchecked'
+            ok(f'EVENTS {name} ({kind})', good(outs[0], checked) and norm(outs[0]) == norm(outs[1]))
     return bad
 
 
 def runner(cpu, base, cpm):
     ret = {'6502': 0x60, '6809': 0x39, 'win32': 0xC3}.get(cpu, 0xC9)
-    def run(p, inp):
+    def run(p, inp, timed=()):
         if cpu in ('z80', '8080'):
             r = harness_z80.Run(base + '.hex', base + '.lst', p, inp, cpu=cpu, mode='cpm' if cpm else 'generic',
-                                maxticks=20_000_000_000)
+                                maxticks=20_000_000_000, timed=timed)
         elif cpu == '6502':
-            r = harness_6502.Run(base + '.hex', base + '.lst', p, inp, maxsteps=400_000_000)
+            r = harness_6502.Run(base + '.hex', base + '.lst', p, inp, maxsteps=400_000_000, timed=timed)
         elif cpu == '6809':
-            r = harness_6809.Run(base + '.hex', base + '.lst', p, inp, maxops=400_000_000)
+            r = harness_6809.Run(base + '.hex', base + '.lst', p, inp, maxops=400_000_000, timed=timed)
         elif cpu == 'c':                # its ` runs the test host's code: C9h returns
-            r = harness_c.Run(base, p, inp)
+            r = harness_c.Run(base, p, inp, timed=timed)
         else:
-            r = harness_win32.Run(base + '.EXE', p, inp, maxinstr=4_000_000_000)
+            r = harness_win32.Run(base + '.EXE', p, inp, maxinstr=4_000_000_000, timed=timed)
         return r.run()
     return run, ret
+
+
+def is_checked(cpu, name):
+    """Is this build a checked one? Its name says: -chk on the 8-bit CPUs, harness-chk
+    for the C interpreter, and on Windows every runner but B8SU..."""
+    if cpu == 'win32':
+        return not name.startswith('B8SU')
+    return name.endswith('-chk')
 
 
 def check_builds(out, cpus=('z80', '8080', '6502', '6809', 'win32', 'c')):
@@ -207,6 +286,14 @@ def check_builds(out, cpus=('z80', '8080', '6502', '6809', 'win32', 'c')):
             got = run(prog('MON.B8S'), b'C000: %02X\rC000R\rC000\r' % ret)
             if b'*C000R\r\n*C000\r\nC000: %02X' % ret not in got:
                 fails.append('MON R')
+            checked = is_checked(cpu, name)
+            for n, (case, inp, timed, which, _) in enumerate(EVENTS_CASES):
+                if checked not in events_kinds(which):
+                    continue
+                for f in ('EVENTS.B8S', 'EVENTS.TXT'):
+                    exp = Ref(prog(f), inp, timed=timed, checked=checked, cpm=cpm).run(20_000_000)
+                    if norm(run(prog(f), inp, timed)) != norm(exp):
+                        fails.append(f'EVENTS {f[-3:]} case {n + 1}')
             bad += len(fails)
             print(f'{name:24} {"PASS" if not fails else "FAIL: " + ", ".join(fails)}', flush=True)
     return bad

@@ -84,7 +84,7 @@ def main():
                   sorted(glob.glob(f'{out}/{cpu}/*.hex') + glob.glob(f'{out}/{cpu}/*.EXE')))
         for hexf in builds:
             base = hexf[:-4]
-            name = os.path.basename(base)
+            name = os.path.basename(hexf if cpu == 'c' else base)     # (the C harnesses have no extension)
             if '-ed' in name or re.fullmatch(r'B8SU?[SF]?E', name):               # the editor builds have their own test
                 continue
             cpm = '-cpm' in name
@@ -104,7 +104,7 @@ def main():
                 else:
                     r = h.Run(base + ".hex", base + ".lst", prog, inp, maxops=3_000_000 * x)
                 return r.run(), r.ended
-            bad += compare(os.path.basename(hexf) if cpu == 'c' else name, run, programs, cpm, RET.get(cpu, 0xC9),
+            bad += compare(name, run, programs, cpm, RET.get(cpu, 0xC9),
                            checked)
     print('games:', 'all match' if not bad else f'{bad} DIFFER')
     sys.exit(1 if bad else 0)

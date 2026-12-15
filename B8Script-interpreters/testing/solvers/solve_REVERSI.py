@@ -1,9 +1,10 @@
 """Solver for the REVERSI tests: a small minimax player in Python that reads the board
 from the game's memory, and prints the keys of the game it plays.
-usage: solve_REVERSI.py y|n DEPTH disc|weight [test|bench]
+usage: solve_REVERSI.py y|n DEPTH disc|weight [test|bench [IDLE]]
   y: you play X, n: you play O; DEPTH: how many moves it looks ahead (3 found the benchmark's win);
   disc counts discs, weight scores the cells by weight and the moves each side has;
-  test starts as test_games.py does (NUL x NUL, seed 2), bench as run_c.py's BENCH does (x, seed 0)."""
+  test starts as test_games.py does (NUL x NUL, seed 2), bench as run_c.py's BENCH does (x, seed 0);
+  IDLE NULs go before each move (each one call of the idle event: the game thinks on your time)."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))                      # testing/
@@ -76,12 +77,12 @@ def name(c):
     return 'abcdefgh'[c % 10 - 1] + str(c // 10)
 
 
-def game(first, depth, mode, prefix=b'\0x\0'):
-    """first 'y' (you X) or 'n'. Returns (keys, output, state)."""
+def game(first, depth, mode, prefix=b'\0x\0', idle=0):
+    """first 'y' (you X) or 'n'. Returns (keys, output)."""
     keys = prefix + first.encode()
     me = 1 if first == 'y' else 2
     while True:
-        r, out = T.play(PATH, keys)
+        r, out = T.play(PATH, keys, 100_000_000)
         assert r.error is None
         cell = lambda ch: r.r(r.let + 2 * (ord(ch) - 0x41))
         if b'Play again' in out[out.rfind(b'\x1b[2J') if b'\x1b[2J' in out else 0:] and cell('x'):
@@ -91,13 +92,16 @@ def game(first, depth, mode, prefix=b'\0x\0'):
         if cell('p') != me:
             raise RuntimeError('not my turn')
         c = search(b, me, me, depth, mode)[1]
-        keys += name(c).encode()
+        keys += b'\0' * idle + name(c).encode()
 
 
 if __name__ == '__main__':
     first, depth, mode = sys.argv[1], int(sys.argv[2]), sys.argv[3]
     start = b'x' if len(sys.argv) > 4 and sys.argv[4] == 'bench' else b'\0x\0'
-    keys, out = game(first, depth, mode, start)
+    keys, out = game(first, depth, mode, start, int(sys.argv[5]) if len(sys.argv) > 5 else 0)
     import re
-    print(keys + b'n')
+    if len(sys.argv) > 5:
+        print('the moves, each after IDLE NULs:', keys[len(start) + 1:].replace(b'\0', b''))
+    else:
+        print(keys + b'n')
     print(re.findall(rb'(?:You win|I win|A draw)[^.]*\.', out)[-1:])

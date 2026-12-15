@@ -208,6 +208,20 @@ TESTS += [
      [b'Size 1 (small) to 5 (large)?', b'Size 1: 8 by 5', b'Play again? (y/n)', b'Bye.']),
 ]
 
+# Morris: a mill on the top side takes one of O's men (a, X's own, is refused);
+# a placing that leaves X no move; a move to a point that isn't a neighbour
+# starts the choice again; and a whole game played by a random referee in
+# Python, with flying and a take from a mill, until X is down to 2 men
+MORRIS_GAME = 'qkobsxlgmcaeneuwhpdltkjnvjronrjmlgfnofevsrhglkuvphjikjvuonefjkdekrjuvtsvustipjiednobjqrderonxqwxcbnmbcxwcdmnpowvopnojktlkjlmjrmnpxabrjhajrnmxpbjqxahfnmlrsjkefijsrlmrqhadcklcbahxwjkbwxltxwmlpxltsutvufehaedkjnfonwvjrfenodcrjxwjrwxonxpahefnotlutlkhakjtucdstvwtsfeonphstdcnvgftsjbrjqxjrbjstfntsjbstnfrjcdjrbcrtsdlabxpbjldsuxhavtpitkahjswvxpvwpxhaslahlnhaxbdlbsedsqahktwxnslmqufipt'
+
+TESTS += [
+    ('MORRIS', 'a mill takes a man', b'aibjcai', [b'X takes: ', b'O has 8 men, X has 9', b'O places: ']),
+    ('MORRIS', 'no move loses', b'fukgxjewmdinqlrsop', [b'X has 9 men, O has 9', b'X loses']),
+    ('MORRIS', 'not a neighbour', b'orsbuxfkcwpmdagevtchdl',
+     [b'X moves from: c to: \x1b[19;3H\x1b[KX moves from: d to: ', b'O moves from: ']),
+    ('MORRIS', 'a whole game', MORRIS_GAME.encode(), [b'X has 2 men, O has 6', b'X loses']),
+]
+
 # Qubic: two games against a simple player that takes a win, blocks a line of
 # three, and otherwise plays where it has most of its own lines; it loses on seed 1
 # and wins on seed 55

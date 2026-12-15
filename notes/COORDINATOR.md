@@ -63,24 +63,19 @@ records what he decides. **Updated 2026-12-15, at the end of the fourth coordina
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-15, afternoon)
+## Where things stand (2026-12-15, evening)
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** the CHESS verify stage (`chess-verify.md`, Opus high). The CHESS stage itself (PR 124, Fable: thinking
-on your time and five speed tweaks) was merged before verifying, by mistake, so the verify stage opens its own PR
-into `main`. When it lands: review its numbers (the strength match above all), update the ROADMAP for PR 124 and it,
-retire both CHESS prompts, put CHESS on the play-test list, and give Robb CHESS's walk-through (PR 124's body has
-one) as `docs/programs/CHESS.md`.
+**Running:** nothing. PR 126 (the CHESS verify, the Windows `n?` fix, the bracketed board, CHESS.md and these notes)
+waits for Robb to merge it.
 
 **Ready to start:** `program-overviews.md` (Opus medium): IDOL, TINYBAS, SUPERTRK, NIBBLE, MAZE3D, BATTLE and others
-by the rule, then CHESS's once verified.
+by the rule; CHESS's is written.
 
-**Then, before the freeze:**
-- **The checked C harness** differs from `ref.py` on B8SCALC and EVENTS and runs out of memory on an EVENTS test
-  (Known in the ROADMAP; on `main` before PR 121 too). Worth a small stage.
-- **The `.TXT` reformat** (Sonnet high, last of the program work), then the freeze itself.
+**Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.
+`CHESS.TXT` must not grow: `ref.py` leaves it only about 660 bytes for move lists, and depth 5 needs 562.
 
 **Waiting on Robb:**
 - his play-testing (the list in the ROADMAP): the real-time games all feel different since PR 121;

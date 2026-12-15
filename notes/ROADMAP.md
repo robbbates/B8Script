@@ -5,8 +5,7 @@ or closed.
 
 ## Running now
 
-- **CHESS verified** ([prompts/chess-verify.md](prompts/chess-verify.md)): the long tests for PR 124, which was merged
-  before them; it opens its own PR. Duet, Opus high.
+Nothing.
 
 ## To play-test
 
@@ -21,6 +20,8 @@ reminds him, and takes it off when he has played it.
 - EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
 - B8SCALC, now in `programs/` and the web player (PR 111): A1 references, ERR cells, Ctrl-C in a formula
 - FORM, the Objects demo, now in `programs/` and the web player (l and j change values)
+- CHESS, which thinks on your time (PR 124) and has the bracketed board (PR 126): take a while over a move, then play
+  the move it expected
 
 ## To review with Robb
 
@@ -29,14 +30,13 @@ big enough). Still open:
 
 - **B8SCALC in the web player:** a save can't be copied out of the screen (a page change: a copy button, or a
   selectable screen).
-- **CHESS (PR 124):** its walk-through, once the verify stage reports.
 
 ## Next
 
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
-  2026-12-15). `docs/programs/` has B8SCALC, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS, SUPERTRK,
-  NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB, and CHESS after its pondering stage. Alongside the `.TXT`
-  reformat or before it. Duet, Opus medium.
+  2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
+  SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
+  Duet, Opus medium.
 
 ## Later
 
@@ -58,7 +58,6 @@ Small items, none of them language changes.
 
 | Item | Where it stands |
 |---|---|
-| **The checked C harness** | Differs from `ref.py` on B8SCALC and EVENTS in `gamecheck.py`, and runs out of memory on EVENTS case 1 (Ctrl-C at the title) in `test_programs.py`. Not from PR 121: `main` fails the same way. Likely since PR 110/111 began comparing checked builds with a checked `ref.py`. Worth a small fix before 1.0 |
 | **Speed ratios** | Not re-measured since PR 54 (`^`/`~`) and PR 53 (case ladder); [benchmarks.md](../docs/benchmarks.md) says so. Re-measure when convenient |
 | **6809 fast build size** | Fusing `^` with each variable (PR 54) added about 702 bytes to the 6809 fast builds (the 6502 fast +260, the Windows fast .EXEs +512 to +1024). Decide whether the fusion is worth it there, or fuse less |
 | **Storage in implementing.md** | Docs only: a Storage section. Every build can load by paste and save by printing; optional storage routines a porter supplies, used by ^R and ^W when present |
@@ -81,6 +80,12 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 126, CHESS verified: deep perft right, 8-4-0 against the old at level 3 (the same moves at levels 1
+  and 2), 225 pondering moves with no key lost, the normal search 12-26% cheaper; stacks 29 and 36. It fixed the
+  Windows `n?` (its two cells lacked the arena's high word: B8S crashed on CHESS), the C harness (a typed Ctrl-C is a
+  break) and gamecheck (a run that faults fails; the C checked build against a checked `ref.py`), which closes the
+  checked C harness item. CHESS's board is framed, with `[ ]` round each dark square (Robb): 9,628 bytes, and
+  `CHESS.TXT` no bigger, to keep its room for move lists. `docs/programs/CHESS.md` written.
 - 2026-12-15: PR 124, CHESS thinks on your time (Fable): it notes the reply it expects, searches its answer to it
   while your line is empty (up to level + 2), and a key unwinds the search at once; five speed tweaks and a bug fix.
   8,203 -> 9,622 bytes. Merged before its long tests; the verify stage runs them.

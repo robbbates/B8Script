@@ -1,7 +1,7 @@
 # Stage: overviews of the bigger programs
 
-Read `CLAUDE.md` first, then `docs/new-program.md`, "Explain the bigger ones", and the four overviews already in
-`docs/programs/` (B8SCALC, EVENTS, FORM, REVERSI): they set the shape. Docs only. End with a pull request into
+Read `CLAUDE.md` first, then `docs/new-program.md`, "Explain the bigger ones", and the five overviews already in
+`docs/programs/` (B8SCALC, CHESS, EVENTS, FORM, REVERSI): they set the shape. Docs only. End with a pull request into
 `main`.
 
 ## Why
@@ -24,13 +24,13 @@ Every program over about 2.5 KB stripped, or whose main idea isn't plain from it
 
 Check WUMPUS, KLONDIKE and DUNGEON by the same rule, and say which you added or left out, and why.
 
-**CHESS waits** until the CHESS pondering stage (`chess-ponder.md`) has landed, since that changes it. If that stage
-has already landed, do CHESS too.
+CHESS's overview is written (`docs/programs/CHESS.md`): check it against the code as you do the others, and link it
+as below.
 
 ## How
 
 - **Read the program, don't guess.** Every claim in an overview must be true of the code as it is. Quote the key
-  lines, as the existing four do, and explain them.
+  lines, as the existing ones do, and explain them.
 - **Shape:**
   - what the program is;
   - the main idea or problem;
@@ -40,7 +40,7 @@ has already landed, do CHESS too.
   - anything a reader would trip over.
 
   Plain, short sentences. Headings a reader can scan.
-- **Link each overview** from the program's README row ("How it works") and from the top of its `.TXT`, the four
+- **Link each overview** from the program's README row ("How it works") and from the top of its `.TXT`, the five
   existing ones included. A `.TXT` link is a comment, so the `.B8S` doesn't change: prove it with
   `b8strip.py --same`. Some `.TXT` files are close to `ref.py`'s room (B8SCALC, REVERSI, CHESS): keep the link to one
   short line, and run each program's own tests if its `.TXT` grew.

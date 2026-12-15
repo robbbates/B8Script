@@ -230,6 +230,12 @@ TESTS = {'tweet140': [
      [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
     ('HOPPER', 'straight up into a car', b'\0\0\0kiiiiii', [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
     ('HOPPER', 'k stops at the bottom, j wraps', b'\0\0\0kk' + b'j' * 9, [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
+    # Invaders: all 32 shot (keys found by a bot that searches a few frames ahead);
+    # no keys, and the formation lands; one shot takes only the lowest invader
+    ('INVADERS', 'shoot them all', b'k' + b'          l                 l      jj       l ', [b'INVADERS jl', b'A 0 left\x1b[?25h'], 'end'),
+    ('INVADERS', 'they land', b'k' + N * 200, [b'W W W W W W W W \x1b[20;1H', b'A 32 left\x1b[?25h'], 'end'),
+    ('INVADERS', 'one shot, one invader', b'k ', [b'\x1b[5;1H\x1b[K\r\n\x1b[K      W W W   W W W W \x1b[4;1H\x1b[K\r\n\x1b[K      W W W W W W W W '], None),
+    ('INVADERS', 'j wraps', b'k' + b'j' * 8, [b'\x1b[K                              A '], None),
 ]}
 
 

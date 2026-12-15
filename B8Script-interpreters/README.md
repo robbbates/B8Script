@@ -60,7 +60,7 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | 6502, stack in pages 2-3 | fast | 7,815 | 7,872 | 5,698 † | 5,741 † |
 | 6502, stack in zero page | small | 1,443 | 1,505 | 1,740 | 1,799 |
 | 6502, stack in zero page | base | 1,779 | 1,841 | 1,988 | 2,047 |
-| 6502, stack in zero page | fast | 7,481 | 7,543 | 5,331 † | 5,381 † |
+| 6502, stack in zero page | fast | 7,481 | 7,543 | 5,331 † | 5,382 † |
 | 6809 | small | 1,093 | 1,154 | 1,383 | 1,432 |
 | 6809 | base | 1,255 | 1,316 | 1,506 | 1,555 |
 | 6809 | fast | 5,573 | 5,634 | 4,495 † | 4,544 † |

@@ -4474,48 +4474,6 @@ fign:   NEXTF                   ; 01h-20h and DEL: nothing
 ;  with them here, the loops and the dispatch code before them sit clear of
 ;  the page boundaries (a branch that crosses a page costs a cycle).
 ; =============================================================================
-; line: the line read of '?' with n < 0 (see h_key below), here so that its
-; last branch reaches cf2. Backspace takes the last character back (and is
-; echoed as it is), CR ends (stored, not echoed), every other key is stored
-; and echoed until the line is full. Y = the length so far; T1 = the most
-; allowed. TOS keeps minus the count, for [1.
-line:   JSR     neg             ; TOS = the count, and A = its high byte
-        BNE     ln0
-        LDA     TL
-        BPL     ln1
-ln0:    LDA     #127            ; more than 127 is taken as 127
-ln1:    STA     T1
-        JSR     neg             ; minus the count again
-        LDY     #0
-        BEQ     ln2             ; always
-ln3:    JSR     CONOUT
-ln2:    JSR     getk
-        BEQ     ln2
-        CMP     #13
-        BEQ     ln5
-        CMP     #8
-        BEQ     ln4
-        CPY     T1
-        BCS     ln2             ; full
-        STA     LINEBUF,Y
-        INY
-        BNE     ln3             ; always: echo it
-ln4:    DEY                     ; Backspace: one back, and echo it,
-        BPL     ln3
-        INY                     ;   unless the line was empty
-        BEQ     ln2             ; always
-ln5:    STA     LINEBUF,Y       ; A = CR
-        LDA     #<LINEBUF
-        LDY     #>LINEBUF
-        BNE     cf2             ; always: TOS = the line's address
-
-h_cfetch:                       ; ','
-        LDY     #0
-        LDA     (TL),Y
-cf2:    STA     TL              ; TOS = A (low), Y (high)
-        STY     TH
-        RTS
-
 ; '?' ( n -- key rest ), ( 0 -- c ) or ( -n -- addr )
 ;   n > 0: wait about n ms for a key; leave it, or 0 if none came, and on
 ;          top the ms that were left (D): n for a key in the first ms, 0 if
@@ -4557,6 +4515,48 @@ kt6:    LDY     #0
         LDA     D0              ;   the rest
         LDY     D1
         JMP     pushay
+
+h_cfetch:                       ; ','
+        LDY     #0
+        LDA     (TL),Y
+cf2:    STA     TL              ; TOS = A (low), Y (high)
+        STY     TH
+        RTS
+
+; line: the line read of '?' with n < 0. It follows h_key, as evbrk needs,
+; and cf2, which its last branch reaches. Backspace takes the last character back (and is
+; echoed as it is), CR ends (stored, not echoed), every other key is stored
+; and echoed until the line is full. Y = the length so far; T1 = the most
+; allowed. TOS keeps minus the count, for [1.
+line:   JSR     neg             ; TOS = the count, and A = its high byte
+        BNE     ln0
+        LDA     TL
+        BPL     ln1
+ln0:    LDA     #127            ; more than 127 is taken as 127
+ln1:    STA     T1
+        JSR     neg             ; minus the count again
+        LDY     #0
+        BEQ     ln2             ; always
+ln3:    JSR     CONOUT
+ln2:    JSR     getk
+        BEQ     ln2
+        CMP     #13
+        BEQ     ln5
+        CMP     #8
+        BEQ     ln4
+        CPY     T1
+        BCS     ln2             ; full
+        STA     LINEBUF,Y
+        INY
+        BNE     ln3             ; always: echo it
+ln4:    DEY                     ; Backspace: one back, and echo it,
+        BPL     ln3
+        INY                     ;   unless the line was empty
+        BEQ     ln2             ; always
+ln5:    STA     LINEBUF,Y       ; A = CR
+        LDA     #<LINEBUF
+        LDY     #>LINEBUF
+        BNE     cf2             ; always: TOS = the line's address
 
 ; '/' ( a b -- q r ): the remainder is on top. Truncates toward zero; r takes
 ; a's sign. Divide |a| by |b|, then q gets the sign of a XOR b, r is pushed

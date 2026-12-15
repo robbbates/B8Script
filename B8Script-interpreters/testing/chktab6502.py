@@ -18,7 +18,8 @@ The fast build (SPEED = 2) dispatches through a full table: no rules.
 Every build: the event stubs are in one page, and the image ends below the
 machine's routines (KEY, CONOUT and the console routines, from FF00h), which
 the assembler would let it run into. The zero-page interpreter has three
-stubs, consecutive (see chktab.py). The other has four, one for each event
+stubs, consecutive (see chktab.py), and the break stub's low byte is not 0
+(evcall's BNE evgo takes it as always taken). The other has four, one for each event
 number, from EVST: the break stub is EVST+1, the idle stub EVST+3, and the
 address just past the last must be in their page too.
 """
@@ -43,12 +44,19 @@ def stubs4(sym):
         bad.append(f'the event stubs at {e:04X}h, with the address past them, cross a page')
     return bad
 
+def stubs3(sym):
+    """What is wrong with the three stubs of b8s-6502-zp.asm: [] if nothing."""
+    bad = stubs(sym)
+    if 'EVSTB' in sym and sym['EVSTB'] & 0xFF == 0:
+        bad.append(f'the break stub is at {sym["EVSTB"]:04X}h: evcall\'s BNE evgo needs its low byte not 0')
+    return bad
+
 def check(lst):
     text = open(lst, errors='replace').read()
     sym = {m.group(1): int(m.group(2), 16)
            for m in re.finditer(r'^([A-Z_0-9.]+):\s+([0-9A-F]{4}) DEFINED', text, re.M)}
     name = lst.split('/')[-1]
-    bad0 = (stubs4(sym) if 'EVST' in sym else stubs(sym)) + ceiling(text, sym)
+    bad0 = (stubs4(sym) if 'EVST' in sym else stubs3(sym)) + ceiling(text, sym)
     if sym.get('FAST') == 1:        # the fast build dispatches through a full table: no rules
         return report(name, bad0, '(speed build: a full table, no layout rules)')
     if 'N1' not in sym:

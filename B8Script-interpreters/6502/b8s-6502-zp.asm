@@ -2917,10 +2917,16 @@ evgo:   TAY
         PHA
         JMP     next
 ; The stubs. The three must share a page: evend tests the page once, then
-; tells them apart by the IP's low byte. The pad sees to that
-; (testing/chktab6502.py checks it).
+; tells them apart by the IP's low byte. The break stub's low byte may not be
+; 0 either: evcall's BNE evgo relies on it. The pad sees to both
+; (testing/chktab6502.py checks them).
 evpad:
-        DS      (((evpad&0FFh)+2)&100h)/256*(256-(evpad&0FFh))
+        IF      ((evpad&0FFh)+2)&100h
+        DS      257-(evpad&0FFh)
+        ENDIF
+        IF      (evpad&0FFh)=0
+        DS      1
+        ENDIF
 evstb:  DB      0               ; a break body returns here,
 evsti:  DB      0               ;   an idle body here,
 evste:  DB      0               ;   and an error or end body here: the end

@@ -832,7 +832,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Print a number | `#` | Signed, with no space after |
 | Trace a value | `:#" "$` | Prints the top, leaves it |
 
-- **What a slash does.** Before a small letter it prints that variable; before `{` `}` `|` `` ` `` `~` it is a console escape (see Screen); before anything else it prints the character with bit 6 cleared: `/@` to `/_` give the control codes 00h–1Fh, and `//`, `/"` and the rest below 40h give themselves.
+- **What a slash does.** Before a small letter it prints that variable; before `{` `}` `|` `` ` `` `~` it is a console escape (see Screen); before anything else it prints the character with bit 6 cleared: `/@` to `/_` give the control codes 00h–1Fh, and `//` and `/"` give themselves. The others below 40h (but `/;`) are reserved for later versions: they print themselves today, but write the character without the slash.
 - **The variable escape is for plain variables.** `/x` prints the cell of x when the string is printed. An expression, an array cell or a value on the stack still needs `#` between two strings, and a string that is copied somewhere and printed later shows the value at that later time (IDOL keeps its message buffers free of escapes for this reason).
 - **A string ending in a slash** must write `//`, or the slash escapes the closing quote. This applies to comments too.
 - **Addresses print signed.** Anything above 7FFFh prints negative: F000h prints as −4096.

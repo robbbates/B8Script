@@ -88,7 +88,7 @@ I invented B8Script from scratch, knowing nothing of the other languages in its 
 
 The AI tools were used for drafting code, generating test cases, writing documentation, and exploring design ideas. I see this as part of a long tradition. Assemblers replaced hand-coded opcodes, optimizers tightened loops, logic minimizers fitted GAL equations, and simulators replaced breadboarding every idea. Each of those tools let builders spend less time on the mechanical parts and more time on the interesting ones. AI is the latest tool of that kind.
 
-What hasn't changed is responsibility. The language, the architecture, the design decisions and the direction of the project are mine. My instructions to the AI were specific, so that I understand the code it wrote well enough to own it as my own work. Everything here has been reviewed, tested, and run. If something is wrong, that's on me, not the tool.
+What hasn't changed is responsibility. The language, its concept, the architecture, the design decisions and the direction of the project are entirely mine. My instructions to the AI were specific: I must understand all the code, so it is written plainly, and every trick it uses is explained, so that I, or anyone else, can wrap their head around it. If you don't understand the code, you don't own it. Everything here has been reviewed, tested, and run. If something is wrong, that's on me, not the tool.
 
 I know some people prefer to build without AI, and I respect that. For me, it shortens the distance between an idea and a working machine, which leaves more time for exploring, and exploring is the part I enjoy.
 

@@ -2,10 +2,9 @@
 
 usage: test_chess.py            (run by hand, like the other test scripts)
 
-CHESS.TXT keeps a perft word (it counts the leaves of the move tree to a depth) in a
-comment, so that it is in neither program's code. This takes CHESS.B8S up to its main
-program (its last top-level block, the game loop, found by the skipper's rules), adds
-that word, and checks:
+This takes CHESS.B8S up to its main program (its last top-level block, the game loop,
+found by the skipper's rules), adds PERFT_WORD below (a word that counts the leaves of the
+move tree to a depth, kept here so that it is in neither program's code), and checks:
   - perft of five standard positions against the known counts, with promotion to a
     queen only (as the game plays it), so the counts are those of python-chess with
     the underpromotions left out;
@@ -13,7 +12,7 @@ that word, and checks:
     ones left, stalemate and mate scored.
 Each run is a checked ref.py, so a stack or bracket mistake stops it with a report.
 """
-import sys, os, re
+import sys, os
 here = os.path.dirname(os.path.abspath(__file__))
 GAMES = os.path.normpath(os.path.join(here, '..', '..', 'games'))
 sys.path.insert(0, here)
@@ -43,13 +42,19 @@ def main_program(b8s):
     return last
 
 
+# PERFT_WORD, the word P: ( -- n ) the leaves of the move tree under frame f to the depth
+# in f+10. It takes the letter P, free once the main program is cut off. Set a position
+# up with F, then  d f@10+! P #  prints the count: 20 400 8902 from the start. A move that
+# leaves the king to be taken counts 0: the reply's generator sets m, and the count is -1,
+# which the caller turns to 0.
+PERFT_WORD = (rb'[P 0_ f@10+@:(G 0)0=(K 0) m@:(;0_-_; 1~ 1 0)\ f@10+@0=:(;0_-_; 1 1 0)\ :0% '
+              rb'1( :0_<0=\ :M f@10+@1- f@26+! 16f^; P 16~f^; %:U% :0<(;0 0) %{+} 2+ 1) ;%0_-_;]')
+
+
 def program():
-    """CHESS.B8S before its main program, with the perft word from CHESS.TXT."""
+    """CHESS.B8S before its main program, with the perft word."""
     b8s = open(os.path.join(GAMES, 'CHESS.B8S'), 'rb').read()
-    txt = open(os.path.join(GAMES, 'CHESS.TXT'), 'rb').read()
-    perft = re.search(rb'\[P 0_.*?;%0_-_;\]', txt, re.S).group(0)
-    perft = re.sub(rb'";\s*"', b' ', perft)
-    return b8s[:main_program(b8s)] + perft + b' '
+    return b8s[:main_program(b8s)] + PERFT_WORD + b' '
 
 
 def fen(f):
@@ -89,8 +94,11 @@ SCORE = [   # (what, FEN, depth, score: no legal move)
     ('stalemated: 0', 'k7/8/1Q6/8/8/8/8/4K3 b - -', 2, 0),
     ('mated: -29000 less the depth', 'k7/1Q6/1K6/8/8/8/8/8 b - -', 2, -29002),
 ]
-SQ = " [X :1+,:7&97+'16/;49+' ,:7&97+'16/;49+'] "     # print the move at an address
-ROOT = '{d} 0h! f@a! a@10+! 30000~a@12+! 30000a@14+! N'
+# The root search as the game runs it: frame f, the whole window; it leaves the best
+# move's address in a-2 (cleared first here, so that no move shows as 0). MOVE prints
+# the move at an address, as the game does.
+ROOT = '{d} f@a! a@10+! 30000~a@12+! 30000a@14+! 0a@2-! N'
+MOVE = ":1+,:7&97+'16/;49+' ,:7&97+'16/;49+'"
 
 
 if __name__ == '__main__':
@@ -105,14 +113,14 @@ if __name__ == '__main__':
         bad += not ok
         print(f'{"PASS" if ok else "FAIL"}  perft {name:11} {got}' + ('' if ok else f'  want {want}'))
     for what, f, d, want in SEARCH:
-        out, r = run(prog + SQ.encode(), f'"{fen(f)}"F {ROOT.format(d=d)} # 32\' h@X')
+        out, r = run(prog, f'"{fen(f)}"F {ROOT.format(d=d)} # 32\' a@2-@ {MOVE}')
         mv = out.split()[-1] if out.split() else ''
         ok = (mv != want[1:]) if want.startswith('!') else (mv == want)
         ok = ok and not r.ds
         bad += not ok
         print(f'{"PASS" if ok else "FAIL"}  search {what}: {out.strip()}')
     for what, f, d, want in SCORE:
-        out, r = run(prog, f'"{fen(f)}"F {ROOT.format(d=d)} # h@#')
+        out, r = run(prog, f'"{fen(f)}"F {ROOT.format(d=d)} # a@2-@#')
         ok = out.strip() == f'{want}0' and not r.ds
         bad += not ok
         print(f'{"PASS" if ok else "FAIL"}  search {what}: {out.strip()} (score, then 0 for no move)')

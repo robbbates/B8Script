@@ -11,13 +11,16 @@ Nothing.
 
 - **Tiny games** ([prompts/tiny-games.md](prompts/tiny-games.md)): Space Invaders, Nine Men's Morris and Chomp in
   a tweet, then a Wordle-style word game with its list shifted and chained (4 or 3 bytes a word). Duet, Opus high.
-- **B8SCALC, reworked and released:** `[0` turns a bad formula into an `ERR` cell; it says it needs a checked build,
-  read from bit 0 of the version-and-flags cell, and `/;` for its new lines;
-  measure how much of the guard-and-count check can go. Also: LEDIT's insert mode shows its line number again
-  after a cancelled Ctrl-C, as the command prompt shows `*` (Robb, 2026-12-14).
-- **REVERSI pondering:** the search runs in idle slices on the player's time.
-- **An EVENTS tour program** for `programs/` and the web player: each event in turn, Ctrl-C with its "continue?" flag
-  included.
+- **B8SCALC, reworked and released** ([prompts/b8scalc.md](prompts/b8scalc.md)): `[0` turns a bad formula into
+  an `ERR` cell; it needs a checked build and says so; `/;`; the guards measured; moved to `programs/`. With it,
+  LEDIT's insert mode shows its line number again after a cancelled Ctrl-C. Duet, Opus medium.
+- **REVERSI pondering** ([prompts/reversi-ponder.md](prompts/reversi-ponder.md)): a real search, run in idle slices
+  on the player's time. Duet, Opus high.
+- **The EVENTS tour** ([prompts/events-tour.md](prompts/events-tour.md)): a tutorial program, one stop per event.
+  Duet, Opus medium.
+
+These three and the tiny games share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
+READMEs, `benchmarks.md` rows), so they run side by side; the coordinator merges those by hand.
 
 ## Toward 1.0
 

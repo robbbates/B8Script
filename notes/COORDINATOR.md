@@ -61,13 +61,9 @@ B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says 
 word game. It posts its four designs to Robb first. When its PR lands, check each tweet's size against its folder
 limit, that `docs/tweets.md` matches the files, and the counts in the READMEs; then offer the walk-throughs.
 
-**Next, prompts still to write:**
-- **B8SCALC** (Opus, medium): `[0` turns a bad formula into an `ERR` cell; it checks bit 0 of the version-and-flags
-  cell (`0_2+@1&`) and says it needs a checked build; `/;` for new lines (it still has `/M/J`); measure how much of the
-  guard-and-count check can go; released into `programs/` with a walk-through for Robb. Also LEDIT's insert mode
-  shows its line number again after a cancelled Ctrl-C.
-- **REVERSI pondering** and **the EVENTS tour** (Opus, medium each); they can run beside B8SCALC, as their files
-  don't meet. Each new or reworked program gets a walk-through for Robb.
+**Written, for Duet:** `b8scalc.md` (Opus medium), `reversi-ponder.md` (Opus high), `events-tour.md` (Opus
+medium). They run beside the tiny games; when their PRs meet, rebuild `web/b8script.html` with `web/build.py` and
+merge the list rows by hand. Each new or reworked program gets a walk-through for Robb.
 
 **Then, before the freeze:** the last rethink.md pass (a discussion with Robb here; start it any time), the Objects
 kit experiment (Opus, high: it may show a hole in the language), the reformat (last, once every program change is

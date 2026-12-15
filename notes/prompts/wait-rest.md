@@ -31,6 +31,11 @@ Two idioms come with it. Both go in `docs/idioms.md` and replace "A frame a key 
   It must never call `0?`: the loop goes round only while rest is above 0.
 - **A seed from the player's timing:** `32767?%;` keeps the time that was left when a key came. Compare it with the
   counting loop `0 1(1+1?0=)` it replaces, which is 3 characters longer.
+  If no key comes within about 32 seconds, rest is 0 and the game starts anyway with seed 0. That does no harm,
+  and a game built for it can treat it as an attract mode that plays itself. Don't put this wait in a loop
+  (`32767?` again and again would only stall). Judge each program: where a game needs the player's key to begin,
+  keep a `0?` for that and take the seed from a shorter timed wait before it, or from the counting loop (Robb,
+  2026-12-15).
 
 Update the spec's `?` entry, "A key ends a wait early", "Ends redirected input with 0", the cheat sheet, the
 tutorial, and anything else that shows `n?`'s effect.

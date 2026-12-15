@@ -30,13 +30,14 @@ body) and its open questions.
   words that read their own digits, Ctrl-C as an error). Open: should load skip trailing spaces a terminal adds to
   copied lines (about 10 bytes)? And the web player can't copy a save out of its screen (a page change: a copy
   button, or a selectable screen).
+- **PR 112, the Double kit:** the walk-through (carry, multiply, divide, print). Open: its letters P C T Q W F overlap
+  Strings (Q W) and Tables (F), which are often loaded with it (recommendation from the stage: keep, rename on a
+  clash to E G Z); subtract as `CP` with no letter; the short multiply as T, with the 4× faster one beside it.
 
 ## Next
 
 - **REVERSI pondering** ([prompts/reversi-ponder.md](prompts/reversi-ponder.md)): a real search, run in idle slices
   on the player's time. Duet, Opus high.
-- **The Double kit** ([prompts/double-kit.md](prompts/double-kit.md)): numbers in two cells, with add, subtract,
-  multiply, divide, print and a scaled multiply. Decided (Robb, 2026-12-14). Docs and a test only. Duet, Opus medium.
 
 These share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
 READMEs, `benchmarks.md` rows), so they run side by side; the coordinator merges those by hand.
@@ -78,6 +79,8 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 112, the Double kit in idioms.md: 32-bit signed numbers in two cells, P add, C negate, T multiply,
+  Q divide, W print, F scaled multiply (`CP` subtracts); `test_double.py` checks 4,932 cases against Python.
 - 2026-12-15: PR 111, B8SCALC released to `programs/` (5,672 bytes, from 6,952): a bad formula is an `ERR` cell
   with its letter and the sheet carries on (`[0` re-enters the main loop), one guard where two and a count were,
   A1 references (row-first still works), one page of help, checked builds only. `gamecheck.py` compares every

@@ -27,6 +27,23 @@ by a key instead:
 - **Show it, as REVERSI does:** a line in the notes, "Thinking: depth n", then "Ready." once the pondering has
   gone as deep as it is allowed to, with the cursor going back to the move prompt.
 
+## Also: speed tweaks to the search (Robb, 2026-12-15)
+
+CHESS was built for speed, and this stage reads its search closely, so look for ways to make N, the move generator
+and make/unmake faster. Explain each tweak in the `.TXT`, so a reader can still follow the code. Measure each one on
+its own (dispatches per search, and the Z80 time from `bench.py` or the benchmarks' method), and keep the ones that
+pay. There are two kinds:
+
+- **Same moves:** the search finds exactly what it found before, only sooner. The tests prove it by comparing the
+  moves played at every level.
+- **Different moves are allowed too** (Robb): better move ordering, a cheaper cut-off, anything that changes which
+  move is chosen, as long as every move is still legal and play is at least as strong. Prove both:
+  - legality: `perft` gives the same counts, and many random games check every move;
+  - strength: a match of the new CHESS against the old at each level, enough games to mean something (as REVERSI's
+    test does against its old rule). The new must win at least as many as it loses.
+
+  Update the scripted tests whose expected moves change, and say which changed and why.
+
 ## Before writing code
 
 Post a short design to Robb, and wait for his OK:
@@ -35,12 +52,14 @@ Post a short design to Robb, and wait for his OK:
 - how deep pondering may go;
 - the poll interval, in nodes;
 - the keyboard loop;
-- anything that would change what CHESS plays now.
+- anything that would change what CHESS plays now;
+- the speed tweaks you plan to try.
 
 ## Rules
 
 - Speed comes before size in CHESS (Robb): never slow the normal search for the sake of pondering.
-- The moves CHESS plays at each level with no pondering must be the same as now. The tests prove it.
+- With no pondering, CHESS plays the same moves as now, except where a speed tweak changes them as allowed
+  above, legal and at least as strong.
 - `CHESS.TXT` (17.7 KB) is close to `ref.py`'s room. Tighten comments if needed rather than drop any; say what you
   trimmed.
 
@@ -56,6 +75,7 @@ CLAUDE.md, rule 3, for CHESS alone:
 
 ## Handoff
 
-CLAUDE.md, rule 6, with the size before and after, the speed of the normal search before and after, and **a
+CLAUDE.md, rule 6, with the size before and after, each speed tweak and what it saved, the speed of the normal
+search before and after, and **a
 walk-through for Robb**: how the predicted reply is found, how a key unwinds the search, and how a hit is used.
-Model: Opus, high.
+Model: Fable, high (Robb's choice, for the speed work).

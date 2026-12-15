@@ -18,6 +18,7 @@
 - [Bits, bytes and hex](#bits-bytes-and-hex)
 - [Control flow](#control-flow)
 - [Words and code as data](#words-and-code-as-data)
+  - [Objects](#objects)
 - [Memory and data layout](#memory-and-data-layout)
 - [Strings and output](#strings-and-output)
 - [Input](#input)
@@ -743,6 +744,30 @@ Executing `]` pops whatever address is on the return stack and jumps there, so c
 
   Here Esc returns from W out of two loops: the if-block and the two loops make 3. The count is written by hand, so check it whenever the nesting around a call changes. A wrong count is unsafe: too low and `]` jumps to a block start, too high and it takes the caller's entries. Compare *Return from inside a loop* under [Control flow](#control-flow), which needs a variable and a test after every closer but no count.
 - **Strings hide brackets.** An eval string may hold brackets that look unbalanced, because the skipper steps over strings whole; it must still end with `]` and leave the return stack as its caller expects.
+
+### Objects
+
+When a program has many kinds of thing that each act in their own way, a table of methods per kind can replace a case ladder in every word. An **object** is a heap block: cell 0 is its **kind**, the rest are its **properties**. A **kind** is a table of anonymous blocks, one **method** per message, in a fixed order. Two words do the rest:
+
+```text
+"G: ( args obj n -- results )  send message n to obj: s becomes obj (self), and its kind's";
+"   method n runs in G's place, so the method's own ] returns to G's caller";
+[G%:s!@%:++@{]
+"P: ( n -- addr )  the address of property n of self";
+[P:+s@+]
+```
+
+```text
+[ draw] [ key] [ show] 3F n!       a kind: three methods, messages 0 1 2 (F is the Tables kit's)
+n@ 4 4"Level  "3 1 9 0 8F o!       an object of that kind: its kind, then 7 properties
+o@ 1G                              send message 1 (key) to it
+4P@   1 4P^                        inside a method: read property 4 of self, add 1 to it
+```
+
+- **Sharing by copy.** A kind can borrow another kind's method by building its table from it: `n@2+@` is kind n's method 1. Give the kinds the same properties in the same cells and the borrowed method works unchanged. Nothing is searched at run time, and the table says which method runs. An inheritance chain, where the send climbs to a parent kind, costs a 45-byte send and more time per level, and pays only when kinds borrow most of their methods or change while the program runs.
+- **When it pays.** Many kinds, more to come, or many messages: a new kind is added in one place without editing an existing word, and from about three cases a send is faster than a ladder. With two or three kinds, a ladder reads better. Each kind takes a variable for its table, a send costs 17 characters run, and `4P@` about 10 where a plain record's cell costs about 6. A method that sends to another object must keep s safe (the [Locals kit](#locals-kit)'s V), at about twice the cost.
+- **Name the numbers in comments.** Properties and messages are bare numbers, so list them where each kind is made.
+- `experiments/objects/` has a settings dialog written both ways (FORMP plainly, FORMO with objects): the same size, the object one about 5% slower, and a new kind of widget added to it without touching an old word. Its README measures every choice above.
 
 **From the programs**
 

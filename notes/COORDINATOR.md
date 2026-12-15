@@ -17,6 +17,8 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
   a coordinator PR only when none is open. Never push to a branch a session is still working on.
 - **Keep `notes/ROADMAP.md` current** after every stage: Running now, Next, the item it closes, and a Landed line.
 - **A landed stage's prompt is deleted** with the ROADMAP update; it stays in git.
+- **After a new program lands, add it to "To play-test" in the ROADMAP and remind Robb to try it** (2026-12-15);
+  remind him again of anything still there when a coordinator chat starts or ends.
 - **After a new program lands, offer Robb a walk-through** of how it works: its design, its main words and the tricks
   in it. He wants to understand what gets built, not only to have it. The same goes for any interpreter mechanism he
   asks about (a "nerdy deep dive").

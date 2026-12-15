@@ -17,6 +17,8 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
   a coordinator PR only when none is open. Never push to a branch a session is still working on.
 - **Keep `notes/ROADMAP.md` current** after every stage: Running now, Next, the item it closes, and a Landed line.
 - **A landed stage's prompt is deleted** with the ROADMAP update; it stays in git.
+- **After a new program lands, add it to "To play-test" in the ROADMAP and remind Robb to try it** (2026-12-15);
+  remind him again of anything still there when a coordinator chat starts or ends.
 - **After a new program lands, offer Robb a walk-through** of how it works: its design, its main words and the tricks
   in it. He wants to understand what gets built, not only to have it. The same goes for any interpreter mechanism he
   asks about (a "nerdy deep dive").
@@ -57,12 +59,10 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** the tiny games (`notes/prompts/tiny-games.md`, on Duet, Opus high): INVADERS, MORRIS, CHOMP, then a
-word game. It posts its four designs to Robb first. When its PR lands, check each tweet's size against its folder
-limit, that `docs/tweets.md` matches the files, and the counts in the READMEs; then offer the walk-throughs.
+**Running:** whichever Duet stages Robb has started from the prompts below (the tiny games landed as PR 107).
 
 **Written, for Duet:** `b8scalc.md` (Opus medium), `reversi-ponder.md` (Opus high), `events-tour.md` (Opus
-medium). They run beside the tiny games; when their PRs meet, rebuild `web/b8script.html` with `web/build.py` and
+medium). They run side by side; when their PRs meet, rebuild `web/b8script.html` with `web/build.py` and
 merge the list rows by hand. Each new or reworked program gets a walk-through for Robb.
 
 **Also written:** `double-kit.md` (Opus medium) and `objects.md` (Opus high), both for Duet; they meet only in

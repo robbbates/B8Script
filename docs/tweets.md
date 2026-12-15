@@ -1,13 +1,13 @@
 # Tweet games
 
-Twenty-six B8Script games, in two sizes:
+Twenty-nine B8Script games, in two sizes:
 
 - **Tweet 140**: the classic tweet. Thirteen games.
-- **Tweet 280**: the tweet since 2017. Thirteen games that need the room.
+- **Tweet 280**: the tweet since 2017. Sixteen games that need the room.
 
 Each one is a complete program, with no line breaks and nothing left out. Paste it into a runner and play.
 
-The files are in `games/` (at the root of the repository): [`tweet140/`](../games/tweet140/) and [`tweet280/`](../games/tweet280/). Lights Out, Breakout, Mastermind and Hangman share their names with full-size games, so their files are `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `test_tweets.py` in `testing/` checks each folder's limit and plays every game with scripted keys on the checked reference interpreter; `test_tweets.py --all` adds the check that Tic-tac-toe never loses, which plays all 201 legal games against it. All of them were developed and tested on `ref.py`. `gamecheck.py`, which compares the CPU builds with it, runs a tweet game when it is given its name.
+The files are in `games/` (at the root of the repository): [`tweet140/`](../games/tweet140/) and [`tweet280/`](../games/tweet280/). Lights Out, Breakout, Mastermind and Hangman share their names with full-size games, so their files are `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `test_tweets.py` in `testing/` checks each folder's limit and plays every game with scripted keys on the checked reference interpreter; `test_tweets.py --all` adds the check that Tic-tac-toe never loses, which plays all 201 legal games against it, and checks Chomp's table against a solver at all 330 positions. All of them were developed and tested on `ref.py`. `gamecheck.py`, which compares the CPU builds with it, runs a tweet game when it is given its name.
 
 | Game | 140 | Kind | You press |
 |---|---|---|---|
@@ -40,8 +40,11 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Maze](#maze) | 274 | A new maze every game | i j k l |
 | [Reverse](#reverse) | 269 | Puzzle | Any key, then 2–9 |
 | [Hopper](#hopper) | 279 | Real-time, cross the traffic | i j k l |
+| [Invaders](#invaders) | 280 | Real-time shooter | j, l, space |
+| [Chomp](#chomp) | 277 | Strategy against a perfect opponent | Row 1–4, then column 1–7 |
+| [Wordy](#wordy) | 277 | Words | Any key, then letters |
 
-Ski, Tron, Snake, Duel, Copter, Breakout and Hopper are real-time. Tron, Snake, Duel, Breakout, Maze and Hopper clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
+Ski, Tron, Snake, Duel, Copter, Breakout, Hopper and Invaders are real-time. Tron, Snake, Duel, Breakout, Maze, Hopper, Invaders, Chomp and Wordy clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
 
 ## The tricks that make them fit
 
@@ -60,7 +63,7 @@ These come up again and again.
 - **Allocate and clear in one go.** `0_g!` notes the heap top, then `1024 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Tron, Snake, Duel and Breakout use it, and Lights Out fills its grid with 1s the same way, `1 1_.`, so every light starts on.
 - **An unsigned bounds test.** `32767&30<` is true only for 0–29: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
 - **Hide the cursor while drawing.** Tron, Snake, Duel and Hopper hide it with ``/` `` in their first string, so it doesn't sit beside the bike. The end event, `[2"/|"$]`, shows it again however the game ends, Ctrl-C included.
-- **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R.
+- **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R, and Invaders does the same with each row of its formation.
 - **Test a bit by rotating it to the top.** With no shift, `1<<x` is a loop. Rotating the cell left by x brings bit 15 − x to the sign instead, where `0<` reads it; `1~>` (above −1) is "the bit is clear" in three characters. Hopper's collision test is `y@:+g@+@x@R1~>`, the frog's lane rotated by its column.
 - **Many speeds from one counter.** Hopper moves row c when its counter t is a multiple of c, and t goes up 1 for each of the 7 rows it draws, 7 a frame. 7 shares no factor with 2 to 6, so each row moves exactly every c frames, evenly, with no counter of its own.
 - **A negative number costs a character.** `-` always subtracts, and a negative number is the number and `~`: `1~` is −1. Subtracting beats adding a negative (`3-`, not `3~+`), and a flag that is only tested can be stored as 1 rather than `1~`. Two numbers in a row still need a space, `5 3~`. The stripper (`b8strip.py`) keeps exactly the spaces B8Script needs, and every game here is already in its stripped form. Beside each one is a `NAME.TXT`: the same code laid out with comments, which strips back to it.
@@ -250,7 +253,7 @@ Lights Out again, with the board picked by the key you press to start (`LIGHTK.B
 
 ## Tweet 280
 
-Twelve games that need more than 140 characters.
+Sixteen games that need more than 140 characters.
 
 ### Snake
 
@@ -427,6 +430,63 @@ Get the `@` across five lanes of traffic, from the bottom row to the top: i up, 
 - **Crossing is one flag.** `1=:6&y^;-` is true on the goal row: ANDed with 6 it adds 6 to y, back to the start, and taken from the score under it, it adds 1. A step down off the bottom row is taken back the same way, `:8=y^;`.
 - Moving right off the edge comes back on the left, as the traffic does, with `15&`.
 - A bot that looks two frames ahead crosses about every 15 frames at the start. A person has the frame time to react, and that shrinks with every crossing.
+
+### Invaders
+
+```text
+[R:(%::0<-+%1-:);][De!1-0"/~/}/;/}"$1(:0<e@&32+'32':+:);][2"/|"$]"/{/`INVADERS jl"$0?;0_g!19 1(:15>4080&2_!1-:);2y!1c!256m!32s!1(s@4*?::108=%106=-15&m@%Rm!32=m@&f!0o!4 1(1-::+g@+:{@:f@&:{~f^;}:0>s^;-c@R:}!:o@|o!%:{y@+55D}:);o@c@R0<(1y^;16c@-c!0)m@20 33D20y@-:+g@+@0=s@&)"/s left"$
+```
+
+Shoot all 32 invaders before they land. j and l move your ship (`A`), space fires; the ship wraps at the sides. The laser is instant and takes the lowest invader in the ship's column. The formation of four rows of eight marches sideways, steps down a line at each edge and speeds up as it thins. It wins when a row that still has an invader reaches your line. The end prints how many are left, 0 for a win. There are no bombs: they didn't fit.
+
+- **A row is one cell.** A set bit is an invader, bit 15 drawn at the left, as Hopper's lanes are. The march is the same rotate, `R`: c is 1 to go left and 15 to go right, and turning is `16c@-c!`.
+- **The edge test is one rotate.** Every row is ORed into o as it is drawn. If o rotated once more would put a bit in bit 15, the formation is at an edge, so it steps down and turns.
+- **The ship is a bit too.** m holds one set bit, moved with `R` by the key: `::108=%106=-15&` is 1 for j, 15 for l, and 0 for any other key. Space sets f to m, the shot's column.
+- **The lowest hit is an AND.** The rows are worked from the bottom up. h, the row AND f, is the invader hit; it is taken from f, so the rows above see no shot, and from the row. `0>` turns h into a flag for the count, s.
+- **Rows past the formation are 0.** The formation sits in 4 cells followed by 15 empty ones. The cell 20 − y on from the top row is the row on the ship's line, or an empty one, so `20y@-:+g@+@0=` tests for the landing with no bounds check.
+- **The speed is the count.** Each frame waits `s@4*` ms for a key, 128 at the start and 4 with one invader left.
+- One drawing word, `D`, clears a line and draws a cell's bits with a character: the rows with `W` (55, less 32), the ship with `A` (33).
+
+### Chomp
+
+```text
+[Dx@8/%8/%8/%][AD0 3k!1(8*%:c@>k@r@<0=&(;c@0)+1~k^1+):y!x@-][E0z!0 1(:7/c!r!Ay@h@+,*(y@z!0)1+:28<z@0=&);z@]"wait"$4096_h!0h@.0x!1(1x^D{:}<%{%:}<%{|%}<|0=(E0=h@x@+.0)4095<)1("/{"$x@1("/;"$8/:(35'1-:);:);1 0"/~P"$1(0?49-r!0?49-7&c!A0=)y@:x!0=\E:x!:0=(" I lose"$0))(" You lose"$0)
+```
+
+A bar of chocolate, 4 rows of 7, with poison in the top left square (`P`). You take turns biting: type a row digit, 1–4, then a column digit, 1–7. That square goes, with every square right of it and below it. Whoever eats the poison loses. You go first, and the computer never makes a mistake: when it has no winning bite it eats the poison and says `I lose`. At the start it works out every position, about 730,000 steps, so it says `wait`.
+
+- **A position is a number.** The 4 row lengths are 4 octal digits, row 1 the low one, so a position is a code from 0 to 4095 and the whole bar is 7777 octal, 4095. Only staircases (no row longer than the one above) can happen; there are 330.
+- **The table is worked out from the bottom.** A bite always lowers the code, so going up from 1, every position a bite can reach is already in the table. A byte per code says the player to move loses. Code 0, the empty board, is a win: the other player ate the poison.
+- **E finds a winning bite, and builds the table.** It tries the 28 bites until one takes something and leaves a losing position. The same word fills the table (a position is losing when E finds nothing) and plays the game.
+- **A multiplies its way to a test.** A returns y − x, nonzero when the bite took something; times the table's byte for y (0 or 255), it is nonzero only when both are. 255 is odd, so the product can't wrap to 0.
+- **The staircase test is three compares.** D pushes the four digits; `{:}<%{%:}<%{|%}<|` ORs the three tests, keeping a digit each time on the return stack.
+- **The table loop's counter is its test.** `1x^` steps x and leaves it on the stack, so `4095<)` ends the loop with x on the whole bar, where the game starts.
+- **The bar is drawn from the code.** Each `8/` leaves the next row's length, and `35'` prints a `#` for each square.
+- **A bite that takes nothing is asked again.** The read loop runs until A is nonzero, so a key like column 8, or a square already eaten, just waits for the next pair. `7&` keeps the column in 0–7.
+
+### Wordy
+
+```text
+[Pj@s@+][Sj@w@+,49+]"278;3A4BB2AD1;>F=4AE4@D0;D2:H>D=6A>E4G8BCA0B70E4=4E4A8E4A038>D67C"l!"/{WORDY"$0 1(1+16/%;1?0=)4*l@+w!10_s!6t!1("/;"$0c!0j!1(0?32|:'P5+.S:P.P5+,=(0P.0)1j^5<)32'0j!1(P5+,:S=(32-1c^;0)(46%0k!1(:k@s@+,=(%;:0k@s@+.5k!0)1k^5<);0)'1j^5<)c@5<1~t^&)32'0j!1(S'1j^5<)
+```
+
+Guess the hidden 5-letter word in six tries. Press a key to start (its timing picks the word), then type five letters for a guess: no Enter, no rubout. Each guess is followed by its marks: a capital letter is in the right place, a small letter is in the word somewhere else, and `.` is not in it. A repeated letter is marked as often as the word holds it, right places first. At the end the word is shown. Any five letters count as a guess.
+
+- **The words are one string, chained.** Each word's last letter is the next one's first, so 16 words take 65 bytes and word n starts at byte 4n: `4*l@+` finds it.
+- **The answers don't show.** Each letter is stored 49 below its code, a to z as `0` to `I`, so reading the program doesn't give the words away. `S` adds the 49 back.
+- **Two passes, as the rules need.** A copy of the word goes in a 10-byte buffer beside the guess. The first pass crosses out each letter the guess has in its place; the second marks the rest, searching the copy and crossing out each letter that gives a mark, so a letter is never marked twice.
+- **The mark is the letter.** A right letter is printed with `32-`, upper case; a present one is printed as it was typed, lower case; an absent one becomes `46`, a dot. Typed keys are made lower case with `32|`.
+- **The tries count down by flag.** `c@5<1~t^&` adds −1 to t and ANDs the flag: the loop goes on while a letter was wrong and tries are left.
+
+For a new set of words, paste one of these over the string in the program, after the first quote. `wordy.py` in `testing/` makes more from its list of common words, and `wordy.py --show` lists the words a string holds.
+
+```text
+F>D=30=240A;H027CA08C7A>F834=8424G02C>0BC0BC4E4AH84;3>D67D<83>=DC
+D=34A>0BCA0<?>;0A8?4=>8B4;34A08=H027CA08CADBC>G82;8=6A8=3A0=:=02:
+A40270C2740EH40BC0?8A40;<8=>A414;0B4A>2:H>D=6A>F=>C27D<0=4E4A8E4A
+CADBCA814AA>A8364E4AH84;3>8=6A>0=4E4A8683A05C>=82>D2740EH>DC7>D=3
+?;D<1A40:>0;0??;4<?CH>DC7>D=3>I4=>1;4GCA0;8:4;8C40C4=>C2740EH>D=6
+```
 
 [↑ Back to top](#tweet-games)
 

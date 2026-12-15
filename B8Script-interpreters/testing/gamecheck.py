@@ -21,7 +21,7 @@ from ref import Ref
 
 INP = b'y12345 nswe\rabc\r3\r7\r' * 20
 DOCS_ONLY = {'IDOL.TXT', 'MON.B8S', 'MON.TXT'}   # (MON shows memory, which differs: test_programs.py)
-LONG = {'IDOL.B8S': 10}     # a big game: more work before the cut-off, so it gets past its start
+LONG = {'IDOL.B8S': 10, 'CHOMP.B8S': 4, 'CHOMP.TXT': 4}   # more work before the cut-off, to get past the start (CHOMP's table)
 KEYS = {'LIFE': b''}        # LIFE runs while it waits for a key: no key, so its generations run
 CHECKED = {'EVENTS'}        # takes another road on a checked build: compared with a checked ref.py there
 RET = {'6502': 0x60, '6809': 0x39, 'win32': 0xC3}

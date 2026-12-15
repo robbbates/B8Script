@@ -55,6 +55,7 @@ KEYS = {
     'games/MASTER.B8S': (['y', 'n'], ['1 2 3', '4 5 6', 'Bs . Ret']),
     'games/MAZE3D.B8S': (['. i .', 'j k l'], ['1 2 3', '4 5', 'y n q']),
     'games/MINES.B8S': (['. w .', 'a s d'], ['Spc f', 'q']),
+    'games/MORRIS.B8S': (['a b c d e f', 'g h i j k l', 'm n o p q r', 's t u v w x'], []),
     'games/NIBBLE.B8S': (['. i .', 'j k l'], ['1 2 3', '4 5', 'y n q']),
     'games/QUBIC.B8S': ([], ['1 2', '3 4', 'Bs Ret']),
     'games/REVERSI.B8S': (['. w .', 'a s d'], ['Spc m', 'q']),
@@ -83,9 +84,11 @@ KEYS.update({
 KEYS.update({
     'games/tweet280/BLACKJCK.B8S': (['h'], ['Spc']),
     'games/tweet280/BRKOUT28.B8S': (['j'], ['l']),
+    'games/tweet280/CHOMP.B8S': ([], ['1 2 3 4', '5 6 7']),
     'games/tweet280/COPTER.B8S': ([], ['Spc']),
     'games/tweet280/DUEL.B8S': ([','], ['.']),
     'games/tweet280/HOPPER.B8S': (['. i .', 'j k l'], []),
+    'games/tweet280/INVADERS.B8S': (['j l'], ['Spc']),
     'games/tweet280/KINGDOM.B8S': ([], DIGITS),
     'games/tweet280/MASTER28.B8S': ([], ['1 2 3', '4 5 6', 'Bs . Ret']),
     'games/tweet280/MAZE.B8S': (['. i .', 'j k l'], []),
@@ -93,6 +96,7 @@ KEYS.update({
     'games/tweet280/REVERSE.B8S': ([], DIGITS),
     'games/tweet280/SNAKE.B8S': ([','], ['.']),
     'games/tweet280/TICTAC.B8S': ([], ['1 2 3', '4 5 6', '7 8 9']),
+    'games/tweet280/WORDY.B8S': ([], ['Spc']),
 })
 
 

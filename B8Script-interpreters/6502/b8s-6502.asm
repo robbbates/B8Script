@@ -20,7 +20,7 @@
 ;    CHECKED  0 = no checks: whatever the spec calls unsafe is not caught
 ;             1 = a checked build, as in the spec's "Errors and checked
 ;                 builds": at startup every word cell points at 0000h (see
-;                 e_undef) and the variables and the interpreter's cells are
+;                 pushn) and the variables and the interpreter's cells are
 ;                 0. It stops with S s R r (stack over/underflow), H (heap),
 ;                 O (a store outside the program's space), U (undefined
 ;                 word), Q (no closing quote), W (bad character after [), X
@@ -186,7 +186,7 @@ HEAP    EQU     LET+7Ch         ; the heap pointer (the heap top)
 ; the checked build, free in the other), the high bytes at +74h-+77h (the gap
 ; above z). An event is set when its high byte is not 0: a body is never in
 ; page 0. The checked build's startup clears them with the rest of the letter
-; page's lower half; the unchecked one clears the three that it uses.
+; page; the unchecked one clears the three that it uses.
 EVL     EQU     LET+3Ah
 EVH     EQU     LET+74h
 CDOWN   EQU     LET+79h         ; the break check's countdown (see pnext)
@@ -313,7 +313,7 @@ start:  LDX     #0FFh
         ; The letter page is zeroed: every variable, every cell of the
         ; interpreter's own (no key held back), and every word cell, which
         ; then points at 0000h: calling an undefined word stops with U (see
-        ; e_undef). The line buffer, the page's upper half, goes with it.
+        ; pushn). The line buffer, the page's upper half, goes with it.
         ; The same loop empties the skip cache (QK): a start of 0000h matches
         ; no skip.
 stz:    STA     LET,X
@@ -559,6 +559,16 @@ hret2:  PLA                     ; (evend comes here, the carry set)
         PHA
         BCC     pnext           ; always: a loop-back, with the break check
 
+        IF      CHECKED
+; cmpip: the carry is clear if PLACE is below IP (error's). It sits here for
+; its RTS, which '\' branches to.
+cmpip:  LDA     PLACE
+        CMP     IP
+        LDA     PLACE+1
+        SBC     IP+1
+cmp9:   RTS                     ; (and h_break's)
+        ENDIF
+
 ; '\' ( flag -- ): true skips to the next ')' or ']' at this level; ']'
 ; returns; ')' drops the block start and enters a block written right after
 ; it (rdrop, with the carry set by the CMP).
@@ -657,12 +667,6 @@ er0:    LDX     #DSE            ; the data stack is cleared: the place,
         JSR     pushay          ; (it keeps Y)
         JSR     ldip            ; IP = the body again
         JMP     evgo
-; cmpip: the carry is clear if PLACE is below IP.
-cmpip:  LDA     PLACE
-        CMP     IP
-        LDA     PLACE+1
-        SBC     IP+1
-cmp9:   RTS                     ; (and h_break's)
 e_break:LDA     #'B'            ; Ctrl-C (the stacks as they stand): the
         PHA                     ;   report, never [0
 er1x:
@@ -961,14 +965,6 @@ endprog EQU     evend           ; every ending goes through evend
 ; SYSC: the two system cells, copied at the start of every run (no code
 ; falls into it)
 SYSC:   DB      0,HEAPLIM,VFLAGS&0FFh,VFLAGS/256 ; the two system cells
-
-; ldip: IP = the body in event cell Y. Returns with A = its high byte and
-; the zero flag set if the cell is clear. Keeps X and Y.
-ldip:   LDA     EVL,Y
-        STA     IP
-        LDA     EVH,Y
-        STA     IP+1
-        RTS
 
 ; A-Z: call the word. The return address (the IP after the letter) goes on
 ; the return stack, and the IP becomes the address in the letter's cell.
@@ -1587,42 +1583,6 @@ M_CD:   DB      ': ..','.'+80h
 M_RTN:  DB      13,10,'R',':'+80h
         ENDIF
 
-; =============================================================================
-;  Dispatch table: one handler per punctuation character, in code order.
-;  Entries are handler-1 for the RTS trick.
-; =============================================================================
-PTAB:   DW      h_store-1       ; !
-        DW      h_str-1         ; "
-        DW      h_num-1         ; #
-        DW      h_print-1       ; $
-        DW      h_swap-1        ; %
-        DW      h_and-1         ; &
-        DW      h_emit-1        ; '
-        DW      h_open-1        ; (
-        DW      h_close-1       ; )
-        DW      h_mul-1         ; *
-        DW      h_add-1         ; +
-        DW      h_cfetch-1      ; ,
-        DW      h_sub-1         ; -
-        DW      h_cstore-1      ; .
-        DW      h_div-1         ; /
-        DW      push-1          ; :
-        DW      drop-1          ; ;
-        DW      h_lt-1          ; <
-        DW      h_eq-1          ; =
-        DW      h_gt-1          ; >
-        DW      h_key-1         ; ?
-        DW      h_fetch-1       ; @
-        DW      h_def-1         ; [
-        DW      h_break-1       ; \
-        DW      h_ret-1         ; ]
-        DW      h_upd-1         ; ^
-        DW      h_alloc-1       ; _
-        DW      h_grave-1       ; `
-        DW      h_tor-1         ; {
-        DW      h_or-1          ; |
-        DW      h_fromr-1       ; }
-        DW      h_neg-1         ; ~
 
 
 
@@ -1652,6 +1612,14 @@ rd1:    JSR     incip           ; (keeps A = the digit)
         STA     TH              ; x8 + x2 + digit
 rdnum:  JSR     isdig
         BCC     rd1
+        RTS
+
+; ldip: IP = the body in event cell Y. Returns with A = its high byte and
+; the zero flag set if the cell is clear. Keeps X and Y.
+ldip:   LDA     EVL,Y
+        STA     IP
+        LDA     EVH,Y
+        STA     IP+1
         RTS
 
 ; isdig: A = the character at IP minus '0'; the carry is clear if it is a
@@ -1750,6 +1718,42 @@ h_and:  LDA     DSL,X
         LDA     DSH,X
         AND     TH
         BCC     fin             ; always
+
+; The dispatch table: one handler per punctuation character, in code order.
+; Entries are handler-1 for the RTS trick. It must be in one page: a read of
+; it that crosses a page costs a cycle (testing/chktab6502.py checks it).
+PTAB:   DW      h_store-1       ; !
+        DW      h_str-1         ; "
+        DW      h_num-1         ; #
+        DW      h_print-1       ; $
+        DW      h_swap-1        ; %
+        DW      h_and-1         ; &
+        DW      h_emit-1        ; '
+        DW      h_open-1        ; (
+        DW      h_close-1       ; )
+        DW      h_mul-1         ; *
+        DW      h_add-1         ; +
+        DW      h_cfetch-1      ; ,
+        DW      h_sub-1         ; -
+        DW      h_cstore-1      ; .
+        DW      h_div-1         ; /
+        DW      push-1          ; :
+        DW      drop-1          ; ;
+        DW      h_lt-1          ; <
+        DW      h_eq-1          ; =
+        DW      h_gt-1          ; >
+        DW      h_key-1         ; ?
+        DW      h_fetch-1       ; @
+        DW      h_def-1         ; [
+        DW      h_break-1       ; \
+        DW      h_ret-1         ; ]
+        DW      h_upd-1         ; ^
+        DW      h_alloc-1       ; _
+        DW      h_grave-1       ; `
+        DW      h_tor-1         ; {
+        DW      h_or-1          ; |
+        DW      h_fromr-1       ; }
+        DW      h_neg-1         ; ~
 
 h_or:   LDA     DSL,X
         ORA     TL
@@ -2204,110 +2208,6 @@ h_swap: LDY     DSL,X           ; '%'
         STY     TH
         RTS
 
-; '/' ( a b -- q r ): the remainder is on top. Truncates toward zero; r takes
-; a's sign. Divide |a| by |b|, then q gets the sign of a XOR b, r is pushed
-; and gets the sign of a. Unchecked, dividing by zero returns two cells of no
-; meaning; checked, it stops with Z.
-h_div:
-        IF      CHECKED
-        LDA     TL
-        ORA     TH
-        BEQ     e_zero
-        ENDIF
-        LDA     DSH,X
-        PHA                     ; a's sign: for r
-        EOR     TH
-        PHA                     ; a xor b: for q
-        JSR     absv
-        LDA     TL
-        STA     D0
-        LDA     TH
-        STA     D1              ; D = |b|
-        JSR     drop            ; TOS = a
-        JSR     absv            ; TOS = |a|
-        JSR     udiv            ; TOS = q, T0/T1 = r
-        PLA
-        JSR     negm            ; q's sign
-        LDA     T0
-        LDY     T1
-        JSR     pushay          ; r on top
-        PLA
-        JMP     negm            ; r's sign
-
-
-; =============================================================================
-;  Storage
-; =============================================================================
-; '_' ( n -- addr ): the heap top moves by n, which is signed: a negative
-; count releases. TOS becomes the old top. (The carry is clear on the way in.)
-        IF      1-CHECKED
-h_alloc:LDA     HEAP
-        TAY
-        ADC     TL
-        STA     HEAP
-        STY     TL
-        LDA     HEAP+1
-        TAY
-        ADC     TH
-        STA     HEAP+1
-        STY     TH
-        RTS
-        ENDIF
-; The checked build works the new top out first, in T0 and Y, and stops with
-; H, the count still on the stack, if it is at or past the limit, below the
-; program's end, or if the 16-bit add wrapped. A wrap is the V flag of the
-; high bytes' add with the old top's sign bit flipped: that makes the old top
-; a signed number from -8000h, so the add overflows exactly when the true
-; sum leaves 0000h-FFFFh.
-        IF      CHECKED
-h_alloc:LDA     HEAP
-        ADC     TL
-        STA     T0
-        LDA     HEAP+1
-        EOR     #80h
-        ADC     TH
-        BVS     e_heap          ; wrapped
-        EOR     #80h            ; the new top's high byte
-        CMP     #HEAPLIM
-        BCS     e_heap          ; at or past the limit
-        TAY
-        LDA     T0
-        CMP     PEND
-        TYA
-        SBC     PEND+1
-        BCC     e_heap          ; below the program's end
-        LDA     HEAP
-        STA     TL
-        LDA     T0
-        STA     HEAP
-        LDA     HEAP+1
-        STA     TH
-        STY     HEAP+1
-        RTS
-; Errors found by handlers. The stacks are as they were before the handler.
-e_zero: LDA     #'Z'            ; divide by zero
-        DB      2Ch             ; (BIT abs: hides the next instruction)
-e_heap: LDA     #'H'            ; heap past the limit or below the program
-        DB      2Ch
-e_store:LDA     #'O'            ; a store outside the program's space
-        JMP     error
-
-; chka1: chkst for the page of TOS+1, for '!' and '^', which write two
-; bytes (the carry is clear on the way in, as for every handler).
-; chkst: stop unless the page in A is in the program's own space, from the
-; letter page up to the heap limit. Keeps Y, and returns with the carry
-; clear.
-chka1:  LDA     TL
-        ADC     #1
-        LDA     TH
-        ADC     #0
-chkst:  CMP     #LETPAGE
-        BCC     e_store
-        CMP     #HEAPLIM
-        BCS     e_store
-        RTS
-        ENDIF
-
 ; udiv: unsigned TOS / D (D <= 8000h). TOS becomes the quotient and T0/T1
 ; the remainder. The low byte of each trial subtraction waits on the
 ; hardware stack.
@@ -2640,7 +2540,7 @@ ud2:    PLA
         ENDIF
 
 ; =============================================================================
-;  Fetches, and the keyboard
+;  '@' (',' is with the keyboard, at the end)
 ; =============================================================================
 
 h_fetch:LDY     #1              ; '@'
@@ -2651,112 +2551,6 @@ h_fetch:LDY     #1              ; '@'
         STA     TH
         RTS
 
-h_cfetch:                       ; ','
-        LDY     #0
-        LDA     (TL),Y
-cf2:    STA     TL              ; TOS = A (low), Y (high)
-        STY     TH
-        RTS
-
-; '?' ( n -- c ) or ( -n -- addr )
-;   n > 0: wait about n ms for a key; 0 if none came
-;   n = 0: wait for a key
-;   n < 0: read a line of at most -n characters, with echo. The buffer
-;          holds 127 characters and the CR: a bigger count is taken as 127.
-; The count stays in TOS while '?' waits, for [1 (see evbrk): n? counts down
-; a copy in D (ctlc may change D, but '?' is over when ctlc returns).
-h_key:  LDA     TL
-        STA     D0
-        LDA     TH
-        STA     D1
-        BMI     line
-kt1:    LDY     #MSLOOP         ; one millisecond, roughly
-kt2:    JSR     getk
-        BNE     kt3
-        DEY
-        BNE     kt2
-        LDA     D0              ; count the millisecond off:
-        BNE     kt4
-        LDA     D1
-        BNE     kt5
-        LDA     EVH+3           ; 0? never counts down: it waits, or with
-        BEQ     kt1             ;   [3 set the '?' is left with its 0 on
-        LDY     #3              ;   top, and runs again when the body
-        JMP     evq             ;   returns
-kt5:    DEC     D1
-kt4:    DEC     D0
-        BNE     kt1
-        LDA     D1
-        BNE     kt1             ; A = 0 if the time ran out
-kt3:    LDY     #0
-        BEQ     cf2             ; always: TOS = A
-
-; Backspace takes the last character back (and is echoed as it is), CR ends
-; (stored, not echoed), every other key is stored and echoed until the line
-; is full. Y = the length so far; T1 = the most allowed. TOS keeps minus the
-; count, for [1.
-line:   JSR     neg             ; TOS = the count, and A = its high byte
-        BNE     ln0
-        LDA     TL
-        BPL     ln1
-ln0:    LDA     #127            ; more than 127 is taken as 127
-ln1:    STA     T1
-        JSR     neg             ; minus the count again
-        LDY     #0
-        BEQ     ln2             ; always
-ln3:    JSR     CONOUT
-ln2:    JSR     getk
-        BEQ     ln2
-        CMP     #13
-        BEQ     ln5
-        CMP     #8
-        BEQ     ln4
-        CPY     T1
-        BCS     ln2             ; full
-        STA     LINEBUF,Y
-        INY
-        BNE     ln3             ; always: echo it
-ln4:    DEY                     ; Backspace: one back, and echo it,
-        BPL     ln3
-        INY                     ;   unless the line was empty
-        BEQ     ln2             ; always
-ln5:    STA     LINEBUF,Y       ; A = CR
-        LDA     #<LINEBUF
-        LDY     #>LINEBUF
-        BNE     cf2             ; always: TOS = the line's address
-
-; =============================================================================
-;  Machine code: the grave
-; =============================================================================
-; '`' plus a hex digit loads bytes: ( addr -- addr' ). Pairs of hex digits
-; are stored from addr until a non-hex character; then a RET (60h) is
-; written and its address is left. An odd last digit is consumed and dropped.
-; '`' plus anything else calls the machine code at TOS: ( addr -- ); see the
-; contract in the header.
-h_grave:JSR     rdhex
-        BCS     exec
-hx1:    ASL
-        ASL
-        ASL
-        ASL
-        STA     T0
-        JSR     rdhex
-        BCS     hx2             ; odd digit: already consumed, dropped
-        ORA     T0
-        STA     (TL),Y          ; Y is 0 after rdhex (never checked)
-        JSR     inctos
-        JSR     rdhex
-        BCC     hx1
-hx2:    LDA     #60h
-        STA     (TL),Y
-        RTS
-
-exec:   LDA     TL
-        STA     T0
-        LDA     TH
-        STA     T1
-        JSR     drop            ; the address is consumed
-        JMP     (T0)
 
 
 
@@ -4670,6 +4464,228 @@ fnul:   PHA
         PHA
         JMP     endprog
 fign:   NEXTF                   ; 01h-20h and DEL: nothing
+        ENDIF
+
+; =============================================================================
+;  ',' and the keyboard, '/' and '_', and the grave
+;
+;  These come last, after the fast build's handlers. Each is cold, or is
+;  reached through the table or by a JSR, so its place costs it nothing; and
+;  with them here, the loops and the dispatch code before them sit clear of
+;  the page boundaries (a branch that crosses a page costs a cycle).
+; =============================================================================
+h_cfetch:                       ; ','
+        LDY     #0
+        LDA     (TL),Y
+cf2:    STA     TL              ; TOS = A (low), Y (high)
+        STY     TH
+        RTS
+
+; '?' ( n -- c ) or ( -n -- addr )
+;   n > 0: wait about n ms for a key; 0 if none came
+;   n = 0: wait for a key
+;   n < 0: read a line of at most -n characters, with echo. The buffer
+;          holds 127 characters and the CR: a bigger count is taken as 127.
+; The count stays in TOS while '?' waits, for [1 (see evbrk): n? counts down
+; a copy in D (ctlc may change D, but '?' is over when ctlc returns).
+h_key:  LDA     TL
+        STA     D0
+        LDA     TH
+        STA     D1
+        BMI     line
+kt1:    LDY     #MSLOOP         ; one millisecond, roughly
+kt2:    JSR     getk
+        BNE     kt3
+        DEY
+        BNE     kt2
+        LDA     D0              ; count the millisecond off:
+        BNE     kt4
+        LDA     D1
+        BNE     kt5
+        LDA     EVH+3           ; 0? never counts down: it waits, or with
+        BEQ     kt1             ;   [3 set the '?' is left with its 0 on
+        LDY     #3              ;   top, and runs again when the body
+        JMP     evq             ;   returns
+kt5:    DEC     D1
+kt4:    DEC     D0
+        BNE     kt1
+        LDA     D1
+        BNE     kt1             ; A = 0 if the time ran out
+kt3:    LDY     #0
+        BEQ     cf2             ; always: TOS = A
+
+; Backspace takes the last character back (and is echoed as it is), CR ends
+; (stored, not echoed), every other key is stored and echoed until the line
+; is full. Y = the length so far; T1 = the most allowed. TOS keeps minus the
+; count, for [1.
+line:   JSR     neg             ; TOS = the count, and A = its high byte
+        BNE     ln0
+        LDA     TL
+        BPL     ln1
+ln0:    LDA     #127            ; more than 127 is taken as 127
+ln1:    STA     T1
+        JSR     neg             ; minus the count again
+        LDY     #0
+        BEQ     ln2             ; always
+ln3:    JSR     CONOUT
+ln2:    JSR     getk
+        BEQ     ln2
+        CMP     #13
+        BEQ     ln5
+        CMP     #8
+        BEQ     ln4
+        CPY     T1
+        BCS     ln2             ; full
+        STA     LINEBUF,Y
+        INY
+        BNE     ln3             ; always: echo it
+ln4:    DEY                     ; Backspace: one back, and echo it,
+        BPL     ln3
+        INY                     ;   unless the line was empty
+        BEQ     ln2             ; always
+ln5:    STA     LINEBUF,Y       ; A = CR
+        LDA     #<LINEBUF
+        LDY     #>LINEBUF
+        BNE     cf2             ; always: TOS = the line's address
+
+; '/' ( a b -- q r ): the remainder is on top. Truncates toward zero; r takes
+; a's sign. Divide |a| by |b|, then q gets the sign of a XOR b, r is pushed
+; and gets the sign of a. Unchecked, dividing by zero returns two cells of no
+; meaning; checked, it stops with Z.
+h_div:
+        IF      CHECKED
+        LDA     TL
+        ORA     TH
+        BEQ     e_zero
+        ENDIF
+        LDA     DSH,X
+        PHA                     ; a's sign: for r
+        EOR     TH
+        PHA                     ; a xor b: for q
+        JSR     absv
+        LDA     TL
+        STA     D0
+        LDA     TH
+        STA     D1              ; D = |b|
+        JSR     drop            ; TOS = a
+        JSR     absv            ; TOS = |a|
+        JSR     udiv            ; TOS = q, T0/T1 = r
+        PLA
+        JSR     negm            ; q's sign
+        LDA     T0
+        LDY     T1
+        JSR     pushay          ; r on top
+        PLA
+        JMP     negm            ; r's sign
+
+
+; =============================================================================
+;  Storage
+; =============================================================================
+; '_' ( n -- addr ): the heap top moves by n, which is signed: a negative
+; count releases. TOS becomes the old top. (The carry is clear on the way in.)
+        IF      1-CHECKED
+h_alloc:LDA     HEAP
+        TAY
+        ADC     TL
+        STA     HEAP
+        STY     TL
+        LDA     HEAP+1
+        TAY
+        ADC     TH
+        STA     HEAP+1
+        STY     TH
+        RTS
+        ENDIF
+; The checked build works the new top out first, in T0 and Y, and stops with
+; H, the count still on the stack, if it is at or past the limit, below the
+; program's end, or if the 16-bit add wrapped. A wrap is the V flag of the
+; high bytes' add with the old top's sign bit flipped: that makes the old top
+; a signed number from -8000h, so the add overflows exactly when the true
+; sum leaves 0000h-FFFFh.
+        IF      CHECKED
+h_alloc:LDA     HEAP
+        ADC     TL
+        STA     T0
+        LDA     HEAP+1
+        EOR     #80h
+        ADC     TH
+        BVS     e_heap          ; wrapped
+        EOR     #80h            ; the new top's high byte
+        CMP     #HEAPLIM
+        BCS     e_heap          ; at or past the limit
+        TAY
+        LDA     T0
+        CMP     PEND
+        TYA
+        SBC     PEND+1
+        BCC     e_heap          ; below the program's end
+        LDA     HEAP
+        STA     TL
+        LDA     T0
+        STA     HEAP
+        LDA     HEAP+1
+        STA     TH
+        STY     HEAP+1
+        RTS
+; Errors found by handlers. The stacks are as they were before the handler.
+e_zero: LDA     #'Z'            ; divide by zero
+        DB      2Ch             ; (BIT abs: hides the next instruction)
+e_heap: LDA     #'H'            ; heap past the limit or below the program
+        DB      2Ch
+e_store:LDA     #'O'            ; a store outside the program's space
+        JMP     error
+
+; chka1: chkst for the page of TOS+1, for '!' and '^', which write two
+; bytes (the carry is clear on the way in, as for every handler).
+; chkst: stop unless the page in A is in the program's own space, from the
+; letter page up to the heap limit. Keeps Y, and returns with the carry
+; clear.
+chka1:  LDA     TL
+        ADC     #1
+        LDA     TH
+        ADC     #0
+chkst:  CMP     #LETPAGE
+        BCC     e_store
+        CMP     #HEAPLIM
+        BCS     e_store
+        RTS
+        ENDIF
+
+; =============================================================================
+;  Machine code: the grave
+; =============================================================================
+; '`' plus a hex digit loads bytes: ( addr -- addr' ). Pairs of hex digits
+; are stored from addr until a non-hex character; then a RET (60h) is
+; written and its address is left. An odd last digit is consumed and dropped.
+; '`' plus anything else calls the machine code at TOS: ( addr -- ); see the
+; contract in the header.
+h_grave:JSR     rdhex
+        BCS     exec
+hx1:    ASL
+        ASL
+        ASL
+        ASL
+        STA     T0
+        JSR     rdhex
+        BCS     hx2             ; odd digit: already consumed, dropped
+        ORA     T0
+        STA     (TL),Y          ; Y is 0 after rdhex (never checked)
+        JSR     inctos
+        JSR     rdhex
+        BCC     hx1
+hx2:    LDA     #60h
+        STA     (TL),Y
+        RTS
+
+exec:   LDA     TL
+        STA     T0
+        LDA     TH
+        STA     T1
+        JSR     drop            ; the address is consumed
+        JMP     (T0)
+
+        IF      FAST
 ; the table: low bytes, then high bytes, each a page, in the image's first
 ; two pages (the code starts after them: see the ORG at start)
         ORG     FTAB

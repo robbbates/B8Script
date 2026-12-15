@@ -36,4 +36,4 @@ When the game needs new moves:
 | `solve_MAZE3D.py` | MAZE3D, sizes 1 and 3 walked out: the shortest way out, forward and turns only | `solve_MAZE3D.py`: `MAZE3D_1` and `MAZE3D_3`, steps and keys |
 | `solve_MINES.py` | MINES, "clear the field": where the mines are once the first cell is opened | `solve_MINES.py`: `MINES_ROWS` and the mine count |
 | `solve_QUBIC.py` | QUBIC, the benchmark's win (`run_c.py`'s BENCH, seed 0): wins, blocks a three, else plays where it has most lines | `solve_QUBIC.py y\|n`: the moves, and who won |
-| `solve_REVERSI.py` | REVERSI, the tests' games and the benchmark's win: a minimax player | `solve_REVERSI.py y\|n DEPTH disc\|weight [test\|bench]`: the keys, and who won |
+| `solve_REVERSI.py` | REVERSI, the tests' games and the benchmark's win: a minimax player | `solve_REVERSI.py y\|n DEPTH disc\|weight [test\|bench [IDLE]]`: the keys, and who won (with IDLE, the moves, each played after IDLE NULs, the game's idle calls) |

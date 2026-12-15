@@ -134,15 +134,16 @@ The time gained was about the same, 1.0 to 1.37× (best of seven runs each; PI's
 
 ## Stack depth
 
-How deep each program's two stacks go, in cells (on the return stack, entries). `B8Script-interpreters/testing/stackdepth.py` measures them: it runs each program's scripted play from `test_tweets.py`, `test_games.py`, `test_programs.py` and `test_chess.py` (and Tiny BASIC's from `run_tests.py`) on `ref.py`, and records the deepest each stack gets. `stackdepth.py NAME` measures one program.
+How deep each program's two stacks go, in cells (on the return stack, entries). `B8Script-interpreters/testing/stackdepth.py` measures them: it runs each program's scripted play from `test_tweets.py`, `test_games.py`, `test_programs.py`, `test_chess.py` and `test_b8scalc.py` (and Tiny BASIC's from `run_tests.py`) on `ref.py`, and records the deepest each stack gets. `stackdepth.py NAME` measures one program.
 
 Every build holds at least 64 cells on each stack (see [Execution model](b8script.md#execution-model) in the spec), so everything here runs on every build. The table matters for a build with less RAM, such as a microcontroller. The figures are peaks under the tests' key sequences, not proven worst cases: a longer game or another position can go a little deeper, so leave some margin.
 
 - **The return stack** grows by one entry for each word called, each open block (a `(` keeps its start there until its `)`), and each value parked with `{`. Recursion is what drives it up: Tic-tac-toe's search holds four entries per level, and Chess's search is the other deep one.
-- **The data stack** grows with what a program keeps stacked while it works. Tetris goes deepest.
+- **The data stack** grows with what a program keeps stacked while it works. Tetris goes deepest. B8SCALC's shows `full`: a formula that leaves more than one value is made to fill the data stack on purpose, so that the error event `[0` catches it. Its own work goes 7 deep.
 
 | Program | Data stack | Return stack |
 |---|---|---|
+| `programs/B8SCALC` | full (7) | 15 |
 | `games/TETRIS` | 30 | 12 |
 | `games/tweet280/TICTAC` | 26 | 30 |
 | `games/CHESS` | 23 | 27 |

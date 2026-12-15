@@ -2,6 +2,7 @@
 
 usage: wordy.py [COUNT] [SEED]      print COUNT word strings (default 5)
        wordy.py --show STRING       list the words a string holds
+       wordy.py --make WORD ...     the string for 16 chained words of your own
 
 WORDY (games/tweet280/) keeps its 16 words in one string. The words are chained:
 each word's last letter is the next word's first, so word n starts at byte 4n
@@ -27,11 +28,19 @@ WORDS = [w.strip() for w in open(os.path.join(here, 'wordy.txt')) if w.strip()]
 
 
 def encode(words):
+    for w in words:
+        if len(w) != 5 or not all('a' <= c <= 'z' for c in w):
+            raise SystemExit(f'not 5 letters a to z: {w!r} (a capital S, say, would become a quote)')
+    for a, b in zip(words, words[1:]):
+        if a[-1] != b[0]:
+            raise SystemExit(f'not chained: {a} then {b}')
     text = words[0] + ''.join(w[1:] for w in words[1:])
     return ''.join(chr(ord(c) - SHIFT) for c in text)
 
 
 def decode(s):
+    if len(s) != 4 * N + 1 or not all('0' <= c <= 'I' for c in s):
+        raise SystemExit('not a WORDY string: it must be 65 characters, each 0 to 9, : ; < = > ? @ or A to I')
     text = ''.join(chr(ord(c) + SHIFT) for c in s)
     return [text[4 * n:4 * n + 5] for n in range((len(text) - 1) // 4)]
 
@@ -53,6 +62,12 @@ def chain(rnd):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--make']:
+        words = sys.argv[2:]
+        if len(words) != N:
+            raise SystemExit(f'give {N} words, not {len(words)}')
+        print(encode(words))
+        sys.exit()
     if sys.argv[1:2] == ['--show']:
         print(' '.join(decode(sys.argv[2])))
         sys.exit()

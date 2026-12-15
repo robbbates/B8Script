@@ -55,7 +55,7 @@ SUITE = [
     ('key0', b'0?#" "$ 0?#', b'AB'),
     # n? leaves ( key rest ): a key that comes at once leaves rest = n; none leaves 0 0
     ('keyt', b'5?#" "$#" "$ 3?#" "$#" "$ 2?#" "$#', b'Z'),
-    ('keyrest', b'1?#" "$#" "$ 32767?#" "$#" "$ 30000?#" "$# " "$ 7 9?;;#', b'ab'),
+    ('keyrest', b'1?#" "$#" "$ 32767?#" "$#" "$ 300?#" "$# " "$ 7 9?;;#', b'ab'),
     ('keyrest0', b'5?#" "$#" "$ 1?#" "$# " "$ 7 300?;;#', b''),
     # the steady frame: wait out the rest after each key, until it is 0
     ('steady', b'20 1( ? % :( :\' 0) ; : ) ; "."$ 9 1( ? % :( :\' 0) ; : ) ; "."$', b'ab'),

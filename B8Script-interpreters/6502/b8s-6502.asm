@@ -98,8 +98,9 @@ VFLAGS  EQU     VERSION*256+30h+CHECKED ; the version-and-flags cell: the
 ;  To push: DEX, store TL/TH at DSL,X/DSH,X, then set TL/TH. To drop: load
 ;  TL/TH from DSL,X/DSH,X and INX. The code may change A, Y, X (it is the
 ;  stack index, so it must stay consistent on return) and zero page $04-$06
-;  and $08-$09; it must keep IP ($00/$01) and the hardware stack balanced. On
-;  return TL/TH are the TOS. Zero page $0A-$0F is free for the code's own use.
+;  and $08-$09; it must keep IP ($00/$01), $10-$15 and the hardware stack
+;  balanced. On return TL/TH are the TOS. Zero page $0A-$0F is free for the
+;  code's own use.
 ; -----------------------------------------------------------------------------
 IP      EQU     00h             ; 00-01 reading position
 TL      EQU     02h             ; TOS low
@@ -122,7 +123,7 @@ PLACE   EQU     06h             ; 06-07 (T2 and $07) the address of the
                                 ;   only if it also leaves a stack overrun,
                                 ;   whose report then shows a wrong place.)
 RSV     EQU     LET+35h         ; S as it was before this character
-KEYBUF  EQU     LET+7Ah         ; a key held back by the break check (0: none)
+KEYBUF  EQU     14h             ; a key held back by the break check (0: none)
 ; The error report runs after the program, so it may use the zero page that
 ; machine code has ($0A-$0F):
 CL      EQU     0Ah             ; 0A-0B where the reported line starts
@@ -131,16 +132,15 @@ CL      EQU     0Ah             ; 0A-0B where the reported line starts
 ; -----------------------------------------------------------------------------
 ;  Memory map
 ;
-;    0000-00FF  zero page: the variables above
+;    0000-00FF  zero page: the variables above, and HEAP at 10-11, PEND at
+;               12-13 (checked), KEYBUF at 14 (checked) and CDOWN at 15
 ;    0100-01FF  hardware stack = return stack, S starts at FF
 ;    0200       DSL, data stack, low bytes (X = FC when empty: 252 cells)
 ;    0300       DSH, data stack, high bytes
 ;    0400       LET  letter cells: A..Z at +00..+33, a..z at +40..+73 (a word
-;               cell is 64 bytes below its variable), heap pointer at +7C,
-;               the n~? line buffer at +80..+FF. The checked build's cells
-;               are in the gaps: RSV at +35, PEND at +38, KEYBUF (the held
-;               key; $07 in the unchecked build) at +7A; and every build's:
-;               CDOWN at +79, and the event cells: EVL at +3A..+3D, EVH at
+;               cell is 64 bytes below its variable), the n~? line buffer
+;               at +80..+FF. In the gaps: the checked build's RSV at +35,
+;               and every build's event cells: EVL at +3A..+3D, EVH at
 ;               +74..+77.
 ;    0500       PROG the program text, NUL-terminated; the heap follows,
 ;               and its first two cells hold the heap limit and the
@@ -180,18 +180,18 @@ HEAPLIM EQU     0E0h-QK         ; the heap must stay below E000h (a page);
                                 ;   below DF00h in the QK builds, where
 CPAGE   EQU     HEAPLIM         ;   DF00h is the skip cache's page: the page
                                 ;   at the heap limit, which the heap never reaches
-HEAP    EQU     LET+7Ch         ; the heap pointer (the heap top)
+HEAP    EQU     10h             ; 10-11 the heap pointer (the heap top)
 ; The four event cells, 16 bits each, in two planes so that Y = the
-; event number indexes both: the low bytes at +3Ah-+3Dh (the gap above PEND in
-; the checked build, free in the other), the high bytes at +74h-+77h (the gap
+; event number indexes both: the low bytes at +3Ah-+3Dh (a gap above Z), the
+; high bytes at +74h-+77h (the gap
 ; above z). An event is set when its high byte is not 0: a body is never in
 ; page 0. The checked build's startup clears them with the rest of the letter
 ; page; the unchecked one clears the three that it uses.
 EVL     EQU     LET+3Ah
 EVH     EQU     LET+74h
-CDOWN   EQU     LET+79h         ; the break check's countdown (see pnext)
-PEND    EQU     LET+38h         ; checked: the program's end, where the heap
-                                ;   starts: it may not be released below it
+CDOWN   EQU     15h             ; the break check's countdown (see pnext)
+PEND    EQU     12h             ; 12-13 checked: the program's end, where the
+                                ;   heap starts: it may not be released below it
 LINEBUF EQU     LET+80h         ; n~? text, ending in CR
 RSLIM   EQU     20h             ; lowest S allowed (checked build)
 MSLOOP  EQU     40              ; n? inner loop count for about 1 ms; tune it
@@ -335,8 +335,8 @@ skc:    STA     CPAGE*256,X     ; an empty skip cache (a start of 0000h
         STA     IP+1
 st1:    JSR     getc
         BNE     st1             ; IP ends just past the NUL
-        IF      1-CHECKED
         STA     KEYBUF          ; (A = 0) no key held
+        IF      1-CHECKED
         LDY     #3              ; none of the events [1-[3 is set (the
 sev:    STA     EVH,Y           ;   checked build cleared them above)
         DEY
@@ -4481,8 +4481,10 @@ cf2:    STA     TL              ; TOS = A (low), Y (high)
         STY     TH
         RTS
 
-; '?' ( n -- c ) or ( -n -- addr )
-;   n > 0: wait about n ms for a key; 0 if none came
+; '?' ( n -- key rest ), ( 0 -- c ) or ( -n -- addr )
+;   n > 0: wait about n ms for a key; leave it, or 0 if none came, and on
+;          top the ms that were left (D): n for a key in the first ms, 0 if
+;          the time ran out
 ;   n = 0: wait for a key
 ;   n < 0: read a line of at most -n characters, with echo. The buffer
 ;          holds 127 characters and the CR: a bigger count is taken as 127.
@@ -4511,8 +4513,15 @@ kt4:    DEC     D0
         BNE     kt1
         LDA     D1
         BNE     kt1             ; A = 0 if the time ran out
-kt3:    LDY     #0
-        BEQ     cf2             ; always: TOS = A
+kt3:    LDY     TL              ; TOS is still the count: 0 for 0?, which
+        BNE     kt6             ;   leaves the key alone
+        LDY     TH
+        BEQ     cf2             ; (Y = 0: TOS = A)
+kt6:    LDY     #0
+        JSR     cf2             ; n?: TOS = the key, and on top of it
+        LDA     D0              ;   the rest
+        LDY     D1
+        JMP     pushay
 
 ; Backspace takes the last character back (and is echoed as it is), CR ends
 ; (stored, not echoed), every other key is stored and echoed until the line

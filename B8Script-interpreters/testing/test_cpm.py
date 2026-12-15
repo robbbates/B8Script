@@ -196,7 +196,7 @@ def ledit(data, keys, typed=None, room=None):
                 j = find(n if h else 32767)
                 while True:
                     out += num(j)
-                    s = readline(keys, out, 127, ask)
+                    s = readline(keys, out, 127, lambda: (ask(), out.extend(num(j))))   # back: the number again
                     out += b'\r\n'
                     if not s:
                         break
@@ -264,7 +264,8 @@ LEDIT_CASES = [
     ('Ctrl-C in insert mode, not saved', THREE, None, b'I\rfour\r\x03n'),
     ('Ctrl-C cancelled: the line starts again, after a new *', THREE, None, b'3 hal\x03xL\rQ\rn'),
     ('Ctrl-C cancelled twice at the prompt', THREE, None, b'\x03x\x03z2L\rQ\rn'),
-    ('Ctrl-C cancelled in insert mode: no *', THREE, None, b'I\rfo\x03xfour\r\rL\rQ\rn'),
+    ('Ctrl-C cancelled in insert mode: its line number again', THREE, None, b'I\rfo\x03xfour\r\rL\rQ\rn'),
+    ('Ctrl-C cancelled twice in insert mode', THREE, None, b'2I\r\x03xA\r\x03zB\r\rL\rQ\rn'),
 ]
 
 PROGRAMS = [('HEXDUMP', HEXDUMP_CASES, hexdump), ('LEDIT', LEDIT_CASES, ledit)]

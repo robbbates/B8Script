@@ -25,7 +25,10 @@ GROUPS = [
 # The menu lists each group's programs in alphabetical order, these first
 FIRST = ['programs/TINYBAS.B8S']
 # where the README says more than a line can
-HOW = {'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a range, XXXX: hh hh '
+HOW = {'programs/B8SCALC.B8S': 'i j k l move, Return edits the cell, /H is the help, /Q quits. A cell that starts '
+                               'with " is a label; anything else is a formula, such as A1 A2+ or 1 5 0 S (A1 to A5 added). '
+                               'Keep Checked on. To load a saved sheet, type /L and paste it.',
+       'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a range, XXXX: hh hh '
                            'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.'}
 
 # Each program's own keys, for the on-screen pad: (left side, right side), each a list of
@@ -34,6 +37,7 @@ HOW = {'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a
 # typing use the phone's keyboard as well.
 DIGITS = ['7 8 9', '4 5 6', '1 2 3', 'Bs 0 Ret']
 KEYS = {
+    'programs/B8SCALC.B8S': (['. i .', 'j k l'], ['/ Ret', '. Bs']),
     'programs/EVENTS.B8S': ([], ['y n', 'Spc']),
     'programs/MON.B8S': ([], ['Ret']),
     'programs/PI.B8S': ([], DIGITS),

@@ -19,7 +19,7 @@ interpreters. The events on the digits are decided and in the spec (see [Events 
 
 ## Where it came from
 
-B8SCALC (`experiments/b8scalc/`), a spreadsheet whose formulas are B8Script, worked, but it was fragile:
+B8SCALC (in `programs/`), a spreadsheet whose formulas are B8Script, worked, but before `[0` it was fragile:
 
 - A formula that consumes the stack below it, such as `+` on its own or `;`, eats the guard values the sheet puts under each formula. That stops a checked build and may crash an unchecked one.
 - Counting what a formula left took a guard-and-count loop of about 37,000 cycles per cell (Z80 base build).

@@ -1,6 +1,9 @@
 # WORDY's word lists
 
-[WORDY](../games/tweet280/WORDY.TXT) (a tweet game, see [tweets.md](tweets.md#wordy)) hides its 16 words in one string of 65 characters. Swap in another string and it plays with another set of words. Here are some to choose from, and how to make your own.
+[WORDY](../games/tweet280/WORDY.TXT) (a tweet game, see [tweets.md](tweets.md#wordy)) hides its 16 words in one string of 65 characters. Swap in another string and it plays with another set of words. Here are a dozen to choose from, and how to make your own.
+
+The words aren't printed here, so you can play a list fresh. To see what a list holds, run
+`python3 wordy.py --show STRING` in `B8Script-interpreters/testing/`.
 
 ## Putting a list in
 
@@ -21,16 +24,15 @@ The repository's own tests expect the shipped list (one checks a loss against th
 
 ## Themed lists
 
-The answers are in the right-hand column, so look away if you want to play that list fresh.
-
-| Theme | String | Its words (spoilers) |
-|---|---|---|
-| Space | `34;C0C;0BC0AB>;0A03>=867C834BD8CB:84B86<0;?70BCA>I>=40AC74;8G4=>=` | delta atlas stars solar radon night tides suits skies sigma alpha astro ozone earth helix xenon |
-| Computers | `FA8C4A0B4364B2>A4=C4A403B74;;014;>682><<0334A4B4C>:4=>34B>ACBC02:` | write erase edges score enter reads shell label logic comma adder reset token nodes sorts stack |
-| Radio | `4;<4A>64A0C43D<<H0A3B?0A:=>1BF44?;0C4C74A0=64<8CB?>CB:43B4=3B:8?B` | elmer roger rated dummy yards spark knobs sweep plate ether range emits spots skeds sends skips |
-| Animals | `2A01B=08;;0<0334A0E4=4FCB=0:46A4C>03B7A4F70;406;4;0=38=6>CC4A>18=` | crabs snail llama adder raven newts snake egret toads shrew whale eagle eland dingo otter robin |
-| Food | `;4<>=027>=8>=DCCH40BC02>BHAD?40ABF44CA40C0ACBD60A>0BC>0BCA>DC7H<4` | lemon nacho onion nutty yeast tacos syrup pears sweet treat tarts sugar roast toast trout thyme |
-| Winter | `B>2:BC0AB=>FH0A3B;44CA44B;>?4<14A8364;E4B;43B20A5;D55A>BCA40C>0BC` | socks stars snowy yards sleet trees slope ember ridge elves sleds scarf fluff frost treat toast |
+| Theme | String |
+|---|---|
+| Space | `34;C0C;0BC0AB>;0A03>=867C834BD8CB:84B86<0;?70BCA>I>=40AC74;8G4=>=` |
+| Computers | `FA8C4A0B4364B2>A4=C4A403B74;;014;>682><<0334A4B4C>:4=>34B>ACBC02:` |
+| Radio | `4;<4A>64A0C43D<<H0A3B?0A:=>1BF44?;0C4C74A0=64<8CB?>CB:43B4=3B:8?B` |
+| Animals | `2A01B=08;;0<0334A0E4=4FCB=0:46A4C>03B7A4F70;406;4;0=38=6>CC4A>18=` |
+| Food | `;4<>=027>=8>=DCCH40BC02>BHAD?40ABF44CA40C0ACBD60A>0BC>0BCA>DC7H<4` |
+| Winter | `B>2:BC0AB=>FH0A3B;44CA44B;>?4<14A8364;E4B;43B20A5;D55A>BCA40C>0BC` |
+| Music | `0D38>?4A0;1D<DB82;45B70A?8C27>A=B8=6B>=6BH=C7H<=B>=827>8A443BC055` |
 
 ## Mixed lists
 

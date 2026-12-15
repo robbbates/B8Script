@@ -47,6 +47,11 @@ body) and its open questions.
   The recursive search stays; it ponders its answer to your predicted reply while you type, and a key interrupts it.
   After the `n?` stage. Duet, Opus high.
 
+- **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
+  2026-12-15). `docs/programs/` has B8SCALC, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS, SUPERTRK,
+  NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB, and CHESS after its pondering stage. Alongside the `.TXT`
+  reformat or before it. Duet, Opus medium.
+
 ## Later
 
 - **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way, such as a small

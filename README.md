@@ -82,6 +82,12 @@ B8Script is copyright 2026 Robb Bates ([@robbbates](https://github.com/robbbates
 - **The licence and the credit go with every copy,** including the `Required Notice:` line at the top of [`LICENSE.md`](LICENSE.md). Don't present the work, or your changes to it, as anyone else's.
 - **Commercial use needs permission first:** putting it in a product, selling it, or anything else that makes money from it. [Open an issue](https://github.com/robbbates/B8Script/issues) to ask.
 
+## AI content disclaimer
+
+Robb Bates invented B8Script from scratch, knowing nothing of the other languages in its family ([the spec compares them](docs/b8script.md#appendix-f-the-family)). VTL was a vague inspiration, and the one thing he took from it was a single character for each command. He wrote the first interpreter, for the Z80 under CP/M, by hand.
+
+The current interpreters were created or refined by AI, and so was much of the rest of this repository: the spec's present wording, the reference interpreter and its tests, the web player, many of the games and programs, and the docs. All of it was done to Robb's direction: he makes every decision about the language, reviews the work, and plays the games.
+
 > There once was a game small and sweet
 > That Mr. Bates crammed in a tweet
 > With all the fluff stripped

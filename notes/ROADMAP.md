@@ -30,9 +30,7 @@ Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the 
 - **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
   `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
   same (`b8strip.py --same` for each program, tweets included): that is the whole test.
-- **The Objects kit** ([prompts/objects.md](prompts/objects.md)): is an object style ever better in B8Script, and
-  what is the smallest kit for it? An experiment in `experiments/objects/`, measured against plain versions. It may
-  show a hole in the language. Duet, Opus high.
+- **Where the Objects work goes** (PR 108): an idiom in idioms.md, an experiment only, or dropped. Robb's call.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known
@@ -63,6 +61,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 108, the Objects experiment (`experiments/objects/`): a settings dialog written plainly (FORMP) and
+  with a 22-byte kit (FORMO: `G` sends, `P` reaches a property of self). Same size, about 5% slower, and a new kind
+  of widget is added without editing an old word; sharing is by copy ("has the same properties as"). No language
+  hole found.
 - 2026-12-15: PR 107, four new games: INVADERS (280: four rows of eight as rotating cells, no bombs), CHOMP
   (277: a perfect player from a 330-position table, checked against a Python solver), WORDY (277: 16 words chained
   4 bytes apart, letters shifted by 49; `testing/wordy.py` makes the string), and MORRIS (928, full size: two

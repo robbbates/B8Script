@@ -12,6 +12,7 @@
   - [Tables kit](#tables-kit)
   - [Stack kit](#stack-kit)
   - [Locals kit](#locals-kit)
+  - [Double kit](#double-kit)
   - [Files under CP/M](#files-under-cpm)
 - [Stack](#stack)
 - [Arithmetic, comparisons and flags](#arithmetic-comparisons-and-flags)
@@ -51,15 +52,17 @@ A kit is a set of words that many programs need, ready to paste at the top of a 
 
 ### Kit letters
 
-Every kit word has a standard letter, the one most programs already give it, so a reader who knows the kits knows what `M`, `R` or `L` does in any program. No letter means two things across the kits, so **any kits can be loaded together**.
+Every kit word has a standard letter, the one most programs already give it, so a reader who knows the kits knows what `M`, `R` or `L` does in any program. A letter means one thing in each kit, and the Loads with column below says which kits share none: the Double kit takes letters from the CP/M, Strings and Tables kits, and any other kits can be loaded together.
 
 | Letter | Kit | Word | Effect |
 | --- | --- | --- | --- |
 | `A` | Math | Absolute value | `( n -- |n| )` |
 | `B` | CP/M files | Call the BDOS | `( arg fn -- hl )` |
 | `C` | CP/M files | One part of a file name (used by P) | `( dst n -- )` |
+| `C` | Double | Negate a double | `( l h -- nl nh )` |
 | `D` | Console | Print a hex digit | `( n -- )` |
 | `F` | Tables | Fill a table of cells | `( v1 … vn n -- addr )` |
+| `F` | Double | Scaled multiply, a×b÷c | `( a b c -- n )` |
 | `H` | Console | Print a cell in hex | `( n -- )` |
 | `I` | Math | Minimum | `( a b -- min )` |
 | `J` | Math | Maximum | `( a b -- max )` |
@@ -69,13 +72,17 @@ Every kit word has a standard letter, the one most programs already give it, so 
 | `N` | Console | Read a number | `( -- n )` |
 | `O` | Stack | Pop from the heap stack | `( -- v )` |
 | `P` | CP/M files | Put a file name into an FCB | `( text fcb -- )` |
+| `P` | Double | Add two doubles | `( al ah bl bh -- sl sh )` |
 | `Q` | Strings | Compare two texts | `( a b -- flag )` |
+| `Q` | Double | Divide a double by a cell | `( l h d -- q r )` |
 | `R` | Random | Random number below n | `( n -- r )` |
 | `S` | Console | Print n spaces | `( n -- )` |
 | `T` | CP/M files | The file name on the command line | `( -- text )` |
+| `T` | Double | Multiply two cells into a double | `( a b -- l h )` |
 | `U` | Stack | Push onto the heap stack | `( v -- )` |
 | `V` | Locals | Make a variable local to the calling word | `( addr -- )` |
 | `W` | Strings | Where a character is in a list | `( c list -- i )` |
+| `W` | Double | Print a double | `( l h -- )` |
 | `X` | Math | Bitwise XOR | `( a b -- a^b )` |
 | `Y` | Console | Cursor to a row and column | `( row col -- )` |
 
@@ -86,13 +93,14 @@ Every kit word has a standard letter, the one most programs already give it, so 
 | [Math](#math-kit) | `M` `A` `I` `J` `X` | none | nothing | every kit |
 | [Random](#random-kit) | `K` `R` | `r` | `M` from Math | every kit |
 | [Console](#console-kit) | `L` `Y` `S` `N` `D` `H` | none | nothing (`H` needs `D`) | every kit |
-| [Strings](#strings-kit) | `Q` `W` | none | nothing | every kit |
-| [Tables](#tables-kit) | `F` | none | nothing | every kit |
+| [Strings](#strings-kit) | `Q` `W` | none | nothing | every kit but Double |
+| [Tables](#tables-kit) | `F` | none | nothing | every kit but Double |
 | [Stack](#stack-kit) | `U` `O` | `u` | nothing | every kit |
 | [Locals](#locals-kit) | `V` | none | nothing | every kit |
-| [CP/M files](#files-under-cpm) | `B` `C` `P` `T` | `b`, and `t` and `c` as scratch | a CP/M build on a Z80 or 8080 | every kit |
+| [Double](#double-kit) | `P` `C` `T` `Q` `W` `F` | none | nothing (`T` needs `P` and `C`, `Q` and `W` need `C`, `F` needs `T` and `Q`) | Math, Random, Console, Stack, Locals |
+| [CP/M files](#files-under-cpm) | `B` `C` `P` `T` | `b`, and `t` and `c` as scratch | a CP/M build on a Z80 or 8080 | every kit but Double |
 
-**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Everything but the CP/M kit takes 19, and all eight kits 23. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
+**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Math, Random, Console, Strings, Tables, Stack and Locals together take 19, and with the CP/M kit 23. The Double kit's six letters are three of CP/M's, both of Strings' and Tables' one, so it goes with the first set: a game that keeps a score past 32767 needs only its P, C and W. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
 
 **Where the letters came from.** `M` is modulo in 20 programs, `R` random and `K` the seeding key wait in 19, `L` a new line in 19, and `Y` the cursor word in 12. `A` is absolute value in 4 programs, `I` minimum in IDOL, `X` XOR in LIGHTS, `D` and `H` the hex printers in MON and HEXDUMP, `S` spaces in SKI and COPTER, `B` and `C` the CP/M gateway and name helper in HEXDUMP and LEDIT, and `N` a number reader in 7 programs. The rest are new. HEXDUMP and LEDIT call the CP/M kit's `T` and `P` `A` and `N`, which clashed with absolute value and the number reader; the programs keep their own letters, and the kit has new ones.
 
@@ -279,6 +287,74 @@ W runs on. When W's `]` returns, it jumps to S, where `}}%!` stores the old valu
 - **Three return entries per local, for as long as the word runs.** Every build guarantees 64. A recursive word with two locals takes seven entries per level (two locals and its own return address), more inside blocks, so deep recursion runs out sooner.
 - **It costs speed.** Each local runs about 17 characters per call: the call to V, V's body and the restore. A hand-written `x@{ … }x!` runs about 4, but misses any exit that skips its `}x!`. In a hot inner word, prefer the stack.
 - **The restore code is in V's text.** Don't redefine V while a word that used it is still running.
+
+### Double kit
+
+A double is a number in two cells, low cell under high cell, high on top: `( l h )` holds h×65536 + l, from −2,147,483,648 to 2,147,483,647 in two's complement. It is for scores, money, counts and timers past 32767, and for a product that would overflow a cell.
+
+```text
+"Double kit: P C T Q W F. Needs nothing. A double is ( l h ), high cell on top.";
+"P: ( al ah bl bh -- sl sh )  add two doubles, signed or unsigned alike";
+[P{%{32768+:{+:}<{32768+}}%-}+]
+"C: ( l h -- nl nh )  negate a double";
+[C%:~{0={~1-}-}%]
+"T: ( a b -- l h )  multiply two signed cells into a signed double. Needs P and C";
+[T:0<:{(~0)%:0<:{(~0)0%16 1({:0<{:+%:0<{:+}{%}-}({{:0}}P0)}1-:);{%;}}}-(C0)]
+"Q: ( l h d -- q r )  divide a signed double by a signed cell, truncating toward";
+"  zero as division does: r has the double's sign. q must fit in a cell, and d";
+"  must not be 0. Needs C";
+[Q:0<:{(~0){:0<:{(C0)}}%{32768+16 1({{:+%:0<{:+}{%}-32768+}{:}%{:}%<0=(:{-%1+%}0)}1-:);;32767&}(~%~%0)}(%~%0)]
+"W: ( l h -- )  print a signed double in decimal. Needs C";
+[W:0<(45'C0)0%{%}1(0 2 1({%:255&%256/0<+255&{%}%256*+10/%{256*+10/%}256*+%{%}}1-:);48+%{%}{:}%{:}%|);;:(':);]
+"F: ( a b c -- n )  a times b divided by c, truncating toward zero; a times b may";
+"  overflow a cell, the answer must not. Needs T and Q";
+[F{T}Q;]
+```
+
+Every word is signed except P, which is the same for both. Each word stands alone except where its comment names another, so a game that only adds to a score and prints it loads P, C and W. Four more jobs need no word:
+
+| Job | Code | Effect |
+| --- | --- | --- |
+| Subtract | `CP` | `( al ah bl bh -- dl dh )`: negate the second, then add |
+| A signed cell to a double | `:0<` | `( n -- n h )`: the high cell is −1 for a negative n, else 0 |
+| An unsigned cell to a double | `0` | `( u -- u 0 )` |
+| A double back to a cell | `;` | `( l h -- l )`: right when the value fits in a cell |
+
+A score past 32767: `s@ t@ 10 0P t!s!` adds 10 to the double in s and t, and `s@t@W` prints it.
+
+**The cost of each word.** Dispatches are the characters run per call on `ref.py`, as an average over random arguments; the time is a rough figure for the Z80 at 7.3728 MHz, from about 160 cycles a dispatch plus `*` and `/` at about 900 and 1,500 (see [benchmarks.md](benchmarks.md)). The stacks are the deepest each word goes, beyond its arguments on the data stack and from the call on the return stack (its own call included).
+
+| Word | Size | Dispatches | Z80 time | Data stack | Return stack |
+| --- | --- | --- | --- | --- | --- |
+| P add | 28 | 20 | 0.4 ms | +0 | 4 |
+| C negate | 14 | 16 | 0.4 ms | +1 | 3 |
+| `CP` subtract | | 36 | 0.8 ms | +1 | 4 |
+| T multiply | 73 | 680 | 15 ms | +3 | 10 |
+| T multiply, fast (below) | 143 | 119 | 4 ms | +5 | 6 |
+| Q divide | 107 | 680 | 15 ms | +2 | 8 |
+| W print | 106 | 1,090 | 40 ms | +14 | 5 |
+| F scaled multiply | 5 | 1,390 | 30 ms | +2 | 12 |
+
+Sizes count the body, from the letter to the `]`. W's time grows with the number of digits; the others hardly vary. A test, `B8Script-interpreters/testing/test_double.py`, runs every word here on `ref.py` against Python's own integers, over edge and random values; `--measure` prints the sizes, dispatches and stack depths, and the `*` and `/` each call runs, from which the times are reckoned.
+
+**The fast multiply** is twice the size and about four times faster: it takes the low cell straight from `*`, which keeps the low 16 bits of any product, and builds the high cell from the products of the bytes. It needs nothing else, so it also saves loading P and C for T:
+
+```text
+"T: ( a b -- l h )  multiply two signed cells into a signed double: the fast one";
+[T{:}%{:}%*{{:}%256/0<+{:}%:255&%256/0<+{{:}%*%}*%:255&{256/0<++}{{%255&%:255&%256/0<+{{:}%*%}*}}{%}%:255&{256/0<+{%}+%}+{%}%256/0<+255&+256/;+}%]
+```
+
+**How the carry works.** B8Script compares signed, but a carry is an unsigned question: the low cells carry exactly when their sum, taken as unsigned, is smaller than either of them. Flipping the top bit of both sides with `32768+` turns an unsigned compare into a signed one, so P flips bl, adds al to it (which gives the flipped sum), and compares the flipped sum with the flipped bl: the flag is −1 on a carry. Flipping the sum back and subtracting the flag from ah adds the carry; then bh is added. C uses the same rule: a double is negated by inverting both cells and adding 1, and that 1 carries into the high cell only when the low cell was 0. So the low cell becomes `~` of itself, and the high cell its inverse (`~1-`), plus 1 when the low cell was 0.
+
+**How the multiply works.** T makes both cells positive, keeping their signs on the return stack, and does shift-and-add: the multiplier goes in the high half of a double with 0 below it, and the multiplicand waits under it. Sixteen times, the double shifts left one bit, and when the bit that falls off the top was 1, the multiplicand is added in with P. The multiplier's bits leave from the top as the product's bits fill in from the bottom, so after the sixteenth shift the double is the product. The shift is `:+` on the low cell, and `:+` on the high cell less the bit carried out of the low one: `:0<` reads that bit as −1 before the low cell doubles. If the signs differed, C negates the product. Products of 32768 (from −32768) work, as the shifts treat the cells as unsigned.
+
+**How the divide works.** Q is the same machine run backwards, a restoring division. It makes the double and the divisor positive, keeping the signs. The remainder lives in the high cell and the quotient in the low cell. Sixteen times, the double shifts left, and if the high cell is now at least the divisor (an unsigned compare, made with `32768+` as in P), the divisor is taken off the high cell and 1 is added to the low cell, the quotient bit just made room for. The divisor is at most 32768, so the remainder never needs a seventeenth bit. Then the quotient takes the sign of the double times the divisor's, and the remainder the sign of the double, as `/` gives them. A quotient that doesn't fit in a cell comes out wrong without a warning, as does a divisor of 0.
+
+**How the print works.** W prints a minus sign and negates a negative double, then divides it by 10 again and again, a byte at a time from the top: each step divides the remainder so far times 256 plus the next byte, which is below 2,560 and fits in a cell. Each remainder is a digit, kept on the data stack above a 0 until the double is 0; then the digits come off in order. That is why W's data stack goes 14 deep at 10 digits.
+
+- **Letters shared with other kits.** P, C and T are the CP/M kit's letters too, Q and W the Strings kit's, and F the Tables kit's. A program that needs one of those kits with this one gives one side's word a free letter (`E`, `G` or `Z`) in its own copy, and changes the calls that use it.
+- **A double in variables** is two cells: `s@t@` fetches it as `( l h )`, and `t!s!` stores it back. In a block at a, `a@@ a@2+@` fetches one and `a@2+! a@!` stores it.
+- **Compare two doubles** by subtracting. `CP|0=` is true when they are equal, always. `CP%;0<` is true when the first is smaller, as long as their difference fits in a double: values within about two billion of each other.
 
 ### Files under CP/M
 
@@ -488,7 +564,7 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | One-test range | `32767&30<` | Masking makes a negative large, so one compare checks 0–29 (BRKOUT28) |
 | One-test range by wrapping | `32767+3~>` | True outside 1–32766: adding 32767 wraps 1–32766 onto −32768 to −3, and every other value onto −2 and up (TBSIZE) |
 | Unsigned compare | `32768+` on both sides, then `<` | Flipping both sign bits turns the signed compare unsigned (TINYBAS). Adding 32768 flips bit 15 as XOR would: its carry falls off the top |
-| Numbers past 32767 | `y@9999>( 10000~y^; 1x^; 0)` | Keep x×10000+y in two cells and carry (G2048, IDOL money) |
+| Numbers past 32767 | `y@9999>( 10000~y^; 1x^; 0)` | Keep x×10000+y in two cells and carry (G2048, IDOL money); for full 32-bit numbers, the [Double kit](#double-kit) |
 | Percentage in 16 bits | `s@5*7/;` | s×1000/1400 reduced so it never overflows (GREED) |
 | Fixed-point multiply without overflow | `[T :0<{%:0<}-m! :0<(~0)% :0<(~0) 100/n!k! 100/ :k@* % n@*100/; + % :n@* % k@*100* ++ m@(~0)]` | `( a b -- a*b/100 )` for values in hundredths. With a = 100aq+ar and b = 100bq+br, the product over 100 is 100·aq·bq + aq·br + ar·bq + ar·br/100, and no part overflows unless the answer does; m keeps the sign, truncating toward zero (B8SCALC) |
 | Fixed-point divide without overflow | `[Q :0<{%:0<}-m! :0<(~0)% :0<(~0)k! k@/n! 2 1( { 0 0 10 1( { :k@n@-<0=( k@n@-- %1+% 0)( n@+ 0) } 1-:); n! %10*+ } 1-:); m@(~0)]` | `( a b -- a*100/b )`: the whole quotient, then two digits by long division. 10 × the remainder can overflow, so the remainder is added ten times modulo the divisor (as acc − (d − r) once acc ≥ d − r), counting the wraps (B8SCALC) |

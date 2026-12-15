@@ -1400,8 +1400,9 @@ keyn:   movzx   ecx,bx                  ; the wait in ms (0: for ever)
         mov     [v_q0],eax              ; the time at the start
         mov     [v_q0+4],edx
         call    getk                    ; (keeps ECX: n)
-        movzx   eax,al
-        push    eax                     ; the key, or 0, under the rest
+        mov     bl,al                   ; (EBX's high word is the arena's,
+        mov     bh,0                    ;   as a cell's must be)
+        push    ebx                     ; the key, or 0, under the rest
         jz      .kn3                    ; none came: none left
         cmp     byte [V(v_iscon)],0
         je      .kn3                    ; not a console: none left
@@ -1414,7 +1415,7 @@ keyn:   movzx   ecx,bx                  ; the wait in ms (0: for ever)
         sub     ecx,eax
         jnc     .kn4
 .kn3:   xor     ecx,ecx
-.kn4:   mov     ebx,ecx
+.kn4:   mov     bx,cx                   ; (EBX's high word stays the arena's)
         jmp     ebp
 .kn0:   call    getk
         jmp     kt3

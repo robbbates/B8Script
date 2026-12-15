@@ -360,8 +360,12 @@ def main():
         import gamecheck, test_programs
         for name in ('harness-chk', 'harness'):
             exe = os.path.join(OUT, name)
-            fails += gamecheck.compare(name, lambda p, i, x, exe=exe: Run(exe, p, i, maxsteps=3_000_000 * x).run(),
-                                       gamecheck.programs_for(set()), False, RETBYTE)
+
+            def run(p, i, x, exe=exe):
+                r = Run(exe, p, i, maxsteps=3_000_000 * x)
+                return r.run(), r.ended
+            fails += gamecheck.compare(name, run, gamecheck.programs_for(set()), False, RETBYTE,
+                                       checked=name == 'harness-chk')
         fails += test_programs.check_builds(os.path.dirname(OUT), cpus=('c',))
         for checked in (True, False):
             fails += tinybas(checked, verbose)

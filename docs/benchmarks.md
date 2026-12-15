@@ -138,15 +138,15 @@ How deep each program's two stacks go, in cells (on the return stack, entries). 
 
 Every build holds at least 64 cells on each stack (see [Execution model](b8script.md#execution-model) in the spec), so everything here runs on every build. The table matters for a build with less RAM, such as a microcontroller. The figures are peaks under the tests' key sequences, not proven worst cases: a longer game or another position can go a little deeper, so leave some margin.
 
-- **The return stack** grows by one entry for each word called, each open block (a `(` keeps its start there until its `)`), and each value parked with `{`. Recursion is what drives it up: Tic-tac-toe's search holds four entries per level, and Chess's search is the other deep one. Reversi's search goes as deep with no recursion: it runs from the idle event, on top of the game's wait for a key.
+- **The return stack** grows by one entry for each word called, each open block (a `(` keeps its start there until its `)`), and each value parked with `{`. Recursion is what drives it up: Chess's search goes deepest, and Tic-tac-toe's holds four entries per level. Reversi's search goes as deep with no recursion: it runs from the idle event, on top of the game's wait for a key.
 - **The data stack** grows with what a program keeps stacked while it works. Tetris goes deepest. B8SCALC's shows `full`: a formula that leaves more than one value is made to fill the data stack on purpose, so that the error event `[0` catches it. Its own work goes 7 deep.
 
 | Program | Data stack | Return stack |
 |---|---|---|
 | `programs/B8SCALC` | full (7) | 15 |
+| `games/CHESS` | 29 | 36 |
 | `games/TETRIS` | 30 | 13 |
 | `games/tweet280/TICTAC` | 26 | 30 |
-| `games/CHESS` | 23 | 27 |
 | `games/REVERSI` | 8 | 28 |
 | `games/NIBBLE` | 25 | 18 |
 | `programs/FORM` | 19 | 8 |

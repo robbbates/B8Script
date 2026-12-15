@@ -91,7 +91,7 @@ Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `HOPPER.B8S` | **Hopper**: get across five lanes of traffic, from the bottom row to the top. Each crossing scores 1 and speeds the traffic up; a car on you ends the game. The sides wrap. | Press a key, then i up, j left, k down, l right. |
 | `INVADERS.B8S` | **Invaders**: shoot all 32 before they land. The formation marches, steps down at each edge and speeds up as it thins. No bombs. The end shows how many are left. | Press a key, then j left, l right, space fires. |
 | `CHOMP.B8S` | **Chomp**: bite a 4 × 7 bar of chocolate, and whoever eats the poisoned square loses. The computer plays perfectly; it says wait while it works out every position. | A row (1–4), then a column (1–7). |
-| `WORDY.B8S` | **Wordy**: guess the 5-letter word in six tries. A capital is right, a small letter is in the word elsewhere, a dot is not in it. Paste a new string of words from [`docs/tweets.md`](../docs/tweets.md#wordy) for new words. | Press a key, then type five letters per guess. |
+| `WORDY.B8S` | **Wordy**: guess the 5-letter word in six tries. A capital is right, a small letter is in the word elsewhere, a dot is not in it. For new words, themed or mixed, paste in a list from [`docs/wordy-lists.md`](../docs/wordy-lists.md). | Press a key, then type five letters per guess. |
 
 ### Speed of the real-time tiny games
 

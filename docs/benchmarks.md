@@ -179,10 +179,10 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet140/LIGHTS14` | 6 | 3 |
 | `games/tweet140/SIMON` | 6 | 3 |
 | `games/tweet280/BLACKJCK` | 6 | 6 |
+| `games/tweet280/INVADERS` | 6 | 5 |
 | `games/tweet280/NIM357` | 6 | 5 |
 | `programs/MANDEL` | 6 | 4 |
 | `programs/SIEVE` | 6 | 6 |
-| `games/tweet280/INVADERS` | 6 | 5 |
 | `games/tweet140/HILO` | 5 | 3 |
 | `games/tweet140/LIGHTK` | 5 | 3 |
 | `games/tweet140/LIGHTR14` | 5 | 3 |

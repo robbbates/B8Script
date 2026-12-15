@@ -21,8 +21,8 @@ the object at hand). The first sketch in the ROADMAP is about 40 bytes. Things t
   same properties as" another and borrows from it, with no inheritance chain, so properties can't clash. A
   prototype or delegation style is close to that. Compare them on size and clarity.
 - **Properties by number** (`3G@`, as IDOL keeps its state block) and how a reader is meant to know what 3 is.
-- **Letters:** only `E`, `G` and `Z` belong to no kit (idioms.md, "Kit letters"). The Double kit may want some of
-  them too: see `notes/prompts/double-kit.md`.
+- **Letters:** pick what reads best. Kit letters may overlap with another kit's when the two are unlikely to be
+  loaded together; a user renames a word if they clash (Robb, 2026-12-14).
 
 ## Before writing code
 

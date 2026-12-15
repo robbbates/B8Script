@@ -30,10 +30,11 @@ of `a × b`. Add anything else that falls out cheaply, such as negate, or turnin
   is correct, and give both sizes.
 - **Signed or unsigned:** say which each word is, and make the signed cases correct where the word is signed. The
   print and the scaled multiply must handle negative values.
-- **Letters.** Only `E`, `G` and `Z` belong to no kit, and the rule is that any kits can be loaded together. Six
-  words don't fit in three letters. Propose a way: one dispatching word (`n G` runs operation n), the "More than 26
-  words" table idiom, or something better. Put it to Robb with a "Recommendation:" before you write the kit into
-  idioms.md.
+- **Letters.** Give each word the letter that reads best. Kit
+  letters may overlap with another kit's when the two are unlikely to be loaded together: with 26 letters some
+  overlap is expected, and a user renames a word if two kits clash (Robb, 2026-12-14). Say which kits it overlaps
+  in the kit-letters tables of idioms.md ("Loads with"), and change the line there that says no letter means two
+  things, to match.
 
 ## Tests
 

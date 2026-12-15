@@ -65,8 +65,9 @@ limit, that `docs/tweets.md` matches the files, and the counts in the READMEs; t
 medium). They run beside the tiny games; when their PRs meet, rebuild `web/b8script.html` with `web/build.py` and
 merge the list rows by hand. Each new or reworked program gets a walk-through for Robb.
 
-**Also written:** `double-kit.md` (Opus medium) and `objects.md` (Opus high), both for Duet; neither meets the
-others' files but in the kit letters (only E, G and Z are free: whichever lands second takes what's left).
+**Also written:** `double-kit.md` (Opus medium) and `objects.md` (Opus high), both for Duet; they meet only in
+idioms.md's kit tables. Kit letters may overlap between kits unlikely to be loaded together; users rename on a clash
+(Robb, 2026-12-14).
 
 **Then, before the freeze:** the rethink pass is done (2026-12-14); the reformat (last, once every program change is
 in), then the freeze itself.

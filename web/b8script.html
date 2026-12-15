@@ -378,6 +378,11 @@ class B8 {
     this.rs = [];
     this.inp = Array.from(o.inp || []);      // typed keys not yet read
     this.timed = (o.timed || []).map(([n, k]) => [n, Array.from(typeof k === 'number' ? [k] : k)]);
+    // keys pressed when a test's clock gets to their ms: the clock (ms) moves only
+    // in a test's n? (not live), as ref.py's keys_at
+    this.keysAt = (o.keysAt || []).map(([t, k]) => [t, Array.from(typeof k === 'number' ? [k] : k)])
+      .sort((a, b) => a[0] - b[0]);
+    this.clock = 0;
     this.pressed = [];                       // pressed keys, for the next look
     this.keybuf = 0;                         // a key held for the next ?
     this.ev = [0, 0, 0, 0];                  // the event cells
@@ -468,6 +473,7 @@ class B8 {
 
   look() {                // one look at the keyboard: a pressed key, or 0
     while (this.timed.length && this.out.length >= this.timed[0][0]) this.pressed.push(...this.timed.shift()[1]);
+    while (this.keysAt.length && this.clock >= this.keysAt[0][0]) this.pressed.push(...this.keysAt.shift()[1]);
     return this.pressed.length ? this.pressed.shift() : 0;
   }
 
@@ -702,7 +708,7 @@ class B8 {
       else { this.pop(); this.push(l); }
       return;
     }
-    const k = this.getk();
+    let k = this.getk();
     if (k === null) { this.call(1, this.at, STUB_BRK); return; }
     if (n > 0) {                               // n?: ( -- key rest )
       let rest = k ? n : 0;                      // a key at the first look: all of n is left
@@ -713,6 +719,18 @@ class B8 {
       } else if (!k && this.live) {
         this.waitAt = this.at; this.waitUntil = this.now() + n;
         throw WAIT;
+      } else if (!k) {                         // a test: the clock runs to a key or the end
+        rest = n;
+        if (this.keysAt.length && this.keysAt[0][0] < this.clock + n) {
+          const t = Math.max(this.keysAt[0][0], this.clock);
+          rest -= t - this.clock;
+          this.clock = t;
+          let k2 = this.look();
+          if (k2 === 3) { this.ctlc(false); k2 = null; }
+          if (k2 === null) { this.line = null; this.call(1, this.at, STUB_BRK); return; }
+          k = k2;
+        }
+        if (!k) { this.clock += rest; rest = 0; }
       }
       this.waitAt = -1; this.pop(); this.push(k); this.push(rest);
       return;

@@ -478,15 +478,7 @@ Guess the hidden 5-letter word in six tries. Press a key to start (its timing pi
 - **The mark is the letter.** A right letter is printed with `32-`, upper case; a present one is printed as it was typed, lower case; an absent one becomes `46`, a dot. Typed keys are made lower case with `32|`.
 - **The tries count down by flag.** `c@5<1~t^&` adds −1 to t and ANDs the flag: the loop goes on while a letter was wrong and tries are left.
 
-For a new set of words, paste one of these over the string in the program, after the first quote. `wordy.py` in `testing/` makes more from its list of common words, and `wordy.py --show` lists the words a string holds.
-
-```text
-F>D=30=240A;H027CA08C7A>F834=8424G02C>0BC0BC4E4AH84;3>D67D<83>=DC
-D=34A>0BCA0<?>;0A8?4=>8B4;34A08=H027CA08CADBC>G82;8=6A8=3A0=:=02:
-A40270C2740EH40BC0?8A40;<8=>A414;0B4A>2:H>D=6A>F=>C27D<0=4E4A8E4A
-CADBCA814AA>A8364E4AH84;3>8=6A>0=4E4A8683A05C>=82>D2740EH>DC7>D=3
-?;D<1A40:>0;0??;4<?CH>DC7>D=3>I4=>1;4GCA0;8:4;8C40C4=>C2740EH>D=6
-```
+For a new set of words, themed or mixed, see [WORDY's word lists](wordy-lists.md): ready-made lists and how to put one in the program.
 
 [↑ Back to top](#tweet-games)
 

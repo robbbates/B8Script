@@ -2,10 +2,12 @@
 
 usage: stackdepth.py [NAME...]
 
-Runs the scripted play of test_tweets.py, test_games.py, test_programs.py and
-test_chess.py on the reference interpreter (ref.py), and records the deepest
-the data stack and the return stack get for each program. It prints a
-Markdown table for "Stack depth" in docs/benchmarks.md.
+Runs the scripted play of test_tweets.py, test_games.py, test_programs.py,
+test_chess.py and test_b8scalc.py on the reference interpreter (ref.py), and
+records the deepest the data stack and the return stack get for each program.
+It prints a Markdown table for "Stack depth" in docs/benchmarks.md. A stack
+filled to ref.py's limit was overrun on purpose (B8SCALC makes a formula that
+leaves too many values overflow): it shows as "full".
 
 With NAMEs (such as HURKLE CHESS), only the tests of those programs run. The
 whole corpus takes about five minutes.
@@ -55,6 +57,8 @@ if not want or any(n in progs for n in want):
     suites.append(('test_programs.py', []))
 if not want or 'CHESS' in want:
     suites.append(('test_chess.py', []))
+if not want or 'B8SCALC' in want:
+    suites.append(('test_b8scalc.py', []))
 
 os.chdir(here)
 for mod, args in suites:
@@ -101,4 +105,4 @@ for code, (d, r) in peak.items():
 print('| Program | Data stack | Return stack |')
 print('|---|---|---|')
 for n, (d, r) in sorted(table.items(), key=lambda kv: (-max(kv[1]), kv[0])):
-    print(f'| `{n}` | {d} | {r} |')
+    print(f'| `{n}` | {"full" if d >= ref.DS_MAX else d} | {"full" if r >= ref.RS_MAX else r} |')

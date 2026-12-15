@@ -19,6 +19,7 @@ The numbers come from `notes/corpus_stats.py` (run from the repository root) and
   - [Over, rot and pick](#over-rot-and-pick)
   - [Stack depth](#stack-depth)
 - [Bits](#bits)
+  - [Multi-cell arithmetic](#multi-cell-arithmetic)
 - [Data](#data)
   - [Arrays](#arrays)
   - [More than 26 names](#more-than-26-names)
@@ -45,21 +46,22 @@ Every printable character already has a job, so a gap closes in one of three way
 | Unsigned compare and printing | `32768+` on both sides; no unsigned print | Left as is: an idiom |
 | Negative literals | `5~`, one more dispatch when it runs | Settled by the `~` change |
 | Over, rot, pick | `{:}%`, or a throwaway variable | Left as is |
-| Stack depth | None; a sentinel value | Open (see [Errors](#errors)) |
+| Stack depth | None; a sentinel value | Left as is: `[0` catches overruns |
 | XOR | Math kit `X`, or a known-bit add or subtract | Settled: a word |
 | NOT | `~1-`, or `0=` for a flag | Settled by the `~` change |
 | Shifts | `:+` left; `/` by a power of two right | Left as is: idioms |
+| Multi-cell (carry) arithmetic | Base-10000 cells with a decimal carry (IDOL, G2048) | Decided: a Double kit, to build |
 | Arrays | Tables kit `F`; `v@i@:++@` | Left as is |
 | String compare | Strings kit `Q` | Left as is: a kit |
-| More than 26 names | Heap blocks, numbered cells | Open |
+| More than 26 names | Heap blocks, numbered cells | Left as is |
 | Locals | Locals kit `V` (dynamic scope) | Done as a kit (PR 84) |
-| Parameters | The stack, or `nV n!` | Open |
+| Parameters | The stack, or `nV n!` | Left as is |
 | Leaving a word from inside blocks | The `E` idiom | Left as is: an idiom |
-| Code as values | Anonymous blocks and the eval word | Open |
-| Error catching and recovery | None: a checked build stops | Open: [system.md](system.md), [overrides.md](overrides.md) |
+| Code as values | Anonymous blocks and the eval word | Waits for the Objects kit experiment |
+| Error catching and recovery | The error event `[0` | Settled (PR 93) |
 | Hex loads need a hand count | `n_:x! `hex ;` | Left as is |
 | I/O ports | Machine code | Left as is |
-| System values | Per build, in implementing.md | Open: [system.md](system.md) |
+| System values | The heap limit and the version-and-flags cell, the first two heap cells | Settled: no table (PR 100) |
 | Storage | CP/M kit, or machine code | Left as is: a kit |
 | Floating point | None | Not planned |
 
@@ -91,7 +93,7 @@ Every printable character already has a job, so a gap closes in one of three way
 
 ### The free string escapes
 
-**Unused, not lacking**, but the one cheap place left for printing features. After `/` in a string, every punctuation character from 21h to 3Fh except `/` and `"` means "that character": `/#` prints `#`, which a string can hold anyway. No program uses any of them, so about 20 escapes are free.
+**Unused, not lacking**, but the one cheap place left for printing features. After `/` in a string, every punctuation character from 21h to 3Fh except `/` and `"` means "that character": `/#` prints `#`, which a string can hold anyway. No program prints any of them, so 19 escapes are free (`/;` took one). **Reserved** (Robb, 2026-12-14): the spec says not to rely on them, so a 1.x can give them a meaning.
 
 | Escape (an idea) | Would print |
 |---|---|
@@ -111,11 +113,15 @@ A native over would save about 2 characters at each variable site and 3 at each 
 
 ### Stack depth
 
-**Lacks:** any way to read how deep either stack is. **Today:** a sentinel pushed first (`12345` … `12345=0=`) catches leaks while debugging; IDOL's digit printer stacks digits above a −1 marker. Depth is option C in [overrides.md](overrides.md); B8SCALC wanted it to count a formula's results.
+**Lacks:** any way to read how deep either stack is. **Today:** a sentinel pushed first (`12345` … `12345=0=`) catches leaks while debugging; IDOL's digit printer stacks digits above a −1 marker. Depth is option C in [overrides.md](overrides.md); B8SCALC wanted it to count a formula's results. **Left as is** (Robb, 2026-12-14): the error event `[0` now catches an overrun, B8SCALC included.
 
 ## Bits
 
 **XOR** is the Math kit's word `X`, `[X{:}%{:}%&{|}-]`, used by LIGHTS and NIM357; where a bit is known, an add or a subtract does the job (idioms.md, *Bits, bytes and hex*). A fast XOR in machine code is in [ROADMAP.md](ROADMAP.md), under Known. **NOT** of a value is `~1-` (2 uses), of a flag `0=` (528 uses). **Shifts:** left is `:+`, right is `/` by a power of two (`2/;` is fast in every build). All **settled** as idioms or kit words.
+
+### Multi-cell arithmetic
+
+**Lacks:** a carry, a high word, anything past 16 bits. **Today:** two cells in base 10,000 with a decimal carry (IDOL's money, G2048), which prints easily but can't multiply or divide across cells. Options weighed (2026-12-14): a kit in B8Script; machine-code kit words per CPU; `*` leaving both halves `( a b -- lo hi )` as `/` leaves `( q r )`, a language change; or the idiom as is. **Decided** (Robb, 2026-12-14): **a Double kit**, functional though slow: two-cell numbers (low, high), add, subtract, a 16 × 16 → 32 multiply, a 32 ÷ 16 divide, a print, and a scaled multiply `a b c → a×b÷c` through 32 bits. The carry of an add is an unsigned compare: the low sum is below an input. To build (ROADMAP.md).
 
 ## Data
 
@@ -136,7 +142,7 @@ The Tables kit closed the worst of it (creating and filling). `[` followed by a 
 
 ### More than 26 names
 
-**Lacks:** names beyond 26 variables and 26 words; the whole family shares the limit. 9 of the 29 games and main programs use 25 or 26 variables: BATTLE, CHESS, IDOL, KLONDIKE, MAZE3D, NIBBLE, REVERSI, SUPERTRK and TINYBAS. **Today:** a block on the heap with numbered cells (IDOL's state block, `[G:+g@+]`, then `3G@`), and the Locals kit's `V`, which lets every word reuse the same few scratch letters safely, so fewer letters are spent on scratch. **Open.**
+**Lacks:** names beyond 26 variables and 26 words; the whole family shares the limit. 9 of the 29 games and main programs use 25 or 26 variables: BATTLE, CHESS, IDOL, KLONDIKE, MAZE3D, NIBBLE, REVERSI, SUPERTRK and TINYBAS. **Today:** a block on the heap with numbered cells (IDOL's state block, `[G:+g@+]`, then `3G@`), and the Locals kit's `V`, which lets every word reuse the same few scratch letters safely, so fewer letters are spent on scratch. **Left as is** (Robb, 2026-12-14).
 
 ## Words
 
@@ -144,7 +150,7 @@ The Tables kit closed the worst of it (creating and filling). `[` followed by a 
 
 **Locals: done as a kit.** The Locals kit's `V` (PR 84) makes a variable local to the word that calls it: the old value is put back however the word leaves. It is dynamic scope (callees see the value), costs three return entries per local and about 17 characters run per local per call. See *Locals kit* in [idioms.md](../docs/idioms.md#locals-kit).
 
-**Parameters: open.** Mouse passes parameters to macros. Today a word takes its arguments from the stack, or names one with `nV n!`. A kit word that makes the local and stores the argument in one step would save the `n!`.
+**Parameters: open.** Mouse passes parameters to macros. Today a word takes its arguments from the stack, or names one with `nV n!`. A kit word that makes the local and stores the argument in one step would save the `n!`. **Left as is** (Robb, 2026-12-14).
 
 ### Leaving a word from inside blocks
 
@@ -161,11 +167,11 @@ The 131 at depth 0 already leave the word; the 161 deeper ones are loop breaks t
 
 ### Code as values
 
-**Lacks:** control flow built on code values (FALSE builds everything from lambdas). **Today:** anonymous blocks `[ body]` push an address, and the eval word `[X{]` runs one; IDOL uses them for a table of event routines, and TINYBAS uses one to find its messages, which sit a fixed distance apart. Nothing in the kits takes a block as an argument. **Open.**
+**Lacks:** control flow built on code values (FALSE builds everything from lambdas). **Today:** anonymous blocks `[ body]` push an address, and the eval word `[X{]` runs one; IDOL uses them for a table of event routines, and TINYBAS uses one to find its messages, which sit a fixed distance apart. Nothing in the kits takes a block as an argument. **Waits for the Objects kit** (see ROADMAP.md), which is a table of blocks and a word that runs them.
 
 ## Errors
 
-**Lacks:** any way for a program to catch an error or recover from one. A checked build stops with a report; an unchecked build may crash. B8SCALC showed the cost: a formula that eats the stack below it, or divides by zero, ends the program. The options (an error-handler cell, a floor on the stacks, a depth value, CATCH and THROW, checking code before running it) and the `[` + punctuation override idea are in [overrides.md](overrides.md). Simple recovery (restart, or clear the stacks and go to a handler) together with portable system values is in [system.md](system.md). **Open.**
+**Lacks:** any way for a program to catch an error or recover from one. A checked build stops with a report; an unchecked build may crash. B8SCALC showed the cost: a formula that eats the stack below it, or divides by zero, ends the program. The options (an error-handler cell, a floor on the stacks, a depth value, CATCH and THROW, checking code before running it) and the `[` + punctuation override idea are in [overrides.md](overrides.md). **Settled:** the error event `[0` (PR 93): the stacks are cleared, the place and the code pushed, and a program recovers by calling back into itself. The brainstorm is in [system.md](system.md).
 
 ## Machine and system
 
@@ -185,7 +191,7 @@ Only 10 loads in 2 files use it. **Left as is.**
 ### I/O ports, system values, storage, floating point
 
 - **I/O ports** (MINT reads and writes them): machine code, or a kit word per CPU. Left as is.
-- **System values** (heap limit, free memory, the break-off cell): per build, in each CPU's appendix in [implementing.md](../docs/implementing.md). Reopened with error recovery: a table at the heap top, found with `0_`, is the leading idea in [system.md](system.md).
+- **System values** (heap limit, free memory, the break-off cell): per build, in each CPU's appendix in [implementing.md](../docs/implementing.md). **Settled:** no table; the heap limit and the version-and-flags cell are the first two heap cells (`0_@`, `0_2+@`), and the break-off cell is gone. See [system.md](system.md).
 - **Storage** (STABLE saves blocks): the CP/M files kit; elsewhere machine code or the OS. Left as is.
 - **Floating point** (STABLE, as an option): none; fixed point in hundredths is an idiom (B8SCALC). Not planned.
 

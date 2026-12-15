@@ -71,7 +71,8 @@ Inside a string, `/` and the character after it are an escape. Escapes are decod
 | Escape | Gives | Examples |
 |---|---|---|
 | `/@` to `/_` | Control codes 00h–1Fh: the character with bit 6 cleared | `/M` CR, `/J` LF, `/[` ESC |
-| `/` before 00h–3Fh, but `;` | That character | `/"` = `"`, `//` = `/`, `/?` = `?` |
+| `/` before 00h–1Fh, `/` or `"` | That character | `/"` = `"`, `//` = `/` |
+| `/` before 20h–3Fh, but `/`, `"` and `;` | Reserved: see below | |
 | `/;` | A newline: CR LF, as `/M/J` | `"Done./;"$` |
 | `/DEL` | `?` (DEL with bit 6 cleared) | |
 | `/a` to `/z` | That variable's value, printed as `#` prints it: signed decimal, no space. It is read when the string is printed | `"Score: /s"$` |
@@ -81,6 +82,8 @@ Inside a string, `/` and the character after it are an escape. Escapes are decod
 | `` /` `` | Hide the cursor | |
 | `/~` | Move the cursor to a row and column, both counted from 0, taken from the data stack under the string's address: `r c"/~*"$` is `( row col addr -- )` | `5 10"/~*"$` |
 | `/` before 80h–FFh | That character with bit 6 cleared | |
+
+**Reserved escapes.** `/` before a space, a digit or the punctuation from 20h to 3Fh (all but `/`, `"` and `;`) prints that character in this version, but a later 1.x may give it a meaning, so don't rely on it: write the character without the slash. In a comment, which is never printed, they do no harm.
 
 Each `/~` in a string takes two more cells, in order: `1 2 3 4"/~a/~b"$` prints `a` at row 3, column 4, and `b` at row 1, column 2. The console escapes (`/{` `/}` `/|` `` /` `` `/~`) are described under [The console](#the-console).
 
@@ -453,7 +456,7 @@ The version is the high byte of the [version-and-flags cell](#memory-heap-and-ma
 |---|---|
 | 0 | 1.0 |
 
-**A 1.x only adds.** After 1.0, a new minor version gives new meanings only to what this spec calls unsafe now (a reserved byte, `[` and a character it doesn't take, an event digit kept for later); anything that would change what a correct 1.0 program does waits for 2.0. So a program checks that the version is at least the one it needs, and a build of a later version runs it as well: `0_2+@256/; 1<( "Needs 1.1"$ 0)( ... 0)` runs the program in the second block only from version 1 on.
+**A 1.x only adds.** After 1.0, a new minor version gives new meanings only to what this spec calls unsafe now (a reserved byte, a reserved escape, `[` and a character it doesn't take, an event digit kept for later); anything that would change what a correct 1.0 program does waits for 2.0. So a program checks that the version is at least the one it needs, and a build of a later version runs it as well: `0_2+@256/; 1<( "Needs 1.1"$ 0)( ... 0)` runs the program in the second block only from version 1 on.
 
 [↑ Back to top](#b8script-spec)
 

@@ -35,6 +35,11 @@ body) and its open questions.
 
 ## Next
 
+- **`n?` leaves the time that was left** ([prompts/wait-rest.md](prompts/wait-rest.md)): decided (Robb,
+  2026-12-15). `n?` leaves `( key rest )`, so a game can wait out the rest of its frame (steady frames however hard
+  keys are hammered), and `32767?%;` makes a seed. A language change: spec, every interpreter, about 31 corpus
+  sites. INVADERS, DUEL and SNAKE find room in their help and score code. After REVERSI (PR 113). Duet, Opus
+  high.
 - **REVERSI pondering** ([prompts/reversi-ponder.md](prompts/reversi-ponder.md)): a real search, run in idle slices
   on the player's time. Duet, Opus high.
 

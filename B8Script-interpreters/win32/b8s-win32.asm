@@ -358,6 +358,17 @@ start:  mov     ebp,next
         push    0
         call    [V(iat_CreateWaitableTimerExW)]
         mov     [V(v_htm)],eax
+        ; The performance counter's counts in a millisecond, for n?'s rest.
+        push    eax
+        push    eax                     ; the 64-bit frequency is read into
+        push    esp                     ;   these, counts a second
+        call    [iat_QueryPerformanceFrequency]
+        pop     eax
+        pop     edx
+        push    1000
+        pop     ecx
+        div     ecx
+        mov     [v_qms],eax
         ; The command line: the program's own name, then the file's.
         call    [V(iat_GetCommandLineA)]
         xchg    eax,esi
@@ -1375,11 +1386,36 @@ waitk:  pushad
         test    al,al
         ret
 
-; keyn: '?' with n >= 0 (h_key): getk waits up to n ms, or for ever. But 0?
-; with [3 set, at a console, waits 1 ms at a time: if no key came, the '?'
-; is left, with its 0 on the stack, to run again when [3's body returns.
+; keyn: '?' with n >= 0 (h_key): getk waits up to n ms, or for ever. n?
+; (n > 0) leaves ( key rest ): the key, or 0, and the ms that were left of
+; n, by the performance counter (qpc) from before the wait to after it;
+; 0 when no key came, or when the input is not a console (every byte comes
+; at once). The start goes in v_q0, not on the stack, so that a Ctrl-C (ctlc,
+; evbrk) finds the stack as it was at the '?'. 0? leaves the key alone. But
+; 0? with [3 set, at a console, waits 1 ms at a time: if no key came, the
+; '?' is left, with its 0 on the stack, to run again when [3's body returns.
 keyn:   movzx   ecx,bx                  ; the wait in ms (0: for ever)
         jecxz   .kn1
+        call    qpc
+        mov     [v_q0],eax              ; the time at the start
+        mov     [v_q0+4],edx
+        call    getk                    ; (keeps ECX: n)
+        movzx   eax,al
+        push    eax                     ; the key, or 0, under the rest
+        jz      .kn3                    ; none came: none left
+        cmp     byte [V(v_iscon)],0
+        je      .kn3                    ; not a console: none left
+        call    qpc
+        sub     eax,[v_q0]
+        sbb     edx,[v_q0+4]            ; the counts that went by
+        cmp     edx,[v_qms]
+        jae     .kn3                    ; (more than 2^32 ms: all of it)
+        div     dword [v_qms]           ; EAX: the ms that went by
+        sub     ecx,eax
+        jnc     .kn4
+.kn3:   xor     ecx,ecx
+.kn4:   mov     ebx,ecx
+        jmp     ebp
 .kn0:   call    getk
         jmp     kt3
 .kn1:   cmp     byte [ARENA+EV3+1],0
@@ -1393,6 +1429,17 @@ keyn:   movzx   ecx,bx                  ; the wait in ms (0: for ever)
         mov     edx,ARENA+EV3
         mov     eax,evsti
         jmp     evcall
+
+; qpc: the performance counter in EDX:EAX. Keeps ECX.
+qpc:    push    ecx
+        push    eax
+        push    eax                     ; the 64-bit count is read into these
+        push    esp
+        call    [iat_QueryPerformanceCounter]
+        pop     eax
+        pop     edx
+        pop     ecx
+        ret
 
 ; getk: a key for '?', waiting up to ECX ms (0: for ever); or AL = 0 and
 ; the zero flag if none came. A held key goes first, and is taken out.
@@ -2657,6 +2704,8 @@ sktab:
 ;  routine pointers after it), so that CALL [EBP+d8] reaches it.
 ; =============================================================================
 %macro  IMPORTS 1
+        IMP     QueryPerformanceFrequency       ; (out of CALL [EBP+d8]'s reach:
+        IMP     QueryPerformanceCounter         ;   called by their addresses)
         IMP     GetStdHandle
         IMP     GetConsoleMode
         IMP     SetConsoleMode
@@ -2824,8 +2873,10 @@ v_edln: resd    1               ; the editor: the line ^E put in the input
 v_rec:  resb    20              ; an INPUT_RECORD. (Last
                                 ;   in reach: only its first 15 bytes need be)
         times   -((v_rec+15-next) > 127) db 0   ; (an error if out of reach)
-        times   -((next-iat) > 128) db 0
+        times   -((next-iat_GetStdHandle) > 128) db 0
 v_qtos: resd    1               ; TOS at n~?, for a '?' that [1 leaves
+v_q0:   resd    2               ; the performance counter at the start of n?
+v_qms:  resd    1               ; its counts in a millisecond
 %if EDITOR
 v_evbad:resb    1               ; the editor: an error or a break in this run
 %endif

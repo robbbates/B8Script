@@ -85,20 +85,20 @@ def windows_only(exe, checked, editor, verbose):
         # plain waits end on the 15.625 ms tick: about 31 ms each, 1.6 s.
         # A key ends the wait at once either way
         for hires in (True, False):
-            r = Run(exe, b'20?# 1 1( 20?; 1+:51<); 7#', b'', hires=hires)
+            r = Run(exe, b'20?;# 1 1( 20?;; 1+:51<); 7#', b'', hires=hires)
             o = r.run()
             ms = r.waited
             ok(o == b'07' and ((1000 <= ms <= 1060) if hires else (1550 <= ms <= 1650))
                and (r.timerwaits >= 51) == hires
                and (r.calls.get('SetWaitableTimer', 0) >= 51) == hires,
                f'51 waits of 20 ms (timer: {hires}, waited {ms} ms)', r)
-            r = Run(exe, b'1000?#', b'', timed=[(0, b'k')], hires=hires)
+            r = Run(exe, b'1000?#" "$#', b'', timed=[(0, b'k')], hires=hires)
             o = r.run()
-            ok(o == b'107' and r.waited < 5, f'a key ends a timed wait at once (timer: {hires})', r)
+            ok(o == b'1000 107' and r.waited < 5, f'a key ends a timed wait at once (timer: {hires})', r)
         # input that is not a console: bytes from ReadFile; the break check
         # does not read it. At its end, and after it, 0? and n? give 0 at
         # once and n~? gives address 0; a last line with no CR is a line
-        r = Run(exe, b'0?# 0i! 1( i@1+:i! 3000<) 0?# 9~?; 0?# 0?# 0?# 500?# "no"$', b'AB12\rC', console=False)
+        r = Run(exe, b'0?# 0i! 1( i@1+:i! 3000<) 0?# 9~?; 0?# 0?# 0?# 500?;# "no"$', b'AB12\rC', console=False)
         o = r.run()
         ok(o == b'656667000no' and r.ended == 'exit' and r.waited < 5, 'input from a pipe, to its end', r)
         r = Run(exe, b'9~?:,#1+,# 9~?:,#:1+,#2+,# 9~?# 9~?#', b'ab\rcd', console=False)
@@ -106,10 +106,18 @@ def windows_only(exe, checked, editor, verbose):
         ok(o == b'9798991001300' and r.ended == 'exit', 'n~? at the end: a last line with no CR, then 0', r)
         # a 00h byte is the end of the input, for good: every read after it
         # gives 0 too, for 0?, n? and n~? alike
-        for prog in (b'0?# 0?# 0?#', b'500?# 500?# 500?#', b'9~?:,# 9~?# 9~?#'):
+        for prog in (b'0?# 0?# 0?#', b'500?;# 500?;# 500?;#', b'9~?:,# 9~?# 9~?#'):
             r = Run(exe, prog, b'A\x00B', console=False)
             o = r.run()
             ok(o == b'6500' and r.ended == 'exit', f'a 00h ends a pipe for good: {prog.decode()}', r)
+        # n? on a pipe leaves rest 0, with a byte or at the end, so a
+        # steady frame never waits on it
+        r = Run(exe, b'500?#" "$#" "$ 500?#" "$#" "$ 500?#" "$#', b'AB', console=False)
+        o = r.run()
+        ok(o == b'0 65 0 66 0 0' and r.ended == 'exit' and r.waited < 5, 'n? on a pipe: rest 0', r)
+        r = Run(exe, b'20 1( ? % :( :\' 0) ; : ) ; "."$ 20 1( ? % :( :\' 0) ; : ) ; "."$', b'ab', console=False)
+        o = r.run()
+        ok(o == b'a.b.' and r.ended == 'exit' and r.waited < 5, 'a steady frame on a pipe', r)
         # a 03h in a pipe is data, not the break (Ctrl-C at the console
         # still breaks: the tests above)
         r = Run(exe, b'0?# 0?# 0?# "ok"$', b'A\x03B', console=False)

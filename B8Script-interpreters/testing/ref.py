@@ -43,6 +43,13 @@ The model of the keyboard (what the builds do, and what the harnesses give):
    tight loop of looks). Then [1 runs.
  - [1 seen while ? waits abandons the ?, and the ? runs again when the body
    returns true, with its count (a line read starts again, empty).
+ - n? (n > 0) leaves ( key rest ). The model has a clock in ms that only n?
+   moves: a key found at once (held, pressed or typed) leaves rest = n and
+   takes no time, as in every build a key that comes in the wait's first
+   millisecond does; with none, the wait runs the clock on by n and leaves
+   0 0. keys_at, a list of (ms, keys), presses keys when the clock gets to
+   ms: a wait that reaches one ends there and leaves the time that was left.
+   until stops the run when the clock reaches it (for the frame tests).
 Endings: NUL, \\ with no closer, a stop by Ctrl-C, an error. NeedKey (0? or a
 line read with no more scripted input, and no idle routine) is not an ending:
 the run stops there, as the harnesses stop a build that waits for input.
@@ -71,6 +78,10 @@ class Budget(Exception):
     """The step budget ran out."""
 
 
+class TimeUp(Budget):
+    """The model's clock reached until: the run stops there."""
+
+
 # Where a body returns to: three NUL bytes the model keeps below the letter
 # page (the builds have them in their image). Only their being NUL matters.
 STUB_BRK, STUB_IDLE, STUB_END = 0x0010, 0x0011, 0x0012
@@ -91,7 +102,7 @@ DS_MAX, RS_MAX = 250, 120      # only so that a runaway test ends: the real
 class Ref:
     def __init__(self, prog, inp=b'', prog_at=0x9000, let=0x8000, linebuf=0x8100,
                  heaplim=0xE000, retbyte=0xC9, cpm=False, checked=False, filepad=None, timed=(),
-                 vcell=None, short=False):
+                 vcell=None, short=False, keys_at=(), until=None):
         self.m = bytearray(65536)
         self.pad = cpm if filepad is None else filepad
         if self.pad:
@@ -126,6 +137,9 @@ class Ref:
         self.ev = [0, 0, 0, 0]                      # the event cells
         self.keybuf = 0                             # a key held for the next ?
         self.timed = list(timed)
+        self.keys_at = sorted(keys_at, key=lambda t: t[0])
+        self.until = until                          # stop the run when the clock gets there
+        self.clock = 0                              # the model's clock, in ms: only n? moves it
         self.pressed = []
         self.fired = []                             # (event, place) each time one runs: for tests
 
@@ -244,6 +258,9 @@ class Ref:
         """One look at the keyboard: a pressed key, or 0."""
         while self.timed and len(self.out) >= self.timed[0][0]:
             k = self.timed.pop(0)[1]
+            self.pressed += list(k) if isinstance(k, (bytes, list, tuple)) else [k]
+        while self.keys_at and self.clock >= self.keys_at[0][0]:
+            k = self.keys_at.pop(0)[1]
             self.pressed += list(k) if isinstance(k, (bytes, list, tuple)) else [k]
         return self.pressed.pop(0) if self.pressed else 0
 
@@ -492,7 +509,10 @@ class Ref:
             self.push(n)
             self.call(1, self.at, STUB_BRK)
             return
-        if k or n > 0:
+        if n > 0:
+            self.timed_wait(n, k)
+            return
+        if k:
             self.push(k)
             return
         # 0? and no key
@@ -501,6 +521,34 @@ class Ref:
             self.call(3, self.at, STUB_IDLE)
             return
         raise NeedKey
+
+    def timed_wait(self, n, k):
+        """n? (n > 0) after its first look found k: ( -- key rest ). A key
+        found at once leaves rest = n, as every build does for a key that
+        comes within the wait's first millisecond. With none, the clock runs
+        on to the first key of keys_at inside the wait, which leaves the time
+        that was left, or to the wait's end, which leaves 0 0."""
+        rest = n
+        if not k and self.keys_at and self.keys_at[0][0] < self.clock + n:
+            t = max(self.keys_at[0][0], self.clock)
+            rest -= t - self.clock
+            self.clock = t
+            self.tick()
+            k = self.getk(typed=False)
+            if k is None:                       # a Ctrl-C: [1 runs, then the ?
+                self.push(n)                    #   again with its count
+                self.call(1, self.at, STUB_BRK)
+                return
+        if not k:
+            self.clock += rest
+            self.tick()
+            rest = 0
+        self.push(k)
+        self.push(rest)
+
+    def tick(self):
+        if self.until is not None and self.clock >= self.until:
+            raise TimeUp
 
     def command(self):
         """One command, as the spec has it apart from the events."""

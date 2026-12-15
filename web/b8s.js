@@ -8,7 +8,8 @@
 //         browser its turn and come back when a key comes or the time is up.
 //         The wait for a second Ctrl-C (about 250 ms) is done the same way.
 //   test  (test_web.py): input is a list of keys, as in ref.py. 0? (or a line)
-//         with no keys left ends the run; n? with none left returns 0.
+//         with no keys left ends the run; n? with none left returns 0 0, and
+//         with a key it leaves all of n as the rest, as ref.py does.
 //         With play set, any ? with no keys left ends the run (test_games.py).
 // Output is bytes, the same bytes ref.py prints: the console escapes are ANSI.
 //
@@ -394,15 +395,20 @@ class B8 {
     }
     const k = this.getk();
     if (k === null) { this.call(1, this.at, STUB_BRK); return; }
-    if (k || n > 0) {
-      if (!k && this.live) {                     // n?: wait by the clock
-        const t = this.now();
-        if (this.waitAt !== this.at) { this.waitAt = this.at; this.waitUntil = t + n; }
-        if (t < this.waitUntil) throw WAIT;
+    if (n > 0) {                               // n?: ( -- key rest )
+      let rest = k ? n : 0;                      // a key at the first look: all of n is left
+      if (this.live && this.waitAt === this.at) {  // waiting by the clock
+        const left = Math.ceil(this.waitUntil - this.now());
+        rest = k ? Math.max(0, Math.min(n, left)) : 0;
+        if (!k && left > 0) throw WAIT;
+      } else if (!k && this.live) {
+        this.waitAt = this.at; this.waitUntil = this.now() + n;
+        throw WAIT;
       }
-      this.waitAt = -1; this.pop(); this.push(k);
+      this.waitAt = -1; this.pop(); this.push(k); this.push(rest);
       return;
     }
+    if (k) { this.pop(); this.push(k); return; }
     if (this.ev[3]) { this.call(3, this.at, STUB_IDLE); return; }   // 0? and no key
     this.noKey();
   }

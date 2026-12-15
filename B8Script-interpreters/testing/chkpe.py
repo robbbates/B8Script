@@ -29,6 +29,7 @@ KERNEL32 = {
     'WaitForMultipleObjects', 'CreateWaitableTimerExW', 'SetWaitableTimer',
     'GetNumberOfConsoleInputEvents', 'GetTickCount', 'ExitProcess', 'Sleep',
     'FlushFileBuffers', 'GetLastError', 'SetFilePointer', 'GetFileSize',
+    'QueryPerformanceFrequency', 'QueryPerformanceCounter',
 }
 
 IMAGE_SCN_CNT_CODE = 0x20

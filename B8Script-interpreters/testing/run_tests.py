@@ -118,7 +118,7 @@ def break_tests():
         ('b_line', b'9~?# "no"$', b'ab', [(2, CC)], None),
         # any other key is held for the next ?, the newest wins, and ? takes it first
         ('b_held', LOOP + b'0?#', b'', [(0, b'A')], b'65'),
-        ('b_newest', LOOP + b'0?# 1?#', b'', [(0, b'AB')], b'660'),
+        ('b_newest', LOOP + b'0?# 1?;#', b'', [(0, b'AB')], b'660'),
         ('b_first', LOOP + b'"x"$ 0?# 0?#', b'', [(0, b'A'), (1, b'B')], b'x6566'),
         ('b_typed', LOOP + b'0?# 0?#', b'CD', [], b'6768'),
     ]

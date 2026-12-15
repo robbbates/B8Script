@@ -1,4 +1,4 @@
-"""Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON, EVENTS.
+"""Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON, EVENTS, FORM.
 
 usage: test_programs.py            check them on ref.py
        test_programs.py OUT        and on every build in OUT (as built by build.sh, and
@@ -137,7 +137,8 @@ MON_OUT = [b'*C000: 48 49 0D ff 7e 41 00 01 02 03 04 05', b'*: 06 07 08 09 0A 0B
            b'C010: 0A 0B 0C 0D 0E 0F 10 11 20 21 22 23 24 25 26 27  ........ !"#$%&\'',
            b'C020: 28 29                                            ()', b'*']
 
-RUNS = [('SIEVE.B8S', b'1\r'), ('PI.B8S', b'60\r'), ('MANDEL.B8S', b''), ('MON.B8S', MON_IN)]
+RUNS = [('SIEVE.B8S', b'1\r'), ('PI.B8S', b'60\r'), ('MANDEL.B8S', b''), ('MON.B8S', MON_IN),
+        ('FORM.B8S', b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r')]
 
 
 def prog(name):
@@ -219,6 +220,13 @@ def check_ref():
     ok('MON    store, show, help, ranges', o[2:] == MON_OUT)
     o = Ref(prog('MON.B8S'), b'q\r').run(5_000_000)
     ok('MON    Q quits', o.endswith(b'*q\r\n'))
+    # FORM: every widget changed, then OK (experiments/objects/test_objects.py has the rest)
+    keys = b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r'
+    want = b'Name   Robb\r\nLevel  7\r\nColour Blue \r\nSound  off\r\nHints  on \r\nVolume 8\r\n'
+    for f in ('FORM.B8S', 'FORM.TXT'):
+        r = Ref(prog(f), keys, checked=True)
+        o = r.run(20_000_000)
+        ok(f'FORM   {f}: every widget, then OK', r.error is None and o.endswith(want))
     for name, inp, timed, which, good in EVENTS_CASES:
         for checked in events_kinds(which):
             outs = []

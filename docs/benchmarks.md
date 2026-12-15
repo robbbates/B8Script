@@ -149,6 +149,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/CHESS` | 23 | 27 |
 | `games/REVERSI` | 8 | 27 |
 | `games/NIBBLE` | 25 | 18 |
+| `programs/FORM` | 19 | 8 |
 | `games/IDOL` | 11 | 17 |
 | `programs/TINYBAS` | 7 | 16 |
 | `games/ROBOTS` | 15 | 12 |

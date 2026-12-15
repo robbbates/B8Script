@@ -15,7 +15,7 @@ The words aren't printed here, so you can play a list fresh. To see what a list 
                         └───────────────── replace these 65 characters ─────────────────┘
    ```
 
-3. Replace those 65 characters with a string from a table below, keeping the quotes. Copy it exactly: it is easy to lose a character such as `;` or `<`. The game stays 277 characters.
+3. Replace those 65 characters with a string from below, keeping the quotes. Copy it exactly: it is easy to lose a character such as `;` or `<`. The game stays 277 characters.
 4. Save it under a new name, such as `WORDYSPC.B8S`, so the original stays as it is, and run it with any runner. In the [web player](../web/b8script.html), paste the edited line into the program box and run it.
 
 `WORDY.TXT`, the commented source, has the same string on a line of its own, `"..."l!`, if you would rather edit that and strip it with `b8strip.py`.
@@ -24,25 +24,79 @@ The repository's own tests expect the shipped list (one checks a loss against th
 
 ## Themed lists
 
-| Theme | String |
-|---|---|
-| Space | `34;C0C;0BC0AB>;0A03>=867C834BD8CB:84B86<0;?70BCA>I>=40AC74;8G4=>=` |
-| Computers | `FA8C4A0B4364B2>A4=C4A403B74;;014;>682><<0334A4B4C>:4=>34B>ACBC02:` |
-| Radio | `4;<4A>64A0C43D<<H0A3B?0A:=>1BF44?;0C4C74A0=64<8CB?>CB:43B4=3B:8?B` |
-| Animals | `2A01B=08;;0<0334A0E4=4FCB=0:46A4C>03B7A4F70;406;4;0=38=6>CC4A>18=` |
-| Food | `;4<>=027>=8>=DCCH40BC02>BHAD?40ABF44CA40C0ACBD60A>0BC>0BCA>DC7H<4` |
-| Winter | `B>2:BC0AB=>FH0A3B;44CA44B;>?4<14A8364;E4B;43B20A5;D55A>BCA40C>0BC` |
-| Music | `0D38>?4A0;1D<DB82;45B70A?8C27>A=B8=6B>=6BH=C7H<=B>=827>8A443BC055` |
+**Space**
+
+```text
+34;C0C;0BC0AB>;0A03>=867C834BD8CB:84B86<0;?70BCA>I>=40AC74;8G4=>=
+```
+
+**Computers**
+
+```text
+FA8C4A0B4364B2>A4=C4A403B74;;014;>682><<0334A4B4C>:4=>34B>ACBC02:
+```
+
+**Radio**
+
+```text
+4;<4A>64A0C43D<<H0A3B?0A:=>1BF44?;0C4C74A0=64<8CB?>CB:43B4=3B:8?B
+```
+
+**Animals**
+
+```text
+2A01B=08;;0<0334A0E4=4FCB=0:46A4C>03B7A4F70;406;4;0=38=6>CC4A>18=
+```
+
+**Food**
+
+```text
+;4<>=027>=8>=DCCH40BC02>BHAD?40ABF44CA40C0ACBD60A>0BC>0BCA>DC7H<4
+```
+
+**Winter**
+
+```text
+B>2:BC0AB=>FH0A3B;44CA44B;>?4<14A8364;E4B;43B20A5;D55A>BCA40C>0BC
+```
+
+**Music**
+
+```text
+0D38>?4A0;1D<DB82;45B70A?8C27>A=B8=6B>=6BH=C7H<=B>=827>8A443BC055
+```
 
 ## Mixed lists
 
 Random sets of common words, made by `wordy.py`. List the words of any of them with `wordy.py --show STRING`.
 
+**Mixed 1**
+
 ```text
 F>D=30=240A;H027CA08C7A>F834=8424G02C>0BC0BC4E4AH84;3>D67D<83>=DC
+```
+
+**Mixed 2**
+
+```text
 D=34A>0BCA0<?>;0A8?4=>8B4;34A08=H027CA08CADBC>G82;8=6A8=3A0=:=02:
+```
+
+**Mixed 3**
+
+```text
 A40270C2740EH40BC0?8A40;<8=>A414;0B4A>2:H>D=6A>F=>C27D<0=4E4A8E4A
+```
+
+**Mixed 4**
+
+```text
 CADBCA814AA>A8364E4AH84;3>8=6A>0=4E4A8683A05C>=82>D2740EH>DC7>D=3
+```
+
+**Mixed 5**
+
+```text
 ?;D<1A40:>0;0??;4<?CH>DC7>D=3>I4=>1;4GCA0;8:4;8C40C4=>C2740EH>D=6
 ```
 

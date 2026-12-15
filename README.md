@@ -71,6 +71,7 @@ If you enjoy it, or find a use for it on some small machine, that's the best out
 | [`programs/`](programs/) | Programs that aren't games: Tiny BASIC, B8SCALC (a spreadsheet whose formulas are B8Script), a memory monitor, the BYTE sieve benchmark, the digits of pi and the Mandelbrot set, and for CP/M a file viewer and a line editor. Its README also has short example programs |
 | [`experiments/`](experiments/) | Proofs of concept and studies that aren't ready for general use, such as a survey of how the programs fit small screens |
 | [`B8Script-interpreters/testing/`](B8Script-interpreters/testing/) | The reference interpreter, the test suite and emulator harnesses, which also run the games |
+| [`docs/programs/`](docs/programs/) | How the bigger programs work, from above: the idea, how the parts fit, the tricks |
 | [`docs/tweets.md`](docs/tweets.md) | Twenty-nine tiny games, each in a tweet: thirteen in 140 characters and sixteen in 280, with how each one fits |
 | [`editors/vscode-b8script/`](editors/vscode-b8script/) | Syntax highlighting for Visual Studio Code: words, variables, numbers, strings and their escapes, comments, and the command groups each in their own color |
 

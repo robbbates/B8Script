@@ -134,15 +134,16 @@ The time gained was about the same, 1.0 to 1.62× (best of seven runs each; PI's
 
 ## Stack depth
 
-How deep each program's two stacks go, in cells (on the return stack, entries). `B8Script-interpreters/testing/stackdepth.py` measures them: it runs each program's scripted play from `test_tweets.py`, `test_games.py`, `test_programs.py` and `test_chess.py` (and Tiny BASIC's from `run_tests.py`) on `ref.py`, and records the deepest each stack gets. `stackdepth.py NAME` measures one program.
+How deep each program's two stacks go, in cells (on the return stack, entries). `B8Script-interpreters/testing/stackdepth.py` measures them: it runs each program's scripted play from `test_tweets.py`, `test_games.py`, `test_programs.py`, `test_chess.py` and `test_b8scalc.py` (and Tiny BASIC's from `run_tests.py`) on `ref.py`, and records the deepest each stack gets. `stackdepth.py NAME` measures one program.
 
 Every build holds at least 64 cells on each stack (see [Execution model](b8script.md#execution-model) in the spec), so everything here runs on every build. The table matters for a build with less RAM, such as a microcontroller. The figures are peaks under the tests' key sequences, not proven worst cases: a longer game or another position can go a little deeper, so leave some margin.
 
 - **The return stack** grows by one entry for each word called, each open block (a `(` keeps its start there until its `)`), and each value parked with `{`. Recursion is what drives it up: Tic-tac-toe's search holds four entries per level, and Chess's search is the other deep one. Reversi's search goes as deep with no recursion: it runs from the idle event, on top of the game's wait for a key.
-- **The data stack** grows with what a program keeps stacked while it works. Tetris goes deepest.
+- **The data stack** grows with what a program keeps stacked while it works. Tetris goes deepest. B8SCALC's shows `full`: a formula that leaves more than one value is made to fill the data stack on purpose, so that the error event `[0` catches it. Its own work goes 7 deep.
 
 | Program | Data stack | Return stack |
 |---|---|---|
+| `programs/B8SCALC` | full (7) | 15 |
 | `games/TETRIS` | 30 | 12 |
 | `games/tweet280/TICTAC` | 26 | 30 |
 | `games/CHESS` | 23 | 27 |
@@ -157,10 +158,12 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `programs/MON` | 13 | 10 |
 | `games/KLONDIKE` | 9 | 12 |
 | `games/MAZE3D` | 7 | 11 |
+| `games/MORRIS` | 8 | 11 |
 | `games/LIGHTS` | 6 | 10 |
 | `games/SUPERTRK` | 6 | 10 |
 | `games/WUMPUS` | 5 | 10 |
 | `programs/PI` | 4 | 10 |
+| `games/tweet280/CHOMP` | 10 | 7 |
 | `games/BREAKOUT` | 9 | 9 |
 | `games/DUNGEON` | 7 | 9 |
 | `games/GREED` | 5 | 9 |
@@ -171,11 +174,13 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/LIFE` | 5 | 8 |
 | `games/MERCHANT` | 4 | 8 |
 | `games/tweet280/MASTER28` | 8 | 4 |
+| `programs/EVENTS` | 5 | 8 |
 | `games/MASTER` | 4 | 7 |
 | `games/tweet280/HOPPER` | 7 | 5 |
 | `games/tweet140/LIGHTS14` | 6 | 3 |
 | `games/tweet140/SIMON` | 6 | 3 |
 | `games/tweet280/BLACKJCK` | 6 | 6 |
+| `games/tweet280/INVADERS` | 6 | 5 |
 | `games/tweet280/NIM357` | 6 | 5 |
 | `programs/MANDEL` | 6 | 4 |
 | `programs/SIEVE` | 6 | 6 |
@@ -190,6 +195,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet280/MAZE` | 5 | 2 |
 | `games/tweet280/REVERSE` | 5 | 4 |
 | `games/tweet280/SNAKE` | 5 | 5 |
+| `games/tweet280/WORDY` | 5 | 5 |
 | `games/tweet140/NIM` | 4 | 2 |
 | `games/tweet140/RPS` | 4 | 1 |
 | `games/tweet280/DUEL` | 4 | 4 |

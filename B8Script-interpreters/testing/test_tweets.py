@@ -10,7 +10,8 @@ come yet), and checks that the run prints the expected texts and stops without
 an error report, on both versions, which must print exactly the same. A test
 marked 'end' must also reach the end of the program,
 not just run out of keys, and leave the data stack empty. --all adds the slow
-check that Tic-tac-toe never loses: it plays every legal line against it.
+checks: that Tic-tac-toe never loses (it plays every legal line against it), and
+that Chomp's table matches a Python solver on all 330 positions.
 See docs/tweets.md for the games themselves.
 """
 import sys, os, random
@@ -137,7 +138,14 @@ def mash(seed, keys, n):
     return bytes(rnd.choice(keys) for _ in range(n))
 
 
+def wordy_words():
+    """WORDY's 16 words, decoded from its string by wordy.py."""
+    from wordy import decode
+    return decode(open(path('tweet280', 'WORDY'), 'rb').read().split(b'"')[1].decode())
+
+
 N = b'\0'
+WW = wordy_words()
 TESTS = {'tweet140': [
     # Hurkle: after 21 empty looks the target is column 3, row 2
     ('HURKLE', 'find the Hurkle', N * 21 + b'k32', [b'32 WIN'], 'end'),
@@ -230,6 +238,24 @@ TESTS = {'tweet140': [
      [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
     ('HOPPER', 'straight up into a car', b'\0\0\0kiiiiii', [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
     ('HOPPER', 'k stops at the bottom, j wraps', b'\0\0\0kk' + b'j' * 9, [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
+    # Invaders: all 32 shot (keys found by a bot that searches a few frames ahead);
+    # no keys, and the formation lands; one shot takes only the lowest invader
+    ('INVADERS', 'shoot them all', b'k' + b'          l                 l      jj       l ', [b'INVADERS jl', b'A 0 left\x1b[?25h'], 'end'),
+    ('INVADERS', 'they land', b'k' + N * 200, [b'W W W W W W W W \x1b[20;1H', b'A 32 left\x1b[?25h'], 'end'),
+    ('INVADERS', 'one shot, one invader', b'k ', [b'\x1b[5;1H\x1b[K\r\n\x1b[K      W W W   W W W W \x1b[4;1H\x1b[K\r\n\x1b[K      W W W W W W W W '], None),
+    ('INVADERS', 'j wraps', b'k' + b'j' * 8, [b'\x1b[K                              A '], None),
+    # Chomp: wait shows while the table is worked out; 34 leaves 7 7 3 3, a lost
+    # position, so it gives up at once; after 21 it leaves only the poison; 10 is not a bite, so it waits for another
+    ('CHOMP', 'the winning first bite', b'34', [b'wait\x1b[H\x1b[J', b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),
+    ('CHOMP', 'it leaves only the poison', b'2111', [b'\x1b[H\x1b[J\r\n#\x1b[2;1HP You lose'], 'end'),
+    ('CHOMP', 'a bite that takes nothing', b'1027', [b'#######\r\n######\x1b[2;1HP'], None),
+    # WORDY: the key after 15 empty looks picks word 0, the first key picks word 1.
+    # Guesses typed in capitals count as small letters. In the loss, the first
+    # guess has three of one letter, which the word holds twice
+    ('WORDY', 'a win', N * 15 + b'x' + WW[1].encode() + WW[0].upper().encode(),
+     [b'\r\n' + WW[0].encode() + b' ' + WW[0].upper().encode() + b' ' + WW[0].encode()], 'end'),
+    ('WORDY', 'a loss, and repeated letters', b'x' + b'sassyabcdeeeeeeqqqqqzzzzzrrrrr',
+     [b'sassy s..S.\r\nabcde ...de\r\neeeee ..E..', b'\r\nrrrrr .R... dress'], 'end'),
 ]}
 
 
@@ -255,6 +281,23 @@ def tictac_all():
     print(f'{"PASS" if not bad else "FAIL"}  TICTAC   every line: {ends}')
     for k in bad[:5]:
         print('      lost or broke on', k)
+    return len(bad) > 0
+
+
+def chomp_all():
+    """Chomp's table against a Python solver: every one of the 330 positions."""
+    from functools import lru_cache
+
+    @lru_cache(None)
+    def wins(rows):                         # the player to move wins (the empty board: the other ate P)
+        return not any(rows) or any(not wins(tuple(min(d, c) if j >= i else d for j, d in enumerate(rows)))
+                                    for i in range(4) for c in range(rows[i]))
+    r = Play(open(path('tweet280', 'CHOMP'), 'rb').read(), b'', checked=True)
+    r.run(200_000_000)
+    h = r.r(r.cell(ord('h')))
+    rows = [(a, b, c, d) for a in range(8) for b in range(a + 1) for c in range(b + 1) for d in range(c + 1)]
+    bad = [p for p in rows if (r.m[h + sum(d << 3 * j for j, d in enumerate(p))] == 0) != wins(p)]
+    print(f'{"PASS" if not bad else "FAIL"}  CHOMP    every position: {len(rows) - len(bad)} of {len(rows)} right')
     return len(bad) > 0
 
 
@@ -297,5 +340,7 @@ if __name__ == '__main__':
                 print('      did not end cleanly:', 'waiting for a key' if r.waiting else f'stack {r.ds}')
     if full and (not want or 'TICTAC' in want):
         bad += tictac_all()
+    if full and (not want or 'CHOMP' in want):
+        bad += chomp_all()
     print('tiny games:', 'all pass' if not bad else f'{bad} FAILED')
     sys.exit(1 if bad else 0)

@@ -1,16 +1,18 @@
 # B8Script programs
 
-Programs for B8Script that aren't games: a BASIC interpreter, a memory monitor, a benchmark, two classic demonstrations of arithmetic, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
+Programs for B8Script that aren't games: a BASIC interpreter, a spreadsheet, a memory monitor, a benchmark, two classic demonstrations of arithmetic, a tour of the events, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
 
 Every `.B8S` file is a complete program. Run it with any B8Script runner, the same way as a game (`B8S PI.B8S`, on Windows or CP/M; see [`games/README.md`](../games/README.md#running-a-game)). Each one also has a `NAME.TXT` with comments that explain how it works. It runs the same as the `.B8S`, which is that file with the comments and spaces stripped out.
 
 | File | Program | How to use it |
 |---|---|---|
 | `TINYBAS.B8S` | **Tiny BASIC**: a BASIC interpreter written in B8Script, with PRINT, IF, FOR, GOSUB, INPUT and RND. | Type BASIC lines, then `RUN`. Ctrl-C stops a running program (BREAK); `BYE`, or Ctrl-C twice quickly, leaves. |
+| `B8SCALC.B8S` | **B8SCALC**, a spreadsheet whose formulas are B8Script: 8 columns by 20 rows on an 80 × 24 ANSI terminal, recalculated until it settles. A bad formula shows `ERR` and the rest of the sheet carries on. Needs a checked build. | i j k l move, Return edits the cell, `/H` shows the help, `/Q` quits. See [below](#b8scalc). |
 | `MON.B8S` | **MON**, a memory monitor in the manner of the Apple 1's Wozmon: look at memory, change it, run machine code. | See below. |
 | `SIEVE.B8S` | **The BYTE sieve**, the benchmark from *BYTE* magazine (1981): find the primes with the Sieve of Eratosthenes, over 8,191 flags. | Type how many iterations to make. As the original does, it prints `10 iterations` (for 10), then the count when they're done, `1899 primes`. Time it with a watch to compare machines. |
 | `PI.B8S` | **The digits of pi**, by the spigot of Rabinowitz and Wagon, which needs nothing bigger than a 16-bit cell. | Type how many digits, 1 to 250. They come out in groups of ten, fifty to a line. 250 digits take a while on an 8-bit machine. |
 | `MANDEL.B8S` | **The Mandelbrot set**, drawn in characters, 78 × 22, with 16-bit fixed-point arithmetic. | Just run it. Denser characters mean the point took longer to escape; `@` is inside the set. |
+| `EVENTS.B8S` | **EVENTS**, a guided tour of the four events: idle `[3`, break `[1`, error `[0` and end `[2`, one screen each. Its `EVENTS.TXT` is written to be read: each event's routine is explained where it is defined. | Press a key at each stop. At stop 2, press Ctrl-C and answer y or n; Ctrl-C twice quickly stops it. Stop 3 runs its mistakes only on a checked build (in the web player, turn on Checked). |
 
 ## CP/M file programs
 
@@ -61,6 +63,54 @@ MON starts where free memory starts, at the heap top, and says that address. At 
 So `C000: C9` and then `C000R` runs a routine that does nothing and comes straight back, on a Z80.
 
 Which addresses are safe to change depends on the machine. The program, the interpreter and the stacks are memory too, and changing them can crash B8Script.
+
+## B8SCALC
+
+B8SCALC is a spreadsheet of 8 columns, A to H, by 20 rows, on an 80 × 24 ANSI terminal. Its formulas are B8Script. It needs a checked build, because it catches a bad formula with the error event `[0`; on an unchecked build it says so and ends. In the web player, keep **Checked** on.
+
+| Key | What it does |
+|---|---|
+| i j k l, or the arrows | Move. |
+| Return or `=` | Edit the cell on the bottom line. Backspace rubs out, Return stores, Esc or an empty line keeps the cell as it was. |
+| `/F` | Decimal places of the column: 0, 1 or 2. |
+| `/C` | Clear the cell. |
+| `/Z` | Clear the whole sheet. |
+| `/S` | Save: print the sheet as text, to copy from the terminal. |
+| `/L` | Load: paste that text back. |
+| `/H` | The help, one page. |
+| `/Q` | Quit, after asking. |
+
+**Cells.** A cell holds up to 30 characters. One that starts with `"` is a label, shown as text. Anything else is a formula: B8Script that leaves one value. A plain number is a formula too: `42` pushes 42.
+
+**References.** The columns A to H are words. A digit after the letter is the row: `A1 A2+` is A1 plus A2, `B3 2*` is twice B3, and rows go to 20 (`H20`). With no digits after it, the letter takes the row from the stack: `3A` is A3, and `i A` is row i of column A, for a formula that works out which row it wants. Sheets saved with the older row-first form (`1A 2A+`) still load and work.
+
+**Helpers.** I to Z and the variables belong to the sheet; these are the ones for formulas:
+
+| Helper | What it gives |
+|---|---|
+| `r1 r2 c S` | The sum of rows r1 to r2 of column c, 0 (A) to 7 (H): `1 5 0 S` adds A1 to A5. |
+| `a b T` | a times b in hundredths, a × b / 100, without overflow unless the answer overflows. |
+| `a b Q` | a × 100 / b, in hundredths the same way. |
+| `a b I`, `a b J` | The smaller, the larger. |
+| `r c V` | Row r, column c (0 to 7); 0 outside the sheet. |
+
+**Numbers** are 16-bit integers, −32768 to 32767. `/F` only formats them: with 2 places, 1250 shows as 12.50, so a 2-place column holds −327.68 to 327.67. Typed into a 2-place column, 12.5 is stored as 1250 and −3 as `300~`, so formulas see the integers.
+
+**Recalculation.** After every change the sheet recalculates in passes, A1, B1 … H20, until a pass changes nothing, at most 10. If it still changes after 10, a message says so and `*` marks the cells that changed in the last pass.
+
+**Errors.** A formula that goes wrong shows `ERR` and the error's letter, is worth 0, and the rest of the sheet carries on. The top line shows the letter for the cell under the cursor (`B3   1 0/  = ERR Z`). The common ones:
+
+| Letter | The formula |
+|---|---|
+| `s` | took more from the stack than it pushed (`+` alone, `;`) |
+| `S` | left more than one value |
+| `Z` | divided by zero |
+| `U` | used a word that isn't defined |
+| `B` | was stopped with Ctrl-C |
+
+A formula that never ends can be stopped with Ctrl-C. Its cell shows `ERR B` and isn't run again until it is edited. Ctrl-C at any other time ends B8SCALC.
+
+**Saving and loading.** `/S` prints a line per cell (`B3 A1 A2+`), a line per column format (`#B 2`) and `END` with a check sum, to copy from the terminal. `/L` takes that text back and replaces the sheet; Esc cancels it. It reads the whole paste first and makes sense of it after. Only one character can wait to be read on a serial line, so set the terminal to wait 20 to 50 ms after each line it sends, and, faster than 9600 baud, 1 ms after each character too (Tera Term and minicom have both settings). A lost character makes the sum wrong, and the load says so. In the web player, pasting loads a sheet; the screen can't be selected, so a save can't be copied from it.
 
 ## Short programs
 

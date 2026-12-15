@@ -25,7 +25,10 @@ GROUPS = [
 # The menu lists each group's programs in alphabetical order, these first
 FIRST = ['programs/TINYBAS.B8S']
 # where the README says more than a line can
-HOW = {'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a range, XXXX: hh hh '
+HOW = {'programs/B8SCALC.B8S': 'i j k l move, Return edits the cell, /H is the help, /Q quits. A cell that starts '
+                               'with " is a label; anything else is a formula, such as A1 A2+ or 1 5 0 S (A1 to A5 added). '
+                               'Keep Checked on. To load a saved sheet, type /L and paste it.',
+       'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a range, XXXX: hh hh '
                            'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.'}
 
 # Each program's own keys, for the on-screen pad: (left side, right side), each a list of
@@ -34,6 +37,8 @@ HOW = {'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a
 # typing use the phone's keyboard as well.
 DIGITS = ['7 8 9', '4 5 6', '1 2 3', 'Bs 0 Ret']
 KEYS = {
+    'programs/B8SCALC.B8S': (['. i .', 'j k l'], ['/ Ret', '. Bs']),
+    'programs/EVENTS.B8S': ([], ['y n', 'Spc']),
     'programs/MON.B8S': ([], ['Ret']),
     'programs/PI.B8S': ([], DIGITS),
     'programs/SIEVE.B8S': ([], DIGITS),
@@ -54,6 +59,7 @@ KEYS = {
     'games/MASTER.B8S': (['y', 'n'], ['1 2 3', '4 5 6', 'Bs . Ret']),
     'games/MAZE3D.B8S': (['. i .', 'j k l'], ['1 2 3', '4 5', 'y n q']),
     'games/MINES.B8S': (['. w .', 'a s d'], ['Spc f', 'q']),
+    'games/MORRIS.B8S': (['a b c d e f', 'g h i j k l', 'm n o p q r', 's t u v w x'], []),
     'games/NIBBLE.B8S': (['. i .', 'j k l'], ['1 2 3', '4 5', 'y n q']),
     'games/QUBIC.B8S': ([], ['1 2', '3 4', 'Bs Ret']),
     'games/REVERSI.B8S': (['. w .', 'a s d'], ['Spc m', 'q']),
@@ -82,9 +88,11 @@ KEYS.update({
 KEYS.update({
     'games/tweet280/BLACKJCK.B8S': (['h'], ['Spc']),
     'games/tweet280/BRKOUT28.B8S': (['j'], ['l']),
+    'games/tweet280/CHOMP.B8S': ([], ['1 2 3 4', '5 6 7']),
     'games/tweet280/COPTER.B8S': ([], ['Spc']),
     'games/tweet280/DUEL.B8S': ([','], ['.']),
     'games/tweet280/HOPPER.B8S': (['. i .', 'j k l'], []),
+    'games/tweet280/INVADERS.B8S': (['j l'], ['Spc']),
     'games/tweet280/KINGDOM.B8S': ([], DIGITS),
     'games/tweet280/MASTER28.B8S': ([], ['1 2 3', '4 5 6', 'Bs . Ret']),
     'games/tweet280/MAZE.B8S': (['. i .', 'j k l'], []),
@@ -92,6 +100,7 @@ KEYS.update({
     'games/tweet280/REVERSE.B8S': ([], DIGITS),
     'games/tweet280/SNAKE.B8S': ([','], ['.']),
     'games/tweet280/TICTAC.B8S': ([], ['1 2 3', '4 5 6', '7 8 9']),
+    'games/tweet280/WORDY.B8S': ([], ['Spc']),
 })
 
 

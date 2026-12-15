@@ -1,6 +1,6 @@
 # B8Script games
 
-Fifty games for B8Script: twenty-four full-size ones, and twenty-six tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Fifty-four games for B8Script: twenty-five full-size ones, and twenty-nine tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -41,6 +41,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `MAZE3D.B8S` | **Maze 3D**: find your way out of a maze, seen in first person, in wireframe. A new maze every game, with a few loops, so keeping a hand on one wall need not get you out. | 1 (small) to 5 (large) picks the size at the start. i steps forward, k steps back, j turns left, l turns right, q quits. |
 | `MERCHANT.B8S` | **Merchant**: buy low, sail, sell high, among five ports from Lisbon to Smyrna in 40 days. Food, spices and luxuries; watch for pirates. | b buy, s sell, f stores, t travel, q quit. |
 | `MINES.B8S` | **Minesweeper**: 16 × 16 cells, 40 mines. The first cell you open is always safe. | w a s d move, space opens, f flags, q quits. |
+| `MORRIS.B8S` | **Nine Men's Morris** for two players at one keyboard, with the full rules: place nine men each, then move along the lines; a mill of three takes a man of the other side; down to three men a side may fly. A side loses at two men, or when it can't move. | The points are the letters a–x, drawn on the board. Type a point to place or take a man; to move, type the man's point, then where it goes. |
 | `NIBBLE.B8S` | **Nibble**, a maze chase: eat every dot while four ghosts hunt you. A pill turns them blue for a while, and then you can eat them. Three lives, and one more at 10,000. | 1 (slow) to 5 (fast) picks the speed at the start. i j k l move (a turn can be pressed early and is taken when the way opens), q quits. |
 | `QUBIC.B8S` | **Qubic**: four in a row on a 4 × 4 × 4 cube, against a machine that blocks, forks and scores lines. | Type layer, row and column (1–4 each), then Return. |
 | `REVERSI.B8S` | **Reversi** (Othello) on 8 × 8, against the computer, which thinks while you choose your move: the longer you think, the deeper it looks (up to five moves). | w a s d and space, or type a cell such as `d3`. m marks your legal moves, q resigns. |
@@ -51,7 +52,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 
 ## Tiny games
 
-Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts.
+Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts.
 
 ### `tweet140/`: 140 characters, the classic tweet
 
@@ -88,10 +89,13 @@ Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweet
 | `MAZE.B8S` | **Maze**: a new maze every game, made by a random walk. Start in the top right cell and get out through the gap at the bottom left. Making the maze takes a while on an 8-bit machine. | Press a key and wait, then i up, j left, k down, l right. |
 | `REVERSE.B8S` | **Reverse**: put 1–9 in order by reversing prefixes. It never starts solved, and the move count is shown. | Any key starts; then 2–9 reverses that many digits. |
 | `HOPPER.B8S` | **Hopper**: get across five lanes of traffic, from the bottom row to the top. Each crossing scores 1 and speeds the traffic up; a car on you ends the game. The sides wrap. | Press a key, then i up, j left, k down, l right. |
+| `INVADERS.B8S` | **Invaders**: shoot all 32 before they land. The formation marches, steps down at each edge and speeds up as it thins. No bombs. The end shows how many are left. | Press a key, then j left, l right, space fires. |
+| `CHOMP.B8S` | **Chomp**: bite a 4 × 7 bar of chocolate, and whoever eats the poisoned square loses. The computer plays perfectly; it says wait while it works out every position. | A row (1–4), then a column (1–7). |
+| `WORDY.B8S` | **Wordy**: guess the 5-letter word in six tries. A capital is right, a small letter is in the word elsewhere, a dot is not in it. For new words, themed or mixed, paste in a list from [`docs/wordy-lists.md`](../docs/wordy-lists.md). | Press a key, then type five letters per guess. |
 
 ### Speed of the real-time tiny games
 
-Ski, Tron, Snake, Duel and Copter move one step per `99?` in their code: a wait of up to 99 ms for a key, so about ten steps a second. Breakout waits `250?`, about four steps a second, which keeps it playable but still a challenge. Hopper's wait is 320 / (score + 4) ms, 80 at the start and shorter after every crossing, and each lane moves once every 2 to 6 waits. To change the speed, change that number: bigger is slower. Up to `99?` it costs nothing; a three-digit wait costs one character, which still fits every limit. Pressing a key ends a wait early, so a game runs a little faster while you press keys.
+Ski, Tron, Snake, Duel and Copter move one step per `99?` in their code: a wait of up to 99 ms for a key, so about ten steps a second. Breakout waits `250?`, about four steps a second, which keeps it playable but still a challenge. Hopper's wait is 320 / (score + 4) ms, 80 at the start and shorter after every crossing, and each lane moves once every 2 to 6 waits. Invaders waits 4 ms for each invader left, 128 at the start, so it speeds up as you shoot. To change the speed, change that number: bigger is slower. Up to `99?` it costs nothing; a three-digit wait costs one character, which still fits every limit. Pressing a key ends a wait early, so a game runs a little faster while you press keys.
 
 ## Two games to read
 

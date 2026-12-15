@@ -6,7 +6,9 @@ usage: gamecheck.py OUTDIR [NAME...] (OUTDIR holds CPU build folders, c/ among t
                                       the run; it includes matching tweet games.)
 
 The same keys are typed at each game. A run is cut off after a set amount of
-work, so only the output up to the shorter of the two runs is compared.
+work, so only the output up to the shorter of the two runs is compared. A
+checked build is compared with a checked reference, as a program may test for
+one (B8SCALC needs it).
 
 A NAME.TXT listed in DOCS_ONLY is documentation only: it need not run (it may not
 fit in memory), so only its NAME.B8S is run. test_games.py checks that the .B8S
@@ -21,8 +23,10 @@ from ref import Ref
 
 INP = b'y12345 nswe\rabc\r3\r7\r' * 20
 DOCS_ONLY = {'IDOL.TXT', 'MON.B8S', 'MON.TXT'}   # (MON shows memory, which differs: test_programs.py)
-LONG = {'IDOL.B8S': 10}     # a big game: more work before the cut-off, so it gets past its start
+LONG = {'IDOL.B8S': 10, 'CHOMP.B8S': 4, 'CHOMP.TXT': 4,   # more work before the cut-off, to get past the start
+        'B8SCALC.B8S': 40, 'B8SCALC.TXT': 40}              # (CHOMP's table, B8SCALC's sheet)
 KEYS = {'LIFE': b''}        # LIFE runs while it waits for a key: no key, so its generations run
+ROOM = {'B8SCALC.TXT': dict(prog_at=0x8300, let=0x8200, linebuf=0x8280, heaplim=0xF000)}   # the Z80's room
 RET = {'6502': 0x60, '6809': 0x39, 'win32': 0xC3}
 
 
@@ -40,17 +44,19 @@ def programs_for(want):
     return [g for g in programs if os.path.basename(g) not in DOCS_ONLY]
 
 
-def compare(name, run, programs, cpm=False, retbyte=0xC9):
+def compare(name, run, programs, cpm=False, retbyte=0xC9, checked=False):
     """Run each program on one build, run(prog, inp, x) giving its output (x:
-    how much longer than usual), and compare it with ref.py's. Returns the
-    number that differ."""
+    how much longer than usual), and compare it with ref.py's (a checked
+    ref.py on a checked build, since a program may catch errors with [0).
+    Returns the number that differ."""
     bad = 0
     short = []
     for g in programs:
         prog = open(g, 'rb').read()
         x = LONG.get(os.path.basename(g), 1)
         inp = KEYS.get(os.path.splitext(os.path.basename(g))[0], INP)
-        exp = Ref(prog, inp, cpm=cpm, retbyte=retbyte).run(300_000 * x)
+        exp = Ref(prog, inp, cpm=cpm, retbyte=retbyte, checked=checked,
+                  **ROOM.get(os.path.basename(g), {})).run(300_000 * x)
         got = run(prog, inp, x)
         k = min(len(got), len(exp))
         if got[:k] != exp[:k] or k < 20:
@@ -78,6 +84,7 @@ def main():
             if '-ed' in name or re.fullmatch(r'B8SU?[SF]?E', name):               # the editor builds have their own test
                 continue
             cpm = '-cpm' in name
+            checked = '-chk' in name or cpu == 'win32' and not name.startswith('B8SU')
             h = importlib.import_module('harness_' + {'8080': 'z80'}.get(cpu, cpu))   # (only those built)
 
             def run(prog, inp, x):
@@ -93,7 +100,8 @@ def main():
                 else:
                     r = h.Run(base + ".hex", base + ".lst", prog, inp, maxops=3_000_000 * x)
                 return r.run()
-            bad += compare(os.path.basename(hexf) if cpu == 'c' else name, run, programs, cpm, RET.get(cpu, 0xC9))
+            bad += compare(os.path.basename(hexf) if cpu == 'c' else name, run, programs, cpm, RET.get(cpu, 0xC9),
+                           checked)
     print('games:', 'all match' if not bad else f'{bad} DIFFER')
     sys.exit(1 if bad else 0)
 

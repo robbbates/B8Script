@@ -7,22 +7,39 @@ or closed.
 
 Nothing.
 
+## To play-test
+
+Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
+reminds him, and takes it off when he has played it.
+
+- INVADERS, CHOMP, WORDY (tweet280) and MORRIS (PR 107)
+- EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
+- B8SCALC, now in `programs/` and the web player (PR 111): A1 references, ERR cells, Ctrl-C in a formula
+- FORMP and FORMO, the Objects demo (PR 108; `experiments/objects/`, not in the web player)
+
+## To review with Robb
+
+Robb merged these quickly as they came in (2026-12-15); go through each with him later: its walk-through (in the PR
+body) and its open questions.
+
+- **PR 107, the tiny games:** the four walk-throughs. Open: a computer opponent for MORRIS (recommendation: no).
+- **PR 108, Objects:** the walk-through (where it goes is decided: the idiom).
+- **PR 109, WORDY's lists:** open: should `wordy.py` reject anything but a to z (a capital S encodes as a quote)?
+- **PR 110, EVENTS:** the walk-through of each event's routine.
+- **PR 111, B8SCALC:** the walk-through (recovery through `[0` and re-entering Y, the one guard, the A1 column
+  words that read their own digits, Ctrl-C as an error). Open: should load skip trailing spaces a terminal adds to
+  copied lines (about 10 bytes)? And the web player can't copy a save out of its screen (a page change: a copy
+  button, or a selectable screen).
+- **PR 112, the Double kit:** the walk-through (carry, multiply, divide, print). Open: its letters P C T Q W F overlap
+  Strings (Q W) and Tables (F), which are often loaded with it (recommendation from the stage: keep, rename on a
+  clash to E G Z); subtract as `CP` with no letter; the short multiply as T, with the 4× faster one beside it.
+
 ## Next
 
-- **Tiny games** ([prompts/tiny-games.md](prompts/tiny-games.md)): Space Invaders, Nine Men's Morris and Chomp in
-  a tweet, then a Wordle-style word game with its list shifted and chained (4 or 3 bytes a word). Duet, Opus high.
-- **B8SCALC, reworked and released** ([prompts/b8scalc.md](prompts/b8scalc.md)): `[0` turns a bad formula into
-  an `ERR` cell; it needs a checked build and says so; `/;`; the guards measured; moved to `programs/`. With it,
-  LEDIT's insert mode shows its line number again after a cancelled Ctrl-C. Duet, Opus medium.
 - **REVERSI pondering** ([prompts/reversi-ponder.md](prompts/reversi-ponder.md)): a real search, run in idle slices
   on the player's time. Duet, Opus high.
-- **The EVENTS tour** ([prompts/events-tour.md](prompts/events-tour.md)): a tutorial program, one stop per event.
-  Duet, Opus medium.
 
-- **The Double kit** ([prompts/double-kit.md](prompts/double-kit.md)): numbers in two cells, with add, subtract,
-  multiply, divide, print and a scaled multiply. Decided (Robb, 2026-12-14). Docs and a test only. Duet, Opus medium.
-
-These and the tiny games share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
+These share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
 READMEs, `benchmarks.md` rows), so they run side by side; the coordinator merges those by hand.
 
 ## Toward 1.0
@@ -32,9 +49,6 @@ Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the 
 - **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
   `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
   same (`b8strip.py --same` for each program, tweets included): that is the whole test.
-- **The Objects kit** ([prompts/objects.md](prompts/objects.md)): is an object style ever better in B8Script, and
-  what is the smallest kit for it? An experiment in `experiments/objects/`, measured against plain versions. It may
-  show a hole in the language. Duet, Opus high.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known
@@ -65,6 +79,24 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 112, the Double kit in idioms.md: 32-bit signed numbers in two cells, P add, C negate, T multiply,
+  Q divide, W print, F scaled multiply (`CP` subtracts); `test_double.py` checks 4,932 cases against Python.
+- 2026-12-15: PR 111, B8SCALC released to `programs/` (5,672 bytes, from 6,952): a bad formula is an `ERR` cell
+  with its letter and the sheet carries on (`[0` re-enters the main loop), one guard where two and a count were,
+  A1 references (row-first still works), one page of help, checked builds only. `gamecheck.py` compares every
+  checked build with a checked `ref.py`. LEDIT shows its line number again after a cancelled Ctrl-C.
+- 2026-12-15: PR 110, EVENTS (`programs/`, 2,436 bytes, 40 columns): a tour with one stop per event, `[0` shown on
+  three deliberate mistakes on a checked build (skipped on an unchecked one). `gamecheck.py`, `test_programs.py` and
+  `test_web.py` compare EVENTS with a checked `ref.py`. PR 109, `docs/wordy-lists.md`: six themed WORDY lists and how
+  to swap one in.
+- 2026-12-15: PR 108, the Objects experiment (`experiments/objects/`): a settings dialog written plainly (FORMP) and
+  with a 22-byte kit (FORMO: `G` sends, `P` reaches a property of self). Same size, about 5% slower, and a new kind
+  of widget is added without editing an old word; sharing is by copy ("has the same properties as"). No language
+  hole found. Written up as the Objects idiom in idioms.md (Robb); numbers stay bare, named in comments.
+- 2026-12-15: PR 107, four new games: INVADERS (280: four rows of eight as rotating cells, no bombs), CHOMP
+  (277: a perfect player from a 330-position table, checked against a Python solver), WORDY (277: 16 words chained
+  4 bytes apart, letters shifted by 49; `testing/wordy.py` makes the string), and MORRIS (928, full size: two
+  players, the full rules, no tables). Fifty-four games.
 - 2026-12-14: the last rethink.md pass (Robb): stack depth, more than 26 names and parameters left as is; code as
   values waits for the Objects kit; the Double kit decided; the free string escapes reserved in the spec, so a 1.x
   may use them; the Errors and System values rows marked settled.

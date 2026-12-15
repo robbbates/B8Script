@@ -6,7 +6,7 @@ b8s.js follows ref.py step for step, so every run must print exactly what
 ref.py prints, byte for byte, and stop with the same error (if any):
   - the suite (SUITE, LOOSE and CHK), unchecked and checked, and ERRS;
   - Tiny BASIC's session from run_tests.py;
-  - the programs' runs from test_programs.py (PI to 250 digits among them);
+  - the programs' runs from test_programs.py (PI to 250 digits among them), and EVENTS's cases;
   - the scripted games of test_games.py (both versions) and test_tweets.py;
   - every game and program, briefly, with gamecheck.py's keys;
   - the cases of test_events.py (the events, /; and the system cells),
@@ -121,6 +121,24 @@ for layout, plat, pref in (('', None, {}), (' (page layout)', PAGE, PAGE_REF)):
             elif verbose:
                 print(f'ok    {name}: {got[-50:]!r}')
 section('the events, /; and the system cells')
+
+# EVENTS's tour, with Ctrl-C typed as the page's keyboard sends it, on the kind of build each case is for
+for n, (case, i, t, which, _) in enumerate(test_programs.EVENTS_CASES):
+    for checked in test_programs.events_kinds(which):
+        for f in ('EVENTS.B8S', 'EVENTS.TXT'):
+            p = test_programs.prog(f)
+            r = Ref(p, i, timed=t, checked=checked)
+            exp = test_events.norm(r.run(20_000_000))
+            out, err = js(p, i, checked, steps=20_000_000, timed=t)
+            got = test_events.norm(out)
+            ok = got == exp and err == r.error
+            count += 1
+            bad += not ok
+            if not ok:
+                print(f'FAIL  {f} case {n + 1}: error {err} (ref {r.error})\n      got {got[-120:]!r}\n      exp {exp[-120:]!r}')
+            elif verbose:
+                print(f'ok    {f} case {n + 1}: {got[-50:]!r}')
+section('EVENTS, a stop at a time')
 
 b = subprocess.run([sys.executable, os.path.join(ROOT, 'web', 'build.py'), '--check'], capture_output=True, text=True)
 print(b.stdout.strip())

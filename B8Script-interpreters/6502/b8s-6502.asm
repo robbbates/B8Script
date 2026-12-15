@@ -307,26 +307,32 @@ FTAB    EQU     0E000h          ; (FAST: the fast build's table, two pages,
 ; =============================================================================
 start:  LDX     #0FFh
         TXS                     ; return stack empty
-        IF      CHECKED
-        ; The first half of the letter page is zeroed: every variable, every
-        ; cell of the interpreter's own (no key held back), and every word
-        ; cell, which then points at 0000h: calling an undefined word stops
-        ; with U (see e_undef).
         INX
-        TXA                     ; A = 0
-        LDY     #7Fh
-stz:    STA     LET,Y
-        DEY
-        BPL     stz
+        TXA                     ; A = 0, X = 0
+        IF      CHECKED
+        ; The letter page is zeroed: every variable, every cell of the
+        ; interpreter's own (no key held back), and every word cell, which
+        ; then points at 0000h: calling an undefined word stops with U (see
+        ; e_undef). The line buffer, the page's upper half, goes with it.
+        ; The same loop empties the skip cache (QK): a start of 0000h matches
+        ; no skip.
+stz:    STA     LET,X
         ENDIF
-        IF      QK
-        LDA     #0              ; an empty skip cache (a start of 0000h
-        TAY                     ;   matches no skip)
-skc:    STA     CPAGE*256,Y
-        INY
+        IF      CHECKED*QK
+        STA     CPAGE*256,X
+        ENDIF
+        IF      CHECKED
+        INX
+        BNE     stz
+        ENDIF
+        IF      QK*(1-CHECKED)
+skc:    STA     CPAGE*256,X     ; an empty skip cache (a start of 0000h
+        INX                     ;   matches no skip)
         BNE     skc
         ENDIF
-        JSR     rstip
+        STA     IP              ; IP = PROG (A = 0: PROG starts a page)
+        LDA     #>PROG
+        STA     IP+1
 st1:    JSR     getc
         BNE     st1             ; IP ends just past the NUL
         IF      1-CHECKED
@@ -351,12 +357,67 @@ st2:    LDA     SYSC,Y          ;   limit in the first, for 0_@, and the
         IF      CHECKED
         STA     PEND+1
         ENDIF
-        JSR     rstip
+        INY                     ; (Y was FFh) IP = PROG again
+        STY     IP
+        LDA     #>PROG
+        STA     IP+1
         LDX     #DSE
+        BNE     pnext           ; always
+
+        IF      PROG&0FFh
+        .ERROR  PROG must start a page
+        ENDIF
 
 ; =============================================================================
 ;  The inner loop
 ; =============================================================================
+; push and '(' sit here, before the loop: psh runs on into pnext.
+push:   DEX                     ; ':' and every push (keeps Y)
+        LDA     TL
+        STA     DSL,X
+        LDA     TH
+        STA     DSH,X
+opr:    RTS                     ; (and h_open's)
+
+
+; '(' ( flag -- ): true pushes the block start and enters; false skips to
+; the matching ')'. A '(' right after that ')' is the else block, ")(": a
+; false '(' enters it, as a true '(' enters its own block.
+h_open: JSR     flag            ; (keeps the carry clear)
+        BNE     pushn
+opf:                            ; (the checked fast build's false '(' too)
+        IF      1-CHECKED
+        JSR     skip
+        ENDIF
+        IF      CHECKED
+        JSR     skpar
+        ENDIF
+        LDA     (IP),Y          ; (skip leaves Y = 0)
+        CMP     #'('
+        BNE     opr             ; (an RTS) no else
+        JSR     incip           ; the else: past its '(', and in
+        CLC
+; pushn: take the step frame off, push the reading position on the return
+; stack, and go on, into pnext. With the carry set (a word call) the reading
+; position then becomes the address in the letter cell at LET,Y. The word
+; cells of undefined words hold 0000h, and no program is in page zero: the
+; small and base checked builds stop here with U, while PLACE is still the
+; call letter.
+pushn:  PLA
+        PLA                     ; drop the step frame
+psh:    LDA     IP+1            ; ('\' comes here from rdrop, with no frame)
+        PHA
+        LDA     IP
+        PHA
+        BCC     pnext
+        LDA     LET,Y
+        STA     IP
+        LDA     LET+1,Y
+        STA     IP+1
+        IF      SHORTR
+        BEQ     e_undef         ; a cell in page zero: the word is undefined
+        ENDIF                   ; (and on into pnext)
+
 ; -----------------------------------------------------------------------------
 ;  The break key. A running program reads the keyboard only through getk
 ;  (for '?') and pnext (the break check), which between them give the break
@@ -373,7 +434,7 @@ st2:    LDA     SYSC,Y          ;   limit in the first, for 0_@, and the
 ; pnext: the break check, then (falling through) next. A word call, a true
 ; '(' and a true ')' end here, but the keyboard is looked at only once in 256
 ; of them: CDOWN counts them down. A key found is held; a Ctrl-C goes on to ctlc. (Startup
-; falls in here too, which does no harm.)
+; comes here too, which does no harm.)
 pnext:  DEC     CDOWN
         BNE     next
 pkey:   JSR     KEY
@@ -432,16 +493,22 @@ e_rstack:
         EOR     #'r'
         BNE     ejmp            ; always
         ENDIF
-        IF      CHECKED
+        IF      FULLR
 e_stack:CPX     #0FFh
         LDA     #'S'
         BCS     ejmp            ; X wrapped from 00h to FFh: an overflow
-        ENDIF
-        IF      FULLR
         LDX     #DSE            ; an underflow: D:0 (eve2 clears X anyway,
-        ENDIF                   ;   and an X out of range stays in pages 2-3)
+        LDA     #'s'            ;   and an X out of range stays in pages 2-3)
+        ENDIF
+        IF      SHORTR
+e_stack:LDA     #'s'            ; (X is free: the program has stopped)
+        INX
+        BNE     ejmp            ; X was not FFh: an underflow
+        LDA     #'S'            ; X wrapped from 00h to FFh: an overflow
+        DB      2Ch             ; (BIT abs: hides the next instruction)
+e_undef:LDA     #'U'            ; an undefined word (from psh)
+        ENDIF
         IF      CHECKED
-        LDA     #'s'
 ejmp:   JMP     error
         ENDIF
 
@@ -602,12 +669,13 @@ e_break:LDA     #'B'            ; Ctrl-C (the stacks as they stand): the
 e_resv: LDA     #'X'            ; a reserved byte, 80h-FFh
 ejmp3:  JMP     error
         ENDIF
-        IF      CHECKED
-; e_undef: the word cells of undefined words hold 0000h. A call there reads
-; the byte at 0000h, which is IP's own low byte: 00h while IP is 0000h, so
-; the call reads a NUL with IP in page zero, where no program can be. The
-; call is undone first: the step frame and the return address come off the
-; hardware stack, and the place is the call letter (the return address - 1).
+        IF      FULLR
+; e_undef (the fast build): the word cells of undefined words hold 0000h. A
+; call there reads the byte at 0000h, which is IP's own low byte: 00h while
+; IP is 0000h, so the call reads a NUL with IP in page zero, where no program
+; can be. The call is undone first: the step frame and the return address
+; come off the hardware stack, and the place is the call letter (the return
+; address - 1).
 e_undef:PLA
         PLA                     ; the step frame
         PLA
@@ -617,12 +685,8 @@ e_undef:PLA
         PLA
         SBC     #0
         STA     PLACE+1
-        ENDIF
-        IF      FULLR
         INC     RSV
         INC     RSV             ; R: does not count the call
-        ENDIF
-        IF      CHECKED
         LDA     #'U'
         BNE     ejmp3           ; always
         ENDIF
@@ -682,7 +746,7 @@ punct:  ASL                     ; (the index is small: the carry stays clear)
 ign:    RTS                     ; RTS trick: goes to the handler. Reached
                                 ; directly, it just ends an ignored character.
 endprog:
-        IF      CHECKED
+        IF      FULLR
         LDA     IP+1            ; IP in page zero: an undefined word
         BEQ     e_undef
         ENDIF
@@ -693,12 +757,7 @@ endprog:
 upper:  ASL
         TAY
         SEC
-        IF      1-SBASEU
-        BCS     pushn           ; always
-        ENDIF
-        IF      SBASEU
-        JMP     pushn           ; (lowq is in between: as fast as BCS)
-        ENDIF
+        JMP     pushn           ; (out of a branch's reach: as fast as BCS)
 
 
 ; Digits: the first one is in A; read the rest of the number.
@@ -720,13 +779,6 @@ pushay: PHA
         STA     TL
         STY     TH
         RTS
-
-push:   DEX                     ; ':' and every push (keeps Y)
-        LDA     TL
-        STA     DSL,X
-        LDA     TH
-        STA     DSH,X
-opr:    RTS                     ; (and h_open's)
 
         IF      SBASEU
 ; a-z, in the unchecked QK builds: a variable followed by '@', '!' or '^'
@@ -777,39 +829,6 @@ lws:    JSR     incip           ; x!: the cell = TOS, and NOS comes up
 
 
 
-
-; '(' ( flag -- ): true pushes the block start and enters; false skips to
-; the matching ')'. A '(' right after that ')' is the else block, ")(": a
-; false '(' enters it, as a true '(' enters its own block.
-h_open: JSR     flag            ; (keeps the carry clear)
-        BNE     pushn
-opf:                            ; (the checked fast build's false '(' too)
-        IF      1-CHECKED
-        JSR     skip
-        ENDIF
-        IF      CHECKED
-        JSR     skpar
-        ENDIF
-        LDA     (IP),Y          ; (skip leaves Y = 0)
-        CMP     #'('
-        BNE     opr             ; (an RTS) no else
-        JSR     incip           ; the else: past its '(', and in
-        CLC
-; pushn: take the step frame off, push the reading position on the return
-; stack, and go on. With the carry set (a word call) the reading position
-; then becomes the address in the letter cell at LET,Y.
-pushn:  PLA
-        PLA                     ; drop the step frame
-psh:    LDA     IP+1            ; ('\' comes here from rdrop, with no frame)
-        PHA
-        LDA     IP
-        PHA
-        BCC     nxt
-        LDA     LET,Y
-        STA     IP
-        LDA     LET+1,Y
-        STA     IP+1
-nxt:    JMP     pnext
 
         IF      QK
 ; A true ')' reads the block start where it is, under the step frame,
@@ -1450,12 +1469,14 @@ incip:  INC     IP
 ic1:    ORA     #0
         RTS
 
-; rstip: point IP at the start of the program
+        IF      FULLR
+; rstip: point IP at the start of the program (for the full report)
 rstip:  LDA     #<PROG
         STA     IP
         LDA     #>PROG
         STA     IP+1
         RTS
+        ENDIF
 
 ; =============================================================================
 ;  Stack

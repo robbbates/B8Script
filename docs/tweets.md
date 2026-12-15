@@ -1,9 +1,9 @@
 # Tweet games
 
-Twenty-six B8Script games, in two sizes:
+Twenty-seven B8Script games, in two sizes:
 
 - **Tweet 140**: the classic tweet. Thirteen games.
-- **Tweet 280**: the tweet since 2017. Thirteen games that need the room.
+- **Tweet 280**: the tweet since 2017. Fourteen games that need the room.
 
 Each one is a complete program, with no line breaks and nothing left out. Paste it into a runner and play.
 
@@ -40,8 +40,9 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Maze](#maze) | 274 | A new maze every game | i j k l |
 | [Reverse](#reverse) | 269 | Puzzle | Any key, then 2–9 |
 | [Hopper](#hopper) | 279 | Real-time, cross the traffic | i j k l |
+| [Space Invaders](#space-invaders) | 258 | Real-time arcade | j, l, space |
 
-Ski, Tron, Snake, Duel, Copter, Breakout and Hopper are real-time. Tron, Snake, Duel, Breakout, Maze and Hopper clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
+Ski, Tron, Snake, Duel, Copter, Breakout, Hopper and Space Invaders are real-time. Tron, Snake, Duel, Breakout, Maze, Hopper and Space Invaders clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
 
 ## The tricks that make them fit
 
@@ -250,7 +251,7 @@ Lights Out again, with the board picked by the key you press to start (`LIGHTK.B
 
 ## Tweet 280
 
-Twelve games that need more than 140 characters.
+Fourteen games that need more than 140 characters.
 
 ### Snake
 
@@ -427,6 +428,14 @@ Get the `@` across five lanes of traffic, from the bottom row to the top: i up, 
 - **Crossing is one flag.** `1=:6&y^;-` is true on the goal row: ANDed with 6 it adds 6 to y, back to the start, and taken from the score under it, it adds 1. A step down off the bottom row is taken back the same way, `:8=y^;`.
 - Moving right off the edge comes back on the left, as the traffic does, with `15&`.
 - A bot that looks two frames ahead crosses about every 15 frames at the start. A person has the frame time to react, and that shrinks with every crossing.
+
+### Space Invaders
+
+```text
+"/{"$10p!5x!0y!1d!1q!0w!1(250?k!k@106=(p@0>(1~p^;0)0)k@108=(p@20<(1p^;0)0)k@32=p@x@=p@x@2+=|p@x@4+=|&(1w!0q!0)x@d@+x!x@14=d@1=&(1~d!1y^;0)x@0=d@0<&(1d!1y^;0)y@2>(0w!0q!0)"/{"$y@x@4+y@x@2+y@x@"/~V/~V/~V"$4p@"/~A"$q@)7 0"/~/}"$w@("YOU WIN"$0)("INVADERS WIN"$0)
+```
+
+Move the `A` with j and l. Press space when it lines up with one of the `V`s; the shot hits instantly. The three-invader formation sweeps across the screen and descends at each edge. You win with a hit and lose when it reaches the ship. Each frame waits up to 250 ms, then clears and redraws the sprites in place.
 
 [↑ Back to top](#tweet-games)
 

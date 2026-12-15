@@ -230,6 +230,11 @@ TESTS = {'tweet140': [
      [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
     ('HOPPER', 'straight up into a car', b'\0\0\0kiiiiii', [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
     ('HOPPER', 'k stops at the bottom, j wraps', b'\0\0\0kk' + b'j' * 9, [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
+    # Invaders: the ship can move to meet the descending invader and fire on its column
+    ('INVADERS', 'shoot on target wins', N * 5 + b' ', [b'\x1b[1;11HV', b'YOU WIN'], 'end'),
+    ('INVADERS', 'move left and right, then fire', b'jl' + N * 3 + b' ',
+     [b'\x1b[5;10HA', b'\x1b[5;11HA', b'YOU WIN'], 'end'),
+    ('INVADERS', 'invader reaches the ship', N * 60, [b'INVADERS WIN'], 'end'),
 ]}
 
 

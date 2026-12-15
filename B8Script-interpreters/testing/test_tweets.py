@@ -244,9 +244,9 @@ TESTS = {'tweet140': [
     ('INVADERS', 'they land', b'k' + N * 200, [b'W W W W W W W W \x1b[20;1H', b'A 32 left\x1b[?25h'], 'end'),
     ('INVADERS', 'one shot, one invader', b'k ', [b'\x1b[5;1H\x1b[K\r\n\x1b[K      W W W   W W W W \x1b[4;1H\x1b[K\r\n\x1b[K      W W W W W W W W '], None),
     ('INVADERS', 'j wraps', b'k' + b'j' * 8, [b'\x1b[K                              A '], None),
-    # Chomp: 34 leaves 7 7 3 3, a lost position, so it gives up at once; after 21
+    # Chomp: wait shows while the table is worked out; 34 leaves 7 7 3 3, a lost position, so it gives up at once; after 21
     # it leaves only the poison; 10 is not a bite, so it waits for another
-    ('CHOMP', 'the winning first bite', b'34', [b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),
+    ('CHOMP', 'the winning first bite', b'34', [b'wait\x1b[H\x1b[J', b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),
     ('CHOMP', 'it leaves only the poison', b'2111', [b'\x1b[H\x1b[J\r\n#\x1b[2;1HP You lose'], 'end'),
     ('CHOMP', 'a bite that takes nothing', b'1027', [b'#######\r\n######\x1b[2;1HP'], None),
     # WORDY: the key after 15 empty looks picks word 0, the first key picks word 1.

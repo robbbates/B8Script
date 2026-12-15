@@ -32,13 +32,14 @@ HOW = {'programs/B8SCALC.B8S': 'i j k l move, Return edits the cell, /H is the h
                            'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.'}
 
 # Each program's own keys, for the on-screen pad: (left side, right side), each a list of
-# rows; a key is a character, or Spc, Ret or Bs, and . is a gap. Rows follow the
+# rows; a key is a character, or Spc, Ret, Bs, Tab or Esc, and . is a gap. Rows follow the
 # program's layout (w a s d as a cross, TICTAC's 1-9 as its board). Programs that need
 # typing use the phone's keyboard as well.
 DIGITS = ['7 8 9', '4 5 6', '1 2 3', 'Bs 0 Ret']
 KEYS = {
     'programs/B8SCALC.B8S': (['. i .', 'j k l'], ['/ Ret', '. Bs']),
     'programs/EVENTS.B8S': ([], ['y n', 'Spc']),
+    'programs/FORM.B8S': ([], ['Tab j l', 'Spc Ret', 'Esc Bs']),
     'programs/MON.B8S': ([], ['Ret']),
     'programs/PI.B8S': ([], DIGITS),
     'programs/SIEVE.B8S': ([], DIGITS),

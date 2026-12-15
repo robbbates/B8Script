@@ -3,7 +3,7 @@
 usage: python3 test_objects.py             the tests
        python3 test_objects.py --measure   the tests, then the figures README.md gives
 
-FORMP (the dialog written plainly) and FORMO (written with the Objects kit) get
+FORMP (the dialog written plainly) and FORM (written with the Objects kit) get
 the same scripted keys, as their .TXT and their .B8S, on a checked build. All
 four must print exactly the same, end without an error, and show what each
 session expects. Each .B8S must be its .TXT stripped.
@@ -24,8 +24,12 @@ from b8strip import strip
 BUDGET = 5_000_000
 
 
+PROGRAMS = os.path.normpath(os.path.join(here, '..', '..', 'programs'))
+
+
 def load(name):
-    return open(os.path.join(here, name), 'rb').read()
+    """FORMP lives here; FORM, the object version, in programs/."""
+    return open(os.path.join(PROGRAMS if name.startswith('FORM.') else here, name), 'rb').read()
 
 
 def run(prog, keys=b'', checked=True):
@@ -48,18 +52,18 @@ def run(prog, keys=b'', checked=True):
 SCREEN = [b'Game settings', b'Name   [..........]', b'Level  < 3 >', b'Colour < Green >', b'[x] Sound',
           b'[ ] Hints', b'Volume [#####...]', b'[ OK ]', b'[ Cancel ]', b'\x1b[4;3H>']
 SESSIONS = [
-    ('every widget, then OK', b'Robb\t+++++++++++--\t \t \t \t+++++++\t\r',
+    ('every widget, then OK', b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r',
      SCREEN + [b'Name   [Robb......]', b'Level  < 9 >', b'Colour < Blue  >', b'[ ] Sound', b'[x] Hints',
                b'Volume [########]',
                b'Name   Robb\r\nLevel  7\r\nColour Blue \r\nSound  off\r\nHints  on \r\nVolume 8\r\n']),
     ('Esc cancels', b'\x1b', SCREEN + [b'\x1b[H\x1b[JCancelled.\r\n']),
     ('the Cancel button', b'\t\t\t\t\t\t\t\r', [b'\x1b[11;11H>', b'\x1b[H\x1b[JCancelled.\r\n']),
-    ('a full name, Backspace and DEL', b'abcdefghijkl\x08\x7f\t\t\t\t\t- -\t ',
+    ('a full name, Backspace and DEL', b'abcdefghijkl\x08\x7f\t\t\t\t\tj j\t ',
      [b'Name   [abcdefghij]', b'Name   [abcdefgh..]', b'Name   abcdefgh\r\nLevel  3\r\nColour Green\r\n'
       b'Sound  on \r\nHints  off\r\nVolume 4\r\n']),
-    ('limits and stepping round', b'Al\t-\t- \t+\t \t\t ',
+    ('limits and stepping round', b'Al\tj\tj \tl\t \t\t ',
      [b'Colour < Red   >', b'Name   Al\r\nLevel  2\r\nColour Green\r\nSound  on \r\nHints  on \r\nVolume 5\r\n']),
-    ('lowest, highest, round to the lowest', b'\t---- \t\t\t\t ++++ \t\r',
+    ('lowest, highest, round to the lowest', b'\tjjjj \t\t\t\t llll \t\r',
      [b'Volume [........]', b'Name   \r\nLevel  2\r\nColour Green\r\nSound  on \r\nHints  off\r\nVolume 0\r\n']),
     ('keys a widget ignores', b'\x01\t?\t?\t?\t?\t?\t\x08\r',
      [b'Name   \r\nLevel  3\r\nColour Green\r\nSound  on \r\nHints  off\r\nVolume 5\r\n']),
@@ -104,7 +108,7 @@ KIT_TESTS = [
      TABLES + KITS['stack send'] + '[ ]' + SAMPLES['stack key'] +
      '2F a! a@0 0 0 3 1 4 0 8F o! 43o@1G 43o@1G 43o@1G o@8+@# 32o@1G o@8+@# 45o@1G 45o@1G 45o@1G 45o@1G o@8+@#',
      b'411'),
-    ('the same method with the object in s, as FORMO has it',
+    ('the same method with the object in s, as FORM has it',
      TABLES + KITS['send'] + KITS['property'] + '[ ]' + SAMPLES['self key'] +
      '2F a! a@0 0 0 3 1 4 0 8F o! 43o@1G 43o@1G 43o@1G o@8+@# 32o@1G o@8+@# 45o@1G 45o@1G 45o@1G 45o@1G o@8+@#',
      b'411'),
@@ -116,7 +120,7 @@ KIT_TESTS = [
 def check():
     fails = 0
     progs = {}
-    for n in ('FORMP', 'FORMO'):
+    for n in ('FORMP', 'FORM'):
         t, b = load(n + '.TXT'), load(n + '.B8S')
         if strip(t) != b:
             print(f'FAIL {n}.B8S is not {n}.TXT stripped')
@@ -168,7 +172,7 @@ def measure():
     print()
     print('| Program | Bytes | Characters run, all sessions | Data stack | Return stack |')
     print('|---|---|---|---|---|')
-    for n in ('FORMP', 'FORMO'):
+    for n in ('FORMP', 'FORM'):
         p = load(n + '.B8S')
         total = dp = rp = 0
         for _, keys, _ in SESSIONS:

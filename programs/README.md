@@ -1,6 +1,6 @@
 # B8Script programs
 
-Programs for B8Script that aren't games: a BASIC interpreter, a spreadsheet, a memory monitor, a benchmark, two classic demonstrations of arithmetic, a tour of the events, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
+Programs for B8Script that aren't games: a BASIC interpreter, a spreadsheet, a memory monitor, a benchmark, two classic demonstrations of arithmetic, a tour of the events, a settings dialog built with objects, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
 
 Every `.B8S` file is a complete program. Run it with any B8Script runner, the same way as a game (`B8S PI.B8S`, on Windows or CP/M; see [`games/README.md`](../games/README.md#running-a-game)). Each one also has a `NAME.TXT` with comments that explain how it works. It runs the same as the `.B8S`, which is that file with the comments and spaces stripped out.
 
@@ -13,6 +13,7 @@ Every `.B8S` file is a complete program. Run it with any B8Script runner, the sa
 | `PI.B8S` | **The digits of pi**, by the spigot of Rabinowitz and Wagon, which needs nothing bigger than a 16-bit cell. | Type how many digits, 1 to 250. They come out in groups of ten, fifty to a line. 250 digits take a while on an 8-bit machine. |
 | `MANDEL.B8S` | **The Mandelbrot set**, drawn in characters, 78 × 22, with 16-bit fixed-point arithmetic. | Just run it. Denser characters mean the point took longer to escape; `@` is inside the set. |
 | `EVENTS.B8S` | **EVENTS**, a guided tour of the four events: idle `[3`, break `[1`, error `[0` and end `[2`, one screen each. Its `EVENTS.TXT` is written to be read: each event's routine is explained where it is defined. | Press a key at each stop. At stop 2, press Ctrl-C and answer y or n; Ctrl-C twice quickly stops it. Stop 3 runs its mistakes only on a checked build (in the web player, turn on Checked). |
+| `FORM.B8S` | **FORM**, a settings dialog of six kinds of widget (a name, a number, a choice, checkboxes, a slider and buttons), written with the [Objects idiom](../docs/idioms.md#objects): each kind carries its own draw and key code. A plain version and a comparison are in [`experiments/objects/`](../experiments/objects/). Needs an 80 × 24 screen. | Tab moves to the next widget. In the name, type letters; Backspace deletes. On the others, l and j change the value and Space steps it round. Space or Return presses a button; Esc cancels. |
 
 ## CP/M file programs
 

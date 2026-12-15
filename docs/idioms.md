@@ -846,7 +846,7 @@ o@ 1G                              send message 1 (key) to it
 - **Sharing by copy.** A kind can borrow another kind's method by building its table from it: `n@2+@` is kind n's method 1. Give the kinds the same properties in the same cells and the borrowed method works unchanged. Nothing is searched at run time, and the table says which method runs. An inheritance chain, where the send climbs to a parent kind, costs a 45-byte send and more time per level, and pays only when kinds borrow most of their methods or change while the program runs.
 - **When it pays.** Many kinds, more to come, or many messages: a new kind is added in one place without editing an existing word, and from about three cases a send is faster than a ladder. With two or three kinds, a ladder reads better. Each kind takes a variable for its table, a send costs 17 characters run, and `4P@` about 10 where a plain record's cell costs about 6. A method that sends to another object must keep s safe (the [Locals kit](#locals-kit)'s V), at about twice the cost.
 - **Name the numbers in comments.** Properties and messages are bare numbers, so list them where each kind is made.
-- `experiments/objects/` has a settings dialog written both ways (FORMP plainly, FORMO with objects): the same size, the object one about 5% slower, and a new kind of widget added to it without touching an old word. Its README measures every choice above.
+- `programs/FORM` is a settings dialog written with objects, and `experiments/objects/FORMP` the same dialog written plainly: the same size, the object one about 5% slower, and a new kind of widget added to it without touching an old word. The experiment's README measures every choice above.
 
 **From the programs**
 

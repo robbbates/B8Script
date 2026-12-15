@@ -57,7 +57,7 @@ renames one; kit letters may overlap when the kits are unlikely to be loaded tog
 
 ## The demo: FORM, twice
 
-`FORMP` and `FORMO` are the same settings dialog: a name, a level, a colour, two checkboxes, a volume slider, and
+`FORMP` and `FORM` are the same settings dialog (FORM now lives in [`programs/`](../../programs/), as the Objects idiom's demo; its + and − keys became l and j, in both): a name, a level, a colour, two checkboxes, a volume slider, and
 OK and Cancel. Tab moves the focus mark, Esc cancels, and the widget with the focus takes the other keys. OK clears
 the screen and shows every value; Cancel says so.
 
@@ -92,7 +92,7 @@ difference is how a message finds its code:
 
 - **FORMP** keeps a kind number in cell 0, and has a word per message with a case ladder on it: `D` draws, `K`
   takes a key, `S` shows. The number, choice, checkbox and slider share their key code through a word, `J`.
-- **FORMO** keeps the kind's table in cell 0, and sends: `0G` draws, `1G` takes a key, `2G` shows. A kind that
+- **FORM** keeps the kind's table in cell 0, and sends: `0G` draws, `1G` takes a key, `2G` shows. A kind that
   borrows a method puts the other kind's method in its table.
 
 So the comparison is fair to plain B8Script: it gets the records and `P` too, which is most of what makes either
@@ -105,7 +105,7 @@ From `python3 test_objects.py --measure`, on the `.B8S` files, over the seven sc
 | Program | Bytes | Characters run | Data stack | Return stack |
 |---|---|---|---|---|
 | FORMP.B8S | 1,045 | 40,934 | 19 | 9 |
-| FORMO.B8S | 1,042 | 42,824 | 19 | 8 |
+| FORM.B8S | 1,042 | 42,824 | 19 | 8 |
 
 **Size: a tie.** The object version spends bytes on the kit (22), the kinds' variables and `n@2+@` for each
 borrowed method; the plain one spends them on the ladders and the per-case `:n-\ ;`.
@@ -126,7 +126,7 @@ its ladders are cheap here. Most of the time in both goes into drawing, which is
 
 **Adding a kind.** The slider was added to both after the other five worked, as its own commit:
 
-| | FORMP | FORMO |
+| | FORMP | FORM |
 |---|---|---|
 | Bytes added | 78 | 87 |
 | Words changed | `D`, a case for the slider's drawing | none |
@@ -134,9 +134,9 @@ its ladders are cheap here. Most of the time in both goes into drawing, which is
 
 FORMP got off lightly: the slider keys and shows as a number does, and the number happened to be the default case
 of `K` and `S`, so only `D` changed. A kind that keys or shows its own way would change all three ladders, each in
-the right place in its order; in FORMO it is three methods in a new table, and no existing word changes.
+the right place in its order; in FORM it is three methods in a new table, and no existing word changes.
 
-**How each reads.** Here is the number widget in each. In FORMO it is one paragraph:
+**How each reads.** Here is the number widget in each. In FORM it is one paragraph:
 
 ```text
 "Number: a value from its lowest to its highest";
@@ -147,7 +147,7 @@ the right place in its order; in FORMO it is three methods in a new table, and n
 ```
 
 In FORMP it is a case in `D`, the default of `K` (which calls `J`), the word `J`, and the default of `S`: four
-places, found by the kind number 1. Reading FORMO, a kind is a unit you can read, copy or delete; reading FORMP,
+places, found by the kind number 1. Reading FORM, a kind is a unit you can read, copy or delete; reading FORMP,
 a message is the unit, and a kind is spread across every message.
 
 ## How a method finds its object
@@ -156,7 +156,7 @@ Two ways were tried, and a third for safety:
 
 | Way | Send | Characters run per send | A property | The number's key method |
 |---|---|---|---|---|
-| **Self in s** (FORMO) | `[G%:s!@%:++@{]`, 14 bytes | 17 | `4P@` | 83 bytes |
+| **Self in s** (FORM) | `[G%:s!@%:++@{]`, 14 bytes | 17 | `4P@` | 83 bytes |
 | **On the stack** | `[G:+{:@}+@{]`, 12 bytes | 16 | `:8+@`, keeping a copy | 111 bytes |
 | **Self in s, put back** | `[GsV%:s!@%:++@{]`, 16 bytes, needs the Locals kit's `V` | 34 | `4P@` | 83 bytes |
 
@@ -189,7 +189,7 @@ sends, it has no self**, so read what it needs first.
 ## Sharing behaviour
 
 Robb's idea: an object "has the same properties as" another and borrows from it, with no inheritance chain, so
-properties can't clash. FORMO does exactly that:
+properties can't clash. FORM does exactly that:
 
 - **The same properties.** Every widget has the same eight cells, so the choice, the checkbox and the slider are
   numbers as far as the number's methods can tell.
@@ -206,7 +206,7 @@ that kind", and the send walks up until it finds a method:
 
 | Sharing | Send | Characters run per send | A borrowed slot | Changes later |
 |---|---|---|---|---|
-| **Copy** (FORMO) | 14 bytes | 17 | `n@2+@`, 5 bytes | a method changed in a kind's table after the borrow isn't seen by the borrower |
+| **Copy** (FORM) | 14 bytes | 17 | `n@2+@`, 5 bytes | a method changed in a kind's table after the borrow isn't seen by the borrower |
 | **Chain** | 45 bytes | 41, and 19 more for each kind it climbs | `0`, 1 byte, plus a parent cell per kind | seen at once |
 
 The chain only pays when kinds are many and borrow most of their slots, or when methods change while the program
@@ -226,7 +226,7 @@ table says which method runs.
 **It doesn't when:**
 
 - **The kinds are few or alike.** Two or three kinds read better as `flag( ... 0)( ... 0)`.
-- **Letters are short.** Each kind takes a variable for its table (FORMO's x, n, c, k, b and v), where a kind number
+- **Letters are short.** Each kind takes a variable for its table (FORM's x, n, c, k, b and v), where a kind number
   takes none. A program near the 26-variable limit keeps the kinds in one table instead, `n@kinds@:++@`.
 - **Speed matters more than layout.** Every send is 17 characters, plus 10 for each `4P@` in place of 6.
 - **Objects send to each other,** unless the safe send's cost is paid.
@@ -260,7 +260,7 @@ Recommendation: leave the language alone, and if the gap bites, give the `.SYM` 
 
 Recommendation: **put it in idioms.md as an idiom, not as a lettered kit.** A short entry under "Words and code as
 data": the send and `P`, a kind made with `F`, borrowing by copy, the rule that a method has no self after it sends,
-and when it pays (many kinds, or more to come). Keep FORMP and FORMO here as the measurement. It closes the "Code as
+and when it pays (many kinds, or more to come). Keep FORMP and FORM here as the measurement. It closes the "Code as
 values" row in `notes/rethink.md`: the kit takes code as values as far as programs here need. It goes into
 idioms.md only on Robb's word.
 
@@ -269,7 +269,7 @@ or drop it (the measurements say it isn't worse, so there is no reason to).
 
 ## Walk-through
 
-How FORMO sends a key to the Level widget, and how that method reaches its object.
+How FORM sends a key to the Level widget, and how that method reaches its object.
 
 **Making a kind.** Three anonymous blocks push their addresses, and `3F` stores them in a new table of three cells:
 
@@ -335,13 +335,13 @@ and the show too.
 | File | What it is |
 |---|---|
 | `FORMP.TXT`, `FORMP.B8S` | The dialog written plainly: kind numbers and case ladders |
-| `FORMO.TXT`, `FORMO.B8S` | The same dialog with the Objects kit |
+| `FORM.TXT`, `FORM.B8S` | The same dialog with the Objects kit |
 | `test_objects.py` | The tests, and with `--measure` every figure in this README |
 
 ```
 python3 experiments/objects/test_objects.py
 python3 experiments/objects/test_objects.py --measure
-python3 B8Script-interpreters/testing/ref.py experiments/objects/FORMO.B8S "Robb\t+\t\r"
+python3 B8Script-interpreters/testing/ref.py experiments/objects/FORM.B8S "Robb\t+\t\r"
 ```
 
 The tests type seven scripted sessions at both programs, as `.TXT` and `.B8S`, on a checked `ref.py`: all four must

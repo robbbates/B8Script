@@ -17,7 +17,7 @@ reminds him, and takes it off when he has played it.
 - REVERSI, which now thinks on your time (PR 113): try taking a while over a move, then playing fast
 - EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
 - B8SCALC, now in `programs/` and the web player (PR 111): A1 references, ERR cells, Ctrl-C in a formula
-- FORMP and FORMO, the Objects demo (PR 108; `experiments/objects/`, not in the web player)
+- FORM, the Objects demo, now in `programs/` and the web player (l and j change values)
 
 ## To review with Robb
 
@@ -42,6 +42,11 @@ body) and its open questions.
   keys are hammered), and `32767?%;` makes a seed. A language change: spec, every interpreter, about 31 corpus
   sites. INVADERS, DUEL and SNAKE find room in their help and score code. After REVERSI (PR 113). Duet, Opus
   high.
+
+## Later
+
+- **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way, such as a small
+  ecosystem of creature kinds. Deferred.
 
 ## Toward 1.0
 
@@ -80,6 +85,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: FORM (FORMO renamed) moved to `programs/` as the Objects idiom's demo, in the web player, with l and j
+  in place of + and − (FORMP too); the web pad gained Tab and Esc. Plain B8Script stays the default; objects when there
+  are many kinds that each act their own way (Robb, 2026-12-15).
 - 2026-12-15: PR 113, REVERSI thinks on the player's time: an alpha-beta search in 18-byte frames on the heap,
   one tick per `[3` call, deepening its answer to each of the player's moves up to 5 plies; 1 ply on its own time
   if the answer isn't ready. 1,931 -> 3,631 bytes. Beats the old rule 16-8 with no idle time, about 22-2 with 2,000

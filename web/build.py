@@ -34,6 +34,7 @@ HOW = {'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a
 # typing use the phone's keyboard as well.
 DIGITS = ['7 8 9', '4 5 6', '1 2 3', 'Bs 0 Ret']
 KEYS = {
+    'programs/EVENTS.B8S': ([], ['y n', 'Spc']),
     'programs/MON.B8S': ([], ['Ret']),
     'programs/PI.B8S': ([], DIGITS),
     'programs/SIEVE.B8S': ([], DIGITS),

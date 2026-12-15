@@ -1,6 +1,6 @@
 # B8Script games
 
-Fifty-four games for B8Script: twenty-five full-size ones, and twenty-nine tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Fifty-three games for B8Script: twenty-four full-size ones, and twenty-nine tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -32,7 +32,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `FIFTEEN.B8S` | **The 15-puzzle** (and the 8-puzzle on 3 × 3): slide the tiles back into order. Every puzzle can be solved. | w a s d slide a tile into the gap; the key is the way the tile moves. q gives up. |
 | `G2048.B8S` | **2048**: slide the tiles, and equal tiles merge. Make 2048, then keep going if you like. | w a s d slide, q quits. |
 | `GREED.B8S` | **Greed**: move across a field of digits. Each move eats as many cells as the digit you step on. | q w e / a d / z x c move in eight directions, h shows the legal ones, Q quits. |
-| `HANGMAN.B8S` | **Hangman**: guess the word a letter at a time; six misses and you hang. | a–z guess; y or n at the end. |
+| `HANGMAN.B8S` | **Hangman**: guess the word a letter at a time; six misses and you hang. A hundred 7-letter words, hidden in the program text so reading it doesn't spoil them. | a–z guess; y or n at the end. |
 | `IDOL.B8S` | **Idol: Space Trader**: trade among 64 star systems, fight or flee, take contracts, upgrade your ship, and find the six parts of an ancient idol. Games can be saved as a code. | Docked: c chart, m market, y shipyard, k contract, l pay the loan, f refuel, r repair, t trade for an idol part, v save code, ? help, q quit. In lists: w s move, Return jumps, b buys, x sells. |
 | `KLONDIKE.B8S` | **Klondike** solitaire: build the four foundations up by suit, ace to king. Draw one or three. | d draws. A move is a source (w the waste, or 1–7 a pile) and then a destination (1–7 a pile, or f the foundation). q quits. |
 | `LIFE.B8S` | **Conway's Life** on a 32 × 16 grid. A demo, not a game. | Any key stops it. |
@@ -41,7 +41,6 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `MAZE3D.B8S` | **Maze 3D**: find your way out of a maze, seen in first person, in wireframe. A new maze every game, with a few loops, so keeping a hand on one wall need not get you out. | 1 (small) to 5 (large) picks the size at the start. i steps forward, k steps back, j turns left, l turns right, q quits. |
 | `MERCHANT.B8S` | **Merchant**: buy low, sail, sell high, among five ports from Lisbon to Smyrna in 40 days. Food, spices and luxuries; watch for pirates. | b buy, s sell, f stores, t travel, q quit. |
 | `MINES.B8S` | **Minesweeper**: 16 × 16 cells, 40 mines. The first cell you open is always safe. | w a s d move, space opens, f flags, q quits. |
-| `MORRIS.B8S` | **Nine Men's Morris** for two players at one keyboard, with the full rules: place nine men each, then move along the lines; a mill of three takes a man of the other side; down to three men a side may fly. A side loses at two men, or when it can't move. | The points are the letters a–x, drawn on the board. Type a point to place or take a man; to move, type the man's point, then where it goes. |
 | `NIBBLE.B8S` | **Nibble**, a maze chase: eat every dot while four ghosts hunt you. A pill turns them blue for a while, and then you can eat them. Three lives, and one more at 10,000. | 1 (slow) to 5 (fast) picks the speed at the start. i j k l move (a turn can be pressed early and is taken when the way opens), q quits. |
 | `QUBIC.B8S` | **Qubic**: four in a row on a 4 × 4 × 4 cube, against a machine that blocks, forks and scores lines. | Type layer, row and column (1–4 each), then Return. |
 | `REVERSI.B8S` | **Reversi** (Othello) on 8 × 8, against the computer, which thinks while you choose your move: the longer you think, the deeper it looks (up to five moves). | w a s d and space, or type a cell such as `d3`. m marks your legal moves, q resigns. |

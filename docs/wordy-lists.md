@@ -46,17 +46,24 @@ CADBCA814AA>A8364E4AH84;3>8=6A>0=4E4A8683A05C>=82>D2740EH>DC7>D=3
 
 ## Making your own
 
-`B8Script-interpreters/testing/wordy.py` makes mixed lists from `wordy.txt`, its list of 895 common 5-letter words: `python3 wordy.py 5` prints five new strings, and `python3 wordy.py --show STRING` lists the words in any string. To make a list by hand:
+`B8Script-interpreters/testing/wordy.py` does the work:
 
-1. **Pick 16 words of 5 letters, chained:** each word starts with the last letter of the one before, as in *delta atlas stars solar*. No word twice. Lower case only.
-2. **Write them as one run of letters,** dropping the first letter of every word after the first (it is the last letter of the word before): *delta atlas stars* becomes `deltatlastars`. Sixteen words make 65 letters, and word n begins at letter 4n.
-3. **Shift each letter down by 49:**
+- `python3 wordy.py --make WORD ...` turns 16 chained words of your own into the string, and refuses words that aren't chained or aren't 5 lower-case letters.
+- `python3 wordy.py 5` prints five new mixed strings, from `wordy.txt`, its list of 895 common 5-letter words.
+- `python3 wordy.py --show STRING` lists the words in a string, and refuses a string that couldn't have come from 16 such words.
+
+To make a list by hand:
+
+1. **Pick 16 words of 5 letters, chained:** each word starts with the last letter of the one before, as in *delta atlas stars solar*. No word twice.
+2. **Lower case only.** A capital letter or anything else outside a to z can encode as a quote or a slash and break the program: a capital S, for one, becomes a quote.
+3. **Write them as one run of letters,** dropping the first letter of every word after the first (it is the last letter of the word before): *delta atlas stars* becomes `deltatlastars`. Sixteen words make 65 letters, and word n begins at letter 4n.
+4. **Shift each letter down by 49:**
 
    | a | b | c | d | e | f | g | h | i | j | k | l | m | n | o | p | q | r | s | t | u | v | w | x | y | z |
    |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
    | `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` | `8` | `9` | `:` | `;` | `<` | `=` | `>` | `?` | `@` | `A` | `B` | `C` | `D` | `E` | `F` | `G` | `H` | `I` |
 
-   So *delta* is `34;C0`. None of these characters is a quote or a slash, so the string is always safe in B8Script.
-4. **Check it** with `python3 wordy.py --show STRING`: it should list your 16 words.
+   So *delta* is `34;C0`. Every character in a good string is in that table, so none is a quote or a slash.
+5. **Check it** with `python3 wordy.py --show STRING`: it should list your 16 words.
 
 A list needs exactly 16 words, because the game picks one with `16/%;` and finds it at `4*`. A longer list would need those numbers changed and more characters than a tweet has room for.

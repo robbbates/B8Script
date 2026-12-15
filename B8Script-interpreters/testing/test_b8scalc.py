@@ -176,6 +176,13 @@ def check_calc(ok, f):
         o, e, s = calc(ed(b'99') + b'/l' + text + b'x /s', f)
         ok(f'{t} loading it back ({what})', e is None and b'Read 8 cells. The sum is right.' in o and
            saved(o) == CALC_SAVED)
+    padded = b'\r\n'.join(l.ljust(80) if l else l for l in CALC_SAVED.split(b'\r\n'))
+    o, e, s = calc(ed(b'99') + b'/l' + padded + b'x /s', f)
+    ok(f'{t} loading lines a terminal padded with spaces', e is None and
+       b'Read 8 cells. The sum is right.' in o and saved(o) == CALC_SAVED)
+    o, e, s = calc(ed(b'A2 1+   ') + b'/s', f)
+    ok(f'{t} spaces at the end of a cell are dropped', e is None and b'A1 A2 1+\r\n' in o and
+       b'A1 A2 1+ ' not in o)
     o, e, s = calc(CALC_SHEET + b'/l' + CALC_SAVED + b'x ', f)
     ok(f'{t} the loaded sheet shows as it did', e is None and s[1:22] == calc(CALC_SHEET, f)[2][1:22])
     o, e, s = calc(b'/l' + CALC_SAVED.replace(b'A1 A2 T', b'A1 2 T') + b'x ', f)

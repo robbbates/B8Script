@@ -12,7 +12,9 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
-- INVADERS, CHOMP, WORDY (tweet280) and MORRIS (PR 107)
+- INVADERS (too fast: Robb is picking the frame time), CHOMP and WORDY (tweet280; PR 107)
+- HANGMAN, now with a hundred hidden words (PR 114)
+- REVERSI, which now thinks on your time (PR 113): try taking a while over a move, then playing fast
 - EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
 - B8SCALC, now in `programs/` and the web player (PR 111): A1 references, ERR cells, Ctrl-C in a formula
 - FORMP and FORMO, the Objects demo (PR 108; `experiments/objects/`, not in the web player)
@@ -22,25 +24,24 @@ reminds him, and takes it off when he has played it.
 Robb merged these quickly as they came in (2026-12-15); go through each with him later: its walk-through (in the PR
 body) and its open questions.
 
-- **PR 107, the tiny games:** the four walk-throughs. Open: a computer opponent for MORRIS (recommendation: no).
+- **PR 107, the tiny games:** the walk-throughs: INVADERS done; CHOMP and WORDY to go. MORRIS was removed (Robb).
+  INVADERS's speed: Robb picks the number in `s@4*?`.
 - **PR 108, Objects:** the walk-through (where it goes is decided: the idiom).
-- **PR 109, WORDY's lists:** open: should `wordy.py` reject anything but a to z (a capital S encodes as a quote)?
+- **PR 109, WORDY's lists:** settled: `wordy.py` refuses anything but a to z (PR 114).
 - **PR 110, EVENTS:** the walk-through of each event's routine.
 - **PR 111, B8SCALC:** the walk-through (recovery through `[0` and re-entering Y, the one guard, the A1 column
-  words that read their own digits, Ctrl-C as an error). Open: should load skip trailing spaces a terminal adds to
-  copied lines (about 10 bytes)? And the web player can't copy a save out of its screen (a page change: a copy
-  button, or a selectable screen).
-- **PR 112, the Double kit:** the walk-through (carry, multiply, divide, print). Open: its letters P C T Q W F overlap
-  Strings (Q W) and Tables (F), which are often loaded with it (recommendation from the stage: keep, rename on a
-  clash to E G Z); subtract as `CP` with no letter; the short multiply as T, with the 4× faster one beside it.
+  words that read their own digits, Ctrl-C as an error). Load now ignores trailing spaces (PR 114). Still open: the web
+  player can't copy a save out of its screen (a page change: a copy button, or a selectable screen).
+- **PR 113, REVERSI:** reviewed with Robb before merging (walk-through in the PR).
+- **PR 112, the Double kit:** the walk-through. Its letters stay as built (Robb).
 
 ## Next
 
-- **REVERSI pondering** ([prompts/reversi-ponder.md](prompts/reversi-ponder.md)): a real search, run in idle slices
-  on the player's time. Duet, Opus high.
-
-These share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
-READMEs, `benchmarks.md` rows), so they run side by side; the coordinator merges those by hand.
+- **`n?` leaves the time that was left** ([prompts/wait-rest.md](prompts/wait-rest.md)): decided (Robb,
+  2026-12-15). `n?` leaves `( key rest )`, so a game can wait out the rest of its frame (steady frames however hard
+  keys are hammered), and `32767?%;` makes a seed. A language change: spec, every interpreter, about 31 corpus
+  sites. INVADERS, DUEL and SNAKE find room in their help and score code. After REVERSI (PR 113). Duet, Opus
+  high.
 
 ## Toward 1.0
 
@@ -79,6 +80,14 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 113, REVERSI thinks on the player's time: an alpha-beta search in 18-byte frames on the heap,
+  one tick per `[3` call, deepening its answer to each of the player's moves up to 5 plies; 1 ply on its own time
+  if the answer isn't ready. 1,931 -> 3,631 bytes. Beats the old rule 16-8 with no idle time, about 22-2 with 2,000
+  idle ticks a move.
+- 2026-12-15: PR 114, review follow-ups (Robb): MORRIS removed (53 games); `wordy.py` refuses anything but a to z
+  and has `--make`; the hidden-words trick in idioms.md; HANGMAN's words shifted and chained like WORDY's, 100 of
+  them (`testing/hangman.py` holds them plain); B8SCALC ignores spaces at the ends of pasted lines and drops them
+  from cells (5,730 bytes). The commented B8SCALC.TXT fits the Z80 test layout with only about 100 bytes to spare.
 - 2026-12-15: PR 112, the Double kit in idioms.md: 32-bit signed numbers in two cells, P add, C negate, T multiply,
   Q divide, W print, F scaled multiply (`CP` subtracts); `test_double.py` checks 4,932 cases against Python.
 - 2026-12-15: PR 111, B8SCALC released to `programs/` (5,672 bytes, from 6,952): a bad formula is an `ERR` cell

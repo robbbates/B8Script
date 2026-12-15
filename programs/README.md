@@ -110,7 +110,7 @@ B8SCALC is a spreadsheet of 8 columns, A to H, by 20 rows, on an 80 × 24 ANSI t
 
 A formula that never ends can be stopped with Ctrl-C. Its cell shows `ERR B` and isn't run again until it is edited. Ctrl-C at any other time ends B8SCALC.
 
-**Saving and loading.** `/S` prints a line per cell (`B3 A1 A2+`), a line per column format (`#B 2`) and `END` with a check sum, to copy from the terminal. `/L` takes that text back and replaces the sheet; Esc cancels it. It reads the whole paste first and makes sense of it after. Only one character can wait to be read on a serial line, so set the terminal to wait 20 to 50 ms after each line it sends, and, faster than 9600 baud, 1 ms after each character too (Tera Term and minicom have both settings). A lost character makes the sum wrong, and the load says so. In the web player, pasting loads a sheet; the screen can't be selected, so a save can't be copied from it.
+**Saving and loading.** `/S` prints a line per cell (`B3 A1 A2+`), a line per column format (`#B 2`) and `END` with a check sum, to copy from the terminal. `/L` takes that text back and replaces the sheet; Esc cancels it. It reads the whole paste first and makes sense of it after. Spaces a terminal adds at the ends of copied lines are ignored (a cell never ends with a space: they are dropped when it is stored). Only one character can wait to be read on a serial line, so set the terminal to wait 20 to 50 ms after each line it sends, and, faster than 9600 baud, 1 ms after each character too (Tera Term and minicom have both settings). A lost character makes the sum wrong, and the load says so. In the web player, pasting loads a sheet; the screen can't be selected, so a save can't be copied from it.
 
 ## Short programs
 

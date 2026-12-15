@@ -341,6 +341,40 @@ TESTS += [
      [b'That is not a legal move.', b'I play ', b'Play again?', b'Bye.']),
 ]
 
+# Chess thinks on your time. A NUL is one look at the keys that finds none, so NULs before
+# a move are time to think. On ref.py the thinking search looks every 256 moves tried, and
+# at level 3 from the start it is done ("Ready.", which waits for a key a NUL cannot be)
+# after 40 looks: these tests give it 6 or fewer, and only while the line is empty
+TESTS += [
+    ('CHESS', 'it thinks on your time: a move it expected, then one it did not',
+     b'y3' + b'\0' * 6 + b'd2d4\r' + b'\0' * 6 + b'c2c4\rq\rn',
+     [b'Thinking: guessing your move', b'Thinking: depth 3', b'Thinking: depth 4', b'I play d7d5.',
+      b'Thinking...', b'I play d5c4.', b'Bye.']),
+    ('CHESS', 'it thinks again after Backspace and after a bad move',
+     b'y3' + b'\0' * 3 + b'e\x08' + b'\0' * 3 + b'e2e5\r' + b'\0' * 3 + b'e2e4\rq\rn',
+     [b'Thinking: depth 4', b'That is not a legal move.', b'Thinking...', b'I play d7d5.', b'Bye.']),
+]
+
+
+def chess_thinking(path):
+    """Thinking on your time, on ref: a move it expected is answered with no search; any
+    other move, and a line taken back with Backspace, get the answer of a game with no
+    time to think."""
+    def game(keys):
+        r, out = play(path, b'y3' + keys + b'q\rn', STEPS['CHESS'])
+        return r.error, re.findall(rb'I play (\w+)\.', out), b'Thinking...' in out
+    bad, idle = 0, b'\0' * 6
+    for what, ok in (
+            ('a move it expected is answered at once, with no search',
+             game(idle + b'd2d4\r')[1:] == ([b'd7d5'], False)),
+            ('a move it did not expect gets the answer of a game with no time to think',
+             game(idle + b'a2a3\r') == game(b'a2a3\r') and game(b'a2a3\r')[2]),
+            ('a line taken back with Backspace: the same',
+             game(idle + b'd2\x08\x08' + idle + b'e2e4\r') == game(b'e2e4\r'))):
+        bad += not ok
+        print(f'{"PASS" if ok else "FAIL"}  CHESS     {what}')
+    return bad
+
 
 # Battleship, seed 1: firing at my ships row by row (read from the game: the five spaces
 # set the ships where they start), all hits, which lets it sink the whole fleet. And placing,
@@ -712,6 +746,8 @@ if __name__ == '__main__':
             print('      missing:', t.decode('latin-1'))
     if not want or 'IDOL' in want:
         bad += idol_saves(os.path.join(GAMES, 'IDOL.B8S'))
+    if not want or 'CHESS' in want:
+        bad += chess_thinking(os.path.join(GAMES, 'CHESS.B8S'))
     if not want or 'REVERSI' in want:
         bad += reversi_games(os.path.join(GAMES, 'REVERSI.B8S'))
     print('games:', 'all pass' if not bad else f'{bad} FAILED')

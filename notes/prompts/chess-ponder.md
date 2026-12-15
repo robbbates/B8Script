@@ -27,6 +27,16 @@ by a key instead:
 - **Show it, as REVERSI does:** a line in the notes, "Thinking: depth n", then "Ready." once the pondering has
   gone as deep as it is allowed to, with the cursor going back to the move prompt.
 
+## Also: speed tweaks to the search (Robb, 2026-12-15)
+
+CHESS was built for speed, and this stage reads its search closely, so look for ways to make N, the move generator
+and make/unmake faster. A tweak goes in only if CHESS plays **exactly the same moves** at every level afterwards
+(the tests compare them), and only if it doesn't make the code something a reader can't follow: explain each one in
+the `.TXT`. Measure each tweak on its own (dispatches per search, and the Z80 time from `bench.py` or the
+benchmarks' method), and keep the ones that pay. Anything that would change the moves, such as move ordering that
+changes which of two equal moves is played, or a different pruning, goes to Robb as a proposal with its gain, not
+into the code.
+
 ## Before writing code
 
 Post a short design to Robb, and wait for his OK:
@@ -35,7 +45,8 @@ Post a short design to Robb, and wait for his OK:
 - how deep pondering may go;
 - the poll interval, in nodes;
 - the keyboard loop;
-- anything that would change what CHESS plays now.
+- anything that would change what CHESS plays now;
+- the speed tweaks you plan to try.
 
 ## Rules
 
@@ -56,6 +67,7 @@ CLAUDE.md, rule 3, for CHESS alone:
 
 ## Handoff
 
-CLAUDE.md, rule 6, with the size before and after, the speed of the normal search before and after, and **a
+CLAUDE.md, rule 6, with the size before and after, each speed tweak and what it saved, the speed of the normal
+search before and after, and **a
 walk-through for Robb**: how the predicted reply is found, how a key unwinds the search, and how a hit is used.
-Model: Opus, high.
+Model: Fable, high (Robb's choice, for the speed work).

@@ -57,12 +57,10 @@ records what he decides. **Updated 2026-12-13, at the end of the third coordinat
 
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development.
 
-**Running:** the tiny games (`notes/prompts/tiny-games.md`, on Duet, Opus high): INVADERS, MORRIS, CHOMP, then a
-word game. It posts its four designs to Robb first. When its PR lands, check each tweet's size against its folder
-limit, that `docs/tweets.md` matches the files, and the counts in the READMEs; then offer the walk-throughs.
+**Running:** whichever Duet stages Robb has started from the prompts below (the tiny games landed as PR 107).
 
 **Written, for Duet:** `b8scalc.md` (Opus medium), `reversi-ponder.md` (Opus high), `events-tour.md` (Opus
-medium). They run beside the tiny games; when their PRs meet, rebuild `web/b8script.html` with `web/build.py` and
+medium). They run side by side; when their PRs meet, rebuild `web/b8script.html` with `web/build.py` and
 merge the list rows by hand. Each new or reworked program gets a walk-through for Robb.
 
 **Also written:** `double-kit.md` (Opus medium) and `objects.md` (Opus high), both for Duet; they meet only in

@@ -45,10 +45,11 @@ def programs_for(want):
 
 
 def compare(name, run, programs, cpm=False, retbyte=0xC9, checked=False):
-    """Run each program on one build, run(prog, inp, x) giving its output (x:
-    how much longer than usual), and compare it with ref.py's (a checked
-    ref.py on a checked build, since a program may catch errors with [0).
-    Returns the number that differ."""
+    """Run each program on one build, run(prog, inp, x) giving its output and
+    how the run ended (x: how much longer than usual), and compare it with
+    ref.py's (a checked ref.py on a checked build, since a program may catch
+    errors with [0). A run that ends in a fault fails too. Returns the number
+    that differ."""
     bad = 0
     short = []
     for g in programs:
@@ -57,12 +58,15 @@ def compare(name, run, programs, cpm=False, retbyte=0xC9, checked=False):
         inp = KEYS.get(os.path.splitext(os.path.basename(g))[0], INP)
         exp = Ref(prog, inp, cpm=cpm, retbyte=retbyte, checked=checked,
                   **ROOM.get(os.path.basename(g), {})).run(300_000 * x)
-        got = run(prog, inp, x)
+        got, ended = run(prog, inp, x)
         k = min(len(got), len(exp))
         if got[:k] != exp[:k] or k < 20:
             bad += 1
             d = next((i for i in range(k) if got[i] != exp[i]), k)
             print(f'  {name}: {os.path.basename(g)} differs at byte {d} of {k}: got {got[max(0,d-20):d+20]!r} exp {exp[max(0,d-20):d+20]!r}')
+        elif str(ended).startswith(('fault', 'bdos')):      # a crash is a failure, however much matched before it
+            bad += 1
+            print(f'  {name}: {os.path.basename(g)} ended with {ended} after {len(got)} bytes')
         short.append(k)
         if x > 1:
             print(f'    {os.path.basename(g)}: {k} bytes of output compared')
@@ -99,7 +103,7 @@ def main():
                     r = h.Run(hexf, prog, inp, maxsteps=3_000_000 * x)
                 else:
                     r = h.Run(base + ".hex", base + ".lst", prog, inp, maxops=3_000_000 * x)
-                return r.run()
+                return r.run(), r.ended
             bad += compare(os.path.basename(hexf) if cpu == 'c' else name, run, programs, cpm, RET.get(cpu, 0xC9),
                            checked)
     print('games:', 'all match' if not bad else f'{bad} DIFFER')

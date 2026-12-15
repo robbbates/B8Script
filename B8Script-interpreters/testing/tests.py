@@ -57,6 +57,8 @@ SUITE = [
     ('keyt', b'5?#" "$#" "$ 3?#" "$#" "$ 2?#" "$#', b'Z'),
     ('keyrest', b'1?#" "$#" "$ 32767?#" "$#" "$ 300?#" "$# " "$ 7 9?;;#', b'ab'),
     ('keyrest0', b'5?#" "$#" "$ 1?#" "$# " "$ 7 300?;;#', b''),
+    # ... and both are cells like any other: used as addresses at once
+    ('keyaddr', b'40000h! 1?; h@4+! h@4+@# " "$ h@# " "$ 1?% h@! h@@#', b'ab'),
     # the steady frame: wait out the rest after each key, until it is 0
     ('steady', b'20 1( ? % :( :\' 0) ; : ) ; "."$ 9 1( ? % :( :\' 0) ; : ) ; "."$', b'ab'),
     ('line', b'20~?a!1(a@,:#" "$13-a@1+a!)', b'hi\x01x\x08y\r'),

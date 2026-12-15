@@ -70,11 +70,33 @@ B>2:BC0AB=>FH0A3B;44CA44B;>?4<14A8364;E4B;43B20A5;D55A>BCA40C>0BC
 
 Random sets of common words, made by `wordy.py`. List the words of any of them with `wordy.py --show STRING`.
 
+**Mixed 1**
+
 ```text
 F>D=30=240A;H027CA08C7A>F834=8424G02C>0BC0BC4E4AH84;3>D67D<83>=DC
+```
+
+**Mixed 2**
+
+```text
 D=34A>0BCA0<?>;0A8?4=>8B4;34A08=H027CA08CADBC>G82;8=6A8=3A0=:=02:
+```
+
+**Mixed 3**
+
+```text
 A40270C2740EH40BC0?8A40;<8=>A414;0B4A>2:H>D=6A>F=>C27D<0=4E4A8E4A
+```
+
+**Mixed 4**
+
+```text
 CADBCA814AA>A8364E4AH84;3>8=6A>0=4E4A8683A05C>=82>D2740EH>DC7>D=3
+```
+
+**Mixed 5**
+
+```text
 ?;D<1A40:>0;0??;4<?CH>DC7>D=3>I4=>1;4GCA0;8:4;8C40C4=>C2740EH>D=6
 ```
 

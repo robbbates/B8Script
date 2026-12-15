@@ -137,7 +137,7 @@ Every kit word has a standard letter, the one most programs already give it, so 
 [Rr@25173*13849+:r!256/;255&%M]
 "K: ( -- key )  in place of [3, for a program whose [3 does something else: wait for a";
 "   key, counting in r";
-[K0 1(;1r^;1?:0=)]
+[K0 1(;1r^;1?;:0=)]
 ```
 
 - **Seed with the idle event.** `[3 1r^;]` counts in r while any `0?` waits, so every plain `0?` stirs the seed, and the program needs no word for it.
@@ -655,7 +655,7 @@ One pair of round brackets makes every structure: the flag before `(` decides wh
 | Halt | `1\` at the top level |
 | Countdown on the stack | `10 1( :# 1-: );` |
 | Counted loop, outside stack clear | `n 1( { body } 1-: );` |
-| Quit on a key | `1( 1?113=\ ...frame... 1)` |
+| Quit on a key | `1( 1?;113=\ ...frame... 1)` |
 
 **If-else.** The else is the second block, written right after the first one's `)`:
 
@@ -971,16 +971,17 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 
 ## Input
 
-`?` does every kind of input, chosen by its argument: 0 waits for a key, a positive n waits up to about n ms, and a negative n reads a line.
+`?` does every kind of input, chosen by its argument: 0 waits for a key, a positive n waits up to about n ms and leaves the key and the time left, and a negative n reads a line.
 
 | Name | Code | Effect |
 | --- | --- | --- |
 | Wait for a key | `0?` | No echo |
-| Look for a key | `1?` | 0 if none came |
+| Look for a key | `1?;` | 0 if none came; the `;` drops the time left |
+| Wait up to n ms | `n?` | `( -- key rest )`: the key or 0, and about the ms left, 0 if no key came. `n?;` keeps just the key, `n?%;` just the time left |
 | Read a number | `[N0v!1(0?:48<\48-:#v@10*+v!1);v@]` | Echoes digits; ends at any key below 0, such as CR. The [Console kit](#console-kit)'s N does the same with no variable, and ends at any non-digit |
 | Read a line | `72~?a!` | The text at a ends with CR (13) |
 | One character, confirmed | `1~?` | Typed, then CR |
-| Quit on q | `1?113=\` | Inside a loop |
+| Quit on q | `1?;113=\` | Inside a loop |
 | Filter: copy the input to the end | `0?:('0?:);` | With redirected input, `?` gives 0 at its end and the loop stops; the `;` drops that 0 |
 | Filter by lines | `1( 72~?:a!( ... 1 0)( 0 0) )` | `n~?` gives address 0 at the input's end, and doesn't echo redirected input. In place of `...`, work on the line at a, leaving the stack as it found it |
 
@@ -1018,7 +1019,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Ask until valid | `1( K 48- :c!0> c@8<&:( ; c@F 0) 0= )` | A bad key leaves the false flag, so the loop asks again (CONNECT4, KLONDIKE) |
 | Echo printable keys only | `:32>(:' 0)` | (KLONDIKE, WUMPUS, QUBIC) |
 | Letter, then digit | Remember a letter key in l; a digit after it fires | Two-key commands like B7 (BATTLE) |
-| A pause | `999?;` | About a second, cut short by a key (SIMON) |
+| A pause | `999?;;` | About a second, cut short by a key; drops the key and the time left (SIMON) |
 | Take a paste as fast as it comes | `1( 0?:p@. 31> 1p^ e@<&)` inside the line loop | The inner loop stores every byte and runs while they are printable and the buffer has room, with no skip, so a character costs as little as it can (about 3,500 Z80 cycles on the base build). The control character that ends it is at p−1 for the outer loop to look at. Parse once the whole paste is in (B8SCALC) |
 | A check sum for pasted text | `:h^;'` when printing, `:,m^;` when reading | Add every byte as it is printed and print the sum last; reading back, add the same bytes and compare. A lost character shows (B8SCALC) |
 | A random pause that spots a jumped start | `t@2047&999+?` | A key back means too early (REFLEX) |
@@ -1083,7 +1084,7 @@ B8Script has no random command; the games carry the [Random kit](#random-kit): t
 | Name | Code | Effect |
 | --- | --- | --- |
 | Seed from every key wait | `0r! [3 1r^;]` | The idle event counts in r while any `0?` waits, so every `0?` stirs the seed |
-| Seed from key timing | `0r! [K0 1(;1r^;1?:0=)]` | `( -- key )`: counts in r until a key comes. For a program whose `[3` does something else |
+| Seed from key timing | `0r! [K0 1(;1r^;1?;:0=)]` | `( -- key )`: counts in r until a key comes. For a program whose `[3` does something else |
 | Random 0 to n−1 | `[Rr@25173*13849+:r!256/;255&%M]` | `( n -- r )`; needs M (BATTLE, MINES, MERCHANT and most games) |
 | Random, remainder inline | `[Rr@25173*13849+:r!256/;255&%/%;]` | The same, with the modulo written in, for a program with no other use for M (IDOL, NIBBLE) |
 | A die | `6R1+` | 1 to 6 |
@@ -1096,13 +1097,13 @@ B8Script has no random command; the games carry the [Random kit](#random-kit): t
 
 ## Game and real-time patterns
 
-The games share a few shapes: a frame is one timed key wait, end conditions fold into the loop flag, and the computer player tries a move, tests it and takes it back.
+The games share a few shapes: a frame is a steady timed key wait, end conditions fold into the loop flag, and the computer player tries a move, tests it and takes it back.
 
 | Name | Code | What it does |
 | --- | --- | --- |
-| Frame loop | `1( 20? :c!( Y 0) 1n^ s@>( 0n! G 0) d@0=)` | Keys act at once; gravity every s+1 frames (TETRIS) |
-| The wait is the frame | `99?` for about 10 steps a second, `20?` for 50 | The timed wait is also the input (README, all real-time games). See *Time with the wait* below |
-| A frame a key can't shorten | `4n!1( m@?:( ... 1 0); 1~n^)` | Four short waits in place of one: a key ends only the wait it came in, so a held key doesn't speed the game up (NIBBLE) |
+| Steady frame | `20 1( ? % :( ...handle the key... 0) ; : ) ;` | One frame of 20 ms that every key in it acts within: n? leaves the time left on top, and the loop waits again for just that, so a burst of keys never shortens the frame and a held key doesn't speed the game up. It never calls `0?` (n is above 0 every pass) and goes on only while time is left. The handler keeps the key for the `;` after the block, which also drops the 0 of no key; the last `;` drops the loop's 0 (BREAKOUT, NIBBLE, every real-time game). See *Time with the wait* below |
+| Frame loop | `1( 20 1( ? % :( :c! E 0) ; d@0=& : ) ; 1n^ s@>( 0n! G 0) d@0=)` | A steady frame, then gravity every s+1 frames. `d@0=&` ends the frame at once when the game is over, so no key acts after that (TETRIS) |
+| Frames per second | `99` for about 10 steps a second, `20` for 50 | The steady frame's length is also how long the game waits for input (README, all real-time games) |
 | Speed from what's left | `b@24/;2+v!` | Fewer bricks, fewer frames per ball step (BREAKOUT) |
 | All end conditions in the flag | `1( D K c! ... V h@0> c@113-& )` | Go on while alive and the key wasn't q (DUNGEON) |
 | Try, then commit | `[T X0=:( e@x! f@y! g@o! 0)]` | Test a candidate position, keep it only if it fits (TETRIS) |
@@ -1112,7 +1113,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Computer player | Place, test, take back; try for self, then for the opponent, else random | (CONNECT4, QUBIC) |
 | Negamax | Swap players with T and call N; save shared variables on the return stack | About 110 characters for perfect tic-tac-toe (TICTAC) |
 | Predict the player | `i@3*p@+9/%;` | Indexes what the player did last time after the same two moves (RPS) |
-| A puzzle by playing it | Shuffle from solved with legal moves | Always solvable (FIFTEEN, LIGHTS); LIGHTR14 presses every 8th cell, mod 25, until a key comes: `1(8+25/%;:QT1?0=)` |
+| A puzzle by playing it | Shuffle from solved with legal moves | Always solvable (FIFTEEN, LIGHTS); LIGHTR14 presses every 8th cell, mod 25, until a key comes: `1(8+25/%;:QT1?;0=)` |
 | The key as the seed | `0?1(:25/%;QT1-:)` | The key's code picks the start, so the same key always gives the same puzzle, and a player can name one: LIGHTK presses as many cells as the code, which gives 50 boards from the printable keys (LIGHTK) |
 | Walk to a sentinel | `c@d@+ 1( d@+ :,o@= )` | Border bytes match nothing, so the walk stops at the edge (REVERSI) |
 | Bounce | `d@~d!`, or `[Z:@~%!]` then `dZ` | Negate a velocity (BREAKOUT, BRKOUT28) |
@@ -1128,7 +1129,7 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Catch up on arrival | Update a place from the day you last saw it | Nothing runs for places you aren't at (IDOL) |
 | Play again | `K 121=)` | The outer loop's flag is whether the key was y (all) |
 
-**Time with the wait, not with a count of tiny waits.** Make each frame one `n?` with n about the frame you want (`20?` for 50 frames a second), act on the key if one came, and count frames for slower events such as gravity. A frame then lasts about n ms on every machine. A loop of `1?` with a large count to make a second runs at a different speed on every machine: each pass also costs the time its own code takes, which differs from machine to machine, and on some hosts the shortest wait is far longer than 1 ms (15.6 ms on Windows without a high-resolution timer). Keep each frame's work short, and remember that a key ends the wait early, so a frame with a key in it is shorter (split the frame into a few short waits where that matters). The machine's own work still adds to every frame, and it differs from machine to machine, so a game whose pace matters can let the player choose the speed (NIBBLE).
+**Time with the wait, not with a count of tiny waits.** Make each frame a steady frame with n about the frame you want (20 for 50 frames a second), act on each key that comes, and count frames for slower events such as gravity. A frame then lasts about n ms on every machine, whatever keys come in it. A loop of `1?` with a large count to make a second runs at a different speed on every machine: each pass also costs the time its own code takes, which differs from machine to machine, and on some hosts the shortest wait is far longer than 1 ms (15.6 ms on Windows without a high-resolution timer). Keep each frame's work short. A plain `n?` frame is not steady: a key ends the wait early, so frames with keys in them are shorter and a held key speeds the game up; the steady frame waits out what the key left. The machine's own work still adds to every frame, and it differs from machine to machine, so a game whose pace matters can let the player choose the speed (NIBBLE).
 
 **From the programs**
 
@@ -1141,8 +1142,9 @@ The games share a few shapes: a frame is one timed key wait, end conditions fold
 | Shuffle | `51i! 1( i@1+R j! i@d@+, j@d@+, i@d@+. j@d@+. 1~i^ 0>)` | Fisher–Yates, swapping by fetching both bytes first (KLONDIKE) |
 | Random empty cell | Count the empties, draw below the count, count down to it | Never loops forever on a full board (G2048, BATTLE) |
 | Retry until empty | `1( 8R 8R C :a!, )` | Simplest when the board is mostly empty (SUPERTRK) |
-| Seed on the stack | `0 1(1+1?0=)7&20+` | The wait's count is the seed, masked into range (NIM, HILO) |
-| Stir in the player | `99?:r^;` | Each frame's key goes into the state (SKI, KINGDOM) |
+| Seed from one wait | `32767?%;` | `( -- seed )`: the ms left when the player pressed a key, up to about 32 seconds after the prompt, so the seed is their timing. If no key comes the seed is 0, the same every run, which suits a game that can start by itself (an attract mode). Use it once, not in a loop: each pass would wait up to 32 seconds. Where the game needs the player's key to begin, keep a `0?` for that and take the seed from a shorter timed wait before it, or from the counting loop `0 1(1+1?;0=)` (HURKLE, HILO, SIMON, the tweet games) |
+| Seed on the stack | `32767?%;7&20+` | The time left is the seed, masked into range (NIM, HILO) |
+| Stir in the player | `?%:r^;` in a steady frame, `N:r^;` | Each key, or each number typed, goes into the state (SKI, KINGDOM) |
 | Replay a sequence | `s@r!`, then the same draws | Store only the seed (SIMON) |
 | A world from a seed | `[H 0G@+ 25173*13849+ r! 1R;]` | Names, prices and maps are drawn again from seed and place, not stored (IDOL) |
 | Cheap sizes | `7&`, `31&`, `3&` on R's byte | Masks for power-of-two ranges skip the modulo (SIMON, BLACKJCK) |
@@ -1225,7 +1227,7 @@ These are the slips that bite most, especially in the small games.
 | Divide by zero still runs on an unchecked build | Guard it yourself; never call R with 0 (TINYBAS, G2048) |
 | Values past 32767 wrap | Cap them, or keep two cells (KINGDOM, G2048) |
 | R's byte is one higher when the state is negative | Truncation toward zero; harmless, the result is still 0–255 (all games) |
-| A key ends a wait early | Frames with keypresses are shorter, so games speed up while keys are held (README) |
+| A key ends a wait early | A plain `n?` frame with a key in it is shorter, so a game speeds up while keys are held. Loop on the time `n?` leaves: the steady frame (README) |
 | Counting polls is not a clock | `1?` lasts 15.6 ms on Windows without a high-resolution timer. To time a key, count in the idle event: `[3 1t^;]`, then `0t!0?;` leaves the milliseconds in t (REFLEX) |
 | The last cell of the last row | Writing it can scroll some terminals; stop one column short (IDOL) |
 | A digit at the start of an editor line | It's taken as a line number; start the line with a space (tutorial) |

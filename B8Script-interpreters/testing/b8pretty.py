@@ -12,10 +12,10 @@ source it came from on the right:
     word K ( -- 1 )                       | [K
         t1 = 0
         repeat {                          | 0 1(
-            r = r + 1                     | ;r@1+r!
-            t2 = pollkey(1ms)             | 1?:
+            r += 1                        | ;1r^
+            t2, t3 = pollkey(1ms)         | ;1?
             t1 = t2
-        } while t2 = 0                    | 0=)
+        } while t2 = 0                    | ;:0=)
         return t1                         | ]
 
 Read the right-hand column top to bottom and you have the whole program back,
@@ -234,7 +234,11 @@ def count(items, eff):
             c = t.val
             if c in BIN or c == '^':
                 move(2, 1)
-            elif c in '~@,_?':
+            elif c == '?':
+                # 0? and n~? leave the key; any other n? the key and the time left
+                one = prev is not None and (prev.kind == 'num' and prev.val <= 0 or prev.val == '~')
+                move(1, 1 if one else 2)
+            elif c in '~@,_':
                 move(1, 1)
             elif c == ':':
                 move(1, 2)
@@ -595,10 +599,15 @@ class Printer:
                 txt = 'waitkey()'
             elif a.lit is not None and a.lit < 0:
                 txt = f'readline({-a.lit})'
-            elif a.lit is not None:
-                txt = f'pollkey({a.lit}ms)'
             else:
-                txt = f'key?({a.text})'
+                # n? leaves the key and the milliseconds left
+                self.settle(st, ind)
+                tk, tr = self.temp(), self.temp()
+                n = f'{a.lit}ms' if a.lit is not None else f'{a.text} ms'
+                self.emit(ind, f'{tk}, {tr} = pollkey({n})')
+                st.append(E(tk))
+                st.append(E(tr))
+                return
             st.append(E(txt, side=True))
         elif c == "'":
             a = pop()

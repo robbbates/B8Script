@@ -47,53 +47,53 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 
 | CPU | Tier | Unchecked, `ANSI = 0` | Unchecked, `ANSI = 1` | Checked, `ANSI = 0` | Checked, `ANSI = 1` |
 |---|---|---|---|---|---|
-| Z80 | small | 1,088 | 1,139 | 1,362 | 1,415 |
-| Z80 | base | 1,307 | 1,358 | 1,548 | 1,601 |
+| Z80 | small | 1,099 | 1,150 | 1,373 | 1,426 |
+| Z80 | base | 1,318 | 1,369 | 1,559 | 1,612 |
 | Z80 | fast | 4,864 | 4,864 | 4,864 | 4,864 |
-| Z80 with the line editor | small | 1,623 | 1,673 | 2,071 \* | 2,117 \* |
-| Z80 with the line editor | base | 1,847 | 1,897 | 2,266 \* | 2,303 \* |
-| 8080 | small | 1,137 | 1,191 | 1,438 | 1,492 |
-| 8080 | base | 1,347 | 1,401 | 1,604 | 1,658 |
-| 8080 | fast | 4,608 | 4,864 | 5,120 | 5,120 |
-| 6502, stack in pages 2-3 | small | 1,437 | 1,494 | 1,738 | 1,789 |
-| 6502, stack in pages 2-3 | base | 1,774 | 1,831 | 1,993 | 2,044 |
-| 6502, stack in pages 2-3 | fast | 7,835 | 7,892 | 5,726 † | 5,769 † |
-| 6502, stack in zero page | small | 1,430 | 1,492 | 1,727 | 1,786 |
-| 6502, stack in zero page | base | 1,767 | 1,829 | 1,976 | 2,035 |
-| 6502, stack in zero page | fast | 7,497 | 7,559 | 5,347 † | 5,395 † |
-| 6809 | small | 1,082 | 1,143 | 1,373 | 1,422 |
-| 6809 | base | 1,245 | 1,306 | 1,496 | 1,545 |
-| 6809 | fast | 5,563 | 5,624 | 4,485 † | 4,534 † |
+| Z80 with the line editor | small | 1,634 | 1,684 | 2,082 \* | 2,128 \* |
+| Z80 with the line editor | base | 1,858 | 1,908 | 2,268 \* | 2,314 \* |
+| 8080 | small | 1,149 | 1,203 | 1,451 | 1,505 |
+| 8080 | base | 1,359 | 1,413 | 1,617 | 1,671 |
+| 8080 | fast | 4,864 | 4,864 | 5,120 | 5,120 |
+| 6502, stack in pages 2-3 | small | 1,446 | 1,503 | 1,739 | 1,790 |
+| 6502, stack in pages 2-3 | base | 1,782 | 1,839 | 1,993 | 2,044 |
+| 6502, stack in pages 2-3 | fast | 7,815 | 7,872 | 5,698 † | 5,741 † |
+| 6502, stack in zero page | small | 1,443 | 1,505 | 1,740 | 1,799 |
+| 6502, stack in zero page | base | 1,779 | 1,841 | 1,988 | 2,047 |
+| 6502, stack in zero page | fast | 7,481 | 7,543 | 5,331 † | 5,381 † |
+| 6809 | small | 1,093 | 1,154 | 1,383 | 1,432 |
+| 6809 | base | 1,255 | 1,316 | 1,506 | 1,555 |
+| 6809 | fast | 5,573 | 5,634 | 4,495 † | 4,544 † |
 
 **CP/M .COM files** (always ANSI):
 
 | CPU | Tier | Unchecked | Checked |
 |---|---|---|---|
-| Z80 | small | 1,278 | 1,575 |
-| Z80 | base | 1,515 | 1,760 |
+| Z80 | small | 1,290 | 1,587 |
+| Z80 | base | 1,527 | 1,772 |
 | Z80 | fast | 4,864 | 5,120 |
-| Z80 with the line editor | small | 1,923 | 2,394 \* |
-| Z80 with the line editor | base | 2,148 \* | 2,579 \* |
-| 8080 | small | 1,355 | 1,684 |
-| 8080 | base | 1,563 | 1,844 |
+| Z80 with the line editor | small | 1,935 | 2,406 \* |
+| Z80 with the line editor | base | 2,160 \* | 2,591 \* |
+| 8080 | small | 1,371 | 1,701 |
+| 8080 | base | 1,579 | 1,861 |
 | 8080 | fast | 4,864 | 5,120 |
 
 **Windows .EXE files** (always ANSI):
 
 | Tier | | Unchecked | Checked | With the editor, unchecked | With the editor, checked |
 |---|---|---|---|---|---|
-| small | The file | 2,560 | 3,584 | 3,584 | 4,096 |
-| small | Code and table | 1,639 | 2,245 | 2,389 | 3,023 |
-| base | The file | 3,072 | 3,584 | 3,584 | 4,096 |
-| base | Code and table | 1,845 | 2,393 | 2,599 | 3,171 |
-| fast | The file | 9,216 | 8,192 † | 9,728 | 8,704 † |
-| fast | Code and tables | 8,059 | 6,963 † | 8,815 | 7,735 † |
+| small | The file | 3,072 | 3,584 | 3,584 | 4,608 |
+| small | Code and table | 1,751 | 2,361 | 2,509 | 3,135 |
+| base | The file | 3,072 | 3,584 | 4,096 | 4,608 |
+| base | Code and table | 1,957 | 2,509 | 2,719 | 3,283 |
+| fast | The file | 9,216 | 8,192 † | 10,240 | 9,216 † |
+| fast | Code and tables | 8,171 | 7,075 † | 8,927 | 7,847 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
 - \* Over 2,048 bytes, in the small and base tiers (every fast build is, and isn't marked). Every checked small and base runner must fit 2,048. The line editors are outside the rule.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
-- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 37, 455, 287 and 165 bytes to spare before their next step up.
+- A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 369, 271, 99 and 501 bytes to spare before their next step up.
 - The checked small and base runners give the short error report; the checked fast builds and editors the full one (see [Checked builds](#checked-builds)). The full report costs a Z80 about 155 bytes, an 8080 about 175, a 6809 about 140 and a 6502 about 250 to 270.
 - The letter cells, stacks and line buffer are all in RAM, so they aren't counted.
 - The CP/M size is the .COM file, which includes the program loader.
@@ -372,7 +372,7 @@ B8SE PROG.B8S
 - **Output** goes to standard output, so it can be redirected. A checked build's report goes to standard error.
 - **Keys** are read from the console raw: no echo, and Ctrl-C arrives as a key, so the interpreter's own break rules apply. The console's mode is put back on every way out. The left and right arrow keys work in the editor: they are read as the codes 1Ch and 1Eh, which a program reading keys with `?` sees too. The Delete key does nothing; Backspace deletes.
 - **Input that is not the console** (a pipe or a file) is read a byte at a time, and only by `?`, `n~?` and the editor: the break check does not read it. Every byte is data, 03h too: only a Ctrl-C at the console breaks. `n~?` doesn't echo it. `n?` gives the next byte at once, however small n is. At the end of the input, and on every read after it, `?` and `n?` give 0 at once and `n~?` gives address 0; a last line with no CR is a line. A 00h byte in the input is the end of it too, for good. The editor ends at the end of its input.
-- **Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms, so `1?` would take about 16 ms and a game timed by it would crawl. So `n?`, the 250 ms after a Ctrl-C with `[1` set and the editor's Esc wait use a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait: the wait ends on a key or when the timer is due, to about a millisecond. On older Windows the timer can't be made, and the waits are plain ones, to the tick. The builds import `CreateWaitableTimerExW`, so they start on Windows Vista and later.
+- **Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms, so `1?` would take about 16 ms and a game timed by it would crawl. So `n?`, the 250 ms after a Ctrl-C with `[1` set and the editor's Esc wait use a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait: the wait ends on a key or when the timer is due, to about a millisecond. On older Windows the timer can't be made, and the waits are plain ones, to the tick. The time left that `n?` gives when a key ends its wait is measured on the performance counter (`QueryPerformanceCounter`), from before the wait to after it. The builds import `CreateWaitableTimerExW`, so they start on Windows Vista and later.
 - **The editor's files.** A name typed before ^R or ^W is a Windows path, as typed, and stays the name until another is typed. Nothing is said if a file can't be read or written: a read then gives no program.
 - **The header** is laid out by hand in the source, by the documented rules and nothing clever: one section, 512-byte file alignment, imports from `kernel32.dll` only (`GetStdHandle`, `GetConsoleMode`, `SetConsoleMode`, `GetCommandLineA`, `CreateFileA`, `ReadFile`, `WriteFile`, `WaitForMultipleObjects`, `CreateWaitableTimerExW`, `SetWaitableTimer`, `ReadConsoleInputA`, `ExitProcess`, and `CloseHandle` in the editor builds). `testing/chkpe.py` checks every file.
 - **Dispatch.** In small and base, one byte per punctuation character, as on the Z80, but with a single range: every handler starts within 255 bytes of one address, and the assembler stops if one doesn't.
@@ -476,9 +476,9 @@ R:0
 | | `b8s-6502.asm` | `b8s-6502-zp.asm` |
 |---|---|---|
 | Data stack | pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS in zero page | zero page $10-$EF, 112 cells, each cell two bytes side by side |
-| Zero page used | $00-$09 ($07 is the held key in the unchecked build, and with $06 the place of the character being run in the checked one) | $00, $01, $04-$06, $08, $09, and the stack ($0E-$0F are scratch when it is full). A checked fast build's full report also uses $02, $03, $0A and $0B, after the program has stopped |
+| Zero page used | $00-$09 ($07 is the held key in the unchecked build, and with $06 the place of the character being run in the checked one) and $10-$15 (the heap pointer, the checked build's program end and held key, and the break check's countdown) | $00, $01, $04-$06, $08, $09, $FF (the break check's countdown), and the stack ($0E-$0F are scratch when it is full). A checked fast build's full report also uses $02, $03, $0A and $0B, after the program has stopped |
 | Dispatch table (small and base) | whole addresses (64 bytes) | one byte each (32 bytes), with the layout rules above |
-| Size, small (`ANSI = 0`) | 1,437 / 1,738 checked | 1,430 / 1,727 checked |
+| Size, small (`ANSI = 0`) | 1,446 / 1,739 checked | 1,443 / 1,740 checked |
 
 The zero-page one is smaller because a cell that holds an address is used as the pointer where it lies (`(0,X)`), a drop is two `INX`, and the 16-bit operators work a byte at a time through one short routine called twice. Machine code written for one needs changing for the other: see the contracts below.
 

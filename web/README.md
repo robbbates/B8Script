@@ -49,7 +49,7 @@ Every game in [`games/`](../games/) and every program in [`programs/`](../progra
     | SIEVE, 10 iterations | 201 s | 148 s |
   - Off, a program runs as fast as the browser can run it.
   - Like the line speed, it takes effect at once and is remembered.
-- **Timing:** `n?` waits n milliseconds by the clock.
+- **Timing:** `n?` waits n milliseconds by the clock, and a key's time left is counted by it too.
 - **The screen** is 80 × 24, and understands the ANSI sequences the console escapes send.
 
 ## Files

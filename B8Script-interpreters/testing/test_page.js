@@ -119,7 +119,7 @@ async function runSrc(page, src) {
   // a wait starts when the program gets to it: after the line has sent what came before
   await page.selectOption('#speed', '9600');
   let t = Date.now();
-  await runSrc(page, '0i! 1( 46\' i@1+:i! 96<) 200?; "x"$');
+  await runSrc(page, '0i! 1( 46\' i@1+:i! 96<) 200?;; "x"$');
   await until(page, /^Ended/, 5000);
   t = Date.now() - t;
   ok(`9600 baud: 96 bytes and then 200? take about 300 ms (${t} ms)`, t >= 270 && t < 500);
@@ -166,7 +166,7 @@ async function runSrc(page, src) {
   ok('-n?: typed, Backspace, Return', got[0] === '50' && got[1] === '53 48 13', got.slice(0, 2).join('|'));
 
   // n? waits by the clock, and a key ends the wait
-  await runSrc(page, '"a"$ 400?; "b"$ 3000? # "c"$');
+  await runSrc(page, '"a"$ 400?;; "b"$ 3000? 0>%# # "c"$');
   const t0 = Date.now();
   await page.waitForFunction(() => document.getElementById('screen').textContent.includes('ab'));
   const t1 = Date.now() - t0;
@@ -174,7 +174,7 @@ async function runSrc(page, src) {
   await page.keyboard.press('x');
   await until(page, /^Ended/, 2000);
   got = await screen(page);
-  ok('a key ends a wait and is its result', got[0] === 'ab120c', got[0]);
+  ok('a key ends a wait early: the key, and time left', got[0] === 'ab120-1c', got[0]);
 
   // arrows send Esc [ letter; Ctrl-letters are control keys
   await runSrc(page, '0?# " "$ 0?# " "$ 0?# " "$ 0?#');

@@ -22,7 +22,7 @@ B8Script is a tiny stack language interpreted from its source text: every comman
 - There is no negative literal: −3 is `3~`, and `-` always subtracts. `~` negates; it is not NOT (`0=` is NOT of a flag).
 - In strings, `/` escapes: `//` is a slash, `/x` prints variable x, and `/"` doesn't end the string. "y/n" must be written "y//n".
 - Comments are strings dropped at once, `"text";`. They cost time where they run, so keep them out of hot loops in the stripped form.
-- There's no clock to read. Seed random numbers from key timing with the Random kit's K (`0 1(1+1?0=)` also counts until a key), and draw them with its R.
+- There's no clock to read. Seed random numbers from key timing with the Random kit's K, or with `32767?%;` once at the start (the milliseconds left when the key came), and draw them with its R. A real-time game times each frame with a [steady frame](idioms.md#game-and-real-time-patterns), so keys don't speed it up.
 - Stacks are small on 8-bit builds: about 110 return-stack entries, which limits recursion depth, and only 64 are guaranteed. Check the appendices in docs/implementing.md.
 - Store and keep with `:x!`, not `x!x@`. Avoid no-op pairs such as `%%`, `{}` and `:;`.
 - The screen is 80 × 24 on an ANSI terminal. Use the console escapes (`/{` clears, `/~` positions the cursor, `/}` clears to the end of the line) to redraw in place rather than letting output scroll.

@@ -72,11 +72,11 @@ Against the small build of the same CPU, on the same eight runs (in clock cycles
 | CPU | Base costs | Base | Fast | Fast size |
 |---|---|---|---|---|
 | Z80 | 185–237 bytes | 1.19–1.91× | 2.09–3.55× | 4,864–5,120 bytes |
-| 8080 | 160–210 bytes | 1.15–1.97× | 2.01–3.73× | 4,608–5,120 bytes |
-| 6502, stack in pages 2–3 | 255–337 bytes | 1.18–1.94× | 1.87–3.52× | 5,726–7,892 bytes |
-| 6502, stack in zero page | 249–337 bytes | 1.18–1.97× | 1.84–3.57× | 5,347–7,559 bytes |
-| 6809 | 123–163 bytes | 1.13–1.82× | 1.94–3.55× | 4,485–5,624 bytes |
-| Windows (x86) | 148–210 bytes of code | 1.12–2.20× | 3.40–6.28× | 8,192–9,728-byte files |
+| 8080 | 160–210 bytes | 1.15–1.97× | 2.01–3.73× | 4,864–5,120 bytes |
+| 6502, stack in pages 2–3 | 254–336 bytes | 1.18–1.94× | 1.87–3.52× | 5,698–7,872 bytes |
+| 6502, stack in zero page | 248–336 bytes | 1.18–1.97× | 1.84–3.57× | 5,331–7,543 bytes |
+| 6809 | 123–162 bytes | 1.13–1.82× | 1.94–3.55× | 4,495–5,634 bytes |
+| Windows (x86) | 148–210 bytes of code | 1.12–2.20× | 3.40–6.28× | 8,192–10,240-byte files |
 
 The [interpreters README](../B8Script-interpreters/README.md#speed) has every run on every CPU, and the small builds' own counts.
 

@@ -186,7 +186,7 @@ Many programs need the same few words, such as L, so [idioms.md](idioms.md#kits)
 | Code | Does |
 | --- | --- |
 | `0?` | Waits for a key and leaves its code |
-| `20?` | Waits up to about 20 milliseconds; leaves the key's code, or 0 if none came |
+| `20?` | Waits up to about 20 milliseconds and leaves two numbers: the key's code, or 0 if none came, and on top the milliseconds that were left, 0 if none came. `20?;` keeps just the key |
 
 `?` doesn't show the key, so print it if you want it seen:
 
@@ -220,7 +220,7 @@ B8Script has no random numbers of its own, so the Random kit makes them from you
 
 `6R` leaves 0 to 5, so `6R1+` is a die roll from 1 to 6. The `;` after `0?` drops the key: only the time you took mattered. Every `0?` in the program stirs r again.
 
-The kit's other way to seed is K, a word that waits for a key and counts in r as it waits: `0r! [K0 1(;1r^;1?:0=)]`, then `K;` in place of `0?;`. It suits a program whose idle event does something else.
+The kit's other way to seed is K, a word that waits for a key and counts in r as it waits: `0r! [K0 1(;1r^;1?;:0=)]`, then `K;` in place of `0?;`. It suits a program whose idle event does something else.
 
 [↑ Back to top](#b8script-tutorial)
 

@@ -312,14 +312,14 @@ Each build comes in the three tiers, in `B8Script-interpreters/z80/small/`, `bas
 
 | Build | File | Bytes: small, base, fast | Notes |
 |---|---|---|---|
-| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,362, 1,548, 4,864 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,415, 1,601, 4,864 |
-| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 1,088, 1,307, 4,864 | With `ANSI = 1`, 1,139, 1,358, 4,864 |
-| CP/M runner, checked | `B8S.COM` | 1,575, 1,760, 5,120 | `B8S PROG.B8S` |
-| CP/M runner, unchecked | `B8SU.COM` | 1,278, 1,515, 4,864 |  |
-| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 2,071, 2,266, none | The suggested standard under [Environments](#environments); see the interpreters README |
-| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,623, 1,847, none |  |
-| CP/M with the line editor, checked | `B8SE.COM` | 2,394, 2,579, none | `B8SE PROG.B8S`, or with no file |
-| The same, unchecked | `B8SUE.COM` | 1,923, 2,148, none |  |
+| Generic ROM, checked | `b8s-z80-base-rom-0000.bin` | 1,373, 1,559, 4,864 | Starts at 0000h (reset); owns page zero. `ANSI = 0`; with `ANSI = 1`, 1,426, 1,612, 4,864 |
+| Generic ROM, unchecked | `b8s-z80-base-rom-unchecked-0000.bin` | 1,099, 1,318, 4,864 | With `ANSI = 1`, 1,150, 1,369, 4,864 |
+| CP/M runner, checked | `B8S.COM` | 1,587, 1,772, 5,120 | `B8S PROG.B8S` |
+| CP/M runner, unchecked | `B8SU.COM` | 1,290, 1,527, 4,864 |  |
+| Generic ROM with the line editor, checked | `b8s-z80-base-rom-editor-0000.bin` | 2,082, 2,268, none | The suggested standard under [Environments](#environments); see the interpreters README |
+| The same, unchecked | `b8s-z80-base-rom-editor-unchecked-0000.bin` | 1,634, 1,858, none |  |
+| CP/M with the line editor, checked | `B8SE.COM` | 2,406, 2,591, none | `B8SE PROG.B8S`, or with no file |
+| The same, unchecked | `B8SUE.COM` | 1,935, 2,160, none |  |
 
 A small file has `small` in place of `base` (`b8s-z80-small-rom-0000.bin`) or an S after `B8S` and any U (`B8SS.COM`, `B8SUSE.COM`); a fast one has `fast` or an F (`b8s-z80-fast-rom-0000.bin`, `B8SF.COM`, `B8SUF.COM`). Base is 185 to 240 bytes bigger than small and 1.2 to 1.6 times as fast; fast is 2.1 to 3.1 times as fast as small, and has no editor (one can be added if there's enough interest). See [Speed tiers](#speed-tiers), [benchmarks.md](benchmarks.md) and the interpreters README.
 
@@ -374,7 +374,7 @@ All four must keep BC and IY, and all but `CONAT` also HL. The flags may change.
 
 ## Appendix B: 8080
 
-Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (1,137, 1,347 and 4,608; with `ANSI = 1`, 1,191, 1,401 and 4,864), and checked, `b8s-8080-base-rom-0000.bin` (1,438, 1,604 and 5,120; 1,492, 1,658 and 5,120), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,355, 1,563 and 4,864), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,684, 1,844 and 5,120). The checked small and base builds give the short error report, the fast ones the full report, as on the Z80.
+Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (1,149, 1,359 and 4,864; with `ANSI = 1`, 1,203, 1,413 and 4,864), and checked, `b8s-8080-base-rom-0000.bin` (1,451, 1,617 and 5,120; 1,505, 1,671 and 5,120), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,371, 1,579 and 4,864), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,701, 1,861 and 5,120). The checked small and base builds give the short error report, the fast ones the full report, as on the Z80.
 
 The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY) the return stack's guard band and the contract are the Z80's (the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
 
@@ -397,21 +397,21 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 | | `b8s-6502.asm` | `b8s-6502-zp.asm` |
 |---|---|---|
-| Bytes, small (unchecked, checked), `ANSI = 0` | 1,437 and 1,738 | 1,430 and 1,727 |
-| The same, `ANSI = 1` | 1,494 and 1,789 | 1,492 and 1,786 |
-| Base, `ANSI = 0` | 1,774 and 1,993 | 1,767 and 1,976 |
-| The same, `ANSI = 1` | 1,831 and 2,044 | 1,829 and 2,035 |
-| Fast, `ANSI = 0` | 7,835 and 5,726 | 7,497 and 5,347 |
+| Bytes, small (unchecked, checked), `ANSI = 0` | 1,446 and 1,739 | 1,443 and 1,740 |
+| The same, `ANSI = 1` | 1,503 and 1,790 | 1,505 and 1,799 |
+| Base, `ANSI = 0` | 1,782 and 1,993 | 1,779 and 1,988 |
+| The same, `ANSI = 1` | 1,839 and 2,044 | 1,841 and 2,047 |
+| Fast, `ANSI = 0` | 7,815 and 5,698 | 7,481 and 5,331 |
 | Data stack | Pages 2 and 3, 252 cells, low and high bytes in separate pages; TOS at $02/$03 | Zero page $10–$EF, 112 cells, each cell two bytes side by side |
 | Return stack | Page 1 (the hardware stack), about 110 entries. A checked build reports `R` when S is below $20 between characters: the 32 bytes under it take what a handler pushes and an event body's 3 entries | Same |
 | Letter page | $0400 | $0400 |
 | Program text | $0500 | $0500 |
 | Heap limit | DF00h (57088, −8448) in base and fast; E000h (57344, −8192) in small | E000h (57344, −8192) in every build |
 | Skip cache (base and fast builds) | DF00h, the page at the heap limit | $0200, page 2, which this interpreter doesn't otherwise use |
-| Heap pointer cell | $047C | $047C |
-| Held key | $07 in zero page (unchecked), $047A (1146) (checked) | $047A (1146) |
+| Heap pointer cell | $10 in zero page | $047C |
+| Held key | $07 in zero page (unchecked), $14 in zero page (checked) | $047A (1146) |
 | Event cells `[0` to `[3` | Two planes, indexed by the event number: low bytes $043A–$043D (1082–1085), high bytes $0474–$0477 (1140–1143) | Four cells of two bytes, low byte first: $0438, $043A, $043C, $043E (1080, 1082, 1084, 1086) |
-| Program end for `_` (`PEND`, checked build) | $0438 (1080) | $047E (1150) |
+| Program end for `_` (`PEND`, checked build) | $12 in zero page | $047E (1150) |
 | Error report | Short in the checked small and base builds, full in the fast ones | Same |
 
 **The break key.** The keyboard is looked at on every word call, block entry and true `)`, one time in 256. Ctrl-C with `[1` set works as on the Z80. An unchecked build prints nothing when it is stopped.
@@ -442,7 +442,7 @@ Two interpreters. `b8s-6502.asm` keeps the data stack in pages 2 and 3; `b8s-650
 
 ## Appendix D: 6809
 
-Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,496; 1,545) and `b8s-6809-base-rom-unchecked-F000.bin` (1,245; 1,306); small, `b8s-6809-small-rom-F000.bin` (checked, 1,373; 1,422) and `b8s-6809-small-rom-unchecked-F000.bin` (1,082; 1,143); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,485; 4,534) and `b8s-6809-fast-rom-unchecked-E000.bin` (5,563; 5,624). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it. The checked small and base builds give the short error report, the fast ones the full report.
+Source: `B8Script-interpreters/6809/b8s-6809.asm`. Switches: `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/6809/small/`, `base/` and `fast/` (bytes with `ANSI = 0`, then with `ANSI = 1`): base, `b8s-6809-base-rom-F000.bin` (checked, 1,506; 1,555) and `b8s-6809-base-rom-unchecked-F000.bin` (1,255; 1,316); small, `b8s-6809-small-rom-F000.bin` (checked, 1,383; 1,432) and `b8s-6809-small-rom-unchecked-F000.bin` (1,093; 1,154); fast, `b8s-6809-fast-rom-E000.bin` (checked, 4,495; 4,544) and `b8s-6809-fast-rom-unchecked-E000.bin` (5,573; 5,634). The image starts at F000h (E000h in fast), with label `start`: point the reset vector at it. The checked small and base builds give the short error report, the fast ones the full report.
 
 | Item | Hex | Unsigned | Signed |
 |---|---|---|---|
@@ -490,9 +490,9 @@ Each comes in the three tiers. The table names the base files, in `B8Script-inte
 | Build | File | Bytes: small, base, fast | Notes |
 |---|---|---|---|
 | Runner, checked | `B8S.EXE` | 3,584, 3,584, 8,192 | `B8S PROG.B8S` |
-| Runner, unchecked | `B8SU.EXE` | 2,560, 3,072, 9,216 |  |
-| With the line editor, checked | `B8SE.EXE` | 4,096, 4,096, 8,704 | `B8SE PROG.B8S`, or with no file. The suggested standard under [Environments](#environments) |
-| The same, unchecked | `B8SUE.EXE` | 3,584, 3,584, 9,728 |  |
+| Runner, unchecked | `B8SU.EXE` | 3,072, 3,072, 9,216 |  |
+| With the line editor, checked | `B8SE.EXE` | 4,608, 4,608, 9,216 | `B8SE PROG.B8S`, or with no file. The suggested standard under [Environments](#environments) |
+| The same, unchecked | `B8SUE.EXE` | 3,584, 4,096, 10,240 |  |
 
 The small ones, in `win32/small/`, have an S after `B8S` (`B8SS.EXE`, `B8SUS.EXE`, `B8SSE.EXE`, `B8SUSE.EXE`), and the fast ones, in `win32/fast/`, an F (`B8SF.EXE`, `B8SUF.EXE`, `B8SFE.EXE`, `B8SUFE.EXE`). The skip cache of base and fast is outside the 64 KB, so the memory map is the same in every tier.
 
@@ -518,7 +518,7 @@ The stacks are outside the 64 KB. The data stack is the program's own Windows st
 
 **Events.** Every build has `[1`, `[2` and `[3`, and the checked ones `[0`. The three stubs, `evstb`, `evsti` and `evste`, share a page, and the build fails if they don't (a `TIMES` with a negative count). Only a cell's high byte is looked at. `[3` runs only at a console: `0?` waits 1 ms at a time on the high-resolution timer (a plain wait to the tick on older Windows) and runs `[3` each time no key came, but on input that isn't a console `0?` reads a byte, or 0 at the end, and never waits, so there is no idle. A checked build sets its output back to standard output before `[2` runs, since the report switched it to standard error. In an editor build `V_EVBAD` records that a run stopped on an error or a break, so that after `[2` the editor shows the cursor and clears both stacks as before. At the start of every run (the runner's one, and each run the editor starts) the heap limit, FF00h, is written in the heap's first cell and the version-and-flags cell in its second (0052h, plus 1 when checked), so `0_@` and `0_2+@` read them; an editor also clears the four event cells and `V_EVBAD` then, since a runner's memory starts as zeros.
 
-**Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms. So `n?` uses a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait, which ends on a key or when the timer is due, to about a millisecond. On older Windows the waits are plain ones, to the tick. The builds start on Windows Vista and later.
+**Time.** A plain timed wait on Windows ends only on the system's tick, every 15.6 ms. So `n?` uses a high-resolution waitable timer (Windows 10 1803 and later), set once for the whole wait, which ends on a key or when the timer is due, to about a millisecond. On older Windows the waits are plain ones, to the tick. The time left when a key ends the wait is measured on the performance counter. The builds start on Windows Vista and later.
 
 **Machine-code contract.** The code is 32-bit x86, entered by CALL: the return address is on top of the stack, and the data cells are above it, one 32-bit slot each with the cell in the low 16 bits. EBX holds the code's own address (00410000h plus its B8Script address). The code may change EAX, EBX, ECX, EDX and the flags, and may push and pop. It must keep ESI, EDI and EBP, and leave the direction flag clear. It returns with RET (C3h), which the loader writes; the slot then on top of the stack becomes the new TOS. Only the low 16 bits of a slot count: the interpreter sets the rest itself after the call.
 

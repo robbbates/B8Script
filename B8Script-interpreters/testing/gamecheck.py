@@ -23,7 +23,8 @@ from ref import Ref
 
 INP = b'y12345 nswe\rabc\r3\r7\r' * 20
 DOCS_ONLY = {'IDOL.TXT', 'MON.B8S', 'MON.TXT'}   # (MON shows memory, which differs: test_programs.py)
-LONG = {'IDOL.B8S': 10, 'B8SCALC.B8S': 40, 'B8SCALC.TXT': 40}     # big programs: more work before the cut-off, so they get past their start
+LONG = {'IDOL.B8S': 10, 'CHOMP.B8S': 4, 'CHOMP.TXT': 4,   # more work before the cut-off, to get past the start
+        'B8SCALC.B8S': 40, 'B8SCALC.TXT': 40}              # (CHOMP's table, B8SCALC's sheet)
 KEYS = {'LIFE': b''}        # LIFE runs while it waits for a key: no key, so its generations run
 ROOM = {'B8SCALC.TXT': dict(prog_at=0x8300, let=0x8200, linebuf=0x8280, heaplim=0xF000)}   # the Z80's room
 RET = {'6502': 0x60, '6809': 0x39, 'win32': 0xC3}

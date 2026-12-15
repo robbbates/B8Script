@@ -7,10 +7,16 @@ or closed.
 
 Nothing.
 
+## To play-test
+
+Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
+reminds him, and takes it off when he has played it.
+
+- INVADERS, CHOMP, WORDY (tweet280) and MORRIS (PR 107)
+- FORMP and FORMO, the Objects demo (PR 108; `experiments/objects/`, not in the web player)
+
 ## Next
 
-- **Tiny games** ([prompts/tiny-games.md](prompts/tiny-games.md)): Space Invaders, Nine Men's Morris and Chomp in
-  a tweet, then a Wordle-style word game with its list shifted and chained (4 or 3 bytes a word). Duet, Opus high.
 - **B8SCALC, reworked and released** ([prompts/b8scalc.md](prompts/b8scalc.md)): `[0` turns a bad formula into
   an `ERR` cell; it needs a checked build and says so; `/;`; the guards measured; moved to `programs/`. With it,
   LEDIT's insert mode shows its line number again after a cancelled Ctrl-C. Duet, Opus medium.
@@ -22,7 +28,7 @@ Nothing.
 - **The Double kit** ([prompts/double-kit.md](prompts/double-kit.md)): numbers in two cells, with add, subtract,
   multiply, divide, print and a scaled multiply. Decided (Robb, 2026-12-14). Docs and a test only. Duet, Opus medium.
 
-These and the tiny games share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
+These share only generated or list files (`web/b8script.html`, `web/build.py`'s KEYS, the
 READMEs, `benchmarks.md` rows), so they run side by side; the coordinator merges those by hand.
 
 ## Toward 1.0
@@ -32,9 +38,6 @@ Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the 
 - **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
   `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
   same (`b8strip.py --same` for each program, tweets included): that is the whole test.
-- **The Objects kit** ([prompts/objects.md](prompts/objects.md)): is an object style ever better in B8Script, and
-  what is the smallest kit for it? An experiment in `experiments/objects/`, measured against plain versions. It may
-  show a hole in the language. Duet, Opus high.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known
@@ -65,6 +68,14 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 108, the Objects experiment (`experiments/objects/`): a settings dialog written plainly (FORMP) and
+  with a 22-byte kit (FORMO: `G` sends, `P` reaches a property of self). Same size, about 5% slower, and a new kind
+  of widget is added without editing an old word; sharing is by copy ("has the same properties as"). No language
+  hole found. Written up as the Objects idiom in idioms.md (Robb); numbers stay bare, named in comments.
+- 2026-12-15: PR 107, four new games: INVADERS (280: four rows of eight as rotating cells, no bombs), CHOMP
+  (277: a perfect player from a 330-position table, checked against a Python solver), WORDY (277: 16 words chained
+  4 bytes apart, letters shifted by 49; `testing/wordy.py` makes the string), and MORRIS (928, full size: two
+  players, the full rules, no tables). Fifty-four games.
 - 2026-12-14: the last rethink.md pass (Robb): stack depth, more than 26 names and parameters left as is; code as
   values waits for the Objects kit; the Double kit decided; the free string escapes reserved in the spec, so a 1.x
   may use them; the Errors and System values rows marked settled.

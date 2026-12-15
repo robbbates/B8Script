@@ -158,10 +158,12 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `programs/MON` | 13 | 10 |
 | `games/KLONDIKE` | 9 | 12 |
 | `games/MAZE3D` | 7 | 11 |
+| `games/MORRIS` | 8 | 11 |
 | `games/LIGHTS` | 6 | 10 |
 | `games/SUPERTRK` | 6 | 10 |
 | `games/WUMPUS` | 5 | 10 |
 | `programs/PI` | 4 | 10 |
+| `games/tweet280/CHOMP` | 10 | 7 |
 | `games/BREAKOUT` | 9 | 9 |
 | `games/DUNGEON` | 7 | 9 |
 | `games/GREED` | 5 | 9 |
@@ -180,6 +182,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet280/NIM357` | 6 | 5 |
 | `programs/MANDEL` | 6 | 4 |
 | `programs/SIEVE` | 6 | 6 |
+| `games/tweet280/INVADERS` | 6 | 5 |
 | `games/tweet140/HILO` | 5 | 3 |
 | `games/tweet140/LIGHTK` | 5 | 3 |
 | `games/tweet140/LIGHTR14` | 5 | 3 |
@@ -191,6 +194,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet280/MAZE` | 5 | 2 |
 | `games/tweet280/REVERSE` | 5 | 4 |
 | `games/tweet280/SNAKE` | 5 | 5 |
+| `games/tweet280/WORDY` | 5 | 5 |
 | `games/tweet140/NIM` | 4 | 2 |
 | `games/tweet140/RPS` | 4 | 1 |
 | `games/tweet280/DUEL` | 4 | 4 |

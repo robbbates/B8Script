@@ -57,7 +57,7 @@ Every printable character already has a job, so a gap closes in one of three way
 | Locals | Locals kit `V` (dynamic scope) | Done as a kit (PR 84) |
 | Parameters | The stack, or `nV n!` | Left as is |
 | Leaving a word from inside blocks | The `E` idiom | Left as is: an idiom |
-| Code as values | Anonymous blocks and the eval word | Waits for the Objects kit experiment |
+| Code as values | Anonymous blocks and the eval word; the Objects idiom | Left as is: no hole (PR 108) |
 | Error catching and recovery | The error event `[0` | Settled (PR 93) |
 | Hex loads need a hand count | `n_:x! `hex ;` | Left as is |
 | I/O ports | Machine code | Left as is |
@@ -167,7 +167,7 @@ The 131 at depth 0 already leave the word; the 161 deeper ones are loop breaks t
 
 ### Code as values
 
-**Lacks:** control flow built on code values (FALSE builds everything from lambdas). **Today:** anonymous blocks `[ body]` push an address, and the eval word `[X{]` runs one; IDOL uses them for a table of event routines, and TINYBAS uses one to find its messages, which sit a fixed distance apart. Nothing in the kits takes a block as an argument. **Waits for the Objects kit** (see ROADMAP.md), which is a table of blocks and a word that runs them.
+**Lacks:** control flow built on code values (FALSE builds everything from lambdas). **Today:** anonymous blocks `[ body]` push an address, and the eval word `[X{]` runs one; IDOL uses them for a table of event routines, and TINYBAS uses one to find its messages, which sit a fixed distance apart. Nothing in the kits takes a block as an argument. **Left as is** (Robb, 2026-12-15): the Objects experiment (PR 108) built objects from anonymous blocks with a 22-byte idiom and found no hole; see *Objects* in idioms.md.
 
 ## Errors
 

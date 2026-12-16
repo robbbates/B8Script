@@ -50,8 +50,8 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Z80 | small | 1,099 | 1,150 | 1,373 | 1,426 |
 | Z80 | base | 1,318 | 1,369 | 1,559 | 1,612 |
 | Z80 | fast | 4,864 | 4,864 | 4,864 | 4,864 |
-| Z80 with the line editor | small | 1,634 | 1,684 | 2,082 \* | 2,128 \* |
-| Z80 with the line editor | base | 1,858 | 1,908 | 2,268 \* | 2,314 \* |
+| Z80 with the line editor | small | 1,634 | 1,684 | 2,082 | 2,128 |
+| Z80 with the line editor | base | 1,858 | 1,908 | 2,268 | 2,314 |
 | 8080 | small | 1,149 | 1,203 | 1,451 | 1,505 |
 | 8080 | base | 1,359 | 1,413 | 1,617 | 1,671 |
 | 8080 | fast | 4,864 | 4,864 | 5,120 | 5,120 |
@@ -72,8 +72,8 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | Z80 | small | 1,290 | 1,587 |
 | Z80 | base | 1,527 | 1,772 |
 | Z80 | fast | 4,864 | 5,120 |
-| Z80 with the line editor | small | 1,935 | 2,406 \* |
-| Z80 with the line editor | base | 2,160 \* | 2,591 \* |
+| Z80 with the line editor | small | 1,935 | 2,406 |
+| Z80 with the line editor | base | 2,160 | 2,591 |
 | 8080 | small | 1,371 | 1,701 |
 | 8080 | base | 1,579 | 1,861 |
 | 8080 | fast | 4,864 | 5,120 |
@@ -90,7 +90,7 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 | fast | Code and tables | 8,171 | 7,075 † | 8,927 | 7,847 † |
 
 - A generic size is the whole ROM image: the code plus the punctuation table.
-- \* Over 2,048 bytes, in the small and base tiers (every fast build is, and isn't marked). Every checked small and base runner must fit 2,048. The line editors are outside the rule.
+- Every small and base runner fits 2,048 bytes; the line editors, the fast tier and the Windows builds are outside that rule.
 - † A checked fast build can be smaller than its unchecked one (6502, 6809, Windows): the unchecked one's 26 variable entries each also do `@` and `!`, in one step with the variable, which a checked build can't do, as it tests the stacks between the two.
 - The 8080 fast builds include up to 255 bytes of padding, which puts their 512-byte table on a page boundary.
 - A Windows file is a 512-byte header and then the code, the table and about 375 to 400 bytes of import data, rounded up to the next 512 bytes: so a file shrinks only in steps of 512. The four small ones have 369, 271, 99 and 501 bytes to spare before their next step up.

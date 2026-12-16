@@ -56,6 +56,10 @@ The layouts drafted in a chat on 2026-12-12, built with the changes noted.
 - **QUBIC:** the staggered stack as decided: it cost 4 bytes more than a plain stack would (in P). Each layer is six rows: `1 2 3 4  Layer n`, its four rows, a blank. Layer n starts 4 columns right of the one above. The title and how to type a move are at the top right (rows 1 to 4, column 11); right of layer 2 (rows 7 to 10, column 15) are the machine's move, `Move:` with your typing, a complaint (`Three digits 1-4`, `Cell is taken.`) and the result. `Play again?` is on row 23. Its widest column, 32, is the `y` you type after `Do you want to go first? (y/n)`.
 - **NIBBLE:** `Cells 1 or 2 wide? (1/2)` after the speed, asked once. A cell's screen column is its maze column times that width; with two, the column between two walls is still drawn. The maze is on lines 0 to 20 (28 wide at 1, 55 at 2), and under it, from column 0: the score, lives and level on line 21, the name and the keys on line 22, and `READY!` or `GAME OVER  Play again? (y/n)` on line 23. It plays the same at both widths.
 
+### TETRIS, as built (2026-12-16)
+
+- **TETRIS** is fitted before 1.0 (Robb, 2026-12-16). The well is as it was, 24 wide, now on lines 1 to 21. Line 0 holds `TETRIS   Level n   Lines n`, and the keys go under the well on lines 22 and 23 (`a d move  w rotate  s down`, `space drop  q quit`). At the end, `GAME OVER` and `Play again? (y/n)` take those two lines. The title's text is wrapped at 32. It plays the same.
+
 ## The programs
 
 Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **40** and **32** say whether it fits each. **Ease** is the work to bring it to 32: *none*, *easy* (moving or rewording text), *moderate* (constants or drawing code), *hard* (the game itself changes), or *kept* (it stays as it is, and a copy in a small-screens folder fits 32). **1.0** marks the programs fitted to 32 before 1.0, as decided above. Where an opening text is wider than the game's own screen, both are named.
@@ -71,7 +75,6 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | BREAKOUT | 74 | 24 | no | no | 12 bricks 4 wide, and a side panel | 7 bricks (30 wide), the panel on the top line | moderate | after | `\|` |
 | DUNGEON | 69 | 21 | no | no | The status line (69); the map is exactly 40 | Two status lines; at 32 the map itself must shrink | moderate | after | |
 | MAZE3D | 64 | 21 | no | no | The 3D view (46) and a side panel | The view scaled to 30, the panel below | moderate | after | `\ _ \|` |
-| TETRIS | 50 | 23 | no | no | The well (24) and its panel beside it | Level and lines on the top line, the keys on a help screen or under the well | moderate | after | |
 | SNAKE | 32 | 18 | yes | yes | | | none | yes | |
 | DUEL | 32 | 18 | yes | yes | | | none | yes | |
 | BRKOUT28 | 32 | 22 | yes | yes | | | none | yes | |
@@ -92,6 +95,7 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | NIBBLE | 30 | 24 | yes | yes | | | none | yes | |
 | CONNECT4 | 29 | 15 | yes | yes | | | none | | |
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | | |
+| TETRIS | 27 | 24 | yes | yes | | | none | yes | |
 | HOPPER, CHOMP, LIGHTS14 | 16 or less | 8 | yes | yes | | | none | | |
 
 KLONDIKE's key scripts reach row 15; a long pile can reach row 23. GREED, NIBBLE and INVADERS are measured with the small choice; the large one is for wider screens (GREED's wide field is 72 wide, NIBBLE's maze 55 at two columns a cell, INVADERS's 64-column field reaches column 63). DUEL's arena is 32 wide; its key script turns back at column 27. MAZE's key script doesn't walk out, so it measures 23 rows; "Out in n keys" is on the 24th. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
@@ -124,10 +128,10 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 
 | | At 40 | At 32 |
 |---|---|---|
-| Fit already | 51 | 51 |
+| Fit already | 52 | 52 |
 | Kept, with a small copy | 2 (MANDEL, MON) | 2 (MANDEL, MON) |
-| Need work | 8 | 8 |
-| of which moderate | 7 | 7 |
+| Need work | 7 | 7 |
+| of which moderate | 6 | 6 |
 | of which hard | 1 (IDOL) | 1 (IDOL) |
-| Fitted before 1.0 | | 28, all done: 26 fitted (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS, SUPERTRK, MASTER, MERCHANT, HANGMAN, SIEVE, PI, EVENTS, FORM, KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS, GREED, QUBIC, NIBBLE), MANDEL and MON kept with their copies |
-| After 1.0 | | 8 (BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, TETRIS, IDOL) |
+| Fitted before 1.0 | | 29, all done: 27 fitted (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS, SUPERTRK, MASTER, MERCHANT, HANGMAN, SIEVE, PI, EVENTS, FORM, KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS, GREED, QUBIC, NIBBLE, TETRIS), MANDEL and MON kept with their copies |
+| After 1.0 | | 7 (BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, IDOL) |

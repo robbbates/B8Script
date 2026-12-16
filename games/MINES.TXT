@@ -27,7 +27,7 @@
 "  z  the fill's stack, 240 cells   p  its size in bytes";
 "  x y  the cursor (x 0-14, y 0-15)   o  cells open   h  flags   e  mines laid";
 "  g  hit a mine";
-"  n  key   a c d f k v i  scratch   r  random state";
+"  n  key   f  the first cell opened   a c d k v i j  scratch   r  random state";
 
 "Data layout. The board is 15 columns by 16 rows, plus a border row above and below and";
 "a border column at each side, so 17 x 18 = 306 bytes. A cell (x,y), x 0 to 14 and y 0";
@@ -45,34 +45,36 @@
 
 "M: ( n d -- r )  the remainder of n by d. Divide leaves quotient and remainder;";
 "   the swap and drop keep the remainder.";
-[M/%;]
+[M /%;]
 
 "R: ( n -- 0..n-1 )  a random number below n, from the state in r.";
-"   r@25173*13849+:r! is a linear congruential step: r becomes r*25173+13849 (a cell wraps at 65536)";
-"   and a copy is left. The low bits of such a generator are poor, so dividing by 256";
-"   and masking with 255 takes the upper byte (0 to 255) of the new state. Then the swap";
-"   puts n on top for M, which reduces that byte to 0..n-1.";
+"   r@25173*13849+:r! is a linear congruential step: r becomes r*25173+13849 (a cell";
+"   wraps at 65536) and a copy is left. The low bits of such a generator are poor, so";
+"   dividing by 256 and masking with 255 takes the upper byte (0 to 255) of the new";
+"   state. Then the swap puts n on top for M, which reduces that byte to 0..n-1.";
+"   Exactly: for a state of 0 to 32767 this is its high byte. Above that the state";
+"   reads as negative and the division rounds toward zero, so the byte comes out one";
+"   more than the high byte (255 turning into 0) unless the low byte is 0. It is";
+"   still a number 0 to 255.";
 [R r@25173*13849+:r! 256/;255& %M]
-"   Exactly: for a state of 0 to 32767 this is its high byte. Above that the state reads as";
-"   negative and the division rounds toward zero, so the byte comes out one more than the";
-"   high byte (255 turning into 0) unless the low byte is 0. It is still a number 0 to 255.";
 
-"[3, the idle event: while 0? waits with no key, add 1 to r, so the random numbers";
-"  depend on how long the player takes to press a key.";
+"[3: ( -- )  the idle event: while 0? waits with no key, add 1 to r, so the random";
+"   numbers depend on how long the player takes to press a key.";
 [3 1r^;]
 
 "Screen. The strings do most of it: /{ clears the screen and homes the cursor, /}";
 "clears to the end of the line, and /~ moves the cursor to the row and column under";
 "the string's address. Rows and columns count from 0 at the top left.";
 "Y: ( row column -- )  move the cursor.";
-[Y"/~"$]
+[Y "/~"$]
 
-"U: ( k c -- n )  the neighbour k (0-7) of cell c: the offsets -18 -17 -16 -1 1 16 17 18,";
-"   plus 70. The offsets are kept as the characters 4 5 6 E G V W X (codes 52 53 54 69";
-"   71 86 87 88), each 70 more than its offset, so that they print as plain text.";
-"   The swap puts c below k; the string address plus k fetches the character; 70- turns";
-"   it back into the offset; + adds it to c.";
-"   So k is 0 up-left, 1 up, 2 up-right, 3 left, 4 right, 5 down-left, 6 down, 7 down-right.";
+"U: ( k c -- n )  the neighbour k (0-7) of cell c.";
+"   The offsets -18 -17 -16 -1 1 16 17 18 are kept as the characters 4 5 6 E G V W X";
+"   (codes 52 53 54 69 71 86 87 88), each 70 more than its offset, so that they can be";
+"   written as plain text. The swap puts c below k; the string address plus k fetches";
+"   the character; 70- turns it back into the offset; + adds it to c.";
+"   So k is 0 up-left, 1 up, 2 up-right, 3 left, 4 right, 5 down-left, 6 down and";
+"   7 down-right.";
 [U %"456EGVWX"+,70-+]
 
 "P: ( c -- )  move the cursor to cell c. Dividing c by 17 gives y+1 and x+1.";
@@ -89,13 +91,17 @@
 "V: ( c -- )  draw cell c: # hidden, apostrophe flagged, a digit or a space when open.";
 "   :P moves the cursor to c and keeps c, which becomes a. v is the cell's state in s.";
 "   A hidden cell prints 35 ('#'), a flagged one prints 39 (apostrophe). An open one";
-"   (state 2) shows the count m[a] and 15. A count of 0 gives a space: :0=( ; -16 0)";
+"   (state 2) shows the count m[a] and 15. A count of 0 gives a space: :0=( ; 16~ 0)";
 "   drops the 0 and uses -16 instead, so that adding 48 gives 32 for a space, or the";
 "   count plus 48 for a digit character.";
-[V :P :a! s@+,:v! 0=( 35' 0) v@1=( 39' 0) v@2=( a@m@+,15& :0=( ; 16~ 0) 48+' 0)]
+[V :P :a! s@+,:v!
+   0=( 35' 0)
+   v@1=( 39' 0)
+   v@2=( a@m@+,15& :0=( ; 16~ 0) 48+' 0)]
 
-"B: ( c -- )  lay 38 mines at random, none on cell c, and count them into their neighbours.";
-"   f is the first cell the player opened. The counter 38 is kept on the stack.";
+"B: ( c -- )  lay 38 mines at random, none on cell c, and count them into their";
+"   neighbours. f is the first cell the player opened. The counter 38 is kept on the";
+"   stack.";
 "   Inner loop: pick a random cell a = (16R+1)*17 + 15R+1 (a random row and column inside";
 "   the border) and repeat while a is f or already has a mine (m[a] above 15).";
 "   Then add 16 to m[a] to make it a mine: a@m@+: is the address twice over, , fetches the";
@@ -105,11 +111,14 @@
 "   the counts of neighbouring mines, which is harmless, since a mine is never drawn as a";
 "   number. Neighbours in the border get counted too, but are never shown.";
 "   1-: ) counts the 38 down; the ; drops it at the end.";
-[B f! 38 1( 1( 16R1+17* 15R1++ :a! f@= a@m@+,15>| )
-   a@m@+:,16+%. 0k! 1( k@a@U m@+:,1+%. 1k^ 8<) 1-: );]
+[B f! 38
+   1( 1( 16R1+17* 15R1++ :a! f@= a@m@+,15>| )
+      a@m@+:,16+%.
+      0k! 1( k@a@U m@+:,1+%. 1k^ 8<)
+      1-: );]
 
 "O: ( c -- )  open cell c. A mine sets g. Otherwise a fill: each cell taken off the stack";
-"   is drawn, and if no mines are round it, its hidden neighbours are opened and stacked";
+"   is drawn, and if no mines are round it, its hidden neighbours are opened and stacked.";
 "   Part 1, guards. Store c in a. If its state in s is not 0 (already open or flagged)";
 "   leave the word at once (the break \ is true when the byte is not 0). If the cell is a";
 "   mine (m[a] above 15), set g and leave: the flag is copied so one copy runs the block";
@@ -124,36 +133,44 @@
 "   Marking a cell open when it is pushed means it can be pushed once only, so the stack";
 "   never needs more than the 240 cells it has room for. A cell with a count (not 0) is";
 "   only drawn: it stops the fill there.";
-[O :a! s@+,\ a@m@+,15>:( 1g! 0)\
+[O :a! s@+,\
+   a@m@+,15>:( 1g! 0)\
    2a@s@+. 1o^; a@z@! 2p!
-   1( p@0=\ 2~p^ z@+@:c! V
-      c@m@+,0=( 0k! 1( k@c@U :d! s@+,0=(
-            2d@s@+. 1o^; d@z@p@+! 2p^; 0)
-         1k^ 8<) 0)
-   1)]
+   1( p@0=\
+      2~p^ z@+@:c! V
+      c@m@+,0=( 0k!
+         1( k@c@U :d! s@+,0=( 2d@s@+. 1o^; d@z@p@+! 2p^; 0)
+            1k^ 8<)
+         0)
+      1)]
 
-"F: flag or unflag the cell under the cursor";
+"F: ( -- )  flag or unflag the cell under the cursor.";
 "   Only a hidden or flagged cell (state below 2) can change. The new state is 1 minus the";
 "   old one (0 becomes 1, 1 becomes 0), stored in s. The flag count h changes by +1 when";
 "   a flag was put on and -1 when removed: with ns the new state, 2*ns-1 is +1 or -1.";
 "   Then the cell is redrawn (V).";
 [F Q :a! s@+,:v! 2<( 1v@- a@s@+. h@1v@-:+1-+h! a@V 0)]
 
-"A: the mines left to flag: 38 minus the flags put. Printed on line 20; /} clears the rest.";
+"A: ( -- )  print the mines left to flag, 38 minus the flags put, on line 20; /} clears";
+"   the rest of the line.";
 [A 20 0Y "Mines "$ 38h@-# "/}"$]
 
-"W: show where the mines were: * a mine, X a flag on a cell with none";
+"W: ( -- )  show where the mines were: * a mine, X a flag on a cell with none.";
 "   Every real cell, row j from 1 to 16 and column i from 1 to 15 (the border is";
 "   skipped), c = j*17+i.";
 "   A mine (m[c] above 15) that is not flagged gets a * . A cell that is not a mine";
 "   (m[c] below 16) but is flagged gets an X. A flag on a mine stays an apostrophe.";
-[W 1j! 1( 1i! 1( j@17*i@+:c!
-      m@+,15> c@s@+,1=0=&( c@P 42' 0) c@m@+,16< c@s@+,1=&( c@P 88' 0)
-   1i^ 16<) 1j^ 17<)]
+[W 1j!
+   1( 1i!
+      1( j@17*i@+:c!
+         m@+,15> c@s@+,1=0=&( c@P 42' 0)
+         c@m@+,16< c@s@+,1=&( c@P 88' 0)
+         1i^ 16<)
+      1j^ 17<)]
 
-"D: clear the screen (/{) and draw the empty board: the title and the keys on lines 0";
-"   and 1, a border on line 2, sixteen lines of fifteen hidden cells (lines 3 to 18,";
-"   j+2), a border on line 19, then the mine count. The board is 31 columns wide.";
+"D: ( -- )  clear the screen (/{) and draw the empty board: the title and the keys on";
+"   lines 0 and 1, a border on line 2, sixteen lines of fifteen hidden cells (lines 3 to";
+"   18, j+2), a border on line 19, then the mine count. The board is 31 columns wide.";
 "   Each row text has a space between the cells; the cell at x is the # at column 2x+1.";
 [D "/{MINESWEEPER  f flags  q quits/;w a s d move  space opens/;+-----------------------------+"$
    1j! 1( j@2+ 0Y "|# # # # # # # # # # # # # # #|"$ 1j^ 17<)
@@ -162,7 +179,7 @@
 "Main program";
 
 "Make m and s (306 bytes each), the fill stack z (480 bytes: 240 cells of 2 bytes) and";
-"start the random state at 0";
+"start the random state at 0.";
 306_m! 306_s! 480_z! 0r!
 "Title screen and instructions (/; in a string is a new line). 0? waits for a key, and";
 "[3 stirs r while it waits; the ; drops the key.";
@@ -173,7 +190,10 @@
 "i@17M:0= is column 0; %16= is column 16 (the stack keeps both flags, joined with |);";
 "i@17< is the top row and i@288> the bottom row (bytes from 289). The three flags are";
 "joined with || and 2& makes 2 or 0 (a flag is all ones, so 2& gives the bit).";
-1( 0i! 1( 0i@m@+. i@17M:0= %16=| i@17< i@288>||  2&i@s@+. 1i^ 306<)
+1( 0i!
+   1( 0i@m@+.
+      i@17M:0= %16=| i@17< i@288>||  2&i@s@+.
+      1i^ 306<)
    "No cells open, no hit, no mines laid, no flags. The cursor starts at (7,7). D draws.";
    0o! 0g! 0e! 0h! 7x! 7y! D
    "Turn loop: one key per pass. Q P puts the cursor on the current cell, 0? waits for a";
@@ -181,18 +201,21 @@
    "the board, x 0 to 14 and y 0 to 15 (the flag and the test are joined with &, so the";
    "move is made only if both).";
    1( Q P 0? 32| :n!
-      119= y@0>&( 1~y^; 0) n@115= y@15<&( 1y^; 0)
-      n@97= x@0>&( 1~x^; 0) n@100= x@14<&( 1x^; 0)
-      "Space (32) on a hidden cell: Q s@+, is its state. On the first opening lay the mines";
-      "(B, which spares this cell) and set e. Then open it with O.";
+      119= y@0>&( 1~y^; 0)
+      n@115= y@15<&( 1y^; 0)
+      n@97= x@0>&( 1~x^; 0)
+      n@100= x@14<&( 1x^; 0)
+      "Space (32) on a hidden cell: Q s@+, is its state. On the first opening lay the";
+      "mines (B, which spares this cell) and set e. Then open it with O.";
       n@32= Q s@+,0= &( e@0=( Q B 1e! 0) Q O 0)
       "f flags or unflags the cell, and the count of mines left is redrawn.";
       n@102=( F A 0)
-   "Go on while no mine was hit (g is 0), fewer than 202 cells are open, and the key was";
-   "not q (113).";
-   g@0= o@202<& n@113=0=&)
+      "Go on while no mine was hit (g is 0), fewer than 202 cells are open, and the key";
+      "was not q (113).";
+      g@0= o@202<& n@113=0=&)
    "After the loop: a mine hit shows all mines (W) and BOOM; 202 open cells is a win.";
-   g@( W 21 0Y "BOOM! You hit a mine."$ 0) o@202=( 21 0Y "You cleared the field!"$ 0)
+   g@( W 21 0Y "BOOM! You hit a mine."$ 0)
+   o@202=( 21 0Y "You cleared the field!"$ 0)
    "Ask whether to play again. 121 is y; any other key ends the game.";
    22 0Y "Play again? (y//n) /}"$ 0? 121=)
 "/;Bye./;"$

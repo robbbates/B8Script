@@ -25,8 +25,8 @@ EXTRA = {'LIFE': [b''],
 # The programs that ask for the size of their screen at the start, and the keys that
 # pick the small one: they are typed before every key script, so the survey measures the
 # small screen (the large one is for 80 columns). GREED: a field 30 wide. NIBBLE: speed 3,
-# and cells one column wide.
-SMALL = {'GREED': b'3', 'NIBBLE': b'31'}
+# and cells one column wide. INVADERS: speed 3, and the field 32 columns wide.
+SMALL = {'GREED': b'3', 'NIBBLE': b'31', 'INVADERS': b'33'}
 
 # The programs that need a checked build (B8SCALC), or show more on one (EVENTS's
 # third stop shows its mistakes only on a checked build). Their runs are all checked.

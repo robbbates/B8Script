@@ -13,7 +13,7 @@ Run from the root of the repository. Both use the reference interpreter (`B8Scri
 | `screen.py` | What the two share: the key scripts, the runs and the screen model |
 | `snapshots.txt` | The snapshots of every program wider than 32 columns (but the running text of HILO, KINGDOM and TINYBAS) |
 
-The widths are what the key scripts reached: a screen they never got to could be wider. A few programs have key scripts of their own as well, and a few run on a checked build (`screen.py`, `EXTRA` and `CHECKED`). GREED and NIBBLE ask for the size of their screen at the start: every key script picks the small one first (`SMALL`), so they are measured at the size that fits 32 columns. A row count of 30 means the program scrolls (the model caps at 30).
+The widths are what the key scripts reached: a screen they never got to could be wider. A few programs have key scripts of their own as well, and a few run on a checked build (`screen.py`, `EXTRA` and `CHECKED`). GREED, NIBBLE and INVADERS ask for the size of their screen at the start: every key script picks the small one first (`SMALL`), so they are measured at the size that fits 32 columns. A row count of 30 means the program scrolls (the model caps at 30).
 
 ## Decisions so far
 
@@ -81,6 +81,7 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | GREED | 32 | 24 | yes | yes | | | none | yes | `\|` |
 | QUBIC | 32 | 23 | yes | yes | | | none | yes | |
 | MAZE | 31 | 24 | yes | yes | | | none | yes | |
+| INVADERS | 31 | 24 | yes | yes | | | none | | |
 | FORM | 31 | 14 | yes | yes | | | none | yes | |
 | FIFTEEN | 31 | 17 | yes | yes | | | none | yes | `\|` |
 | MINES | 31 | 24 | yes | yes | | | none | yes | `\|` |
@@ -93,7 +94,7 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | | |
 | HOPPER, CHOMP, LIGHTS14 | 16 or less | 8 | yes | yes | | | none | | |
 
-KLONDIKE's key scripts reach row 15; a long pile can reach row 23. GREED and NIBBLE are measured with the small choice; the large one is for 80 columns (GREED's wide field is 72 wide, NIBBLE's maze 55 at two columns a cell). DUEL's arena is 32 wide; its key script turns back at column 27. MAZE's key script doesn't walk out, so it measures 23 rows; "Out in n keys" is on the 24th. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
+KLONDIKE's key scripts reach row 15; a long pile can reach row 23. GREED, NIBBLE and INVADERS are measured with the small choice; the large one is for wider screens (GREED's wide field is 72 wide, NIBBLE's maze 55 at two columns a cell, INVADERS's 64-column field reaches column 63). DUEL's arena is 32 wide; its key script turns back at column 27. MAZE's key script doesn't walk out, so it measures 23 rows; "Out in n keys" is on the 24th. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
 
 ### Programs that scroll text
 

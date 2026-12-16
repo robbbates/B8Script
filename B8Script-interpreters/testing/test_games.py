@@ -203,6 +203,46 @@ TESTS += [
 ]
 
 
+
+# Invaders: the start is a NUL (the wait for the speed key stirs the seed once), the
+# speed key 3 and the width 3 (32 columns) or 6 (64); then each frame is a steady frame.
+# INVADERS_WAVE is wave 1 cleared at 64 columns, as played by a small bot that read the
+# formation every frame and fired under the nearest invader (written as for frames())
+INVADERS_WAVE = (
+    ' 11 7.10 7 13 6,11 7 11 7.10 9 13 4,13 7 12.5 9 13,4 7 8 11 12 14. 10 12 14. 14. 1 1 2 2 8 14. 1 1 2'
+    ' 6 8 10 7,10 12 3,2 14. 8 12,6 12,5 10 11 13.. 4.13 5.12 1 1 2 . 13 4.13 7 15, 7 9 11 10.7 13 15, 7 '
+    '9 11.6 11 10,7 7 8 10 12 14. 12 14... 1 1 2 2 8 10. 1 1 2 2 6 8 11,6 10 11,6 1 1 2 2 12,5 12 6,11 7,'
+    '10 8.9 5 7 9 11 3,10.. 6.11 7.10 8.9 9.8 10.7 11.6 12.5 13... 1 1 2 2 4 6 8 10 4.13 1 1 1,16 2,15 1 '
+    '1, 4 6 6,11 7,10 8,9 9,8 10,7 8 9 11, 11,,,,,,,,,,,, 3 5 6.5 3,2 5,6 2.9.5 3.9.4 1 1 .1 1 1 2 .9.8 1'
+    '.9.6 2.9.5 3.9.4 4.9.3 5.9.2 3 2.9.5 4 6 3,3 3,4 2.5,7,1 2. 6 1,3,3,3,3, 2,3,3,3,3, 2,3,3,3,4, 2,3,3'
+    ',3,3 1 1 1.3.3.3.3. 2.3.3.3.3. 2.3.3.3.3. 2.3.3.3.3. 2.3.3.3.3. 6 1,3,3,3,3, 2,3,3,3,3, 2,3,3,3,2 ,3'
+    ',3,3,3,1 1,3,3,3,3, 2,9.3.1 1.3.3.3.3. 2.3.3.3.3. 2.3.3.3.3. 2.3.3.3.3. 2.3.3.7 1,3,3,3,3, 2,3,3,3,3'
+    ', 2,3,3,3,3, 2,3,3,3,3, 2,3,3,3,3, 5,, 1 . . .1.1.1.1.1.1.1.1.1. .1.1.1.1.1.1.1.1.1. .1.1.1.1.4,1,1,'
+    ' ,1,1,1,1,1,1,1,1, ,1,1,1,1,1,1,1,1,1, ,1,1,1,1,1,1,4. .1.1.1.1.1.1.1.1.1. .1.1.1.1.1.1.1.1.1. .1.1.'
+    '1.1.1.1.1.3 '
+)
+
+def invaders(s, width=b'3'):
+    """Keys for Invaders written in frames, as for frames(), after the start."""
+    return b'\0' b'3' + width + steady(frames(s))
+
+
+TESTS += [
+    ('INVADERS', 'start, 32 columns', invaders('2'),
+     [b'SCORE 0  LIVES 3  WAVE 1', b'\x1b[4;4H Y Y Y Y Y Y Y Y Y Y Y', b'\x1b[17;1H   ###     ###', b'\x1b[21;16H=A=',
+      b', . move   space fires']),
+    ('INVADERS', 'start, 64 columns', invaders('2', b'6'),
+     [b'SCORE 0  LIVES 3  WAVE 1', b'\x1b[4;8H <Y> <Y> <Y>', b'[M] [M]', b'\x1b[21;32H=A=', b', . move   space fires']),
+    ('INVADERS', 'a shot that hits an invader', invaders(' 25'),
+     [b'\x1b[20;17H!', b'\x1b[19;17H!', b'SCORE 20']),
+    ('INVADERS', 'a shot wears a shield', invaders(',,,, 10'), [b'\x1b[20;13H!', b'\x1b[18;13H+']),
+    ('INVADERS', 'a life lost, then the game', invaders('5000') + b'x' + b'\0' * 5,
+     [b'###', b'LIVES 2', b'LIVES 1', b'LIVES 0', b'GAME OVER - a key plays again\x1b[H\x1b[J', b'SCORE 0  LIVES 3  WAVE 1']),
+    ('INVADERS', 'a wave cleared, 64 columns', invaders(INVADERS_WAVE + '20', b'6'),
+     [b'WAVE CLEARED', b'WAVE 2', b'\x1b[5;8H <Y> <Y>']),
+]
+
+
 # MAZE3D: two mazes walked out by the shortest way (found by a search on the maze read
 # from the reference machine: i, j and l only, the fewest steps), and a walk into walls: after i,
 # the cell ahead is a wall, and so is the one behind the start, so only two of the four moves are made

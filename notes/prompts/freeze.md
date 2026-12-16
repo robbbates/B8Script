@@ -21,8 +21,8 @@ changes.
    unfinished or "heading for 1.0", and bring them up to date (notes/ is the coordinator's: leave it).
 3. **The style guide** (`docs/style.md`): drop the "Draft" label and its note. It is still a guide, not part of the
    language, so it can change; say that in a line if the page doesn't already.
-4. **The release.** Tag `v1.0` on the merge commit... you can't tag what isn't merged, so instead: write the release
-   notes into the PR body under "Release notes" (what B8Script is, what's in 1.0: the language, the five interpreter
+4. **The release notes.** The `v1.0` tag goes on the merge commit, so it is made after the merge, not in this stage.
+   Write the release notes into the PR body under "Release notes" (what B8Script is, what's in 1.0: the language, the five interpreter
    targets and their tiers, the portable C interpreter if it is in this repo, the web player's link, the games and
    programs, the docs), and list the release files to attach: the built images in each CPU's `small/`, `base/` and
    `fast/` folders, as `mkrel.py` places them (check they are current: `mkrel.py` must leave no file changed after a

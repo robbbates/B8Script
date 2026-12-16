@@ -56,7 +56,8 @@ N is an alpha-beta search of frame f for side c:
 - **No legal move** leaves the best at −30000: then it is mate (−29000, less the depth, so a quicker mate scores
   higher) if the other side could take the king, else stalemate, 0.
 
-Four tricks make it cheaper, and none changes which move it plays:
+Four tricks make it cheaper, and none changes the score the search finds (among moves of equal score, the first
+found is played, so the order can pick between them):
 
 - **The stop rule.** Near the leaves (depth 1 or less), once a legal move is known, a move gains at most its victim
   + 28. If e + victim + 30 is under alpha, that move and every one after it (smaller victims, then quiet moves) can't

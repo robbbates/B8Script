@@ -6,7 +6,7 @@ Every `.B8S` file is a complete program. Run it with any B8Script runner, the sa
 
 | File | Program | How to use it |
 |---|---|---|
-| `TINYBAS.B8S` | **Tiny BASIC**: a BASIC interpreter written in B8Script, with PRINT, IF, FOR, GOSUB, INPUT and RND. | Type BASIC lines, then `RUN`. Ctrl-C stops a running program (BREAK); `BYE`, or Ctrl-C twice quickly, leaves. |
+| `TINYBAS.B8S` | **Tiny BASIC**: a BASIC interpreter written in B8Script, with PRINT, IF, FOR, GOSUB, INPUT and RND. [How it works](../docs/programs/TINYBAS.md). | Type BASIC lines, then `RUN`. Ctrl-C stops a running program (BREAK); `BYE`, or Ctrl-C twice quickly, leaves. |
 | `B8SCALC.B8S` | **B8SCALC**, a spreadsheet whose formulas are B8Script: 8 columns by 20 rows on an 80 × 24 ANSI terminal, recalculated until it settles. A bad formula shows `ERR` and the rest of the sheet carries on. Needs a checked build. [How it works](../docs/programs/B8SCALC.md). | i j k l move, Return edits the cell, `/H` shows the help, `/Q` quits. See [below](#b8scalc). |
 | `MON.B8S` | **MON**, a memory monitor in the manner of the Apple 1's Wozmon: look at memory, change it, run machine code. | See below. |
 | `SIEVE.B8S` | **The BYTE sieve**, the benchmark from *BYTE* magazine (1981): find the primes with the Sieve of Eratosthenes, over 8,191 flags. | Type how many iterations to make. As the original does, it prints `10 iterations` (for 10), then the count when they're done, `1899 primes`. Time it with a watch to compare machines. |

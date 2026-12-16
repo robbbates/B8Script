@@ -71,8 +71,8 @@ an AI content disclaimer in Robb's words (PR 117); don't change its wording with
 **Running:** nothing. PR 131 (PR 129 brought up to date, HURKLE, TRON retired) is ready to merge; PR 129 closed.
 Ready to start once it is merged, side by side: `wumpus-help.md` (Sonnet high) and `small-survey.md` (Sonnet
 medium). Then the fitting stages, laid out from the survey's table (Robb chose small screens before 1.0: easy ones,
-plus GREED, QUBIC, NIBBLE). Still Robb's to decide: a size choice asked at start or set in the source (GREED, NIBBLE),
-and MINES's layout.
+plus GREED, QUBIC, NIBBLE). The size choices (GREED, NIBBLE) are asked at the start; MINES is 15 × 16 in its box,
+31 wide (Robb).
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
 build nothing in the coordinator chat; small fixes go to a stage too.
 

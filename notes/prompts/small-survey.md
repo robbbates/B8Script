@@ -32,8 +32,9 @@ columns before 1.0, from these numbers.
      stack (Robb left it to the coordinator).
    - NIBBLE: a choice of 2 columns a cell or 1, with the text under the maze, the layout worked out from the cell
      width (the maze is already stored one byte a cell).
-   - Whether a choice of size (GREED, NIBBLE) is asked at the start or set in the source, and MINES's layout, are
-     still Robb's to decide.
+   - GREED's and NIBBLE's size is a question at the start, like NIBBLE's speed choice.
+   - MINES: a 15 × 16 field (15 columns, 16 rows), keeping the spaces between cells and the box, but no space
+     between each side wall and the outermost cells: 31 wide. It plays much the same.
 5. The Counts table, at 40 and at 32.
 
 ## Handoff

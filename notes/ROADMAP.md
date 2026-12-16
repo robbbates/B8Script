@@ -68,7 +68,8 @@ Small items, none of them language changes.
 ## Decided, not built
 
 - **Small screens before 1.0** (Robb, 2026-12-15): every program the survey calls easy fits 32 columns, plus GREED
-  (a choice of screen size), QUBIC (layers stacked down the screen) and NIBBLE (a choice of 1 or 2 columns a cell).
+  (a choice of screen size), QUBIC (layers stacked down the screen) and NIBBLE (a choice of 1 or 2 columns a cell);
+  the size choices asked at the start; MINES a 15 × 16 field in its box with no space inside the walls (31 wide).
   The other moderate programs and IDOL after 1.0. Details in the survey prompt and, once it lands, the survey README.
 
 ## Ideas

@@ -17,7 +17,6 @@ reminds him, and takes it off when he has played it.
 - The tweet rework (PR 136) and 192 bricks (PR 138): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
 - The text programs at 32 columns (PR 139): SUPERTRK's lettered map and help screen, MERCHANT, HANGMAN, MASTER,
   EVENTS, FORM, SIEVE, PI; MANDEL31 and MON30 in `programs/small/`
-
 - The board games at 32 columns (PR 140): KLONDIKE (h for help), FIFTEEN, G2048, MINES (15 × 16, 38 mines), LIGHTS,
   REVERSI and CHESS (messages under the board)
 

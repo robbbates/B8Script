@@ -68,9 +68,10 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** nothing. PR 136 (tweet rework) ready to merge. Then fit32-text (Sonnet high), `invaders.md` (Opus
-medium; it takes the retired tweet's name), fit32-boards, fit32-big, one at a time. When each lands, check the survey
-numbers it gives (32 wide, 24 rows) and the tweets' limits.
+**Running:** nothing. PR 139 (fit32-text) ready to merge. Then `invaders.md` (Opus medium), fit32-boards,
+fit32-big, one at a time (Robb may take fit32-boards first). When each lands, check the survey numbers it gives
+(32 wide, 24 rows) and the tweets' limits. Small copies of a program, where the 80-column one would lose something,
+go in `programs/small/` (MANDEL31, MON30) or `games/small/`.
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
 build nothing in the coordinator chat; small fixes go to a stage too.
 

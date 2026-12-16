@@ -1,6 +1,6 @@
 # B8Script games
 
-Forty-nine games for B8Script: twenty-four full-size ones, and twenty-five tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Fifty games for B8Script: twenty-five full-size ones, and twenty-five tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -34,6 +34,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `GREED.B8S` | **Greed**: move across a field of digits. Each move eats as many cells as the digit you step on. | 3 or 7 picks a field 30 or 70 wide at the start (30 fits a 32-column screen). q w e / a d / z x c move in eight directions, h shows the legal ones, Q quits. |
 | `HANGMAN.B8S` | **Hangman**: guess the word a letter at a time; six misses and you hang. A hundred 7-letter words, hidden in the program text so reading it doesn't spoil them; a dozen more lists are in [`docs/hangman-lists.md`](../docs/hangman-lists.md). | a–z guess; y or n at the end. |
 | `IDOL.B8S` | **Idol: Space Trader**: trade among 64 star systems, fight or flee, take contracts, upgrade your ship, and find the six parts of an ancient idol. Games can be saved as a code. | Docked: c chart, m market, y shipyard, k contract, l pay the loan, f refuel, r repair, t trade for an idol part, v save code, ? help, q quit. In lists: w s move, Return jumps, b buys, x sells. y plays again. |
+| `INVADERS.B8S` | **Invaders**: five rows of eleven march across and down, faster as they thin out, and drop bombs. Shields wear away from shots and bombs; a saucer crosses the top now and then. Three lives; a new wave starts lower. [How it works](../docs/programs/INVADERS.md). | 1 (slow) to 5 (fast) picks the speed at the start, and 3 or 6 a field 32 or 64 columns wide. `,` and `.` move, space fires (one shot at a time). After the game, any key plays again. |
 | `KLONDIKE.B8S` | **Klondike** solitaire: build the four foundations up by suit, ace to king. Draw one or three. | d draws. A move is a source (w the waste, or 1–7 a pile) and then a destination (1–7 a pile, or f the foundation). h shows the keys, q quits. |
 | `LIFE.B8S` | **Conway's Life** on a 32 × 16 grid. A demo, not a game. | Any key stops it. |
 | `LIGHTS.B8S` | **Lights Out**: pressing a light switches it and its neighbours; put them all out. Levels grow harder. | w a s d move, space presses, n gives a new puzzle, q quits. |

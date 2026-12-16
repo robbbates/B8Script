@@ -4,6 +4,8 @@ usage: hangman.py                  print the string for the words below
        hangman.py --show STRING     list the words a string holds
        hangman.py --make WORD ...   the string for chained 7-letter words of your own
        hangman.py --mixed N [SEED]  a string of N chained words from hangman.txt
+       hangman.py --six ...         the same for 6-letter words (HANGMN28 in
+                                    games/tweet280/), with --make or --show
 
 HANGMAN (games/) keeps its words in one string, hidden the way WORDY's are
 (docs/idioms.md, "Hiding words in a string"). The words are chained: each
@@ -11,6 +13,9 @@ word's last letter is the next word's first, so word n starts at byte 6n and
 the string is 6 x 100 + 1 = 601 bytes. Each letter is stored 49 below its code,
 a to z as 0 to I, so a reader of the program doesn't see the answers. Every
 stored byte is printable and none is a quote or a slash.
+
+HANGMN28, the tweet, hides its 6-letter words the same way: each byte is the
+same, read as 17 below the letter's capital, since it prints capitals.
 
 The words are below, in their chain order; the tests use them to know which
 word a game picked.
@@ -66,8 +71,12 @@ def mixed(n, rnd):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--six']:
+        LEN = 6
+        del sys.argv[1]
     if sys.argv[1:2] == ['--make']:
-        print(encode(sys.argv[2:]), f'({len(sys.argv) - 2} words: change 100R to {len(sys.argv) - 2}R)')
+        n = len(sys.argv) - 2
+        print(encode(sys.argv[2:]), f'({n} words: change 100R to {n}R)' if LEN == 7 else f'({n} words: change 12/ to {n}/)')
         sys.exit()
     if sys.argv[1:2] == ['--mixed']:
         n = int(sys.argv[2])

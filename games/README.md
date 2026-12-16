@@ -28,30 +28,30 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `BREAKOUT.B8S` | **Breakout**: knock out the wall with the ball. Three balls; where the ball hits the paddle sets its angle. | a and d move the paddle, space serves, q quits. |
 | `CHESS.B8S` | **Chess** against the machine, with the full rules: castling, en passant, promotion (always to a queen), check, mate and stalemate. Level 1 to 3 is how many moves it looks ahead, then captures; a move takes seconds at level 1 and minutes at level 3 on a 4 MHz Z80. It thinks while you choose your move, up to two moves deeper than its level: the notes beside the board show how deep it has got, and if you play the move it expected, it answers at once. | Choose White or Black and the level, then type a move as its two squares (`e2e4`) and Return; Backspace corrects; castle by moving the king two squares. q gives up. |
 | `CONNECT4.B8S` | **Connect Four**: you are X and move first. The machine takes a win when it sees one and blocks yours. | 1–7 drops a piece into that column. y plays again. |
-| `DUNGEON.B8S` | **Dungeon**, a small roguelike: find the stairs `>` and go deeper. Gold `$`, potions `!`, a sword and armour `]`. | w a s d move; walk into a monster to fight it. p drinks a potion, q quits. |
+| `DUNGEON.B8S` | **Dungeon**, a small roguelike: find the stairs `>` and go deeper. Gold `$`, potions `!`, a sword and armour `]`. | w a s d move; walk into a monster to fight it. p drinks a potion, q quits. y plays again. |
 | `FIFTEEN.B8S` | **The 15-puzzle** (and the 8-puzzle on 3 × 3): slide the tiles back into order. Every puzzle can be solved. | w a s d slide a tile into the gap; the key is the way the tile moves. q gives up. |
 | `G2048.B8S` | **2048**: slide the tiles, and equal tiles merge. Make 2048, then keep going if you like. | w a s d slide, q quits. |
 | `GREED.B8S` | **Greed**: move across a field of digits. Each move eats as many cells as the digit you step on. | q w e / a d / z x c move in eight directions, h shows the legal ones, Q quits. |
 | `HANGMAN.B8S` | **Hangman**: guess the word a letter at a time; six misses and you hang. A hundred 7-letter words, hidden in the program text so reading it doesn't spoil them; a dozen more lists are in [`docs/hangman-lists.md`](../docs/hangman-lists.md). | a–z guess; y or n at the end. |
-| `IDOL.B8S` | **Idol: Space Trader**: trade among 64 star systems, fight or flee, take contracts, upgrade your ship, and find the six parts of an ancient idol. Games can be saved as a code. | Docked: c chart, m market, y shipyard, k contract, l pay the loan, f refuel, r repair, t trade for an idol part, v save code, ? help, q quit. In lists: w s move, Return jumps, b buys, x sells. |
+| `IDOL.B8S` | **Idol: Space Trader**: trade among 64 star systems, fight or flee, take contracts, upgrade your ship, and find the six parts of an ancient idol. Games can be saved as a code. | Docked: c chart, m market, y shipyard, k contract, l pay the loan, f refuel, r repair, t trade for an idol part, v save code, ? help, q quit. In lists: w s move, Return jumps, b buys, x sells. y plays again. |
 | `KLONDIKE.B8S` | **Klondike** solitaire: build the four foundations up by suit, ace to king. Draw one or three. | d draws. A move is a source (w the waste, or 1–7 a pile) and then a destination (1–7 a pile, or f the foundation). q quits. |
 | `LIFE.B8S` | **Conway's Life** on a 32 × 16 grid. A demo, not a game. | Any key stops it. |
 | `LIGHTS.B8S` | **Lights Out**: pressing a light switches it and its neighbours; put them all out. Levels grow harder. | w a s d move, space presses, n gives a new puzzle, q quits. |
 | `MASTER.B8S` | **Mastermind**: break a code of four digits 1–6 in ten tries. | Type four digits per guess; y or n at the end. |
 | `MAZE3D.B8S` | **Maze 3D**: find your way out of a maze, seen in first person, in wireframe. A new maze every game, with a few loops, so keeping a hand on one wall need not get you out. | 1 (small) to 5 (large) picks the size at the start. i steps forward, k steps back, j turns left, l turns right, q quits. |
-| `MERCHANT.B8S` | **Merchant**: buy low, sail, sell high, among five ports from Lisbon to Smyrna in 40 days. Food, spices and luxuries; watch for pirates. | b buy, s sell, f stores, t travel, q quit. |
+| `MERCHANT.B8S` | **Merchant**: buy low, sail, sell high, among five ports from Lisbon to Smyrna in 40 days. Food, spices and luxuries; watch for pirates. | b buy, s sell, f stores, t travel, q quit. y plays again. |
 | `MINES.B8S` | **Minesweeper**: 16 × 16 cells, 40 mines. The first cell you open is always safe. | w a s d move, space opens, f flags, q quits. |
 | `NIBBLE.B8S` | **Nibble**, a maze chase: eat every dot while four ghosts hunt you. A pill turns them blue for a while, and then you can eat them. Three lives, and one more at 10,000. | 1 (slow) to 5 (fast) picks the speed at the start. i j k l move (a turn can be pressed early and is taken when the way opens), q quits. |
 | `QUBIC.B8S` | **Qubic**: four in a row on a 4 × 4 × 4 cube, against a machine that blocks, forks and scores lines. | Type layer, row and column (1–4 each), then Return. |
 | `REVERSI.B8S` | **Reversi** (Othello) on 8 × 8, against the computer, which thinks while you choose your move: the longer you think, the deeper it looks (up to five moves), and the notes beside the board show how deep it has got. [How it works](../docs/programs/REVERSI.md). | w a s d and space, or type a cell such as `d3`. m marks your legal moves, q resigns. |
 | `ROBOTS.B8S` | **Robots**: the robots step towards you each turn. Make them crash into each other. | q w e / a d / z x c move, s stays, space waits, t teleports, Q quits. |
-| `SUPERTRK.B8S` | **Super Star Trek**: 8 × 8 quadrants; destroy every Klingon before the stardates run out. | m move, j warp, l long-range scan, g map, p phasers, t torpedo, z shields, h help, q quit. |
+| `SUPERTRK.B8S` | **Super Star Trek**: 8 × 8 quadrants; destroy every Klingon before the stardates run out. | m move, j warp, l long-range scan, g map, p phasers, t torpedo, z shields, h help, q quit. y plays again. |
 | `TETRIS.B8S` | **Tetris**. | a d move, w rotates, s moves down, space drops, q quits. |
 | `WUMPUS.B8S` | **Hunt the Wumpus**, after the 1973 original: 20 rooms on a dodecahedron. | m moves, s shoots, then type room numbers and press Return. |
 
 ## Tiny games
 
-Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts.
+Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts. After a game, a key starts the next one in all of them but Ski, Tron, the three Lights Outs, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp, which have no room for it.
 
 ### `tweet140/`: 140 characters, the classic tweet
 
@@ -64,9 +64,9 @@ Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `REFLEX.B8S` | **Reflex**: five rounds; hit a key the moment it says GO. Lowest total wins, and pressing early costs 999. | Press a key to start, then any key at GO. |
 | `SKI.B8S` | **Ski**: a slalom course scrolls past; stay between the poles. The score is the number of lines you last. | j left, l right. |
 | `RPS.B8S` | **Rock Paper Scissors** against an AI that learns your habits. First to +5 or −5. | 1 rock, 2 paper, 3 scissors. |
-| `SIMON.B8S` | **Simon**: repeat a growing string of digits after it vanishes. | Press a key, then type the digits. |
+| `SIMON.B8S` | **Simon**: repeat a growing string of digits after it vanishes. It all stays on one line. | Press a key, then type the digits. |
 | `PIG.B8S` | **Pig**, the dice game: reach 100 in as few turns as you can. A 1 loses the turn's points. | Any key rolls, h banks the points. |
-| `TRON.B8S` | **Tron**: a light cycle that never stops. Don't hit your own trail. | `,` turns left, `.` turns right. |
+| `TRON.B8S` | **Tron**: a light cycle that never stops, and it speeds up as you go. Don't hit your own trail. | `,` turns left, `.` turns right. |
 | `LIGHTS14.B8S` | **Lights Out**, the classic 5 × 5 puzzle from all lights on. Upper case is on, lower case is off; 15 presses is the best. | a–y press that cell. |
 | `LIGHTR14.B8S` | **Lights Out, a random start**: the board is stirred until you press a key, so each game starts differently, and every start can be won. | Any key starts; then a–y press that cell. |
 | `LIGHTK.B8S` | **Lights Out, the key's start**: the key you press picks the board, so the same key gives the same puzzle (50 in all; try q). | Any key picks the board; then a–y press that cell. |
@@ -83,18 +83,18 @@ Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `TICTAC.B8S` | **Tic-tac-toe** against an unbeatable opponent. A draw is the best you can do. | 1–9, row by row from the top left. |
 | `BLACKJCK.B8S` | **Blackjack**: $100, betting $10 a hand. The dealer draws to 17. | Press a key, then h to hit, any other key to stand. |
 | `COPTER.B8S` | **Copter**: fly down a narrowing cave. Gravity pulls you right; you have inertia. | Any key pushes left. |
-| `BRKOUT28.B8S` | **Breakout**: 96 bricks; keep the ball in play. The score is the bricks broken. | j left, l right. |
-| `HANGMN28.B8S` | **Hangman**: eight six-letter computer words, six misses allowed. | Press a key, then guess letters. |
+| `BRKOUT28.B8S` | **Breakout**: 96 bricks; keep the ball in play. The half of the paddle that the ball meets sends it that way. The score is the bricks broken. | j left, l right. |
+| `HANGMN28.B8S` | **Hangman**: twelve six-letter computer words, hidden in the program text, six misses allowed. | Press a key, then guess letters. |
 | `MAZE.B8S` | **Maze**: a new maze every game, made by a random walk. Start in the top right cell and get out through the gap at the bottom left. Making the maze takes a while on an 8-bit machine. | Press a key and wait, then i up, j left, k down, l right. |
 | `REVERSE.B8S` | **Reverse**: put 1–9 in order by reversing prefixes. It never starts solved, and the move count is shown. | Any key starts; then 2–9 reverses that many digits. |
 | `HOPPER.B8S` | **Hopper**: get across five lanes of traffic, from the bottom row to the top. Each crossing scores 1 and speeds the traffic up; a car on you ends the game. The sides wrap. | Press a key, then i up, j left, k down, l right. |
-| `INVADERS.B8S` | **Invaders**: shoot all 32 before they land. The formation marches, steps down at each edge and speeds up as it thins. No bombs. The end shows how many are left. | Press a key, then j left, l right, space fires. |
+| `INVADERS.B8S` | **Invaders**: shoot all 32 before they land, and dodge their bombs. The formation marches, steps down at each edge and speeds up as it comes down. | j left, l right, space fires. |
 | `CHOMP.B8S` | **Chomp**: bite a 4 × 7 bar of chocolate, and whoever eats the poisoned square loses. The computer plays perfectly; it says wait while it works out every position. | A row (1–4), then a column (1–7). |
 | `WORDY.B8S` | **Wordy**: guess the 5-letter word in six tries. A capital is right, a small letter is in the word elsewhere, a dot is not in it. For new words, themed or mixed, paste in a list from [`docs/wordy-lists.md`](../docs/wordy-lists.md). | Press a key, then type five letters per guess. |
 
 ### Speed of the real-time tiny games
 
-Ski, Tron, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Breakout's frame is 250 ms, about four steps a second, which keeps it playable but still a challenge. Hopper's frame is 320 / (score + 4) ms, 80 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. Invaders' frame is 9 ms for each invader left (`s@9*`), 288 at the start, so it speeds up as you shoot. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
+Ski, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Tron starts at 99 ms and takes 1 ms off for every 11 steps (`:11/;99%-`). Breakout's frame is 200 ms, five steps a second, which keeps it playable but still a challenge. Hopper's frame is 320 / (score + 4) ms, 80 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. Invaders' frame is 16 ms for each line between the formation and your ship (`19y@-4R`), 288 at the start, so it speeds up as it comes down. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
 
 ## Two games to read
 

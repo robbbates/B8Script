@@ -8,13 +8,16 @@ same code as the NAME.B8S (b8strip.py --same). Each test types a fixed key seque
 a checked reference build, as test_games.py does (a NUL is a key that hasn't
 come yet), and checks that the run prints the expected texts and stops without
 an error report, on both versions, which must print exactly the same. A test
-marked 'end' must also reach the end of the program,
-not just run out of keys, and leave the data stack empty. --all adds the slow
+marked 'end' must also reach the end of the game,
+not just run out of keys, and leave the data stack empty. A game that starts again
+on a key ends at that key's wait, with only the wait's count on the stack: its
+first ? (a title that waits for a key, inside the game's loop), or the last ?
+when its code ends with ?) (a key after the end goes round again). --all adds the slow
 checks: that Tic-tac-toe never loses (it plays every legal line against it), and
 that Chomp's table matches a Python solver on all 330 positions.
 See docs/tweets.md for the games themselves.
 """
-import sys, os, random
+import sys, os, random, re
 here = os.path.dirname(os.path.abspath(__file__))
 GAMES = os.path.normpath(os.path.join(here, '..', '..', 'games'))   # games/ at the root of the repository
 sys.path.insert(0, here)
@@ -33,6 +36,20 @@ class Play(Ref):
             self.waiting = True
             raise NeedKey
         super().step()
+
+
+def at_restart(r, src):
+    """The run stopped at the wait for the key that starts the game again, with
+    only that ?'s count on the stack: the code's first ? after its leading words
+    (a title's wait, such as 32767?), or a ? at the end of the code: the 0? whose
+    key repeats the games' loop, or the 99? before it that lets keys settle."""
+    code, at = strip(src), r.ip - r.prog_at
+    start = 0
+    while code[start:start + 1] == b'[':
+        start = code.index(b']', start) + 1
+    count = re.search(rb'\d+$', code[:at])
+    return (r.waiting and count is not None and r.ds == [int(count.group())] and
+            (at == code.index(b'?', start) or code[at:] in (b'?)', b'?;)0?)')))
 
 
 def path(folder, game, ext='.B8S'):
@@ -144,13 +161,32 @@ def kingdom(extra):
     keys = b''
     for year in range(10):
         r, out = play('tweet280', 'KINGDOM', keys)
-        if not r.waiting:
+        if not r.waiting or at_restart(r, open(path('tweet280', 'KINGDOM'), 'rb').read()):
             break
         words = out.split(b'\r\n')[-1].split()
         pop, grain = int(words[2]), int(words[4])
         need = pop * 20
         keys += str(need + int((grain - need) * extra) if grain > need else grain).encode() + b'\r'
     return keys
+
+
+def blackjack(seed, plan):
+    """Keys for Blackjack: the seed key, then a NUL for each pause before a hand is
+    dealt (it waits out its second) and the next of plan's keys at each h?, until
+    plan runs out."""
+    code = open(path('tweet280', 'BLACKJCK'), 'rb').read()
+    pause = code.index(b'999?') + 3
+    keys = b''
+    while True:
+        r, out = play('tweet280', 'BLACKJCK', seeded(seed, keys))
+        if not r.waiting:
+            return seeded(seed, keys)
+        if r.ip - r.prog_at == pause:
+            keys += N
+        elif plan:
+            keys, plan = keys + plan[:1], plan[1:]
+        else:
+            return seeded(seed, keys)
 
 
 def maze(seed, bumps=b''):
@@ -188,6 +224,8 @@ def wordy_words():
 
 
 N = b'\0'
+# INVADERS: a win, each frame's keys (j and l move, space fires)
+INVADE = [b' ', b'j ', b'j ', b'j ', b'jj ', b'j ', b'j ', b'j ', b' ', b' ', b' ', b' ', b' ', b' ', b'l ', b'l ', b'l ', b' ', b' ', b' ', b' ', b' ', b'j ', b'j ', b'jj ', b'j ', b'jj ', b' ', b' ', b'l ', b'll ', b'll ']
 WW = wordy_words()
 TESTS = {'tweet140': [
     # Hurkle: a key that leaves 23 ms puts the target at column 3, row 2
@@ -195,38 +233,47 @@ TESTS = {'tweet140': [
     ('HURKLE', 'a hit on the fifth guess wins', seeded(23, b'0009952232'),
      [b'22E\n32 WIN'], 'end'),
     ('HURKLE', 'five misses reveal its place', seeded(23, b'0009952233'),
-     [b"00SE\n09NE\n95NW\n22E\n33N\nIt was 32"], 'end'),
+     [b"00SE\n09NE\n95NW\n22E\n33N\r\nIt was 32"], 'end'),
     # Hurkle: a key at once leaves all 32767 ms (67: column 7, row 6); a wait that
     # runs out leaves 0, and it hides at 00
     ('HURKLE', 'a key at once', b'k76', [b'76 WIN'], 'end'),
     ('HURKLE', 'no key: the wait runs out', b'\x0000', [b'00 WIN'], 'end'),
+    ('HURKLE', 'a key starts the next game', b'k76k76', [b'76 WIN\r\nKey', b'76 WIN'], 'end'),
     # Hi-Lo: a key that leaves 4 ms picks 4; binary search finds it
     ('HILO', 'binary search wins', seeded(4, b'64\r32\r16\r8\r4\r'), [b'64>', b'4= WIN'], 'end'),
     ('HILO', 'seven misses lose', seeded(1, b'100\r50\r25\r12\r6\r3\r2\r'), [b'2> was 1'], 'end'),
     ('HILO', 'a key at once picks 127', b'k127\r', [b'127= WIN'], 'end'),
+    ('HILO', 'a key starts the next game', b'k127\rk127\r', [b'127= WIN\r\n0-127', b'127= WIN'], 'end'),
     # Lander: free fall, then a suicide burn (found by search over every burn)
     ('LANDER', 'suicide burn lands', b'0' * 21 + b'99998999996', [b'h1000 v0 f99 ?0', b'?6 v1 LANDED'], 'end'),
-    ('LANDER', 'no burn crashes', b'0' * 30, [b'CRASH'], 'end'),
+    ('LANDER', 'no burn crashes', b'0' * 26, [b'CRASH'], 'end'),
+    ('LANDER', 'a key starts the next game', b'0' * 27 + b'9', [b'CRASH\r\nh1000 v0 f99 ?9'], None),
     # Nim: start 24. Taking 3 leaves 21 (1 mod 4), and the player keeps it there
-    ('NIM', 'perfect play wins', seeded(4, b'3333333'), [b'24 take 3, I 1', b'I lose'], 'end'),
-    ('NIM', 'start 21 loses', seeded(1, b'3333333333'), [b'21 take 3', b'you lose'], 'end'),
+    ('NIM', 'perfect play wins', seeded(4, b'333333'), [b'24 take 3, I 1', b'I lose'], 'end'),
+    ('NIM', 'start 21 loses', seeded(1, b'333333'), [b'21 take 3', b'you lose'], 'end'),
     ('NIM', 'a key at once: 27', b'k3', [b'27 take 3'], None),
+    ('NIM', 'a key starts the next game', Timed((b'k', 1, 32767), b'333333k3'), [b'you lose\r\nNIM', b'27 take 3'], None),
     ('REFLEX', 'early and on time', b'k' + N * 8 + b'x' + N * 6 + b'yzk' + N * 51 + b'a',
      [b'GO! 7', b'early', b'GO! 50', b'total 2060'], 'end'),
+    ('REFLEX', 'a key starts the next game', b'k' + N * 8 + b'x' + N * 6 + b'yzk' + N * 51 + b'ak',
+     [b'total 2060\r\nREFLEX', b'Key\r\nwait..'], None),
     # Ski: nobody steers, so the course drifts into the skier
     ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n87'], 'end'),
     ('SKI', 'j steers left', b'\0\0j\0\0', [b'          |   V    |\r\n          |  V     |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
     # table starts at 0, so it expects rock and plays paper until it learns
-    ('RPS', 'it learns 1 2 3', b'1231231231231231231231', [b' -5'], 'end'),
+    ('RPS', 'it learns 1 2 3', b'123123123', [b' -5'], 'end'),
     ('RPS', 'beat its prediction', b'33323', [b'? SP 1', b'? SP 5'], 'end'),
-    ('SIMON', 'eight rounds', simon(7, 8), [b'88544163', b'score 8'], 'end'),
+    ('RPS', 'a key starts the next game', b'33323k3', [b'? SP 5\r\n? SP 1'], None),
+    # Simon: each round's line is wiped before the flash and before the typing
+    ('SIMON', 'eight rounds', simon(7, 8), [b'\r\x1b[K8854416\r\x1b[K88544163\r\x1b[K', b'999999999 score 8\r\nSIMON key'], 'end'),
+    ('SIMON', 'a key starts the next game', simon(7, 2) + b'k\09', [b' score 2\r\nSIMON key', b'9 score 0\r\nSIMON key'], 'end'),
     # Pig: the roll is the key's timing, the ms left of 32767, mod 6, plus 1: a key
     # at once rolls a 2, a wait that runs out a 1, and one that leaves 32765 a 6
     ('PIG', 'pig, then hold at 102', Timed(b'r', (b'', 0, 32767), *[(b'r', 32765, 32767)] * 17, b'h'),
-     [b'PIG to 100', b'0+2 1', b'0+96 6', b'2 turns'], 'end'),
-    ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20 + b',' + N * 3 + b',' + N * 3 + b',' + N * 5,
-     [b'\x1b[9;10HO', b'\x1b[1;14HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
+     [b'PIG to 100', b'bank 0 turn 2 roll 1', b'bank 0 turn 96 roll 6', b'bank 0 turn 102 roll 2 turns\r\nPIG to 100, h=hold\r\nbank 0 turn 0 roll '], None),
+    ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20,
+     [b'\x1b[1;2HO', b'\x1b[16;6HO\x1b[1;6HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
     # Lights Out: the 15-press solution of the all-on board, in both cases
     ('LIGHTS14', 'solve it', b'abfgijmnoqrsvwy', [b'\x1b[1;1HA\x1b[1;2HB', b'\x1b[1;1Ha', b'\x1b[5;5Hy 15'], 'end'),
     ('LIGHTS14', 'upper case, stray keys', b' 0ABFGIJMNOQRSVWY0', [b'\x1b[5;5Hy 18'], 'end'),
@@ -244,6 +291,7 @@ TESTS = {'tweet140': [
     # Reverse: seed 1 shuffles to 695723418; these eight flips sort it
     ('REVERSE', 'solve seed 1', b'\0k29536286',
      [b'Moves 0 695723418', b'YOU WIN! Moves 8'], 'end'),
+    ('REVERSE', 'a key starts the next game', b'\0k29536286k', [b'YOU WIN! Moves 8\r\nREVERSE 2-9. Key\r\nMoves 0 '], None),
     # Snake: the first food is next to the start, so it grows at once
     ('SNAKE', 'eat, grow, new food', frames(N * 8 + b'.' + N * 4 + b',' + N * 30),
      [b'\x1b[1;2H*', b'\x1b[7;64H*', b'\x1b[1;2HO\x1b[1;1H \x1b[1;3HO\x1b[1;2H '], None),
@@ -252,9 +300,12 @@ TESTS = {'tweet140': [
     ('MASTER28', 'crack 4321', seeded(64, b'1122\r3344\r5566\r1234\r4321\r'),
      [b'1122 1B1W', b'5566 0B0W', b'1234 0B4W', b'4321 4B0W 4321'], 'end'),
     ('MASTER28', 'ten misses', seeded(64, b'1111\r' * 10), [b'1111 1B0W 4321'], 'end'),
+    ('MASTER28', 'a key starts the next game', seeded(64, b'1111\r' * 10) + b'k',
+     [b'1111 1B0W 4321\r\nMASTERMIND: 4 digits 1-6, 10 tries. Key\r\n'], None),
     # Nim 3-5-7: the nim-sum line (found by a model of the game) beats it
     ('NIM357', 'perfect play wins', b'1121111121212121', [b'2 5 6 ?', b'you win'], 'end'),
-    ('NIM357', 'it punishes a mistake', b'11' + b'31' * 10, [b'I win'], 'end'),
+    ('NIM357', 'a key starts the next game', b'1121111121212121k', [b'you win\r\n3 5 7 ?'], None),
+    ('NIM357', 'it punishes a mistake', b'11' + b'31' * 6, [b'I win'], 'end'),
     ('DUEL', 'head on, the computer swerves', N * 40, [b'\x1b[18;1HO you, X me', b'\x1b[7;28HX', b'\x1b[K LOSE\x1b[?25h'], 'end'),
     ('DUEL', 'the computer crashes', frames(b',\0,\0\0\0\0,\0\0.\0\0\0\0\0,\0\0,\0\0\0\0\0\0\0.\0\0\0,\0\0\0\0\0\0,\0\0\0.\0\0'),
      [b' WIN'], 'end'),
@@ -262,15 +313,26 @@ TESTS = {'tweet140': [
     ('KINGDOM', 'steady ruler', kingdom(0), [b'10: pop 99', b'\r\nscore 99'], 'end'),
     ('KINGDOM', 'greedy ruler', kingdom(0.5), [b'Overthrown'], 'end'),
     ('KINGDOM', 'starve them', b'500\r', [b'Overthrown\r\nscore 99'], 'end'),
+    ('KINGDOM', 'a key starts the next game', b'500\rk', [b'Overthrown\r\nscore 99\r\n1: pop 99 grain 4999 feed? '], None),
     # Tic-tac-toe: it opens in the centre; --all checks every line
     ('TICTAC', 'it wins a sloppy game', b'1739', [b'\r\n.O.', b'OOO', b' I win'], 'end'),
     ('TICTAC', 'it blocks a fork', b'2938', [b' I win'], 'end'),
-    ('BLACKJCK', 'eleven hands', seeded(1, b'hs' * 8),
+    ('BLACKJCK', 'eleven hands', blackjack(1, b'hs' * 8),
      [b'$100 You QA 21 Me 4KA4 19', b'$90 You 5A 16 h? Me K59 24', b'$100 You K9 19 h?8 27'], None),
+    ('BLACKJCK', 'broke, then a key deals again', blackjack(1, b'h' * 30),
+     [b'$10 You 2J 12 h?2 14 h?5 19 h?4 23 Me 2K6 18\r\nBLACKJACK key\r\n$100 You 62'], None),
     ('COPTER', 'flap and crash', frames(b'\0\0\0k' * 30), [b'COPTER', b'CRASH! score 10'], 'end'),
-    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[21;', b'\x1b[22;1Hscore 1'], 'end'),
-    ('HANGMN28', 'guess it', seeded(1, b'binary'), [b'B_____ 0/6 ?', b'BINARY won'], 'end'),
-    ('HANGMN28', 'six misses', seeded(1, b'zqxjvw'), [b'______ 5/6 ?', b'BINARY lost'], 'end'),
+    ('COPTER', 'a key starts the next game', N * 13 + b'k' + N * 13,
+     [b'CRASH! score 11\r\n          |   H       |'], 'end'),
+    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[22;1H1', b'\x1b[21;29Ho'], 'end'),
+    ('BRKOUT28', 'the right half sends it right', b'l' * 25 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;26H ==== \x1b[22;1H1\x1b[19;31Ho'], None),
+    ('BRKOUT28', 'the left half sends it left', b'l' * 28 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;29H ==== \x1b[22;1H1\x1b[19;29Ho'], None),
+    ('BRKOUT28', 'a key starts the next game', N * 26 + b'k' + N * 26, [b'\x1b[21;29Ho', b'\x1b[H\x1b[J\x1b[4;33H#', b'\x1b[21;29Ho'], 'end'),
+    # Hangman: seed 1 picks TOGGLE, word 1 of 12; a key at once (32767) picks word 7
+    ('HANGMN28', 'guess it', seeded(1, b'toggle'), [b'T_____ 0/6 ?', b'TOGGLE won'], 'end'),
+    ('HANGMN28', 'six misses', seeded(1, b'zqxjvw'), [b'______ 5/6 ?', b'TOGGLE lost'], 'end'),
+    ('HANGMN28', 'a key starts the next game', seeded(1, b'toggle') + b'kTHREAD',
+     [b'TOGGLE won\r\nHANGMAN key\r\n______ 0/6 ?', b'THREAD won\r\nHANGMAN key'], 'end'),
     # Maze: walls hold; the shortest way out gets out, each maze with its own length
     # (the first maze's is 113, where the binary tree's was always 53); a bump counts
     ('MAZE', 'walls hold', seeded(1, b'iiiillll'), [b'#######################################\r\n#', b'\x1b[2;38H@'], None),
@@ -287,10 +349,12 @@ TESTS = {'tweet140': [
     ('HOPPER', 'k stops at the bottom, j wraps', seeded(1, frames(b'k' + b'j' * 9), key=b'\x04'), [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
     # Invaders: all 32 shot (keys found by a bot that searches a few frames ahead);
     # no keys, and the formation lands; one shot takes only the lowest invader
-    ('INVADERS', 'shoot them all', b'k' + frames(b'          l                 l      jj       l '), [b'INVADERS\x1b', b'A 0 left\x1b[?25h'], 'end'),
-    ('INVADERS', 'they land', b'k' + N * 200, [b'W W W W W W W W \x1b[20;1H', b'A 32 left\x1b[?25h'], 'end'),
-    ('INVADERS', 'one shot, one invader', b'k' + frames(b' '), [b'\x1b[5;1H\x1b[K\r\n\x1b[K      W W W   W W W W \x1b[4;1H\x1b[K\r\n\x1b[K      W W W W W W W W '], None),
-    ('INVADERS', 'j wraps', b'k' + frames(b'j' * 8), [b'\x1b[K                              A '], None),
+    ('INVADERS', 'shoot them all', b'\0'.join(INVADE) + b'\0', [b'\x1b[5;1H\x1b[K\r\n\x1b[K  \x1b[20;1H\x1b[K\r\n\x1b[K                A '], 'end'),
+    ('INVADERS', 'they land', N * 400, [b'\x1b[19;1H\x1b[K\r\n\x1b[K  W W W W W W W W \x1b[18;1H'], 'end'),
+    ('INVADERS', 'a bomb on the ship', b'jjj' + N * 60, [b'\x1b[20;1H\x1b[K\r\n\x1b[K                        A \x1b[19;1H\x1b[K\r\n\x1b[K                        * '], 'end'),
+    ('INVADERS', 'a bomb beside the ship', b'jjjj' + N * 40, [b'\x1b[K                      A \x1b[19;1H\x1b[K\r\n\x1b[K                        * ', b'\x1b[20;1H\x1b[K\r\n\x1b[K                      A '], None),
+    ('INVADERS', 'one shot, one invader', frames(b' '), [b'\x1b[5;1H\x1b[K\r\n\x1b[K              W W W W W W W \x1b[4;1H\x1b[K\r\n\x1b[K              W W W W W W W W '], None),
+    ('INVADERS', 'l wraps', frames(b'l'), [b'\x1b[20;1H\x1b[K\r\n\x1b[KA '], None),
     # Chomp: wait shows while the table is worked out; 34 leaves 7 7 3 3, a lost
     # position, so it gives up at once; after 21 it leaves only the poison; 10 is not a bite, so it waits for another
     ('CHOMP', 'the winning first bite', b'34', [b'wait\x1b[H\x1b[J', b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),
@@ -303,6 +367,8 @@ TESTS = {'tweet140': [
      [b'\r\n' + WW[0].encode() + b' ' + WW[0].upper().encode() + b' ' + WW[0].encode()], 'end'),
     ('WORDY', 'a loss, and repeated letters', seeded(1, b'sassyabcdeeeeeeqqqqqzzzzzrrrrr', key=b'x'),
      [b'sassy s..S.\r\nabcde ...de\r\neeeee ..E..', b'\r\nrrrrr .R... dress'], 'end'),
+    ('WORDY', 'a key starts the next game', seeded(1, b'sassyabcdeeeeeeqqqqqzzzzzrrrrr', key=b'x') + b'k',
+     [b'\r\nrrrrr .R... dress\r\nWORDY\r\n'], None),
 ]}
 
 
@@ -373,7 +439,7 @@ if __name__ == '__main__':
             r, out = play(folder, game, keys)
             r2, out2 = play(folder, game, keys, ext='.TXT') if os.path.exists(path(folder, game, '.TXT')) else (r, out)
             miss = [t for t in texts if t not in out]
-            ended = not r.waiting and not r.ds
+            ended = not r.waiting and not r.ds or at_restart(r, open(path(folder, game), 'rb').read())
             ok = not miss and r.error is None and (ended or end != 'end') and r2.error is None and out == out2
             if out != out2:
                 print('      B8S and TXT differ')

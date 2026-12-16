@@ -15,7 +15,6 @@ reminds him, and takes it off when he has played it.
 - WUMPUS's instructions in pages (PR 132)
 - The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK, SNAKE, DUEL, BRKOUT28
 - The tweet rework (PR 136) and 192 bricks (PR 138): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
-- BRKOUT28 with 192 bricks (PR 138)
 
 ## To review with Robb
 

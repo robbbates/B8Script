@@ -71,8 +71,9 @@ an AI content disclaimer in Robb's words (PR 117); don't change its wording with
 **Running:** nothing. PR 126 (the CHESS verify, the Windows `n?` fix, the bracketed board, CHESS.md and these notes)
 waits for Robb to merge it.
 
-**Ready to start:** `program-overviews.md` (Opus medium): IDOL, TINYBAS, SUPERTRK, NIBBLE, MAZE3D, BATTLE and others
-by the rule; CHESS's is written.
+**Ready to start:** `program-overviews.md` (Opus medium), and `game-fixes.md` (Opus medium) from Robb's
+play-testing; they can run side by side (overviews are docs only, but each links its program's `.TXT`: the fixes
+stage's games are tweets, which have no overview).
 
 **Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.
 `CHESS.TXT` must not grow: `ref.py` leaves it only about 660 bytes for move lists, and depth 5 needs 562.

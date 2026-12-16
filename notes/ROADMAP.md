@@ -14,6 +14,7 @@ reminds him, and takes it off when he has played it.
 
 - WUMPUS's instructions in pages (PR 132)
 - The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK, SNAKE, DUEL, BRKOUT28
+- The tweet rework (PR 136): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
 
 ## To review with Robb
 
@@ -81,6 +82,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 136, the tweet rework: BRKOUT28 clearable (the paddle's ends send the ball 2 across, and the walls
+  turn it on their outer edge, so every brick can be reached; 278 bytes), `,` and `.` for left and right in BRKOUT28,
+  SKI (135) and BREAKOUT (1190), the INVADERS tweet retired; SNAKE and DUEL stay 32 wide (64 doesn't fit in 280).
 - 2026-12-16: PR 134, the tweets at 32 columns: SNAKE and DUEL on 32 × 16, MAZE 31 × 23 with its count right under,
   BRKOUT28 32 wide, NIM357's and MASTER28's titles on two lines, BLACKJCK's "Me" hand on its own line, INVADERS on
   `,` and `.` (the cursor stays showing: hiding it needs 7 bytes, 3 were free).

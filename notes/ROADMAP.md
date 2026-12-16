@@ -34,8 +34,9 @@ big enough). Still open:
 
 ## Next
 
-- **The 1.0 freeze** ([prompts/freeze.md](prompts/freeze.md)): the spec's header, the README's note, the style
-  guide's Draft label, and the release notes; then a `v1.0` tag and GitHub release (Robb, 2026-12-16). Sonnet medium.
+- **The `v1.0` tag and GitHub release**, on PR 146's merge commit, from its release notes and file list (who makes
+  it: ask Robb).
+- **The B8SIC sync**: Robb tells the B8SIC coordinator it can go ahead.
 
 ## Later
 
@@ -43,12 +44,8 @@ big enough). Still open:
   KLONDIKE, BATTLE, QUBIC, REVERSI and IDOL. A code change in each, with its tests.
 - **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way, such as a small
   ecosystem of creature kinds. Deferred.
-
-## Toward 1.0
-
-Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the freeze comes last.
-
-- **The freeze:** in Next.
+- **Emergent behaviour** (Robb, 2026-12-16): explore what simple B8Script parts can combine into: cellular automata,
+  ecosystems, and the like. New games too.
 
 ## Known
 
@@ -80,6 +77,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 146, **the 1.0 freeze**: the spec "Version 1.0 · Dec 16, 2026", the README's note (a 1.x only adds;
+  breaking changes wait for 2.0), the style guide no longer a draft, the README's counts (fifty games, twenty-five
+  tweets) and its size line dropped (Robb); every release image confirmed current (`mkrel.py`); release notes in the
+  PR body.
 - 2026-12-16: PR 145, the tweets' and programs' `.TXT` laid out to the style guide (34 of 35; every `.B8S`
   unchanged; B8SCALC.TXT left as it is, 6 bytes from its load limit, and named in style.md beside CHESS and SUPERTRK).
   Robb weighed a fetch-by-default variable syntax and left it as is (rethink.md).

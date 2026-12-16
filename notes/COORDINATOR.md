@@ -2,7 +2,7 @@
 
 Read this first when a new coordinating chat starts, then `notes/ROADMAP.md`. The coordinator is the chat Robb talks
 to between stages: it writes the stage prompts, checks each stage's pull request, lays out decisions for him, and
-records what he decides. **Updated 2026-12-15, at the end of the fifth coordinator chat.**
+records what he decides. **Updated 2026-12-16, at the end of the sixth coordinator chat, with 1.0 frozen.**
 
 ## How the work runs
 
@@ -17,6 +17,8 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
   a coordinator PR only when none is open. Never push to a branch a session is still working on.
 - **Keep `notes/ROADMAP.md` current** after every stage: Running now, Next, the item it closes, and a Landed line.
 - **A landed stage's prompt is deleted** with the ROADMAP update; it stays in git.
+- **Follow-up work that fits a stage session still open goes to that session** as a message Robb sends, not a new
+  stage (2026-12-16). Give him the text, with every option and answer spelled out: the session can't see this chat.
 - **After a new program lands, add it to "To play-test" in the ROADMAP and remind Robb to try it** (2026-12-15);
   remind him again of anything still there when a coordinator chat starts or ends.
 - **After a new program lands, offer Robb a walk-through** of how it works: its design, its main words and the tricks
@@ -63,52 +65,48 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-15, evening)
+## Where things stand (2026-12-16, evening)
 
-B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
-an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
+**B8Script 1.0 is frozen** (PR 146): the spec reads "Version 1.0 · Dec 16, 2026", the README's note says a 1.x only
+adds (a program written for 1.0 runs on every 1.x; anything that would break a program waits for 2.0), and the style
+guide is no longer a draft. The README ends with an AI content disclaimer in Robb's words (PR 117); don't change its
+wording without him. Robb's coordinate-only rule of 2026-12-15 is lifted (2026-12-16): the coordinator may do small
+work itself again.
 
-**Running:** nothing. PR 145 (tweets and programs reformat) ready to merge. Then `freeze.md` (Sonnet medium):
-the spec's header "Version 1.0", the README's note (a 1.x only adds; breaking changes wait for 2.0), the style
-guide's Draft label dropped, release notes; after its merge, the `v1.0` tag and a GitHub release with the images.
-After 1.0, Robb tells the B8SIC coordinator the sync can go ahead. Follow-up work that fits a stage
-session still open goes to it as a message Robb sends (Robb, 2026-12-16); give him the text, with every option
-spelled out (the session can't see the coordinator's chat).
-Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
-build nothing in the coordinator chat; small fixes go to a stage too.
+**First, if not done yet:**
+1. Check PR 146 is merged and everything pushed to it is in `main`.
+2. **The `v1.0` tag and the GitHub release.** Ask Robb whether the coordinator makes them or he does (it is
+   publishing). The tag goes on PR 146's merge commit. The release notes are in PR 146's body, under "Release
+   notes"; the files are the 62 images (and, if wanted, their `.lst` listings) in each CPU's `small/`, `base/` and
+   `fast/` folders, listed there too. If the coordinator makes it: `gh api repos/robbbates/B8Script/git/refs -f
+   ref=refs/tags/v1.0 -f sha=MERGE_SHA`, then `gh api repos/robbbates/B8Script/releases -f tag_name=v1.0 -f
+   name="B8Script 1.0" -f body=...`, then upload each file to the release's `upload_url`. Robb dropped the README's
+   "under 900 bytes" line: keep interpreter sizes out of the notes except the 2,048-byte rule.
+3. **Remind Robb to tell the B8SIC coordinator** its B8Script sync can go ahead now that 1.0 is out.
 
-**Next:** the reformat stages, then the freeze: both edit full-size games' `.TXT` files and
-`games/README.md`, so not side by side. `docs/programs/CHESS.md` is already written.
-
-**Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.
-`CHESS.TXT` must not grow: `ref.py` leaves it only about 660 bytes for move lists, and depth 5 needs 562.
+**After 1.0** (Robb, 2026-12-16): not much, and no more squeezing the interpreters ("we've squeezed all we can out of
+2K"). The spec changes only as a 1.x (additions in reserved places) or a 2.0. Likely:
+- new games, the usual way (`docs/new-program.md`, a stage prompt, Opus medium);
+- exploring the neater emergent behaviours B8Script can show, which Robb enjoys most (simple parts combining into
+  something unguided): cellular automata, small ecosystems and the like;
+- the game built on objects (ROADMAP, Later): many kinds of creature, each acting its own way;
+- the after-1.0 items in the ROADMAP (the old if/else idiom in nine games, the small-screen fits left over).
+A 2.0 idea is in `notes/rethink.md` ("A variable that fetches by default"), left as is for 1.0.
 
 **Waiting on Robb:**
-- his play-testing (the list in the ROADMAP): the real-time games all feel different since PR 121;
-- a look at the web player's menu taglines (`TAG` in `web/build.py`).
+- his play-testing: the ROADMAP's list, from the 32-column fitting and the new INVADERS;
+- a look at the web player's menu taglines (`TAG` in `web/build.py`);
+- B8SCALC's save in the web player (ROADMAP, To review).
 
-**Decided 2026-12-15** (all built unless said):
-- CHESS's board framed, with `[ ]` round each dark square (PR 126); `CHESS.TXT` must not grow (move-list room);
-- the tweets keep their mix of seeds; `32767?%;` is a byte-saver to reach for when a program runs short, and a
-  timeout that starts the game is fine (attract mode, or restart) (PR 127, idioms.md);
-- from play-testing: TRON made a game in 140 or retired, never moved to
-  tweet280; a key restarts every game that fits, never over a tweet's limit; PIG's line labelled (game-fixes.md);
-- `n?` leaves `( key rest )`: steady frames, `32767?%;` seeds (PR 121);
-- the escapes `/` + 20h–3Fh (but `/`, `"`, `;`) reserved for a 1.x;
-- the Double kit; the Objects idiom, with FORM in `programs/` as its demo;
-- MORRIS removed; HANGMAN's words hidden and chained like WORDY's, 100 of them, and a dozen extra lists each in
-  `docs/wordy-lists.md` and `docs/hangman-lists.md`;
-- B8SCALC with A1 references, released;
-- the web menu without `.B8S`, with taglines;
-- the overviews in `docs/programs/`;
-- kit letters may overlap between kits unlikely to be loaded together;
-- a game built on objects (a creature ecosystem), deferred (ROADMAP, Later).
-
-**Earlier decisions worth knowing:**
-- the heap limit and the version-and-flags cell are the first two heap cells (`0_@`, `0_2+@`);
-- "1.x only adds";
-- events and `/;` are in every build;
-- checked small and base runners must fit 2,048 bytes (exceptions: fast, Windows, editor builds; the zero-page 6502
-  checked base is at 2,047);
-- all unchecked builds stay;
-- the C interpreter is already ported.
+**Decisions worth knowing** (all built):
+- `,` and `.` move left and right in a game that only moves left and right, where they save space and break no
+  trick (`docs/new-program.md`);
+- small screens: every program fits 32 × 24 but BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D and IDOL (after
+  1.0), and MANDEL and MON, kept at 80 with copies in `programs/small/`; GREED, NIBBLE and INVADERS ask their size at
+  the start;
+- CHESS.TXT, SUPERTRK.TXT and B8SCALC.TXT are held to byte limits (style.md names them);
+- `n?` leaves `( key rest )`: steady frames;
+- the heap limit and the version-and-flags cell are the first two heap cells (`0_@`, `0_2+@`); version byte 0 is 1.0;
+- events and `/;` are in every build; every checked small and base runner fits 2,048 bytes (the fast tier, Windows
+  and the editor builds are outside the rule); all unchecked builds stay;
+- the C interpreter is ported; kit letters may overlap between kits unlikely to be loaded together.

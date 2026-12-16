@@ -8,6 +8,4 @@ Each row in `experiments/small-screens/README.md` gives the fix: reword or split
 split and its map checked, MANDEL's picture width to 31, MON 8 bytes a line without the character column (30 wide),
 HANGMAN's status line split, EVENTS's pages rewrapped at 32, FORM's key help on two lines.
 
-Also: PR 132 brought WUMPUS to 32. Correct its row (32, yes, yes, none) and the Counts.
-
 Model: Sonnet, high.

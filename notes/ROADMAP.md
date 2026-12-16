@@ -79,6 +79,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 134, the tweets at 32 columns: SNAKE and DUEL on 32 × 16, MAZE 31 × 23 with its count right under,
+  BRKOUT28 32 wide, NIM357's and MASTER28's titles on two lines, BLACKJCK's "Me" hand on its own line, INVADERS on
+  `,` and `.` (the cursor stays showing: hiding it needs 7 bytes, 3 were free).
 - 2026-12-16: PR 133, the small-screen survey measured again (60 programs; 24 fit 32 already), Robb's decisions
   recorded. PR 132, WUMPUS's instructions in two pages and every line within 32 columns (2,498 bytes).
 - 2026-12-15: PR 131, PR 129 brought up to date (it replaces 129, closed): HOPPER's 256 ms and `7267` traffic,

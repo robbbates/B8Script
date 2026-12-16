@@ -269,7 +269,7 @@ Ideas to make it yours: a range of 1 to 999 (change three numbers), or a limit o
 - [cheatsheet.md](cheatsheet.md): every character on one page.
 - [idioms.md](idioms.md): the kits, and short pieces of B8Script for jobs the language has no command for, from stack shuffles to screen drawing. Its [Exercises](idioms.md#exercises) are more practice.
 - [style.md](style.md): how to lay out a program so that it reads well.
-- [games/](../games/): forty-seven games, each with a commented `.TXT` source that explains it. `/{` clears the screen and `/~` puts the cursor anywhere: the console escapes are in the [spec](b8script.md#the-console).
+- [games/](../games/): fifty games, each with a commented `.TXT` source that explains it. `/{` clears the screen and `/~` puts the cursor anywhere: the console escapes are in the [spec](b8script.md#the-console).
 - [b8script.md](b8script.md): the spec, for exactly what each character does. Its [Events](b8script.md#events) let a program act when it ends, when Ctrl-C is pressed, on an error, or while it waits for a key: `[2 "Bye!"$]` at the top prints Bye! however the program stops.
 
 [↑ Back to top](#b8script-tutorial)

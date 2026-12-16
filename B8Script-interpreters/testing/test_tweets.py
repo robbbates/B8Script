@@ -49,7 +49,25 @@ def at_restart(r, src):
         start = code.index(b']', start) + 1
     count = re.search(rb'\d+$', code[:at])
     return (r.waiting and count is not None and r.ds == [int(count.group())] and
-            (at == code.index(b'?', start) or code[at:] in (b'?)', b'?;)0?)')))
+            (at == first_key_wait(code, start) or code[at:] in (b'?)', b'?;)0?)')))
+
+
+def first_key_wait(code, start):
+    """The place of the first ? at or after start that is code, not a character
+    inside a string (HURKLE's prompt string is a ?). In a string, / escapes the
+    character after it, so /" doesn't end the string."""
+    i, in_string = start, False
+    while i < len(code):
+        c = code[i:i + 1]
+        if in_string and c == b'/':
+            i += 2
+            continue
+        if c == b'"':
+            in_string = not in_string
+        elif c == b'?' and not in_string:
+            return i
+        i += 1
+    return -1
 
 
 def path(folder, game, ext='.B8S'):
@@ -267,8 +285,6 @@ TESTS = {'tweet140': [
     # at once rolls a 2, a wait that runs out a 1, and one that leaves 32765 a 6
     ('PIG', 'pig, then hold at 102', Timed(b'r', (b'', 0, 32767), *[(b'r', 32765, 32767)] * 17, b'h'),
      [b'PIG to 100', b'bank 0 turn 2 roll 1', b'bank 0 turn 96 roll 6', b'bank 0 turn 102 roll 2 turns\r\nPIG to 100, h=hold\r\nbank 0 turn 0 roll '], None),
-    ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20,
-     [b'\x1b[1;2HO', b'\x1b[16;6HO\x1b[1;6HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
     # Lights Out: the board the stir leaves, solved; in upper case, with stray keys
     # (Space toggles nothing that shows; 0 is cell p, pressed twice)
     *(('LIGHTS14', f'a stir of {k}, solved', st + keys, [first, last], 'end')

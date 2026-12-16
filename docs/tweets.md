@@ -1,8 +1,8 @@
 # Tweet games
 
-Twenty-seven B8Script games, in two sizes:
+Twenty-six B8Script games, in two sizes:
 
-- **Tweet 140**: the classic tweet. Eleven games.
+- **Tweet 140**: the classic tweet. Ten games.
 - **Tweet 280**: the tweet since 2017. Sixteen games that need the room.
 
 Each one is a complete program, with no line breaks and nothing left out. Paste it into a runner and play.
@@ -20,7 +20,6 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Rock Paper Scissors](#rock-paper-scissors) | 138 | Against an AI that learns | 1–3 |
 | [Simon](#simon) | 139 | Memory | Digits |
 | [Pig](#pig) | 140 | Push your luck | h, any key |
-| [Tron](#tron) | 140 | Real-time, 2D | `,` and `.` |
 | [Lights Out](#lights-out) | 138 | Puzzle | Any key, then a–y |
 
 | Game | 280 | Kind | You press |
@@ -42,28 +41,28 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Chomp](#chomp) | 277 | Strategy against a perfect opponent | Row 1–4, then column 1–7 |
 | [Wordy](#wordy) | 278 | Words | Any key, then letters |
 
-Ski, Tron, Snake, Duel, Copter, Breakout, Hopper and Invaders are real-time. Tron, Snake, Duel, Breakout, Maze, Hopper, Invaders and Chomp clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
+Ski, Snake, Duel, Copter, Breakout, Hopper and Invaders are real-time. Snake, Duel, Breakout, Maze, Hopper, Invaders and Chomp clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
 
-After a game, a key starts the next one in every game that has the room: most print their title again and its wait for a key starts the next game, the rest wait for a key after the result. The real-time ones first wait until no key has come for 99 ms, so a key still held from the game doesn't start the next. Pig starts the next game at once, as its first key rolls. Ski, Tron, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp have no room for it, and end.
+After a game, a key starts the next one in every game that has the room: most print their title again and its wait for a key starts the next game, the rest wait for a key after the result. The real-time ones first wait until no key has come for 99 ms, so a key still held from the game doesn't start the next. Pig starts the next game at once, as its first key rolls. Ski, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp have no room for it, and end.
 
 ## The tricks that make them fit
 
 These come up again and again.
 
 - **Randomness from the player.** No machine has a clock B8Script can read, but a person can't time a key to the millisecond. `32767?%;` waits up to about 32 seconds for a key and leaves the milliseconds that were left, and that is the seed. Pig rolls its die this way on every key (the time left, mod 6), so every roll is fresh. Reverse has the idle event count instead: `[31r^;]` adds 1 to r while `0?` waits for a key.
-- **A steady frame.** `n?` leaves the key and the time that was left. `99 1(?%...:);` acts on each key and then waits again for just that time, so a frame lasts 99 ms whatever keys come in it, and holding a key doesn't speed the game up. Ski, Tron, Snake, Duel, Copter, Breakout, Hopper and Invaders all frame this way. Where the loop's last 0 can do a job, it does: Tron and Duel add it to the direction, Invaders stores it to clear a variable.
+- **A steady frame.** `n?` leaves the key and the time that was left. `99 1(?%...:);` acts on each key and then waits again for just that time, so a frame lasts 99 ms whatever keys come in it, and holding a key doesn't speed the game up. Ski, Snake, Duel, Copter, Breakout, Hopper and Invaders all frame this way. Where the loop's last 0 can do a job, it does: Duel adds it to the direction, Invaders stores it to clear a variable.
 - **A generator you can replay.** `r@25173*13849+:r!256/;` is a linear congruential generator; its low bits repeat quickly, so the code always takes the high byte. Set `r` to the same seed and you get the same numbers again. Simon uses this to store nothing: it replays the sequence to show it, and again to check your answer.
-- **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's and Tron's scores and Pig's turns all live there, and so do Maze's keys and Hopper's score.
+- **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's score and Pig's turns all live there, and so do Maze's keys and Hopper's score.
 - **Flags are −1.** A true flag is all ones, so it is arithmetic. `:106=%108=-` turns the keys j and l into −1 and +1 with no branch, and Hi-Lo's `:0<%0>-` turns a difference into its sign the same way. `flag 32&` is 32 or nothing; Lights Out gets the same from a cell that holds 0 or 1 with `32*`.
 - **Numbers inside the string.** `/h` in a string prints the variable h as `#` would, so Lander's status line is one string, `"/;h/h v/v f/f ?"$`, with no `#` at all. It prints the value the variable has when the string is printed; a number worked out on the stack still needs `#`.
-- **The cursor place comes off the stack.** `/~` takes a row and a column, both from 0, from under the string's address, and a map index divided by the map's width leaves just those two, quotient then remainder. So `:64/"/~O"$` draws Tron's bike at its place in a 64-wide map. Snake and Duel do the same, Breakout divides by 32, Maze by 41, and Lights Out by 5, to put each of its 25 cells in a 5 × 5 square.
+- **The cursor place comes off the stack.** `/~` takes a row and a column, both from 0, from under the string's address, and a map index divided by the map's width leaves just those two, quotient then remainder. So `:64/"/~"$` puts the cursor at a bike's place in Duel's 64-wide map, ready for its letter. Snake does the same, Breakout divides by 32, Maze by 41, and Lights Out by 5, to put each of its 25 cells in a 5 × 5 square.
 - **Two places in one string.** Each `/~` in a string takes the next row and column, the first `/~` the pair nearest the string. Breakout draws its ball and its score with one `$`.
 - **Pick the string, then print it.** `" CRASH"v@5<(;" LANDED"0)$` pushes one message, swaps in the other if the test holds, and prints whichever is left: an if-else with one `$`.
-- **Padding instead of edge tests.** Lights Out's grid has a dead border, as [Conway's Life](../games/LIFE.TXT) does, so pressing a corner toggles border cells that are never shown. Tron goes the other way: its arena is a torus, so `1023&` is the only bounds check it needs.
+- **Padding instead of edge tests.** Lights Out's grid has a dead border, as [Conway's Life](../games/LIFE.TXT) does, so pressing a corner toggles border cells that are never shown. Duel goes the other way: its arena is a torus, so `1023&` is the only bounds check it needs.
 - **`1:(` is a value and a true flag.** `(` needs a flag, and a nonzero count is one, so `4:(` starts a loop with 4 on the stack in three characters. Tic-tac-toe uses it three times.
-- **Allocate and clear in one go.** `0_g!` notes the heap top, then `1024 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Tron, Snake, Duel and Breakout use it.
+- **Allocate and clear in one go.** `0_g!` notes the heap top, then `1024 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Snake, Duel and Breakout use it.
 - **An unsigned bounds test.** `32767&30<` is true only for 0–29: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
-- **Hide the cursor while drawing.** Tron, Snake, Duel and Hopper hide it with ``/` `` in their first string, so it doesn't sit beside the bike. The end event, `[2"/|"$]`, shows it again however the game ends, Ctrl-C included.
+- **Hide the cursor while drawing.** Snake, Duel and Hopper hide it with ``/` `` in their first string, so it doesn't sit beside the snake or the bikes. The end event, `[2"/|"$]`, shows it again however the game ends, Ctrl-C included.
 - **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R, and Invaders does the same with each row of its formation.
 - **Test a bit by rotating it to the top.** With no shift, `1<<x` is a loop. Rotating the cell left by x brings bit 15 − x to the sign instead, where `0<` reads it; `1~>` (above −1) is "the bit is clear" in three characters. Hopper's collision test is `y@:+g@+@x@R1~>`, the frog's lane rotated by its column.
 - **Many speeds from one counter.** Hopper moves row c when its counter t is a multiple of c, and t goes up 1 for each of the 7 rows it draws, 7 a frame. 7 shares no factor with 2 to 6, so each row moves exactly every c frames, evenly, with no counter of its own.
@@ -73,7 +72,7 @@ These come up again and again.
 
 ## Tweet 140
 
-Eleven games of at most 140 characters. Each title is just a name and the keys; the rules are here.
+Ten games of at most 140 characters. Each title is just a name and the keys; the rules are here.
 
 ### Hi-Lo
 
@@ -193,20 +192,6 @@ The dice game Pig, solo: reach 100 in as few turns as you can. Each line shows y
 - Holding banks the turn with `s@&`, a branchless "add s if h was pressed". Holding and rolling a 1 share one end-of-turn branch.
 - The turn count lives on the stack, under the end-of-turn flag: `%1+%` adds one to it.
 
-### Tron
-
-```text
-[2"/|"$]"/{/`"$0_g!1024:(0 1_.1-:):d!:i!1(:11/;99%-1(?%:44=%46=-d^;:)d@+:1&63*1+%2&1%-*i@+1023&:i!:64/"/~O"$g@+:,%1%.%1+%0=)17 0"/~score "$#
-```
-
-A light cycle that never stops, leaving a wall behind it. `,` turns left and `.` turns right. Run into the wall, anywhere along it, and you're done. The arena is 64 × 16 and wraps at the edges, so the danger is only ever the trail. Survive as long as you can: the score is the number of steps. It speeds up as you go: each step takes 99 ms less 1 ms for every 11 steps so far.
-
-- The arena is a 1024-byte map in the heap, cleared as it is allocated. `1024:(` keeps the count on the stack as the loop's flag, and the loop's last 0 becomes the direction, the place (the top left corner) and the score. Position `i` is one number, so one `1023&` both wraps the edges and keeps the index in the map.
-- The direction is the low two bits of `d`, and a turn is `d ± 1`, with no mask: only those two bits are read. The step comes from `d` with no table: `(d&1)·63 + 1` is 1 or 64, and `1 − (d&2)` gives the sign.
-- Drawing is one string, `"/~O"`: one `64/` leaves the row and the column, and `/~` takes them.
-- The crash test reads the cell and marks it in one go: `g@+:,%1%.` leaves the old value, nonzero if you had been there. The score is a count on the stack under it.
-- **The score is the clock.** Each frame starts with `:11/;99%-`, 99 less the score divided by 11, so the frame shortens as the score grows, with no variable of its own.
-
 ### Lights Out
 
 ```text
@@ -238,7 +223,7 @@ Sixteen games that need more than 140 characters.
 [2"/|"$]"/{/`"$0_g!1024 1(0 1_.1-:);1023m![P64/"/~"$][Rr@75*74+:r!64/;m@&][Q17 0"/~score /l"$][F0 1(;R:g@+,):g@+128%.P"*"$Q][D:1&63*1+%2&1%-*]0r!0i!0j!0d!0l!F1(99 1(?%:44=%46=-d^;:);R;d@3&1+i@g@+.d@Di@+m@&:i!g@+,:7&\:(1l^;F0)0=(j@:P32':g@+:,1-D%0%.+m@&j!0)i@:g@+1%.P79'1);Q
 ```
 
-Steer with `,` and `.`, eat the `*`, and don't bite yourself. The board is 64 × 16 and wraps at the edges, like Tron's. The score, shown below the board, is how many you have eaten.
+Steer with `,` and `.`, eat the `*`, and don't bite yourself. The board is 64 × 16 and wraps at the edges, like Duel's. The score, shown below the board, is how many you have eaten.
 
 - **The tail follows a trail, not a history.** The usual snake keeps a list of every position so it knows where the tail is. This one stores, in each cell the head leaves, the direction it left by (1–4). The tail reads its own cell, clears it and steps the same way, so the body is its own linked list. That saves a 2 KB buffer and about 20 characters.
 - Food is 128, so `7&` tests "body" (1–4) and leaves food (128) and empty (0) to the next test.
@@ -275,7 +260,7 @@ Three heaps of 3, 5 and 7. Press a heap (1–3), then how many to take. Whoever 
 [2"/|"$]17 0"/{/`/~O you, X me: , left . right"$0_g!1024 1(0 1_.1-:);[D:1&63*1+%2&1%-*][S{D+1023&:64/"/~"$}':g@+:,%1%.][ADj@+1023&g@+,]520i!0d!556j!2e!1(99 1(?%:44=%46=-d^;:)d@+i@%79S%i!p!e@A(1e^;0)e@A(2e^;0)j@e@88S%j!q!p@q@|0=)17 0"/~/}"$" WIN"p@(;" LOSE"0)q@p@&(;" DRAW"0)$
 ```
 
-Tron for two: you are `O`, the computer is `X`, and you start facing each other. Last one moving wins. The line below the arena says who is who and which keys turn, and at the end it shows the result.
+A light-cycle duel: you are `O`, the computer is `X`, and you start facing each other. Last one moving wins. The line below the arena says who is who and which keys turn, and at the end it shows the result.
 
 - The computer looks one cell ahead. If it is blocked, it turns right, and if that is blocked too, it turns the other way. It never drives into a wall it can see, so you win by boxing it in. Against random keys it won 144 games in 150.
 - `S` moves either bike, draws it and marks the map, so the two players share every line of code but the steering.

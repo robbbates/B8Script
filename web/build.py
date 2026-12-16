@@ -81,7 +81,6 @@ KEYS.update({
     d + '/RPS.B8S': ([], ['1 2 3']),
     d + '/SIMON.B8S': ([], ['1 2 3 4', '5 6 7 8']),
     d + '/SKI.B8S': (['j'], ['l']),
-    d + '/TRON.B8S': ([','], ['.']),
 })
 KEYS.update({
     'games/tweet280/BLACKJCK.B8S': (['h'], ['Spc']),
@@ -170,12 +169,11 @@ TAG = {
     'games/tweet140/RPS.B8S': 'rock paper scissors; it learns',
     'games/tweet140/SIMON.B8S': 'repeat the growing digits',
     'games/tweet140/SKI.B8S': 'slalom between the poles',
-    'games/tweet140/TRON.B8S': "a light cycle; don't crash",
     'games/tweet280/BLACKJCK.B8S': 'beat the dealer to 21',
     'games/tweet280/BRKOUT28.B8S': 'knock out the bricks',
     'games/tweet280/CHOMP.B8S': "don't eat the poison square",
     'games/tweet280/COPTER.B8S': 'fly down a narrowing cave',
-    'games/tweet280/DUEL.B8S': 'Tron against the computer',
+    'games/tweet280/DUEL.B8S': "beat the computer's light cycle",
     'games/tweet280/HANGMN28.B8S': 'hangman, computer words',
     'games/tweet280/HOPPER.B8S': 'get across the traffic',
     'games/tweet280/INVADERS.B8S': 'shoot them before they land',

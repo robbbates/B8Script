@@ -85,7 +85,7 @@ Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweet
 | `MAZE.B8S` | **Maze**: a new maze every game, made by a random walk. Start in the top right cell and get out through the gap at the bottom left. Making the maze takes a while on an 8-bit machine. | Press a key and wait, then i up, j left, k down, l right. |
 | `REVERSE.B8S` | **Reverse**: put 1–9 in order by reversing prefixes. It never starts solved, and the move count is shown. | Any key starts; then 2–9 reverses that many digits. |
 | `HOPPER.B8S` | **Hopper**: get across five lanes of traffic, from the bottom row to the top. Each crossing scores 1 and speeds the traffic up; a car on you ends the game. The sides wrap. | Press a key, then i up, j left, k down, l right. |
-| `INVADERS.B8S` | **Invaders**: shoot all 32 before they land, and dodge their bombs. The formation marches, steps down at each edge and speeds up as it comes down. | j left, l right, space fires. |
+| `INVADERS.B8S` | **Invaders**: shoot all 32 before they land, and dodge their bombs. The formation marches, steps down at each edge and speeds up as it comes down. | `,` left, `.` right, space fires. |
 | `CHOMP.B8S` | **Chomp**: bite a 4 × 7 bar of chocolate, and whoever eats the poisoned square loses. The computer plays perfectly; it says wait while it works out every position. | A row (1–4), then a column (1–7). |
 | `WORDY.B8S` | **Wordy**: guess the 5-letter word in six tries. A capital is right, a small letter is in the word elsewhere, a dot is not in it. For new words, themed or mixed, paste in a list from [`docs/wordy-lists.md`](../docs/wordy-lists.md). | Press a key, then type five letters per guess. |
 

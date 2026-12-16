@@ -27,12 +27,10 @@ big enough). Still open:
 
 - **Fitting to 32 columns**, one stage at a time (they share the web player, the survey README and
   benchmarks.md), each following [prompts/fit32-common.md](prompts/fit32-common.md):
-  1. [fit32-tweets.md](prompts/fit32-tweets.md): SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, and
-     INVADERS's `,` `.` keys and cursor. Opus medium.
-  2. [fit32-text.md](prompts/fit32-text.md): SUPERTRK, MASTER, MERCHANT, HANGMAN, MANDEL, MON, SIEVE, PI, EVENTS,
+  1. [fit32-text.md](prompts/fit32-text.md): SUPERTRK, MASTER, MERCHANT, HANGMAN, MANDEL, MON, SIEVE, PI, EVENTS,
      FORM. Sonnet high.
-  3. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
-  4. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
+  2. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
+  3. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.

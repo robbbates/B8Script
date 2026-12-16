@@ -81,20 +81,20 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | CHESS | 69 | 16 | no | no | The opening text (69); the messages at 33–57 beside the framed board (31) | Decided above: no gap after the row numbers, the messages under the board | easy | yes | `\|` |
 | DUNGEON | 69 | 21 | no | no | The status line (69); the map is exactly 40 | Two status lines; at 32 the map itself must shrink | moderate | after | |
 | MAZE3D | 64 | 21 | no | no | The 3D view (46) and a side panel | The view scaled to 30, the panel below | moderate | after | `\ _ \|` |
-| SNAKE | 64 | 18 | no | no | A 64-wide arena (a tweet game) | The same | easy if one constant | yes | |
 | FORM | 61 | 13 | no | no | The key help on the bottom line; the dialog is 26 | The help on two lines. FORMP (`experiments/objects/`) prints the same and changes with it | easy | yes | |
 | TETRIS | 50 | 23 | no | no | The well (24) and its panel beside it | Level and lines on the top line, the keys on a help screen or under the well | moderate | after | |
-| DUEL | 44 | 18 | no | no | A 44-wide arena (a tweet game) | The width constant to 32 | easy if one constant | yes | |
-| MAZE | 39 | 19 | yes | no | The maze (a tweet game) | Decided above: 31 × 23, "Out in n keys" under it | easy | yes | |
 | EVENTS | 38 | 19 | yes | no | Its pages' text, written for 40 × 24 | The text rewrapped at 32 | easy | yes | |
-| BRKOUT28 | 33 | 22 | yes | no | The playfield, one column over (a tweet game) | Its width constant | easy if one constant | yes | |
+| SNAKE | 32 | 18 | yes | yes | | | none | yes | |
+| DUEL | 32 | 18 | yes | yes | | | none | yes | |
+| BRKOUT28 | 32 | 22 | yes | yes | | | none | yes | |
 | LIFE | 32 | 17 | yes | yes | | | none | | |
+| MAZE | 31 | 24 | yes | yes | | | none | yes | |
 | INVADERS | 31 | 21 | yes | yes | | | none | | |
 | CONNECT4 | 29 | 15 | yes | yes | | | none | | |
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | | |
 | HOPPER, CHOMP, LIGHTS14 | 16 or less | 8 | yes | yes | | | none | | |
 
-KLONDIKE measures 30 rows because one key script repeats its first question until the screen scrolls; its game screen is 24. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
+KLONDIKE measures 30 rows because one key script repeats its first question until the screen scrolls; its game screen is 24. DUEL's arena is 32 wide; its key script turns back at column 27. MAZE's key script doesn't walk out, so it measures 23 rows; "Out in n keys" is on the 24th. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
 
 ### Programs that scroll text
 
@@ -105,27 +105,27 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 | SUPERTRK | 78 | no | no | The command line, the map | Split the command line; check the map | easy | yes | |
 | MANDEL | 78 | no | no | The picture | Its width constant to 31 | easy | yes | `~` |
 | MON | 73 | no | no | 16 bytes a line | 8 bytes without the character column (30), or 4 with it | easy | yes | |
-| WUMPUS | 72 | no | no | Text lines | Reword or split | easy | yes | |
 | MASTER | 57 | no | no | Text lines | Reword or split | easy | yes | |
 | MERCHANT | 53 | no | no | Text lines | Reword or split | easy | yes | |
-| NIM357 | 45 | no | no | Text lines (a tweet game) | Reword inside the tweet's limit | easy | yes | |
 | SIEVE | 41 | no | no | Its opening line | Reword | easy | yes | |
-| MASTER28 | 39 | yes | no | Text lines (a tweet game) | Reword | easy | yes | |
 | PI | 38 | yes | no | Its opening line | Reword | easy | yes | |
-| BLACKJCK | 35 | yes | no | A hand's line (a tweet game) | Decided above: the computer's hand on the next line | easy | yes | |
 | HANGMAN | 34 | yes | no | The status line under the gallows | Split it | easy | yes | `\ _ \|` |
 | TINYBAS | 73 | yes | yes | Only the player's own typing, echoed | | none | | |
 | HILO, KINGDOM | long | yes | yes | Running text with no line ends: it wraps harmlessly | | none | | |
+| WUMPUS | 32 | yes | yes | | | none | yes | |
+| MASTER28 | 25 | yes | yes | | | none | yes | |
+| NIM357 | 24 | yes | yes | | | none | yes | |
+| BLACKJCK | 19 | yes | yes | | | none | yes | |
 | COPTER, PIG, LEDIT (cpm), LANDER, NIM, SKI, REFLEX, REVERSE, WORDY, RPS, SIMON, HURKLE, TICTAC, HANGMN28 | 32 or less | yes | yes | | | none | | COPTER, SKI `\|`; HANGMN28 `_` |
 
 ## Counts
 
 | | At 40 | At 32 |
 |---|---|---|
-| Fit already | 31 | 24 |
-| Need work | 29 | 36 |
-| of which easy | 18 | 25 |
+| Fit already | 35 | 32 |
+| Need work | 25 | 28 |
+| of which easy | 14 | 17 |
 | of which moderate | 10 | 10 |
 | of which hard | 1 (IDOL) | 1 (IDOL) |
-| Fitted before 1.0 | | 28 (the 25 easy, GREED, QUBIC, NIBBLE) |
+| Fitted before 1.0 | | 28: 8 done (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS), the 17 easy, GREED, QUBIC, NIBBLE |
 | After 1.0 | | 8 (BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, TETRIS, IDOL) |

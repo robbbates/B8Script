@@ -31,7 +31,7 @@ big enough). Still open:
      FORM. Sonnet high.
   2. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
   3. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
-- **BRKOUT28 clearable, SNAKE and DUEL at 32 or 64, the INVADERS tweet retired**
+- **BRKOUT28 clearable, SNAKE and DUEL at 32 or 64, `,` and `.` for left and right, the INVADERS tweet retired**
   ([prompts/tweet-rework.md](prompts/tweet-rework.md)), after fit32-text (Robb, 2026-12-16). Opus medium.
 - **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)), after tweet-rework (Robb,
   2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one

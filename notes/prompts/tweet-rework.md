@@ -1,4 +1,4 @@
-# Stage: BRKOUT28 clears, SNAKE and DUEL at 32 or 64, the INVADERS tweet retired
+# Stage: BRKOUT28 clears, SNAKE and DUEL at 32 or 64, `,` and `.` keys, the INVADERS tweet retired
 
 Read `CLAUDE.md`, `docs/new-program.md` and `notes/prompts/fit32-common.md` first (its proof, tests and docs apply to
 each changed program). End with a pull request into `main`. Plain code, every trick explained in the `.TXT`. Each
@@ -18,7 +18,8 @@ breakout that fits 32 columns. The fix, in Robb's order (2026-12-16):
    for that one step (x unchanged, y moves), then carries on reflected. x + y changes by 1, so the ball swaps colour
    at every right-wall bounce.
 
-Say which you used, and if it is the second, how many bytes short the first was.
+Say which you used, and if it is the second, how many bytes short the first was. The key change in 4 frees bytes
+toward the first.
 
 Prove it: in the `.TXT` explain why every brick is now reachable, and add a scripted test (or a model checked against
 `ref.py`) that clears the whole wall or shows each cell is reachable. Say in the handoff which way you chose and why.
@@ -37,6 +38,18 @@ Robb, 2026-12-16: it doesn't play well. Delete `games/tweet280/INVADERS.TXT` and
 it is an example, name another program or drop the example), `docs/benchmarks.md`, the web player's pad and menu,
 the tests, `experiments/small-screens/` (its row, the Counts, `screen.py` if it names it). `grep -rn INVADERS` must
 find nothing outside git history. A full-size Invaders game comes later in its own stage; don't start it.
+
+## 4. `,` and `.` move left and right
+
+Robb, 2026-12-16: in a game that only moves left and right, `,` is left and `.` right, the standard from now on (DUEL,
+SNAKE and INVADERS already use them; they sit under `<` and `>`). Their codes are 44 and 46, two digits each where j
+and l are three, and centring on 45 (`45-` gives -1 and +1) is shorter than on 107.
+
+- Change **BRKOUT28** and **SKI** from j and l, and **BREAKOUT** from a and d (space and q stay), with their help,
+  tweets.md, the READMEs, idioms.md where it quotes them, the web player's pads, and the tests. Give each size before
+  and after.
+- Write the standard into `docs/new-program.md` (and the style guide, `docs/style.md`, if it has a section on keys):
+  `,` and `.` for a game that only moves left and right; i j k l for four ways, as now.
 
 ## Handoff
 

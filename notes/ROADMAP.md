@@ -33,10 +33,10 @@ big enough). Still open:
 
 ## Next
 
-- **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
-  2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
-  SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
-  Duet, Opus medium.
+- **The `.TXT` reformat**, two stages one after the other, each following
+  [prompts/reformat-common.md](prompts/reformat-common.md) (every `.B8S` byte for byte the same; CHESS.TXT may not
+  grow): [reformat-games.md](prompts/reformat-games.md), then [reformat-small.md](prompts/reformat-small.md) (tweets
+  and programs). Opus medium each.
 
 ## Later
 
@@ -47,9 +47,7 @@ big enough). Still open:
 
 Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the freeze comes last.
 
-- **The `.TXT` sources reformatted** for reading: indentation and one construct per line in the style guide's layout,
-  `b8pretty.py` doing the first pass, comments added where they help. Every `.B8S` must come out byte for byte the
-  same (`b8strip.py --same` for each program, tweets included): that is the whole test.
+- **The `.TXT` reformat**: in Next.
 - **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
 
 ## Known
@@ -82,6 +80,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 143, overviews for IDOL, TINYBAS, SUPERTRK, NIBBLE, MAZE3D and BATTLE in `docs/programs/`; every
+  overview linked from its README row and the top of its `.TXT`; CHESS.md corrected on equal-score moves. WUMPUS,
+  KLONDIKE and DUNGEON checked and left without one.
 - 2026-12-16: PR 142, INVADERS as a full-size game (2,369 bytes): 32 or 64 columns, five rows of eleven in three
   kinds, shields, a UFO, bombs, the march speeding up, three lives, waves a line lower; one shot at a time; speed 1
   to 5. Walk-through in `docs/programs/INVADERS.md`. About 33 ms of work a frame on a 4 MHz Z80.

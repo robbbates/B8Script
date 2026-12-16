@@ -68,15 +68,14 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** nothing. PR 142 (INVADERS) ready to merge; Robb may send its session the size-table note change
-(the `*` marks and their note in `B8Script-interpreters/README.md` go: every small and base runner fits 2,048, and
-the editors, the fast tier and Windows are outside the rule). Then the program overviews, the `.TXT` reformat, and
-the freeze. Follow-up work that fits a stage session still open goes to it as a message Robb sends (Robb,
-2026-12-16); give him the text.
+**Running:** nothing. PR 143 (overviews) ready to merge once its session has run `test_chess.py` (the link line
+grew CHESS.TXT). Then the `.TXT` reformat: `reformat-games.md`, then `reformat-small.md` (Opus medium each), then the
+freeze. Follow-up work that fits a stage session still open goes to it as a message Robb sends (Robb, 2026-12-16);
+give him the text.
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
 build nothing in the coordinator chat; small fixes go to a stage too.
 
-**Next:** `program-overviews.md` (Opus medium), now: both edit full-size games' `.TXT` files and
+**Next:** the reformat stages, then the freeze: both edit full-size games' `.TXT` files and
 `games/README.md`, so not side by side. `docs/programs/CHESS.md` is already written.
 
 **Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.

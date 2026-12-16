@@ -1,8 +1,8 @@
 # B8Script
 
-> **In development.** B8Script is heading for a 1.0 release and still changing: the language, the interpreters and
-> the programs may all change without notice until then. Try it, enjoy it, but don't count on today's version staying
-> the same.
+> **B8Script 1.0.** The language is frozen at 1.0. A 1.x only adds, so a program written for 1.0 runs on every 1.x;
+> a change that would break a program waits for 2.0. The spec's [Versions](docs/b8script.md#versions) section says
+> exactly what may change.
 
 A postfix stack language for 64 KB 8-bit computers, by Robb Bates. Every instruction is one ASCII character, and the source text runs in place, with no compile step.
 
@@ -26,7 +26,7 @@ That's the entire language.
 
 ## ▶ Try it now: [play B8Script in your browser](https://robbbates.github.io/B8Script/web/b8script.html)
 
-**[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of over 50 games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-nine that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
+**[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of fifty games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-five that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
 
 ## What B8Script is, and why it exists
 
@@ -61,7 +61,7 @@ If you enjoy it, or find a use for it on some small machine, that's the best out
 | [`docs/cheatsheet.md`](docs/cheatsheet.md) | One printable page: every character, the string escapes, the error letters and ten common idioms |
 | [`docs/b8script.md`](docs/b8script.md) | The spec: what every implementation must do, the traps, and how B8Script compares with its family |
 | [`docs/idioms.md`](docs/idioms.md) | Idioms, tips and ready-to-paste kits of words with standard letters, grouped by job, each idiom with the game it came from |
-| [`docs/style.md`](docs/style.md) | A style guide for readable B8Script: comments, stack effects, naming, indentation and control flow (a draft) |
+| [`docs/style.md`](docs/style.md) | A style guide for readable B8Script: comments, stack effects, naming, indentation and control flow |
 | [`docs/implementing.md`](docs/implementing.md) | For interpreter writers: the fixed requirements, techniques, speed tiers, environments, an appendix per CPU and one for C |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | How fast and how big each tier of the interpreters is, and how it was measured |
 | [`docs/new-program.md`](docs/new-program.md) | Writing a new game or program: what to read, the usual mistakes, where the files go, testing, and what else to update. It doubles as a prompt for an AI coding session |

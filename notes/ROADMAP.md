@@ -33,6 +33,10 @@ big enough). Still open:
 
 ## Next
 
+- **Fixes from Robb's play-testing** ([prompts/game-fixes.md](prompts/game-fixes.md)): SIMON's last round left on
+  screen, BRKOUT28's trails, speed and fixed pattern, bombs in INVADERS, TRON made a game in 140 or retired, HANGMN28's
+  words hidden, a pause in BLACKJCK, PIG's line labelled, and a key restarts every game that has room (Robb, 2026-12-15). Duet, Opus
+  medium. HOPPER's speed: Robb tunes it himself (line 53 of its `.TXT`, `320`).
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.

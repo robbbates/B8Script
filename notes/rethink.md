@@ -54,6 +54,7 @@ Every printable character already has a job, so a gap closes in one of three way
 | Arrays | Tables kit `F`; `v@i@:++@` | Left as is |
 | String compare | Strings kit `Q` | Left as is: a kit |
 | More than 26 names | Heap blocks, numbered cells | Left as is |
+| A variable that fetches by default (`x` the value, `!x` store, `@x` address) | `x@` and `x!` | Left as is (2026-12-16) |
 | Locals | Locals kit `V` (dynamic scope) | Done as a kit (PR 84) |
 | Parameters | The stack, or `nV n!` | Left as is |
 | Leaving a word from inside blocks | The `E` idiom | Left as is: an idiom |
@@ -143,6 +144,15 @@ The Tables kit closed the worst of it (creating and filling). `[` followed by a 
 ### More than 26 names
 
 **Lacks:** names beyond 26 variables and 26 words; the whole family shares the limit. 9 of the 29 games and main programs use 25 or 26 variables: BATTLE, CHESS, IDOL, KLONDIKE, MAZE3D, NIBBLE, REVERSI, SUPERTRK and TINYBAS. **Today:** a block on the heap with numbered cells (IDOL's state block, `[G:+g@+]`, then `3G@`), and the Locals kit's `V`, which lets every word reuse the same few scratch letters safely, so fewer letters are spent on scratch. **Left as is** (Robb, 2026-12-14).
+
+### A variable that fetches by default
+
+**Considered:** `x` pushing x's value, `!x` and `^x` storing to it and adding to it, `@x` its address, with `!` `@`
+`^` keeping their meanings when no letter follows. The corpus has 5,039 fetches, 2,031 stores, 655 adds and about 10
+plain address uses, so programs would be about 5.7% smaller and fetches one dispatch faster, and `x y+` reads better
+than `x@y@+`. Against: a prefix form against the postfix rule, a store through a computed address followed by a
+variable needing a space, the 6502 base builds near 2K, and a rewrite of everything before 1.0. **Left as is** (Robb,
+2026-12-16).
 
 ## Words
 

@@ -228,12 +228,12 @@ TESTS = {'tweet140': [
     ('HURKLE', 'a hit on the fifth guess wins', seeded(23, b'0009952232'),
      [b'22E\r\n32 WIN'], 'end'),
     ('HURKLE', 'five misses reveal its place', seeded(23, b'0009952233'),
-     [b"00SE\n09NE\n95NW\n22E\n33N\r\nIt was 32"], 'end'),
+     [b"00SE\r\n09NE\r\n95NW\r\n22E\r\n33N\r\nIt was 32"], 'end'),
     # Hurkle: a key at once leaves all 32767 ms (67: column 7, row 6); a wait that
     # runs out leaves 0, and it hides at 00
     ('HURKLE', 'a key at once', b'k76', [b'76 WIN'], 'end'),
     ('HURKLE', 'no key: the wait runs out', b'\x0000', [b'00 WIN'], 'end'),
-    ('HURKLE', 'a key starts the next game', b'k76k76', [b'76 WIN\r\nKey', b'76 WIN'], 'end'),
+    ('HURKLE', 'a key starts the next game', b'k76k76', [b'76 WIN\r\n?\r\n76 WIN'], 'end'),
     # Hi-Lo: a key that leaves 4 ms picks 4; binary search finds it
     ('HILO', 'binary search wins', seeded(4, b'64\r32\r16\r8\r4\r'), [b'64>', b'4= WIN'], 'end'),
     ('HILO', 'seven misses lose', seeded(1, b'100\r50\r25\r12\r6\r3\r2\r'), [b'2> was 1'], 'end'),

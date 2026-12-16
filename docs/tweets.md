@@ -91,10 +91,10 @@ Press a key to start, then type guesses and press Return. The number is 0–127 
 ### Hurkle
 
 ```text
-1("/;Key"$32767?%;100/%;10/x!y!5:(10'0?:'48-x@-c!0?:'48-y@-r!r@:(0<5~*78+'0)()c@:(0>18~*69+'0)()r@c@|0=\1-:) (" WIN"$0)("/;It was /x/y"$0)1)
+1("/;?"$32767?%;100/%;10/x!y!5:("/;"$0?:'48-x@-c!0?:'48-y@-r!r@:(0<5~*78+'0)()c@:(0>18~*69+'0)()r@c@|0=\1-:) (" WIN"$0)("/;It was /x/y"$0)1)
 ```
 
-Press a key to start; the wait seeds the Hurkle's place. Then enter each guess as two digit keys, column then row (x, y), with no Return: `00` is the top left corner and `99` the bottom right, so `90` is the top right. Each guess is echoed on a line of its own. A wrong guess gets N, S, E, W or a pair right after it; north is a lower row number. A hit prints WIN; after five misses, `It was` and the hidden column and row. Then a key starts the next game.
+At the `?`, press a key to start; the wait seeds the Hurkle's place. Then enter each guess as two digit keys, column then row (x, y), with no Return: `00` is the top left corner and `99` the bottom right, so `90` is the top right. Each guess is echoed at the start of a line of its own. A wrong guess gets N, S, E, W or a pair right after it; north is a lower row number. A hit prints WIN; after five misses, `It was` and the hidden column and row. Then a key starts the next game.
 
 - The seed is the time left in the start wait, 0 to 32767, never negative, so one `100/%;` puts it on the grid. One more division splits it into its column and row.
 - Each guess is kept only as its difference from the Hurkle, so the hint and the hit test reuse it. Each direction comes from the sign of its difference, and a difference of 0 prints nothing: it skips the letter and runs an empty else, whose `)` takes the 0 as a false loop flag (*If not zero, using the value up either way* in [idioms.md](idioms.md)).

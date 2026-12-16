@@ -470,7 +470,7 @@ B8Script has only dup, drop and swap, so every other shuffle is built from those
 | Read-modify-write a cell | `:@ 10+ %!` | Keeps the address under the value; `%!` brings it back on top to store (SUPERTRK, LIGHTS) |
 | Change a byte in place | `:,1+%.` | `( addr -- )` adds 1 to a byte (KLONDIKE, BATTLE) |
 | Update and keep the new value | `:@ f@- :{ %! }` | Parks a copy of the result across the store (SUPERTRK) |
-| Read and mark | `:,%1%.` | `( addr -- old )` leaves the old byte and sets it to 1 (TRON) |
+| Read and mark | `:,%1%.` | `( addr -- old )` leaves the old byte and sets it to 1 (DUEL) |
 | Store with the value pushed last | `1%.` | Address first, then value, then swap (LIFE, GREED) |
 | Store and keep | `:x!` | `( n -- n )` stores n in x and leaves it for what comes next, as `i@1+:i!` did before `^` (the commonest pair in the corpus) |
 | One value into two variables | `11:y!x!` | Dup, then two stores: the ball starts at 11, 11 (BRKOUT28) |
@@ -553,11 +553,11 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | Clamp at 0 from above | `:0<&` | A value ANDed with its own sign flag: itself when negative, else 0 (TBSIZE) |
 | Weighted score, no branches | `z@64/;7&1>4096&+ z@512/;1>2048&+` | `flag n&` gives n or 0 to add or subtract (QUBIC) |
 | Random tie-break | `8* 8R+` | Equal scores are ordered by chance; unequal ones never swap (QUBIC) |
-| Keys to −1, 0, +1 | `:106=%108=-` | j gives −1, l gives +1, anything else 0 (SKI, BRKOUT28); `:46=%44=-` gives −1 for `.` and +1 for `,`, to turn one way or the other (TRON, SNAKE, DUEL) |
+| Keys to −1, 0, +1 | `:106=%108=-` | j gives −1, l gives +1, anything else 0 (SKI, BRKOUT28); `:46=%44=-` gives −1 for `.` and +1 for `,`, to turn one way or the other (SNAKE, DUEL) |
 | Bump 0 to 1 | `:0=-` | Adds 1 only when the value is 0 (NIM) |
 | Positive modulo | `c@-3+3/%;` | Add the modulus before the remainder so the dividend is positive (RPS) |
 | Mod 3 compare to a score | `:1=%2=-` | 0, 1, 2 become 0, +1, −1 (RPS) |
-| Wrap by mask | `j@1+63&j!`, `d@%-3&:d!` | Power-of-two rings need no division, and negatives wrap too (IDOL, TRON) |
+| Wrap by mask | `j@1+63&j!`, `d@%-3&:d!` | Power-of-two rings need no division, and negatives wrap too (IDOL) |
 | The other side | `3z@-` | With sides 1 and 2 (REVERSI); `2f@+` turns a flag into player 1 or 2 (QUBIC) |
 | Toggle a flag | `f@0=f!`, or `1f@-f!` for a flag stored as 1 | (QUBIC, TINYBAS) |
 | Two-way range test | `c@47> c@58<&` | True for the digits 48–57 (most games) |
@@ -625,7 +625,7 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 | Digit key to its value | `0?:'15&` | The low nibble of 0–9 is the value; `:'` echoes the key first (LANDER) |
 | Any key to 1–3 | `0?:'3&:0=-` | Low two bits, with 0 bumped to 1 (NIM) |
 | Opposite of a 0–3 direction | `2+3&` | Adding 2, mod 4, swaps up and down, left and right (FIFTEEN) |
-| Step from a 0–3 heading | `:1&63*1+%2&1%-*` | +1, +64, −1 or −64 on a 64-wide grid, with no table (TRON) |
+| Step from a 0–3 heading | `:1&63*1+%2&1%-*` | +1, +64, −1 or −64 on a 64-wide grid, with no table (SNAKE, DUEL) |
 | Test bit 15 − x | `x@R0<`; `x@R1~>` for "clear" | Rotate the cell left by x, with R above, and read the sign: no `1<<x` loop. On a row drawn with bit 15 at the left, x is the column (HOPPER) |
 | A bit and its neighbours | `b@7* 2/; 31&` | Three adjacent bits centred on b; the edges fall off by themselves (LIGHTS) |
 | What changed | new old `X` | XOR (the word X, above) with the last drawn copy leaves only the bits to redraw (LIGHTS) |
@@ -894,10 +894,10 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | --- | --- | --- |
 | Border ring | `100_b!` for an 8×8 board in 10×10 | Neighbours are fixed offsets and walks stop at the border, with no edge tests (REVERSI, MINES, BATTLE, LIFE, GREED, DUNGEON) |
 | A spare column | 9 columns for 7 cells | A step off the right edge lands on a dead cell, never the next row (CONNECT4) |
-| Torus by mask | `1023&` after each step | A 64×16 grid that wraps with one AND (TRON) |
+| Torus by mask | `1023&` after each step | A 64×16 grid that wraps with one AND (DUEL; SNAKE keeps the 1023 in a variable) |
 | Index to row and column | `[P 72/Y]` with `[Y"/~"$]` | One `/` gives row and column in the order `/~` takes them, so a board as wide as the screen needs no arithmetic at all (GREED; ROBOTS and BATTLE add offsets first) |
 | Neighbour offsets as text | `"345EGWXY"+,70-` | The offsets stored as characters plus a bias (MINES) |
-| Allocate and clear in one loop | `0_g!1024 1(0 1_.1-:);` | Takes the heap a byte at a time, storing 0 (TRON, SNAKE, DUEL) |
+| Allocate and clear in one loop | `0_g!1024 1(0 1_.1-:);` | Takes the heap a byte at a time, storing 0 (SNAKE, DUEL) |
 | Two bytes in one store | `2573 2_!` | Allocates and stores CR and LF as one cell, 13 + 256 × 10, low byte first: the end of each row of a text buffer (MAZE in tweet280) |
 | Fixed-width records in a string | `"Lisbon  Tunis   Genoa   "u!` and `%8*+` | The data stays in the program text (MERCHANT, IDOL) |
 | Hidden, chained words in a string | a letter is `w@i@+,49+`; word n at `n 6* l@+` | Each letter is stored 49 below its code, a to z as `0` to `I`, so a reader of the source doesn't see the answers, and none is a quote or a slash. Each word starts with the last letter of the one before, so a word of k letters costs k − 1 bytes and word n starts at n(k − 1). Only lower-case a to z may go in: a capital S would come out as a quote. `testing/wordy.py` and `hangman.py` make and check the strings (WORDY, HANGMAN) |
@@ -905,7 +905,7 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | Use the heap top without allocating | `0_:p!e!` | Memory above the top still belongs to the program (TINYBAS; LEDIT keeps a whole text file there, with `0_:d!e!`) |
 | The heap limit | `0_@m!` at the very start, or `2_@m!` to keep the cell | The interpreter puts the heap limit in the first heap cell before the program runs: read it before the first `_` (and before a kit that allocates, such as Stack). `2_` reserves that cell and pushes its address, so `2_@` reads the limit and the cell stays; `2_x!` keeps the cell's address instead, to read it any time. The bytes free are `m@0_-`, which can pass 32767, so compare it unsigned (TINYBAS, TBSPEED, TBSIZE) |
 | The version and the build | `0_2+@v!` at the very start; then `v@256/;` (the version), `v@240&16/;` (the CPU), `v@14&2/;` (the sub ID) and `v@1&` (1 in a checked build) | The second heap cell holds the [version-and-flags cell](b8script.md#memory-heap-and-machine-code) at the start of a run, so read it with the limit, before the first `_`; `4_` keeps both cells. `/` leaves the remainder on top, and `;` drops it. Test the version with `<` or `>`, never `=`: a later 1.x only adds, so "at least" is what a program needs: `v@256/; 1<( "Needs 1.1"$ 0)( ... 0)` |
-| A small table in the variables | `[Q5/%6*+a+6+]` | The cells of `a` to `y` are 50 bytes in a row in every interpreter here: a grid with no allocation and no address to keep. The spec doesn't promise the layout (LIGHTR14, LIGHTK) |
+| A small table in the variables | `[Q5/%6*+a+6+]` | The cells of `a` to `y` are 50 bytes in a row in every interpreter here: a grid with no allocation and no address to keep. The spec doesn't promise the layout (LIGHTS14) |
 | Stack in the heap | push `d@z@p@+! 2p^;`, pop `2~p^ z@+@:c!` | A flood fill with no recursion (MINES); TINYBAS keeps a byte stack the same way |
 | Swap two buffers | `g@h@g!h!` | Double-buffering for Life (LIFE) |
 | Shadow copy | Keep what the screen shows; draw only the cells that differ | Start it at an impossible value to force a full first draw (G2048, REVERSI, IDOL) |
@@ -947,7 +947,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 
 | Name | Code | What it does |
 | --- | --- | --- |
-| One character | `32'` | Three bytes against four for `" "$` (PIG, TRON, SNAKE) |
+| One character | `32'` | Three bytes against four for `" "$` (PIG, SNAKE) |
 | Glyph by value | `".XO?+"w@+,'` | Index a string with `+,` and print (REVERSI, CONNECT4, LIFE, SUPERTRK) |
 | Two-character glyphs | `2* " .[]##"+ :,' 1+,'` | A doubled index picks a pair (TETRIS) |
 | Card faces | `"A23456789TJQK"+,'` | (KLONDIKE, BLACKJCK) |
@@ -1056,7 +1056,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | --- | --- | --- |
 | Home, don't clear | `0 0"/~"$` at the top of the draw | Overwrites the old picture in place, with no flicker (LIFE, TETRIS) |
 | A page drawn in place | `0 0"/~"$`, the rows, `"/}"$` for a row with nothing in it, and a status line that ends in `/}` | Clear once at the start; every page after overwrites the last, and nothing scrolls (HEXDUMP) |
-| Index straight to the cursor | `[P64/"/~"$]` | `/` leaves the quotient (the row) under the remainder (the column): the order `/~` takes them in (SNAKE, TRON, DUEL, DUNGEON) |
+| Index straight to the cursor | `[P64/"/~"$]` | `/` leaves the quotient (the row) under the remainder (the column): the order `/~` takes them in (SNAKE, DUEL, DUNGEON) |
 | Cell to screen place | `[Q2*5+%4*29+Y]` | Scale and offset each half for Y (LIGHTS, BATTLE, G2048) |
 | Clear, then draw | `"/{IDOL/;/;..."$` | The clear and the first text in one string (IDOL) |
 | Clear and place in one string | `1 0"/{/~+"$` | Clears, then puts the frame's first corner at row 1 (IDOL) |
@@ -1067,7 +1067,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Paddle that erases its trail | `" ==== "$` | Blanks at both ends cover the last position, when each move is a column and is drawn at once (BRKOUT28) |
 | Overwrite a line | `"/M/}"$` | CR then clear to the end of the line hides what was shown (SIMON) |
 | Clear a panel | Print a row of spaces on each line | Clears part of the screen, not all of it (IDOL) |
-| Status at the bottom | `17 0"/~score /l"$` | Place, label and value in one string (SNAKE, TRON) |
+| Status at the bottom | `17 0"/~score /l"$` | Place, label and value in one string (SNAKE) |
 | Rows before the divide | `[P36+18/:+2+Y]`, `[P40+40/"/~"$]` | Adding k widths to an index before `/` adds k to the quotient (the row) and leaves the remainder (the column) alone, so a row offset costs nothing extra (MINES, DUNGEON, BATTLE, ROBOTS, REVERSI) |
 | One row, two places | `i@4+:42%2"/~/i  . . . ./~/i  . . . ."$` | `:42%2` turns row r into `r 42 r 2`: column 2 for the first `/~`, column 42 for the second (BATTLE) |
 | Both walls in one string | `j@49j@0"/~\|/~\|"$` | The left and right bars of a frame row with one `$` (BREAKOUT, ROBOTS) |
@@ -1113,8 +1113,8 @@ The games share a few shapes: a frame is a steady timed key wait, end conditions
 | Computer player | Place, test, take back; try for self, then for the opponent, else random | (CONNECT4, QUBIC) |
 | Negamax | Swap players with T and call N; save shared variables on the return stack | About 110 characters for perfect tic-tac-toe (TICTAC) |
 | Predict the player | `i@3*p@+9/%;` | Indexes what the player did last time after the same two moves (RPS) |
-| A puzzle by playing it | Shuffle from solved with legal moves | Always solvable (FIFTEEN, LIGHTS); LIGHTR14 presses every 8th cell, mod 25, until a key comes: `1(8+25/%;:QT1?;0=)` |
-| The key as the seed | `0?1(:25/%;QT1-:)` | The key's code picks the start, so the same key always gives the same puzzle, and a player can name one: LIGHTK presses as many cells as the code, which gives 50 boards from the printable keys (LIGHTK) |
+| A puzzle by playing it | Shuffle from solved with legal moves | Always solvable (FIFTEEN, LIGHTS); LIGHTS14 presses every 8th cell, mod 25, until a key comes: `1(8+25/%;:QT1?;0=)` |
+| The key as the seed | `0?1(:25/%;QT1-:)` | The key's code picks the start, so the same key always gives the same puzzle, and a player can name one: in Lights Out, pressing as many cells as the code gives 50 boards from the printable keys |
 | Walk to a sentinel | `c@d@+ 1( d@+ :,o@= )` | Border bytes match nothing, so the walk stops at the edge (REVERSI) |
 | Bounce | `d@~d!`, or `[Z:@~%!]` then `dZ` | Negate a velocity (BREAKOUT, BRKOUT28) |
 | Many speeds from one counter | `1t^%/%;0=` for row c | Row c moves when t is a multiple of c; t goes up once per row, 7 a frame, and 7 shares no factor with 2 to 6, so each row moves exactly every c frames (HOPPER) |
@@ -1142,7 +1142,7 @@ The games share a few shapes: a frame is a steady timed key wait, end conditions
 | Shuffle | `51i! 1( i@1+R j! i@d@+, j@d@+, i@d@+. j@d@+. 1~i^ 0>)` | Fisher–Yates, swapping by fetching both bytes first (KLONDIKE) |
 | Random empty cell | Count the empties, draw below the count, count down to it | Never loops forever on a full board (G2048, BATTLE) |
 | Retry until empty | `1( 8R 8R C :a!, )` | Simplest when the board is mostly empty (SUPERTRK) |
-| Seed from one wait | `32767?%;` | `( -- seed )`: the ms left when the player pressed a key, up to about 32 seconds after the prompt, so the seed is their timing (HILO, HURKLE, NIM, SIMON, BLACKJCK, HANGMN28, MASTER28, MAZE, WORDY). If no key comes, the seed is 0 and the game starts by itself: it plays as an attract mode, or the player restarts it, and a fixed seed after half a minute's wait costs little. Use it once a game, not in a loop inside it: each pass would wait up to 32 seconds. As the first wait of a loop round the whole game, it is the key that starts the next game too (HILO, NIM, SIMON and the others). Other ways, where the bytes allow: count in the idle event `[3` while `0?` waits (REVERSE), or work until a key comes (LIGHTR14 scrambles its board until then) |
+| Seed from one wait | `32767?%;` | `( -- seed )`: the ms left when the player pressed a key, up to about 32 seconds after the prompt, so the seed is their timing (HILO, HURKLE, NIM, SIMON, BLACKJCK, HANGMN28, MASTER28, MAZE, WORDY). If no key comes, the seed is 0 and the game starts by itself: it plays as an attract mode, or the player restarts it, and a fixed seed after half a minute's wait costs little. Use it once a game, not in a loop inside it: each pass would wait up to 32 seconds. As the first wait of a loop round the whole game, it is the key that starts the next game too (HILO, NIM, SIMON and the others). Other ways, where the bytes allow: count in the idle event `[3` while `0?` waits (REVERSE), or work until a key comes (LIGHTS14 scrambles its board until then) |
 | Seed on the stack | `32767?%;7&20+` | The time left is the seed, masked into range (NIM, HILO) |
 | Stir in the player | `?%:r^;` in a steady frame, `N:r^;` | Each key, or each number typed, goes into the state (SKI, KINGDOM) |
 | Replay a sequence | `s@r!`, then the same draws | Store only the seed (SIMON) |

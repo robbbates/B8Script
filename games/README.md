@@ -1,6 +1,6 @@
 # B8Script games
 
-Fifty-three games for B8Script: twenty-four full-size ones, and twenty-nine tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Fifty games for B8Script: twenty-four full-size ones, and twenty-six tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -51,7 +51,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 
 ## Tiny games
 
-Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. `LIGHTR14.B8S` and `LIGHTK.B8S` are Lights Out with other starts. After a game, a key starts the next one in all of them but Ski, Tron, the three Lights Outs, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp, which have no room for it.
+Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. After a game, a key starts the next one in all of them but Ski, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp, which have no room for it.
 
 ### `tweet140/`: 140 characters, the classic tweet
 
@@ -66,10 +66,7 @@ Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `RPS.B8S` | **Rock Paper Scissors** against an AI that learns your habits. First to +5 or −5. | 1 rock, 2 paper, 3 scissors. |
 | `SIMON.B8S` | **Simon**: repeat a growing string of digits after it vanishes. It all stays on one line. | Press a key, then type the digits. |
 | `PIG.B8S` | **Pig**, the dice game: reach 100 in as few turns as you can. A 1 loses the turn's points. | Any key rolls, h banks the points. |
-| `TRON.B8S` | **Tron**: a light cycle that never stops, and it speeds up as you go. Don't hit your own trail. | `,` turns left, `.` turns right. |
-| `LIGHTS14.B8S` | **Lights Out**, the classic 5 × 5 puzzle from all lights on. Upper case is on, lower case is off; 15 presses is the best. | a–y press that cell. |
-| `LIGHTR14.B8S` | **Lights Out, a random start**: the board is stirred until you press a key, so each game starts differently, and every start can be won. | Any key starts; then a–y press that cell. |
-| `LIGHTK.B8S` | **Lights Out, the key's start**: the key you press picks the board, so the same key gives the same puzzle (50 in all; try q). | Any key picks the board; then a–y press that cell. |
+| `LIGHTS14.B8S` | **Lights Out**, the classic 5 × 5 puzzle. The board is stirred until you press a key, so each game starts differently, and every start can be won. Upper case is on, lower case is off. | Any key starts; then a–y press that cell. |
 
 ### `tweet280/`: 280 characters, a tweet since 2017
 
@@ -78,7 +75,7 @@ Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `SNAKE.B8S` | **Snake**: eat the `*` and grow, and don't bite yourself. The edges wrap round. | `,` turns left, `.` turns right. |
 | `MASTER28.B8S` | **Mastermind**, full black and white pegs: four digits 1–6, ten tries. | Press a key, then type four digits and press Return. |
 | `NIM357.B8S` | **Nim 3-5-7**: three heaps, and whoever takes the last stick wins. The computer plays perfectly; you can win only with perfect play from the first move. | A heap (1–3), then how many to take. |
-| `DUEL.B8S` | **Duel**: Tron against the computer. Last one moving wins. | `,` turns left, `.` turns right. |
+| `DUEL.B8S` | **Duel**: light cycles against the computer. Last one moving wins. | `,` turns left, `.` turns right. |
 | `KINGDOM.B8S` | **Kingdom** (Hamurabi): rule for ten years. Each person eats 20 bushels and can plant 10, on at most 999 acres. Feed fewer than half and you are overthrown. | Type how much grain to feed each year, then Return. |
 | `TICTAC.B8S` | **Tic-tac-toe** against an unbeatable opponent. A draw is the best you can do. | 1–9, row by row from the top left. |
 | `BLACKJCK.B8S` | **Blackjack**: $100, betting $10 a hand. The dealer draws to 17. | Press a key, then h to hit, any other key to stand. |
@@ -94,7 +91,7 @@ Twenty-nine games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 
 ### Speed of the real-time tiny games
 
-Ski, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Tron starts at 99 ms and takes 1 ms off for every 11 steps (`:11/;99%-`). Breakout's frame is 200 ms, five steps a second, which keeps it playable but still a challenge. Hopper's frame is 320 / (score + 4) ms, 80 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. Invaders' frame is 16 ms for each line between the formation and your ship (`19y@-4R`), 288 at the start, so it speeds up as it comes down. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
+Ski, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Breakout's frame is 200 ms, five steps a second, which keeps it playable but still a challenge. Hopper's frame is 256 / (score + 4) ms, 64 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. Invaders' frame is 16 ms for each line between the formation and your ship (`19y@-4R`), 288 at the start, so it speeds up as it comes down. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
 
 ## Two games to read
 

@@ -49,7 +49,25 @@ def at_restart(r, src):
         start = code.index(b']', start) + 1
     count = re.search(rb'\d+$', code[:at])
     return (r.waiting and count is not None and r.ds == [int(count.group())] and
-            (at == code.index(b'?', start) or code[at:] in (b'?)', b'?;)0?)')))
+            (at == first_key_wait(code, start) or code[at:] in (b'?)', b'?;)0?)')))
+
+
+def first_key_wait(code, start):
+    """The place of the first ? at or after start that is code, not a character
+    inside a string (HURKLE's prompt string is a ?). In a string, / escapes the
+    character after it, so /" doesn't end the string."""
+    i, in_string = start, False
+    while i < len(code):
+        c = code[i:i + 1]
+        if in_string and c == b'/':
+            i += 2
+            continue
+        if c == b'"':
+            in_string = not in_string
+        elif c == b'?' and not in_string:
+            return i
+        i += 1
+    return -1
 
 
 def path(folder, game, ext='.B8S'):
@@ -120,7 +138,7 @@ def simon(seed, rounds):
 
 def lights(cells):
     """Lights Out from a board that starts all on and has these cells pressed, as
-    LIGHTR14 and LIGHTK stir it. Returns a solution found by chasing the lights,
+    LIGHTS14 stirs it. Returns a solution found by chasing the lights,
     and the board as drawn first and as drawn at the end."""
     def press(b, c):
         r, q = divmod(c, 5)
@@ -145,14 +163,9 @@ def lights(cells):
 
 
 def lightr(k):
-    """LIGHTR14: the key that starts it comes after k-1 empty looks, so the stir
+    """LIGHTS14: the key that starts it comes after k-1 empty looks, so the stir
     makes k presses, every 8th cell mod 25, from cell 8."""
     return (N * (k - 1) + b's',) + lights([8 * i % 25 for i in range(1, k + 1)])
-
-
-def lightk(key):
-    """LIGHTK: the key's code c presses c cells, c, c-1 ... 1, mod 25."""
-    return (bytes([key]),) + lights([c % 25 for c in range(key, 0, -1)])
 
 
 def kingdom(extra):
@@ -231,14 +244,14 @@ TESTS = {'tweet140': [
     # Hurkle: a key that leaves 23 ms puts the target at column 3, row 2
     ('HURKLE', 'find the Hurkle', seeded(23, b'32'), [b'32 WIN'], 'end'),
     ('HURKLE', 'a hit on the fifth guess wins', seeded(23, b'0009952232'),
-     [b'22E\n32 WIN'], 'end'),
+     [b'22E\r\n32 WIN'], 'end'),
     ('HURKLE', 'five misses reveal its place', seeded(23, b'0009952233'),
-     [b"00SE\n09NE\n95NW\n22E\n33N\r\nIt was 32"], 'end'),
+     [b"00SE\r\n09NE\r\n95NW\r\n22E\r\n33N\r\nIt was 32"], 'end'),
     # Hurkle: a key at once leaves all 32767 ms (67: column 7, row 6); a wait that
     # runs out leaves 0, and it hides at 00
     ('HURKLE', 'a key at once', b'k76', [b'76 WIN'], 'end'),
     ('HURKLE', 'no key: the wait runs out', b'\x0000', [b'00 WIN'], 'end'),
-    ('HURKLE', 'a key starts the next game', b'k76k76', [b'76 WIN\r\nKey', b'76 WIN'], 'end'),
+    ('HURKLE', 'a key starts the next game', b'k76k76', [b'76 WIN\r\n?\r\n76 WIN'], 'end'),
     # Hi-Lo: a key that leaves 4 ms picks 4; binary search finds it
     ('HILO', 'binary search wins', seeded(4, b'64\r32\r16\r8\r4\r'), [b'64>', b'4= WIN'], 'end'),
     ('HILO', 'seven misses lose', seeded(1, b'100\r50\r25\r12\r6\r3\r2\r'), [b'2> was 1'], 'end'),
@@ -272,21 +285,12 @@ TESTS = {'tweet140': [
     # at once rolls a 2, a wait that runs out a 1, and one that leaves 32765 a 6
     ('PIG', 'pig, then hold at 102', Timed(b'r', (b'', 0, 32767), *[(b'r', 32765, 32767)] * 17, b'h'),
      [b'PIG to 100', b'bank 0 turn 2 roll 1', b'bank 0 turn 96 roll 6', b'bank 0 turn 102 roll 2 turns\r\nPIG to 100, h=hold\r\nbank 0 turn 0 roll '], None),
-    ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20,
-     [b'\x1b[1;2HO', b'\x1b[16;6HO\x1b[1;6HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
-    # Lights Out: the 15-press solution of the all-on board, in both cases
-    ('LIGHTS14', 'solve it', b'abfgijmnoqrsvwy', [b'\x1b[1;1HA\x1b[1;2HB', b'\x1b[1;1Ha', b'\x1b[5;5Hy 15'], 'end'),
-    ('LIGHTS14', 'upper case, stray keys', b' 0ABFGIJMNOQRSVWY0', [b'\x1b[5;5Hy 18'], 'end'),
-    # LIGHTR14 and LIGHTK: the board their stir leaves, solved; in upper case, with
-    # stray keys (Space toggles nothing that shows; 0 is cell p, pressed twice)
-    *(('LIGHTR14', f'a stir of {k}, solved', st + keys, [first, last], 'end')
+    # Lights Out: the board the stir leaves, solved; in upper case, with stray keys
+    # (Space toggles nothing that shows; 0 is cell p, pressed twice)
+    *(('LIGHTS14', f'a stir of {k}, solved', st + keys, [first, last], 'end')
       for k, (st, keys, first, last) in ((k, lightr(k)) for k in (1, 2, 37, 50))),
-    ('LIGHTR14', 'upper case, stray keys', lightr(23)[0] + b' 0' + lightr(23)[1].upper() + b'0',
+    ('LIGHTS14', 'upper case, stray keys', lightr(23)[0] + b' 0' + lightr(23)[1].upper() + b'0',
      [lightr(23)[2], lightr(23)[3]], 'end'),
-    *(('LIGHTK', f'key {chr(c)!r}, solved', st + keys, [first, last], 'end')
-      for c, (st, keys, first, last) in ((c, lightk(c)) for c in b' 0Aaqz~')),
-    ('LIGHTK', 'upper case, stray keys', lightk(113)[0] + b' 0' + lightk(113)[1].upper() + b'0',
-     [lightk(113)[2], lightk(113)[3]], 'end'),
 ], 'tweet280': [
     # Reverse: seed 1 shuffles to 695723418; these eight flips sort it
     ('REVERSE', 'solve seed 1', b'\0k29536286',
@@ -340,10 +344,10 @@ TESTS = {'tweet140': [
     *(('MAZE', what, keys, [end], 'end') for what, (keys, end) in (
         ('another maze', maze(seeded(6))),
         ('bumps count', maze(seeded(10), b'iil')))),
-    # Hopper: three crossings (found by a bot that looks two frames ahead), then
+    # Hopper: three crossings (found by a breadth-first search over a model of it), then
     # it steps into the bottom lane and waits there to be hit
     ('HOPPER', 'three crossings, then a car',
-     seeded(1, frames(b'i' + N * 5 + b'iiiii' + N * 5 + b'i' + N * 4 + b'ii' + N * 2 + b'iiiii' + N * 6 + b'iiii' + b'i' + N * 60), key=b'\x08'),
+     seeded(1, frames(N * 2 + b'lliijiiiiiliiiiii' + N + b'jiiilii' + b'i' + N * 60), key=b'\x08'),
      [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
     ('HOPPER', 'straight up into a car', seeded(1, frames(b'iiiiii'), key=b'\x04'), [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
     ('HOPPER', 'k stops at the bottom, j wraps', seeded(1, frames(b'k' + b'j' * 9), key=b'\x04'), [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),

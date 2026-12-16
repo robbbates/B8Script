@@ -68,7 +68,6 @@ Width is the widest column now. **40** and **32** say whether it fits each. **Ea
 | CHESS | 69 | 16 | no | no | Messages at 32–69 | Messages under the board (27) | easy | |
 | DUNGEON | 69 | 19 | no | no | The status line (69); the map is exactly 40 | Two status lines; at 32 the map itself must shrink | moderate | |
 | MAZE3D | 64 | 21 | no | no | The 3D view (46) and a side panel | The view scaled to 30, the panel below | moderate | `\ _ \|` |
-| TRON | 64 | 18 | no | no | A 64-wide arena (a tweet game) | The width constant to 32, inside the tweet's limit | easy if one constant | |
 | SNAKE | 64 | 18 | no | no | A 64-wide arena (a tweet game) | The same | easy if one constant | |
 | TETRIS | 50 | 23 | no | no | The well (24) and its panel beside it | Level and lines on the top line, the keys on a help screen or under the well | moderate | |
 | DUEL | 44 | 18 | no | no | A 44-wide arena (a tweet game) | The width constant to 32 | easy if one constant | |
@@ -77,7 +76,7 @@ Width is the widest column now. **40** and **32** say whether it fits each. **Ea
 | LIFE | 32 | 17 | yes | yes | | | none | |
 | HURKLE | 32 | 7 | yes | yes | | | none | |
 | CONNECT4 | 29 | 15 | yes | yes | | | none | |
-| HOPPER, LIGHTK, LIGHTR14, LIGHTS14 | 16 or less | 9 | yes | yes | | | none | |
+| HOPPER, LIGHTS14 | 16 or less | 9 | yes | yes | | | none | |
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | |
 
 ### Programs that scroll text

@@ -68,21 +68,21 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** nothing. PR 130 (game fixes) is ready to merge. Then `after-fixes.md` (Sonnet high): PR 129's work
-merged in (HOPPER traffic and 256 ms, LIGHTS14 as the random start), HURKLE's guesses on new lines with `?` as its
-prompt (Robb chose this to keep the restart), TRON retired (Robb). Close PR 129 when its PR lands.
+**Running:** nothing. PR 131 (PR 129 brought up to date, HURKLE, TRON retired) is ready to merge; PR 129 closed.
+Ready to start once it is merged, side by side: `wumpus-help.md` (Sonnet high) and `small-survey.md` (Sonnet
+medium). Then the fitting stages, laid out from the survey's table (Robb chose small screens before 1.0: easy ones,
+plus GREED, QUBIC, NIBBLE). The size choices (GREED, NIBBLE) are asked at the start; MINES is 15 × 16 in its box,
+31 wide (Robb).
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
 build nothing in the coordinator chat; small fixes go to a stage too.
 
-**Next:** `program-overviews.md` (Opus medium), after `after-fixes.md` lands: both edit full-size games' `.TXT` files and
+**Next:** `program-overviews.md` (Opus medium), after the fitting stages: both edit full-size games' `.TXT` files and
 `games/README.md`, so not side by side. `docs/programs/CHESS.md` is already written.
 
 **Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.
 `CHESS.TXT` must not grow: `ref.py` leaves it only about 660 bytes for move lists, and depth 5 needs 562.
 
 **Waiting on Robb:**
-- HOPPER's speed: he tunes it himself at his PC (line 53 of its `.TXT`: `320`; `256` is about 20% faster). If he
-  gives a number instead, put it in, strip, and run HOPPER's tests;
 - his play-testing (the list in the ROADMAP): the real-time games all feel different since PR 121;
 - the INVADERS speed number (now `s@9*`, line 56 of its `.TXT`);
 - a look at the web player's menu taglines (`TAG` in `web/build.py`).

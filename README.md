@@ -31,8 +31,7 @@ That's the entire language.
 ## What B8Script is, and why it exists
 
 **B8Script is a hobby project and a playground.** It was inspired by VTL, the Very Tiny Language: a language for
-machines with 2 or 4 KB of RAM, whose interpreter is so small that most of the memory is left for the program. The
-smallest B8Script interpreter is under 900 bytes.
+machines with 2 or 4 KB of RAM, whose interpreter is so small that most of the memory is left for the program.
 
 It grew from there, and its author let it: games, a Tiny BASIC written in it, events, interpreters for five CPUs, a
 web player. Most of all it has been a place to explore how a handful of simple parts combine into something far more

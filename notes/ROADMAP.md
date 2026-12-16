@@ -21,6 +21,7 @@ reminds him, and takes it off when he has played it.
   REVERSI and CHESS (messages under the board)
 - GREED, QUBIC and NIBBLE at 32 columns (PR 141): GREED's field 30 or 70, QUBIC's staggered layers, NIBBLE 1 or 2
   columns a cell
+- INVADERS, the full-size game (PR 142): at 32 and 64 columns, speed 1 to 5
 
 ## To review with Robb
 
@@ -32,8 +33,6 @@ big enough). Still open:
 
 ## Next
 
-- **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)) (Robb, 2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one
-  shot at a time; speed 1 to 5 on steady frames. Opus medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
@@ -83,6 +82,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 142, INVADERS as a full-size game (2,369 bytes): 32 or 64 columns, five rows of eleven in three
+  kinds, shields, a UFO, bombs, the march speeding up, three lives, waves a line lower; one shot at a time; speed 1
+  to 5. Walk-through in `docs/programs/INVADERS.md`. About 33 ms of work a frame on a 4 MHz Z80.
 - 2026-12-16: PR 141, GREED (a 30 or 70 wide field, asked at the start), QUBIC (the layers staggered down the screen,
   4 bytes over a plain stack) and NIBBLE (1 or 2 columns a cell, asked at the start; the panel under the maze) at
   32 × 24. Every program decided for 1.0 now fits 32 columns.

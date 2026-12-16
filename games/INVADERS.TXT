@@ -24,10 +24,12 @@
 "     0 once it is shot. Each row has its own column and line, because the rows march";
 "     one at a time, the bottom row first, as in the arcade.";
 "  3. The screen is never cleared during a wave: each thing that moves rubs itself out";
-"     and draws itself again. A row is drawn in one sweep with a space before it, so";
-"     a step of one column to either side leaves nothing behind.";
+"     and draws itself again. Each row keeps its text in a string, so it is drawn";
+"     with one $; the string starts with a space, so a step of one column to either";
+"     side leaves nothing behind.";
 "  4. Everything that asks what is at a place on the screen (a shot, a bomb) asks the";
-"     tables, not the screen: F finds the invader there, H the piece of shield.";
+"     tables, not the screen: F finds the invader there, H the piece of shield. A";
+"     table of the screen's lines says which row is on each, so F looks at one row.";
 
 "Screen lines (from 0 at the top): 0 the score, lives and wave; 1 the UFO; 3 to 11";
 "the formation at the start of wave 1; 16 and 17 the shields; 20 your ship; 22 the";
@@ -44,15 +46,21 @@
 "     is the invader's kind plus 1 (1 top, 2 middle, 3 bottom), 0 once it is shot";
 "  x  a table of 5 cells, one per row: the row's column, where its invader in column";
 "     0 is drawn, or would be: it goes below 0 once the left columns are shot out";
-"  y z  two tables of 5 bytes, one per row: its line, and how many live in it. A row";
-"     that is shot out gets line 0, the status line, so nothing ever finds it again";
+"  y  29 bytes: first one per row, its line (a row that is shot out gets line 0, the";
+"     status line, which nothing asks about); then one per screen line 0 to 23, at";
+"     y + 5 + line: the row on that line plus 1, or 0 if no row is there";
+"  z  16 bytes: first one per row, how many live in it; then one per column of the";
+"     formation, at z + 5 + column: how many live in that column";
 "  e k  the leftmost and rightmost columns of the formation that still have an";
 "     invader (0 and 10 at the start of a wave)";
 "  o  the row that marched last   f  frames since then";
 "  d  the march: 1 right, -1 left   q  0 marching, 1 a row has reached the edge,";
 "     2 dropping (each row moves down a line in this pass, then d turns round)";
 "  n  invaders left   c  the width of one invader's cell: 2 or 4 columns";
-"  g  four cells: the addresses of the strings drawn for a cell, c columns each";
+"  g  six strings of 46 bytes, one per row and a sixth of blanks, at g + 46 x row:";
+"     a space, then the row's 11 cells of c columns (an invader's c-1 and a space,";
+"     or c blanks once it is shot), then a quote mark, which ends the string for $,";
+"     after column k. 46 bytes leave room for 11 cells of 4";
 "  h  the shields: 2w bytes, line 16 then line 17, one byte a column: 2 whole,";
 "     1 worn, 0 gone";
 "  b  three bombs of 2 bytes: the column, then the line in half lines (0: none)";
@@ -61,7 +69,7 @@
 "  p  your ship's middle column (it is 3 wide, on line 20)";
 "  s  score   l  lives   v  wave   w  the field's width   m  ms per frame";
 "  r  random state   i j  scratch: a line and a column most of the time";
-55_a! 10_x! 5_y! 5_z! 6_b! 8_g! 128_h! 0r!
+55_a! 10_x! 29_y! 16_z! 6_b! 276_g! 128_h! 0r!
 
 "Routines";
 
@@ -87,16 +95,12 @@
 
 "The formation";
 
-"W: ( b -- )  draw row o (b is 0), or rub it out (b is not 0).";
-"   Go to the row's line and to one column before its leftmost cell that can hold an";
-"   invader (column x + e*c - 1), and print a space there. Then the cells e to k in";
-"   turn: each is one of the four strings in g. i is -1 to draw and 0 to rub out, so";
-"   v*i+3 is 3-v for an invader of value v (1 to 3), or 3 to rub out, and 3 for one";
-"   shot (v is 0); 3& keeps it 0 to 3. So g holds the strings in that order: the";
-"   bottom kind (v 3), the middle (v 2), the top (v 1), and blanks. Every string is c";
-"   wide: the invader's c-1 columns and a space, which rubs out the column the";
-"   invader stood in when the row steps one column.";
-[W 0=i! y@o@+, o@2*x@+@e@c@*+1- "/~ "$ e@j! 1( a@o@11*+j@+, i@*3+3& 2*g@+@$ 1j^ k@>0=)]
+"W: ( s r -- )  print string s of g at row r's place: row r's own string draws it,";
+"   string 5, the blanks, rubs it out. It is printed from cell e, with the space";
+"   before that cell (the string's first byte for e = 0, else the space that ends";
+"   cell e-1), at column x + e*c - 1 of the row's line. The quote mark after cell k";
+"   ends it there.";
+[W{46*g@+e@c@*+}:y@+,%2*x@+@e@c@*+1-"/~"$$]
 
 "G: ( r -- addr|0 )  the invader of row r that covers column j: the address of its";
 "   byte (dead or alive) in a, or 0 if column j is in no cell of row r or falls on the";
@@ -107,29 +111,30 @@
 
 "F: ( line column -- addr|0 )  the invader at that place on the screen: the address of";
 "   its byte, or 0. It keeps the line in i and the column in j, which its callers";
-"   use after it (A below). It goes through the rows: each whose line matches asks G,";
-"   and the answer takes the place of the 0 under the row number (%{%;}). No two";
-"   live rows share a line, and a row shot out has line 0, which nothing asks about.";
-[F j!i! 0 0 1( :y@+,i@=( :G%{%;} 0) 1+:5<);]
+"   use after it (A below). The line table gives the row on that line plus 1, or 0:";
+"   if there is one, G asks it about column j.";
+[F j!i! y@5+i@+,:(1-G 0)]
 
 "A: ( line column -- f )  a live invader is drawn there: F's byte, if F found one.";
 "   Bombs ask before they print or rub out, so that they never mark an invader.";
 "   Like F, it leaves the line in i and the column in j.";
 [A F:(,0)]
 
-"B: find e and k, the leftmost and rightmost columns with an invader left, after a";
-"   hit. For each column j, the inner loop ORs its five bytes; if any is alive, j is a";
-"   new leftmost when below e, and it is always the rightmost so far.";
-[B 11e! 0k! 0j! 1( 0 0i! 1( a@i@11*+j@+,| 1i^5<) ( j@e@<(j@e! 0) j@k! 0) 1j^11<)]
+"B: after a hit, move e right past the columns that are empty now, and k left, by";
+"   the column counts (at least one invader is left, so both stop). Then end each";
+"   of the six strings after column k: a quote mark (34) at 1 + (k+1)*c.";
+[B 1( e@z@5++,0=:(1e^; 0)) 1( k@z@5++,0=:(1~k^; 0))
+   0i! 1( 34i@46*g@+k@1+c@*1++. 1i^6<)]
 
 "K: ( addr -- )  an invader is shot: addr is its byte.";
 "   Score 40-10v for its value v (30, 20 or 10), and set the byte to 0. Its row and";
-"   column are the quotient and remainder of (addr - a) by 11. Print the blank string";
-"   (g+6) over its cell, at the row's line and column x + j*c. One fewer in the row:";
-"   if none are left, its line becomes 0. One fewer in all; then e and k, and the";
-"   status line.";
-[K :,10*40%-s^; :0%. a@-11/ c@*{:}%2*x@+@+{:}%y@+,%"/~"$ g@6+@$
-   :z@+:,1-:{%.}0=(0%y@+. 0)(; 0) 1~n^; B T]
+"   column are the quotient and remainder of (addr - a) by 11. One fewer in the";
+"   column. Blank its c bytes in the row's string, from 1 + column*c, and draw the";
+"   row again (before B, while e and k still cover it). One fewer in the row: if";
+"   none are left, its line becomes 0 and its line in the table empty. One fewer";
+"   in all; then e and k (B), if any are left, and the status line.";
+[K :,10*40%-s^; :0%. a@-11/ :z@5++:,1-%. %:{ 46*g@+%c@*1++ 0i! 1( :i@+32%. 1i^c@<); }::W
+   :z@+:,1-:{%.}0=( :y@+,y@5++0%. 0%y@+. 0)(; 0) 1~n^(B 0) T]
 
 "N: choose the next row to march: the one above o, or after the top row, the bottom";
 "   row again. Each pass through the rows ends at the top one, and then q moves on:";
@@ -139,17 +144,18 @@
 [N 1( o@0=( 5o! q@2=(d@~d! 0q! 0)( q@(2q! 0) 0) 0) 1~o^; z@o@+,0=)]
 
 "M: march row o one step.";
-"   Dropping (q is 2): rub the row out, add 1 to its line, and draw it there. On line";
+"   Dropping (q is 2): rub the row out (5o@W), move it down a line, in y and in the";
+"   line table (its old line empty, its new one row+1), and draw it there. On line";
 "   20, your ship's, the invaders have landed: no lives left. On line 16 or 17 the";
 "   row tramples that line of shields: all its bytes go to 0 and the line is";
 "   cleared on the screen (/} from column 0).";
-"   Marching (q 0 or 1): add d to the row's column and draw it. Then the edge: going";
-"   left, the space before the row is at column 0 (x + e*c is 1); going right, the";
-"   last cell ends at the last column (x + (k+1)*c is w). Then q becomes 1, and the";
-"   rows not yet marched in this pass catch up before the drop.";
-[M q@2=( 1W y@o@+:,1+:{%.} :20=(0l! 0) :15>{:}%18<&( :0"/~/}"$ :16-w@*h@+
-      0j! 1( 0{:}%j@+. 1j^w@<); 0); 0W 0)(
-   o@2*x@+:@d@+%! 0W o@2*x@+@:e@c@*+1<d@0<& %k@1+c@*+w@<0=d@0>& |(1q! 0) 0)]
+"   Marching (q 0 or 1): add d to the row's column and draw it (o@:W). Then the";
+"   edge: going left, the space before the row is at column 0 (x + e*c is 1); going";
+"   right, the last cell ends at the last column (x + (k+1)*c is w). Then q becomes";
+"   1, and the rows not yet marched in this pass catch up before the drop.";
+[M q@2=( 5o@W 0y@o@+,y@5++. y@o@+:,1+:{%.} :o@1+%y@5++.
+      :20=(0l! 0) :15>{:}%18<&( :0"/~/}"$ :16-w@*h@+ 0j! 1( 0{:}%j@+. 1j^w@<); 0); o@:W 0)(
+   o@2*x@+:@d@+%! o@:W o@2*x@+@:e@c@*+1<d@0<& %k@1+c@*+w@<0=d@0>& |(1q! 0) 0)]
 
 "The shields";
 
@@ -231,33 +237,41 @@
 
 "V: start a wave: clear the screen and set everything up.";
 "   The formation: byte i of a is in row i/11, and (row+1)/2+1 is 1 for row 0, 2 for";
-"   rows 1 and 2, 3 for rows 3 and 4. Each row starts at column w/8 and on line";
-"   2 + v + 2*row, with v at most 4, so later waves start lower; 11 invaders in each.";
-"   Then the counts, the march, no shot, no UFO, no bombs, and the shields: every";
-"   byte of h 0, and then four shields of c+1 columns, both lines 2. Shield s is";
-"   centred on column w(2s+1)/8, so it starts c/2 before that. Then draw it all: the";
-"   status line, the two lines of shields from their bytes, the five rows (W, with o";
-"   each row in turn), the ship and the keys.";
+"   rows 1 and 2, 3 for rows 3 and 4. The line table empty; each row starts at column";
+"   w/8 and on line 2 + v + 2*row, with v at most 4, so later waves start lower, and";
+"   its line in the table is row+1; 11 invaders in each row and 5 in each column.";
+"   Then the counts, the march, no shot, no UFO, no bombs.";
+"   The strings: the literal pushed first holds a cell of each kind, c columns each,";
+"   in the order of their value 3, 2, 1, then a blank cell.";
+"   Row i's kind v is (i+1)/2+1, and 0 for string 5 (i@5<& keeps v for i below 5),";
+"   so its cell starts at (3-v)*c. Each string is a space, then 11c bytes, byte j";
+"   the cell's byte j mod c. B ends them after column k.";
+"   The shields: every byte of h 0, and then four shields of c+1 columns, both lines";
+"   2. Shield s is centred on column w(2s+1)/8, so it starts c/2 before that. Then";
+"   draw it all: the status line, the two lines of shields from their bytes, the five";
+"   rows (o@:W, with o each row in turn), the ship and the keys.";
 [V "/{"$ 0i! 1( i@11/;1+2/;1+ i@a@+. 1i^55<)
-   0i! 1( w@8/; i@2*x@+! v@:4>(;4 0) 2+ i@2*+ i@y@+. 11 i@z@+. 1i^5<)
+   0i! 1( 0i@y@5++. 1i^24<)
+   0i! 1( w@8/; i@2*x@+! v@:4>(;4 0) 2+ i@2*+ :i@y@+. i@1+%y@5++. 11 i@z@+. 1i^5<)
+   0i! 1( 5i@z@5++. 1i^11<)
    55n! 0e! 10k! 1d! 0q! 0f! 0o! 0t! 0u! 0i! 1( 0i@b@+. 1i^6<)
+   c@2=("M X Y   " 0)("[M] (X) <Y>     " 0)
+   0i! 1( 32i@46*g@+. :3i@1+2/;1+i@5<&-c@*+
+      0j! 1( :j@c@/%;+, i@46*g@+j@+1+. 1j^c@11*<); 1i^6<); B
    0i! 1( 0i@h@+. 1i^w@2*<)
    0i! 1( w@i@2*1+*8/; c@2/;- 0j! 1( :j@+h@+2%. :j@+h@+w@+2%. 1j^c@>0=); 1i^4<)
    T 16 1( :0"/~"$ 0j! 1( :16-w@*j@+h@+," +#"+,' 1j^w@<) 1+:18<);
-   0o! 1( 0W 1o^5<) 0o! P 22 0"/~, . move   space fires"$]
+   0o! 1( o@:W 1o^5<) 0o! P 22 0"/~, . move   space fires"$]
 
 "Main program";
 
 "Title screen. 0? waits for the speed key ([3 stirs r) until it is 1 to 5: less 48";
 "that is 1 to 5. Speed s gives m = 120 - 20s ms per frame: 100 at 1, 20 at 5. Then";
-"the width: the key 3 (51) or 6 (54). c is w/16: 2 at 32, 4 at 64. Then the four";
-"strings of a cell, in the order W wants (bottom, middle, top, blank), c columns";
-"each; pushed in that order, they are stored from the last.";
+"the width: the key 3 (51) or 6 (54). c is w/16: 2 at 32, 4 at 64.";
 "/{INVADERS/;/;, and . move, space fires./;/;Speed 1 (slow) to 5 (fast)?"$
 1( 0?48- :m! :0> %6<& 0=) 120m@20*-m!
 "/;Field 32 or 64 wide? (3//6)"$ 1( 0? :w!51= w@54=| 0=)
-w@51=( 32w! "M " "X " "Y " "  " 0)( 64w! "[M] " "(X) " "<Y> " "    " 0)
-g@6+! g@4+! g@2+! g@! w@16/;c!
+w@51=(32w! 0)(64w! 0) w@16/;c!
 
 "Game loop: one game per pass. Score 0, three lives, wave 1.";
 1( 0s! 3l! 1v!

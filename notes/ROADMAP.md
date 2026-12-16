@@ -14,7 +14,7 @@ reminds him, and takes it off when he has played it.
 
 - WUMPUS's instructions in pages (PR 132)
 - The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK, SNAKE, DUEL, BRKOUT28
-- The tweet rework (PR 136): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
+- The tweet rework (PR 136) and 192 bricks (PR 138): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
 
 ## To review with Robb
 
@@ -29,7 +29,7 @@ big enough). Still open:
 - **Fitting to 32 columns**, one stage at a time (they share the web player, the survey README and
   benchmarks.md), each following [prompts/fit32-common.md](prompts/fit32-common.md):
   1. [fit32-text.md](prompts/fit32-text.md): SUPERTRK, MASTER, MERCHANT, HANGMAN, MANDEL, MON, SIEVE, PI, EVENTS,
-     FORM; and BRKOUT28 with 192 bricks (Robb, 2026-12-16). Sonnet high.
+     FORM. Sonnet high.
   2. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
   3. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
 - **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)), (Robb, 2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one
@@ -82,6 +82,8 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 138, BRKOUT28 with 192 bricks (six rows of 32, rows 1 to 6; 279 bytes); a game of 5 paddle
+  places clears them all.
 - 2026-12-16: PR 136, the tweet rework: BRKOUT28 clearable (the paddle's ends send the ball 2 across, and the walls
   turn it on their outer edge, so every brick can be reached; 278 bytes), `,` and `.` for left and right in BRKOUT28,
   SKI (135) and BREAKOUT (1190), the INVADERS tweet retired; SNAKE and DUEL stay 32 wide (64 doesn't fit in 280).

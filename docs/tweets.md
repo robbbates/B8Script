@@ -32,7 +32,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Tic-tac-toe](#tic-tac-toe) | 277 | Against an unbeatable opponent | 1–9 |
 | [Blackjack](#blackjack) | 280 | Cards | h, any key |
 | [Copter](#copter) | 260 | Real-time, one key | Any key |
-| [Breakout](#breakout) | 278 | Real-time arcade | `,` and `.` |
+| [Breakout](#breakout) | 279 | Real-time arcade | `,` and `.` |
 | [Hangman](#hangman) | 277 | Words | Letters |
 | [Maze](#maze) | 271 | A new maze every game | i j k l |
 | [Reverse](#reverse) | 275 | Puzzle | Any key, then 2–9 |
@@ -320,17 +320,17 @@ The one-key game. A cave scrolls past, and gravity pulls your craft, `H`, to the
 ### Breakout
 
 ```text
-[Z:@~%!]0_g!736:(0 1_.1-:);1("/{"$96:(1-:32+:g@+1%.32/"/~#"$:);11:y!x!1d!1~e!0s!0p!1(200:(?%45-::*1=&p@+:32767&29<(:p!0);19p@19 0"/~/}/~===="$:);y@x@x@d@+:32&(dZ~1-0)31&x!y@0=(eZ0)e@y^32*x@+g@+:,(0%.eZ1s^0);x@p@-4+4/%1=y@19=&(:2-:1~>-d!eZ0);y@x@21 0"/~/s/~o/~ "$y@20<)1(99?;)0?)
+[Z:@~%!]0_g!736:(0 1_.1-:);1("/{"$192:(1-:32+:g@+1%.32/"/~#"$:);11:y!x!1d!1~e!0s!0p!1(200:(?%45-::*1=&p@+:32767&29<(:p!0);19p@19 0"/~/}/~===="$:);y@x@x@d@+:32&(dZ~1-0)31&x!y@0=(eZ0)e@y^32*x@+g@+:,(0%.eZ1s^0);x@p@-4+4/%1=y@19=&(:2-:1~>-d!eZ0);y@x@21 0"/~/s/~o/~ "$y@20<)1(99?;)0?)
 ```
 
-Three rows of 32 bricks; `,` and `.` move the paddle a column a key. Keep the ball in play. Where the ball meets the paddle steers it: the left half sends it left, the right half right, and each end sends it out at a steeper angle, two columns a row. The score, below the paddle, is the number of bricks broken. Once no key has come for 99 ms after the ball is lost, a key starts the next game.
+Six rows of 32 bricks; `,` and `.` move the paddle a column a key. Keep the ball in play. Where the ball meets the paddle steers it: the left half sends it left, the right half right, and each end sends it out at a steeper angle, two columns a row. The score, below the paddle, is the number of bricks broken. Once no key has come for 99 ms after the ball is lost, a key starts the next game.
 
 - **The ball erases what it breaks.** A brick the ball hits isn't drawn over: the ball moves into its cell and reverses, and next frame the ball's old cell is wiped, brick and all.
 - **The paddle erases its own trail.** Inside the frame's key loop, `19p@19 0"/~/}/~===="$` goes to the start of the paddle's row, clears it with `/}` and draws the bar at its place, so each key's move is drawn at once and nothing is left behind however many keys come. A blank on each side would push the bar past column 32 at the right edge.
 - `45-::*1=&` turns `,` and `.` into −1 and +1 and every other key into 0, as Ski's does.
 - One unsigned test, `32767&29<`, clamps both ends of the paddle's place, 0 to 28: a step left from 0 gives −1, which the mask turns into a large number.
 - **The bounce is a remainder.** Over the bar, x − p + 4 is 4 to 7, so `4/` leaves 1 under the remainder, 0 to 3, the bar's characters from the left. The quotient, 1, is the flag for "over the bar". `2-:1~>-` makes the remainder −2, −1, 1 or 2 (less 2, then 1 more where it isn't negative): the ball's way across.
-- **Every brick can be hit.** A step one across keeps x + y even or odd, a step two across keeps x even or odd, and the ball comes back to the paddle's row after an even number of rows. So with walls that only reverse the ball, the column where it meets the paddle would keep its evenness all game, and the even columns of rows 1 and 3 (if it starts on an odd column) could never be hit. The ball turns on a wall's outer edge instead, as a real one does, one column short of its step (from column 30, two to the right, it lands on 31), which changes that evenness. `x@d@+:32&(dZ~1-0)31&x!` does it: only a column off the field has the 32 bit set, −v − 1 is the bounce, and 31& takes −1, −2, 32 and 33 to 0, 1, 31 and 30. `test_tweets.py` plays a game that clears all 96.
+- **Every brick can be hit.** A step one across keeps x + y even or odd, a step two across keeps x even or odd, and the ball comes back to the paddle's row after an even number of rows. So with walls that only reverse the ball, the column where it meets the paddle would keep its evenness all game, and a quarter of the bricks, the even columns of rows 1, 3 and 5 (as it first meets the paddle on an odd column), could never be hit. The ball turns on a wall's outer edge instead, as a real one does, one column short of its step (from column 30, two to the right, it lands on 31), which changes that evenness. `x@d@+:32&(dZ~1-0)31&x!` does it: only a column off the field has the 32 bit set, −v − 1 is the bounce, and 31& takes −1, −2, 32 and 33 to 0, 1, 31 and 30. `test_tweets.py` plays a game that clears all 192.
 - `Z` negates a variable in place: `dZ` and `eZ` are the bounces.
 - **The ball, its wipe and the score are one string.** `y@x@` notes the ball's place before it moves; at the end of the frame `y@x@21 0"/~/s/~o/~ "$` draws the score at row 21, the ball at its new place and a blank at its old one. Each `/~` takes the pair pushed last.
 - The frame is a steady 200 ms.

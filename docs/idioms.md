@@ -1074,7 +1074,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Both walls in one string | `j@49j@0"/~\|/~\|"$` | The left and right bars of a frame row with one `$` (BREAKOUT, ROBOTS) |
 | Clear the line, put the border back | `%79"/}/~\|"$` | `/}` also erases the frame's right-hand bar, so a second `/~` in the same string redraws it (IDOL) |
 | Clear a line and step in | `0 0Y"/} "$` | To the start of the line, clear it, and a space: the text starts at column 1 on a clean line (IDOL) |
-| Mark the map and draw from one index | `96:(1-:32+:g@+1%.32/"/~#"$:);` | The bricks lie one map row down, so the same index marks the map byte and, through `32/`, gives the screen row and column (BRKOUT28) |
+| Mark the map and draw from one index | `192:(1-:32+:g@+1%.32/"/~#"$:);` | The bricks lie one map row down, so the same index marks the map byte and, through `32/`, gives the screen row and column (BRKOUT28) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 

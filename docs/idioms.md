@@ -553,7 +553,8 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | Clamp at 0 from above | `:0<&` | A value ANDed with its own sign flag: itself when negative, else 0 (TBSIZE) |
 | Weighted score, no branches | `z@64/;7&1>4096&+ z@512/;1>2048&+` | `flag n&` gives n or 0 to add or subtract (QUBIC) |
 | Random tie-break | `8* 8R+` | Equal scores are ordered by chance; unequal ones never swap (QUBIC) |
-| Keys to −1, 0, +1 | `:106=%108=-` | j gives −1, l gives +1, anything else 0 (SKI, BRKOUT28); `:46=%44=-` gives −1 for `.` and +1 for `,`, to turn one way or the other (SNAKE, DUEL) |
+| Keys to −1, 0, +1 | `:106=%108=-` | j gives −1, l gives +1, anything else 0 (HOPPER); `:44=%46=-` gives −1 for `,` and +1 for `.`, to turn one way or the other (SNAKE, DUEL) |
+| `,` and `.` to −1, +1 | `45-::*1=&` | Less 45, `,` and `.` are −1 and 1, the only keys whose square is 1; every other key gives 0. Two characters shorter than the two tests (SKI, BRKOUT28) |
 | Bump 0 to 1 | `:0=-` | Adds 1 only when the value is 0 (NIM) |
 | Positive modulo | `c@-3+3/%;` | Add the modulus before the remainder so the dividend is positive (RPS) |
 | Mod 3 compare to a score | `:1=%2=-` | 0, 1, 2 become 0, +1, −1 (RPS) |
@@ -1015,7 +1016,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Key to a number by position | `"wasd"i@+, c@=` in a loop | The index where the key matches is the command (G2048, ROBOTS, FIFTEEN) |
 | Keypad to a step | `v@1- 3/ 1-d! 1-o!` | Position 0–8 to dy and dx of −1…+1 (ROBOTS) |
 | i j k l as arrow keys | `0?3&"R0Pr"+,81-` | The step for a 33-wide grid: +1, −33, −1 or +33. MAZE in tweet280 keeps it as a word, `[D3&"R0Pr"+,81-]`, which its maze generator also calls with random bits. See below |
-| j k l as −1, 0, +1 | `0?107-` | k is the middle letter, so subtracting its code leaves −1, 0 or +1; check the range (`:1+32767&3<`) unless every key may move. No game uses it yet: SKI uses the two-test form above |
+| j k l as −1, 0, +1 | `0?107-` | k is the middle letter, so subtracting its code leaves −1, 0 or +1; check the range (`:1+32767&3<`) unless every key may move. No game uses it yet: HOPPER uses the two-test form above |
 | Ask until valid | `1( K 48- :c!0> c@8<&:( ; c@F 0) 0= )` | A bad key leaves the false flag, so the loop asks again (CONNECT4, KLONDIKE) |
 | Echo printable keys only | `:32>(:' 0)` | (KLONDIKE, WUMPUS, QUBIC) |
 | Letter, then digit | Remember a letter key in l; a digit after it fires | Two-key commands like B7 (BATTLE) |
@@ -1073,7 +1074,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Both walls in one string | `j@49j@0"/~\|/~\|"$` | The left and right bars of a frame row with one `$` (BREAKOUT, ROBOTS) |
 | Clear the line, put the border back | `%79"/}/~\|"$` | `/}` also erases the frame's right-hand bar, so a second `/~` in the same string redraws it (IDOL) |
 | Clear a line and step in | `0 0Y"/} "$` | To the start of the line, clear it, and a space: the text starts at column 1 on a clean line (IDOL) |
-| Mark the map and draw from one index | `96 1(1-:32+:g@+1%.32/"/~#"$:);` | The bricks lie one map row down, so the same index marks the map byte and, through `32/`, gives the screen row and column (BRKOUT28) |
+| Mark the map and draw from one index | `96:(1-:32+:g@+1%.32/"/~#"$:);` | The bricks lie one map row down, so the same index marks the map byte and, through `32/`, gives the screen row and column (BRKOUT28) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 

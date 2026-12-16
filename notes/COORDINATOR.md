@@ -68,11 +68,9 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** fit32-text (Sonnet high), if Robb has started it. Then `tweet-rework.md` (Opus medium): BRKOUT28 can
-never be cleared (the ball's x + y parity), SNAKE and DUEL a choice of 32 or 64 wide, the INVADERS tweet retired
-(Robb, 2026-12-16). Then fit32-boards, fit32-big. Then `invaders.md` (Opus medium), the full-size
-INVADERS, after tweet-rework (it takes the retired tweet's name). When each fitting stage lands, check the survey numbers it gives (32 wide, 24 rows)
-and the tweets' limits.
+**Running:** nothing. PR 136 (tweet rework) ready to merge. Then fit32-text (Sonnet high), `invaders.md` (Opus
+medium; it takes the retired tweet's name), fit32-boards, fit32-big, one at a time. When each lands, check the survey
+numbers it gives (32 wide, 24 rows) and the tweets' limits.
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
 build nothing in the coordinator chat; small fixes go to a stage too.
 
@@ -84,14 +82,13 @@ build nothing in the coordinator chat; small fixes go to a stage too.
 
 **Waiting on Robb:**
 - his play-testing (the list in the ROADMAP): the real-time games all feel different since PR 121;
-- the INVADERS speed number (now `s@9*`, line 56 of its `.TXT`);
 - a look at the web player's menu taglines (`TAG` in `web/build.py`).
 
 **Decided 2026-12-15** (all built unless said):
 - CHESS's board framed, with `[ ]` round each dark square (PR 126); `CHESS.TXT` must not grow (move-list room);
 - the tweets keep their mix of seeds; `32767?%;` is a byte-saver to reach for when a program runs short, and a
   timeout that starts the game is fine (attract mode, or restart) (PR 127, idioms.md);
-- from play-testing: INVADERS gets bombs (score and text may go); TRON made a game in 140 or retired, never moved to
+- from play-testing: TRON made a game in 140 or retired, never moved to
   tweet280; a key restarts every game that fits, never over a tweet's limit; PIG's line labelled (game-fixes.md);
 - `n?` leaves `( key rest )`: steady frames, `32767?%;` seeds (PR 121);
 - the escapes `/` + 20h–3Fh (but `/`, `"`, `;`) reserved for a 1.x;

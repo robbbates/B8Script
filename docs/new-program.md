@@ -26,6 +26,7 @@ B8Script is a tiny stack language interpreted from its source text: every comman
 - Stacks are small on 8-bit builds: about 110 return-stack entries, which limits recursion depth, and only 64 are guaranteed. Check the appendices in docs/implementing.md.
 - Store and keep with `:x!`, not `x!x@`. Avoid no-op pairs such as `%%`, `{}` and `:;`.
 - The screen is 80 × 24 on an ANSI terminal. Use the console escapes (`/{` clears, `/~` positions the cursor, `/}` clears to the end of the line) to redraw in place rather than letting output scroll.
+- Keys: a game that only moves left and right uses `,` and `.`, where they save space and break no trick (`45-::*1=&` turns them into −1 and +1 and every other key into 0); one that moves four ways uses i j k l.
 
 ## Files and names
 - Write the commented source as NAME.TXT, and make the stripped program NAME.B8S with `python3 B8Script-interpreters/testing/b8strip.py NAME.TXT NAME.B8S`. `b8strip.py --same NAME.TXT NAME.B8S` checks that they match. Tweet-sized games have one too: the .B8S, kept in stripped form, is what counts against the limit. The web player's Source button shows the .TXT.

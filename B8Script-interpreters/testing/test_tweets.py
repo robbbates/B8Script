@@ -230,6 +230,22 @@ def mash(seed, keys, n):
     return bytes(rnd.choice(keys) for _ in range(n))
 
 
+def breakout_clear():
+    """Keys for a BRKOUT28 game that breaks all 96 bricks. A model of the game
+    (the ball's walls, top, bricks and the paddle's four parts) searched for the
+    paddle's place at each return of the ball; these are its 24 places and the
+    frames from each return to the next. The ball first reaches the paddle's row
+    in frame 24. In the frame after a return the paddle moves to its next place
+    (, and . a column a key), and every other frame finds no key."""
+    places = [26, 3, 4, 2, 28, 19, 13, 11, 21, 3, 28, 18, 6, 26, 0, 10, 22, 3, 7, 25, 0, 9, 15, 17]
+    gaps = [24, 96, 36, 68, 36, 38, 36, 36, 36, 36, 36, 38, 36, 36, 36, 38, 36, 36, 38, 36, 36, 38, 36, 36]
+    keys, p = b'', 0
+    for q, n in zip(places, gaps):
+        keys += (b'.' if q > p else b',') * abs(q - p) + b'\0' * n
+        p = q
+    return keys
+
+
 def wordy_words():
     """WORDY's 16 words, decoded from its string by wordy.py."""
     from wordy import decode
@@ -237,8 +253,6 @@ def wordy_words():
 
 
 N = b'\0'
-# INVADERS: a win, each frame's keys (, and . move, space fires)
-INVADE = [b' ', b', ', b', ', b', ', b',, ', b', ', b', ', b', ', b' ', b' ', b' ', b' ', b' ', b' ', b'. ', b'. ', b'. ', b' ', b' ', b' ', b' ', b' ', b', ', b', ', b',, ', b', ', b',, ', b' ', b' ', b'. ', b'.. ', b'.. ']
 WW = wordy_words()
 TESTS = {'tweet140': [
     # Hurkle: a key that leaves 23 ms puts the target at column 3, row 2
@@ -272,7 +286,8 @@ TESTS = {'tweet140': [
      [b'total 2060\r\nREFLEX', b'Key\r\nwait..'], None),
     # Ski: nobody steers, so the course drifts into the skier
     ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n87'], 'end'),
-    ('SKI', 'j steers left', b'\0\0j\0\0', [b'          |   V    |\r\n          |  V     |'], None),
+    ('SKI', ', steers left', b'\0\0,\0\0', [b'          |   V    |\r\n          |  V     |'], None),
+    ('SKI', '. steers right', b'\0\0.\0\0', [b'          |   V    |\r\n          |    V   |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
     # table starts at 0, so it expects rock and plays paper until it learns
     ('RPS', 'it learns 1 2 3', b'123123123', [b' -5'], 'end'),
@@ -328,10 +343,13 @@ TESTS = {'tweet140': [
     ('COPTER', 'flap and crash', frames(b'\0\0\0k' * 30), [b'COPTER', b'CRASH! score 10'], 'end'),
     ('COPTER', 'a key starts the next game', N * 13 + b'k' + N * 13,
      [b'CRASH! score 11\r\n          |   H       |'], 'end'),
-    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[22;1H1', b'\x1b[21;27Ho'], 'end'),
-    ('BRKOUT28', 'the right half sends it right', b'l' * 24 + N * 60, [b'\x1b[20;28Ho', b'\x1b[20;25H====\x1b[22;1H1\x1b[19;29Ho'], None),
-    ('BRKOUT28', 'the left half sends it left', b'l' * 27 + N * 60, [b'\x1b[20;28Ho', b'\x1b[20;28H====\x1b[22;1H1\x1b[19;27Ho'], None),
-    ('BRKOUT28', 'a key starts the next game', N * 26 + b'k' + N * 26, [b'\x1b[21;27Ho', b'\x1b[H\x1b[J\x1b[4;32H#', b'\x1b[21;27Ho'], 'end'),
+    ('BRKOUT28', 'every brick broken', breakout_clear() + N * 60, [b'\x1b[22;1H96\x1b[21;8Ho'], 'end'),
+    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[17;32Ho\x1b[16;32H ', b'\x1b[22;1H1', b'\x1b[21;28Ho'], 'end'),
+    ('BRKOUT28', 'the right end sends it two right', b'.' * 25 + N * 60, [b'\x1b[20;29Ho', b'\x1b[20;26H====\x1b[22;1H1\x1b[19;31Ho', b'\x1b[18;32Ho'], None),
+    ('BRKOUT28', 'the right half sends it right', b'.' * 26 + N * 60, [b'\x1b[20;29Ho', b'\x1b[20;27H====\x1b[22;1H1\x1b[19;30Ho'], None),
+    ('BRKOUT28', 'the left half sends it left', b'.' * 27 + N * 60, [b'\x1b[20;29Ho', b'\x1b[20;28H====\x1b[22;1H1\x1b[19;28Ho'], None),
+    ('BRKOUT28', 'the left end sends it two left', b'.' * 28 + N * 60, [b'\x1b[20;29Ho', b'\x1b[20;29H====\x1b[22;1H1\x1b[19;27Ho\x1b[20;29H \x1b[20;1H\x1b[K\x1b[20;29H====\x1b[22;1H1\x1b[18;25Ho'], None),
+    ('BRKOUT28', 'a key starts the next game', N * 26 + b'k' + N * 27, [b'\x1b[21;28Ho', b'\x1b[H\x1b[J\x1b[4;32H#', b'\x1b[21;28Ho'], 'end'),
     # Hangman: seed 1 picks TOGGLE, word 1 of 12; a key at once (32767) picks word 7
     ('HANGMN28', 'guess it', seeded(1, b'toggle'), [b'T_____ 0/6 ?', b'TOGGLE won'], 'end'),
     ('HANGMN28', 'six misses', seeded(1, b'zqxjvw'), [b'______ 5/6 ?', b'TOGGLE lost'], 'end'),
@@ -351,14 +369,6 @@ TESTS = {'tweet140': [
      [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
     ('HOPPER', 'straight up into a car', seeded(1, frames(b'iiiiii'), key=b'\x04'), [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
     ('HOPPER', 'k stops at the bottom, j wraps', seeded(1, frames(b'k' + b'j' * 9), key=b'\x04'), [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
-    # Invaders: all 32 shot (keys found by a bot that searches a few frames ahead);
-    # no keys, and the formation lands; one shot takes only the lowest invader
-    ('INVADERS', 'shoot them all', b'\0'.join(INVADE) + b'\0', [b'\x1b[5;1H\x1b[K\r\n\x1b[K  \x1b[20;1H\x1b[K\r\n\x1b[K                A '], 'end'),
-    ('INVADERS', 'they land', N * 400, [b'\x1b[19;1H\x1b[K\r\n\x1b[K  W W W W W W W W \x1b[18;1H'], 'end'),
-    ('INVADERS', 'a bomb on the ship', b',,,' + N * 60, [b'\x1b[20;1H\x1b[K\r\n\x1b[K                        A \x1b[19;1H\x1b[K\r\n\x1b[K                        * '], 'end'),
-    ('INVADERS', 'a bomb beside the ship', b',,,,' + N * 40, [b'\x1b[K                      A \x1b[19;1H\x1b[K\r\n\x1b[K                        * ', b'\x1b[20;1H\x1b[K\r\n\x1b[K                      A '], None),
-    ('INVADERS', 'one shot, one invader', frames(b' '), [b'\x1b[5;1H\x1b[K\r\n\x1b[K              W W W W W W W \x1b[4;1H\x1b[K\r\n\x1b[K              W W W W W W W W '], None),
-    ('INVADERS', '. wraps', frames(b'.'), [b'\x1b[20;1H\x1b[K\r\n\x1b[KA '], None),
     # Chomp: wait shows while the table is worked out; 34 leaves 7 7 3 3, a lost
     # position, so it gives up at once; after 21 it leaves only the poison; 10 is not a bite, so it waits for another
     ('CHOMP', 'the winning first bite', b'34', [b'wait\x1b[H\x1b[J', b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),

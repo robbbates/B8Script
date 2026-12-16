@@ -1,6 +1,6 @@
 # B8Script games
 
-Fifty games for B8Script: twenty-four full-size ones, and twenty-six tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Forty-nine games for B8Script: twenty-four full-size ones, and twenty-five tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -25,7 +25,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | File | Game | How to play |
 |---|---|---|
 | `BATTLE.B8S` | **Battleship** against the computer: five ships each on a 10 × 10 sea. | Place ships with w a s d, t to turn, space to set, r for random. Fire with w a s d and space, or type a cell such as `c5`. q gives up. |
-| `BREAKOUT.B8S` | **Breakout**: knock out the wall with the ball. Three balls; where the ball hits the paddle sets its angle. | a and d move the paddle, space serves, q quits. |
+| `BREAKOUT.B8S` | **Breakout**: knock out the wall with the ball. Three balls; where the ball hits the paddle sets its angle. | `,` and `.` move the paddle, space serves, q quits. |
 | `CHESS.B8S` | **Chess** against the machine, with the full rules: castling, en passant, promotion (always to a queen), check, mate and stalemate. Level 1 to 3 is how many moves it looks ahead, then captures; a move takes seconds at level 1 and minutes at level 3 on a 4 MHz Z80. It thinks while you choose your move, up to two moves deeper than its level: the notes beside the board show how deep it has got, and if you play the move it expected, it answers at once. | Choose White or Black and the level, then type a move as its two squares (`e2e4`) and Return; Backspace corrects; castle by moving the king two squares. q gives up. |
 | `CONNECT4.B8S` | **Connect Four**: you are X and move first. The machine takes a win when it sees one and blocks yours. | 1–7 drops a piece into that column. y plays again. |
 | `DUNGEON.B8S` | **Dungeon**, a small roguelike: find the stairs `>` and go deeper. Gold `$`, potions `!`, a sword and armour `]`. | w a s d move; walk into a monster to fight it. p drinks a potion, q quits. y plays again. |
@@ -51,7 +51,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 
 ## Tiny games
 
-Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. After a game, a key starts the next one in all of them but Ski, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp, which have no room for it.
+Twenty-five games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. After a game, a key starts the next one in all of them but Ski, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper and Chomp, which have no room for it.
 
 ### `tweet140/`: 140 characters, the classic tweet
 
@@ -62,7 +62,7 @@ Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweet
 | `LANDER.B8S` | **Lunar Lander**, turn by turn, with tight fuel. Touch down slower than 5. | 0–9 burns that much fuel each turn. |
 | `NIM.B8S` | **Nim**: take 1–3 sticks, and whoever takes the last loses. The computer plays perfectly. | Press a key, then 1–3 each turn. |
 | `REFLEX.B8S` | **Reflex**: five rounds; hit a key the moment it says GO. Lowest total wins, and pressing early costs 999. | Press a key to start, then any key at GO. |
-| `SKI.B8S` | **Ski**: a slalom course scrolls past; stay between the poles. The score is the number of lines you last. | j left, l right. |
+| `SKI.B8S` | **Ski**: a slalom course scrolls past; stay between the poles. The score is the number of lines you last. | `,` left, `.` right. |
 | `RPS.B8S` | **Rock Paper Scissors** against an AI that learns your habits. First to +5 or −5. | 1 rock, 2 paper, 3 scissors. |
 | `SIMON.B8S` | **Simon**: repeat a growing string of digits after it vanishes. It all stays on one line. | Press a key, then type the digits. |
 | `PIG.B8S` | **Pig**, the dice game: reach 100 in as few turns as you can. A 1 loses the turn's points. | Any key rolls, h banks the points. |
@@ -80,18 +80,17 @@ Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweet
 | `TICTAC.B8S` | **Tic-tac-toe** against an unbeatable opponent. A draw is the best you can do. | 1–9, row by row from the top left. |
 | `BLACKJCK.B8S` | **Blackjack**: $100, betting $10 a hand. The dealer draws to 17. | Press a key, then h to hit, any other key to stand. |
 | `COPTER.B8S` | **Copter**: fly down a narrowing cave. Gravity pulls you right; you have inertia. | Any key pushes left. |
-| `BRKOUT28.B8S` | **Breakout**: 96 bricks; keep the ball in play. The half of the paddle that the ball meets sends it that way. The score is the bricks broken. | j left, l right. |
+| `BRKOUT28.B8S` | **Breakout**: 96 bricks; keep the ball in play. The half of the paddle that the ball meets sends it that way, and its ends send it out steeper. The score is the bricks broken. | `,` left, `.` right. |
 | `HANGMN28.B8S` | **Hangman**: twelve six-letter computer words, hidden in the program text, six misses allowed. | Press a key, then guess letters. |
 | `MAZE.B8S` | **Maze**: a new maze every game, made by a random walk. Start in the top right cell and get out through the gap at the bottom left. Making the maze takes a while on an 8-bit machine. | Press a key and wait, then i up, j left, k down, l right. |
 | `REVERSE.B8S` | **Reverse**: put 1–9 in order by reversing prefixes. It never starts solved, and the move count is shown. | Any key starts; then 2–9 reverses that many digits. |
 | `HOPPER.B8S` | **Hopper**: get across five lanes of traffic, from the bottom row to the top. Each crossing scores 1 and speeds the traffic up; a car on you ends the game. The sides wrap. | Press a key, then i up, j left, k down, l right. |
-| `INVADERS.B8S` | **Invaders**: shoot all 32 before they land, and dodge their bombs. The formation marches, steps down at each edge and speeds up as it comes down. | `,` left, `.` right, space fires. |
 | `CHOMP.B8S` | **Chomp**: bite a 4 × 7 bar of chocolate, and whoever eats the poisoned square loses. The computer plays perfectly; it says wait while it works out every position. | A row (1–4), then a column (1–7). |
 | `WORDY.B8S` | **Wordy**: guess the 5-letter word in six tries. A capital is right, a small letter is in the word elsewhere, a dot is not in it. For new words, themed or mixed, paste in a list from [`docs/wordy-lists.md`](../docs/wordy-lists.md). | Press a key, then type five letters per guess. |
 
 ### Speed of the real-time tiny games
 
-Ski, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Breakout's frame is 200 ms, five steps a second, which keeps it playable but still a challenge. Hopper's frame is 256 / (score + 4) ms, 64 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. Invaders' frame is 16 ms for each line between the formation and your ship (`19y@-4R`), 288 at the start, so it speeds up as it comes down. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
+Ski, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Breakout's frame is 200 ms, five steps a second, which keeps it playable but still a challenge. Hopper's frame is 256 / (score + 4) ms, 64 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
 
 ## Two games to read
 

@@ -13,7 +13,8 @@ Robb wants to try every program the Duet stages build (2026-12-15). The coordina
 reminds him, and takes it off when he has played it.
 
 - WUMPUS's instructions in pages (PR 132)
-- The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK (SNAKE, DUEL and BRKOUT28 after their rework)
+- The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK, SNAKE, DUEL, BRKOUT28
+- The tweet rework (PR 136): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
 
 ## To review with Robb
 
@@ -31,10 +32,7 @@ big enough). Still open:
      FORM. Sonnet high.
   2. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
   3. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
-- **BRKOUT28 clearable, SNAKE and DUEL at 32 or 64, `,` and `.` for left and right, the INVADERS tweet retired**
-  ([prompts/tweet-rework.md](prompts/tweet-rework.md)), after fit32-text (Robb, 2026-12-16). Opus medium.
-- **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)), after tweet-rework (Robb,
-  2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one
+- **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)), (Robb, 2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one
   shot at a time; speed 1 to 5 on steady frames. Opus medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
@@ -84,6 +82,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 136, the tweet rework: BRKOUT28 clearable (the paddle's ends send the ball 2 across, and the walls
+  turn it on their outer edge, so every brick can be reached; 278 bytes), `,` and `.` for left and right in BRKOUT28,
+  SKI (135) and BREAKOUT (1190), the INVADERS tweet retired; SNAKE and DUEL stay 32 wide (64 doesn't fit in 280).
 - 2026-12-16: PR 134, the tweets at 32 columns: SNAKE and DUEL on 32 × 16, MAZE 31 × 23 with its count right under,
   BRKOUT28 32 wide, NIM357's and MASTER28's titles on two lines, BLACKJCK's "Me" hand on its own line, INVADERS on
   `,` and `.` (the cursor stays showing: hiding it needs 7 bytes, 3 were free).

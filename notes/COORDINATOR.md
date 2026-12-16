@@ -68,12 +68,13 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** `game-fixes.md` (Opus medium), from Robb's play-testing, started 2026-12-15 evening. When its PR comes:
-check every tweet is within its limit (`test_tweets.py`), TRON either made a game in 140 or retired everywhere, the
-restart list (got it, had it, couldn't), and each game's size; then update the ROADMAP (Next, Landed, the play-test
-list: every game it changed goes on it, with what to try).
+**Running:** nothing. PR 130 (game fixes) is ready to merge. PR 129 (HOPPER traffic and 256 ms, HURKLE's `/;`,
+LIGHTS14 as the random start) was made against main before PR 130: once 130 is merged it needs main merged in. Its
+HURKLE change no longer fits (PR 130's restart took HURKLE to 140; `/;` costs 2 more): waiting on Robb's choice.
+Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
+build nothing in the coordinator chat; small fixes go to a stage too.
 
-**Next:** `program-overviews.md` (Opus medium), after game-fixes lands: both edit full-size games' `.TXT` files and
+**Next:** `program-overviews.md` (Opus medium), once PR 130 is merged: both edit full-size games' `.TXT` files and
 `games/README.md`, so not side by side. `docs/programs/CHESS.md` is already written.
 
 **Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.

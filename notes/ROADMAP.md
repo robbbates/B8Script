@@ -12,9 +12,12 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
-- INVADERS (now `s@9*`, steady: Robb picks the final number), CHOMP and WORDY (tweet280; PR 107)
-- Every real-time game, now on a steady frame (PR 121): SKI, TRON, SNAKE, DUEL, COPTER, BRKOUT28, HOPPER, INVADERS,
-  BREAKOUT, TETRIS, NIBBLE
+- From the game fixes (PR 130): BRKOUT28 (paddle steering, 200 ms), INVADERS (bombs, the speed as it comes down:
+  `4R` is 16 ms a line), TRON (does the speed-up make it a game, or retire it?), BLACKJCK's pause, PIG's labels,
+  SIMON on one line, HANGMN28's words; any key at the end of a tiny game, y at the end of DUNGEON, IDOL, MERCHANT
+  and SUPERTRK
+- CHOMP and WORDY (tweet280; PR 107)
+- Every real-time game, now on a steady frame (PR 121): SKI, SNAKE, DUEL, COPTER, HOPPER, BREAKOUT, TETRIS, NIBBLE
 - HANGMAN, now with a hundred hidden words (PR 114)
 - REVERSI, which now thinks on your time (PR 113): try taking a while over a move, then playing fast
 - EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
@@ -33,10 +36,6 @@ big enough). Still open:
 
 ## Next
 
-- **Fixes from Robb's play-testing** ([prompts/game-fixes.md](prompts/game-fixes.md)): SIMON's last round left on
-  screen, BRKOUT28's trails, speed and fixed pattern, bombs in INVADERS, TRON made a game in 140 or retired, HANGMN28's
-  words hidden, a pause in BLACKJCK, PIG's line labelled, and a key restarts every game that has room (Robb, 2026-12-15). Duet, Opus
-  medium. HOPPER's speed: Robb tunes it himself (line 53 of its `.TXT`, `320`).
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
@@ -84,6 +83,11 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 130, the game fixes from Robb's play-testing: SIMON on one line, BRKOUT28 without trails (200 ms,
+  the paddle's half steers the ball), INVADERS with bombs (title and count gone for room), TRON speeding up (kept in
+  140, pending Robb), HANGMN28's twelve words hidden, BLACKJCK's pause, PIG's labelled line. A key restarts 21 games
+  (tweets that had room, and "Play again?" in DUNGEON, IDOL, MERCHANT, SUPERTRK); no room in SKI, TRON, the Lights Out
+  tweets, INVADERS, SNAKE, DUEL, TICTAC, MAZE, HOPPER, CHOMP.
 - 2026-12-15: PR 126, CHESS verified: deep perft right, 8-4-0 against the old at level 3 (the same moves at levels 1
   and 2), 225 pondering moves with no key lost, the normal search 12-26% cheaper; stacks 29 and 36. It fixed the
   Windows `n?` (its two cells lacked the arena's high word: B8S crashed on CHESS), the C harness (a typed Ctrl-C is a

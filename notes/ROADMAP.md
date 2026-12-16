@@ -18,6 +18,9 @@ reminds him, and takes it off when he has played it.
 - The text programs at 32 columns (PR 139): SUPERTRK's lettered map and help screen, MERCHANT, HANGMAN, MASTER,
   EVENTS, FORM, SIEVE, PI; MANDEL31 and MON30 in `programs/small/`
 
+- The board games at 32 columns (PR 140): KLONDIKE (h for help), FIFTEEN, G2048, MINES (15 × 16, 38 mines), LIGHTS,
+  REVERSI and CHESS (messages under the board)
+
 ## To review with Robb
 
 The walk-throughs of PRs 107 to 113 were done with Robb on 2026-12-15 (now in `docs/programs/` where the program is
@@ -30,8 +33,7 @@ big enough). Still open:
 
 - **Fitting to 32 columns**, one stage at a time (they share the web player, the survey README and
   benchmarks.md), each following [prompts/fit32-common.md](prompts/fit32-common.md):
-  1. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
-  2. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
+  1. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
 - **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)), (Robb, 2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one
   shot at a time; speed 1 to 5 on steady frames. Opus medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
@@ -82,6 +84,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 140, the board games at 32 × 24: KLONDIKE (the drafted layout, an h help key), FIFTEEN, G2048,
+  MINES (15 × 16, 38 mines, 31 wide), LIGHTS, REVERSI and CHESS (no gap after the row numbers, messages under the
+  board; CHESS.TXT 35 bytes smaller, the search untouched).
 - 2026-12-16: PR 139, the text programs at 32 columns: SUPERTRK (the command line on two lines, help on a screen
   of its own, the galaxy map's rows lettered A to H and the quadrant shown as E1), MASTER, MERCHANT, HANGMAN, SIEVE,
   PI (twenty digits a line), EVENTS and FORM (with FORMP); MANDEL and MON kept, with copies MANDEL31 (31 x 11) and

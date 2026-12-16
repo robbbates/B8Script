@@ -253,8 +253,6 @@ def wordy_words():
 
 
 N = b'\0'
-# INVADERS: a win, each frame's keys (, and . move, space fires)
-INVADE = [b' ', b', ', b', ', b', ', b',, ', b', ', b', ', b', ', b' ', b' ', b' ', b' ', b' ', b' ', b'. ', b'. ', b'. ', b' ', b' ', b' ', b' ', b' ', b', ', b', ', b',, ', b', ', b',, ', b' ', b' ', b'. ', b'.. ', b'.. ']
 WW = wordy_words()
 TESTS = {'tweet140': [
     # Hurkle: a key that leaves 23 ms puts the target at column 3, row 2
@@ -370,14 +368,6 @@ TESTS = {'tweet140': [
      [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
     ('HOPPER', 'straight up into a car', seeded(1, frames(b'iiiiii'), key=b'\x04'), [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
     ('HOPPER', 'k stops at the bottom, j wraps', seeded(1, frames(b'k' + b'j' * 9), key=b'\x04'), [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
-    # Invaders: all 32 shot (keys found by a bot that searches a few frames ahead);
-    # no keys, and the formation lands; one shot takes only the lowest invader
-    ('INVADERS', 'shoot them all', b'\0'.join(INVADE) + b'\0', [b'\x1b[5;1H\x1b[K\r\n\x1b[K  \x1b[20;1H\x1b[K\r\n\x1b[K                A '], 'end'),
-    ('INVADERS', 'they land', N * 400, [b'\x1b[19;1H\x1b[K\r\n\x1b[K  W W W W W W W W \x1b[18;1H'], 'end'),
-    ('INVADERS', 'a bomb on the ship', b',,,' + N * 60, [b'\x1b[20;1H\x1b[K\r\n\x1b[K                        A \x1b[19;1H\x1b[K\r\n\x1b[K                        * '], 'end'),
-    ('INVADERS', 'a bomb beside the ship', b',,,,' + N * 40, [b'\x1b[K                      A \x1b[19;1H\x1b[K\r\n\x1b[K                        * ', b'\x1b[20;1H\x1b[K\r\n\x1b[K                      A '], None),
-    ('INVADERS', 'one shot, one invader', frames(b' '), [b'\x1b[5;1H\x1b[K\r\n\x1b[K              W W W W W W W \x1b[4;1H\x1b[K\r\n\x1b[K              W W W W W W W W '], None),
-    ('INVADERS', '. wraps', frames(b'.'), [b'\x1b[20;1H\x1b[K\r\n\x1b[KA '], None),
     # Chomp: wait shows while the table is worked out; 34 leaves 7 7 3 3, a lost
     # position, so it gives up at once; after 21 it leaves only the poison; 10 is not a bite, so it waits for another
     ('CHOMP', 'the winning first bite', b'34', [b'wait\x1b[H\x1b[J', b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),

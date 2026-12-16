@@ -84,14 +84,13 @@ build nothing in the coordinator chat; small fixes go to a stage too.
 
 **Waiting on Robb:**
 - his play-testing (the list in the ROADMAP): the real-time games all feel different since PR 121;
-- the INVADERS speed number (now `s@9*`, line 56 of its `.TXT`);
 - a look at the web player's menu taglines (`TAG` in `web/build.py`).
 
 **Decided 2026-12-15** (all built unless said):
 - CHESS's board framed, with `[ ]` round each dark square (PR 126); `CHESS.TXT` must not grow (move-list room);
 - the tweets keep their mix of seeds; `32767?%;` is a byte-saver to reach for when a program runs short, and a
   timeout that starts the game is fine (attract mode, or restart) (PR 127, idioms.md);
-- from play-testing: INVADERS gets bombs (score and text may go); TRON made a game in 140 or retired, never moved to
+- from play-testing: TRON made a game in 140 or retired, never moved to
   tweet280; a key restarts every game that fits, never over a tweet's limit; PIG's line labelled (game-fixes.md);
 - `n?` leaves `( key rest )`: steady frames, `32767?%;` seeds (PR 121);
 - the escapes `/` + 20h–3Fh (but `/`, `"`, `;`) reserved for a 1.x;

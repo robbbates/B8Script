@@ -89,7 +89,6 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | BRKOUT28 | 32 | 22 | yes | yes | | | none | yes | |
 | LIFE | 32 | 17 | yes | yes | | | none | | |
 | MAZE | 31 | 24 | yes | yes | | | none | yes | |
-| INVADERS | 31 | 21 | yes | yes | | | none | | |
 | CONNECT4 | 29 | 15 | yes | yes | | | none | | |
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | | |
 | HOPPER, CHOMP, LIGHTS14 | 16 or less | 8 | yes | yes | | | none | | |
@@ -122,7 +121,7 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 
 | | At 40 | At 32 |
 |---|---|---|
-| Fit already | 35 | 32 |
+| Fit already | 34 | 31 |
 | Need work | 25 | 28 |
 | of which easy | 14 | 17 |
 | of which moderate | 10 | 10 |

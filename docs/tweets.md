@@ -1,9 +1,9 @@
 # Tweet games
 
-Twenty-six B8Script games, in two sizes:
+Twenty-five B8Script games, in two sizes:
 
 - **Tweet 140**: the classic tweet. Ten games.
-- **Tweet 280**: the tweet since 2017. Sixteen games that need the room.
+- **Tweet 280**: the tweet since 2017. Fifteen games that need the room.
 
 Each one is a complete program, with no line breaks and nothing left out. Paste it into a runner and play.
 
@@ -37,20 +37,19 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Maze](#maze) | 271 | A new maze every game | i j k l |
 | [Reverse](#reverse) | 275 | Puzzle | Any key, then 2–9 |
 | [Hopper](#hopper) | 280 | Real-time, cross the traffic | i j k l |
-| [Invaders](#invaders) | 277 | Real-time shooter | `,` and `.`, space |
 | [Chomp](#chomp) | 277 | Strategy against a perfect opponent | Row 1–4, then column 1–7 |
 | [Wordy](#wordy) | 278 | Words | Any key, then letters |
 
-Ski, Snake, Duel, Copter, Breakout, Hopper and Invaders are real-time. Snake, Duel, Breakout, Maze, Hopper, Invaders and Chomp clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
+Ski, Snake, Duel, Copter, Breakout and Hopper are real-time. Snake, Duel, Breakout, Maze, Hopper and Chomp clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
 
-After a game, a key starts the next one in every game that has the room: most print their title again and its wait for a key starts the next game, the rest wait for a key after the result. The real-time ones first wait until no key has come for 99 ms, so a key still held from the game doesn't start the next. Pig starts the next game at once, as its first key rolls. Ski, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp have no room for it, and end.
+After a game, a key starts the next one in every game that has the room: most print their title again and its wait for a key starts the next game, the rest wait for a key after the result. The real-time ones first wait until no key has come for 99 ms, so a key still held from the game doesn't start the next. Pig starts the next game at once, as its first key rolls. Ski, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper and Chomp have no room for it, and end.
 
 ## The tricks that make them fit
 
 These come up again and again.
 
 - **Randomness from the player.** No machine has a clock B8Script can read, but a person can't time a key to the millisecond. `32767?%;` waits up to about 32 seconds for a key and leaves the milliseconds that were left, and that is the seed. Pig rolls its die this way on every key (the time left, mod 6), so every roll is fresh. Reverse has the idle event count instead: `[31r^;]` adds 1 to r while `0?` waits for a key.
-- **A steady frame.** `n?` leaves the key and the time that was left. `99 1(?%...:);` acts on each key and then waits again for just that time, so a frame lasts 99 ms whatever keys come in it, and holding a key doesn't speed the game up. Ski, Snake, Duel, Copter, Breakout, Hopper and Invaders all frame this way. Where the loop's last 0 can do a job, it does: Duel adds it to the direction, Invaders stores it to clear a variable.
+- **A steady frame.** `n?` leaves the key and the time that was left. `99 1(?%...:);` acts on each key and then waits again for just that time, so a frame lasts 99 ms whatever keys come in it, and holding a key doesn't speed the game up. Ski, Snake, Duel, Copter, Breakout and Hopper all frame this way. Where the loop's last 0 can do a job, it does: Duel adds it to the direction.
 - **A generator you can replay.** `r@25173*13849+:r!256/;` is a linear congruential generator; its low bits repeat quickly, so the code always takes the high byte. Set `r` to the same seed and you get the same numbers again. Simon uses this to store nothing: it replays the sequence to show it, and again to check your answer.
 - **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's score and Pig's turns all live there, and so do Maze's keys and Hopper's score.
 - **Flags are −1.** A true flag is all ones, so it is arithmetic. `:106=%108=-` turns the keys j and l into −1 and +1 with no branch, and Hi-Lo's `:0<%0>-` turns a difference into its sign the same way. `flag 32&` is 32 or nothing; Lights Out gets the same from a cell that holds 0 or 1 with `32*`.
@@ -63,7 +62,7 @@ These come up again and again.
 - **Allocate and clear in one go.** `0_g!` notes the heap top, then `512 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Snake, Duel and Breakout use it.
 - **An unsigned bounds test.** `32767&30<` is true only for 0–29: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
 - **Hide the cursor while drawing.** Snake, Duel and Hopper hide it with ``/` `` in their first string, so it doesn't sit beside the snake or the bikes. The end event, `[2"/|"$]`, shows it again however the game ends, Ctrl-C included.
-- **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R, and Invaders does the same with each row of its formation.
+- **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R.
 - **Test a bit by rotating it to the top.** With no shift, `1<<x` is a loop. Rotating the cell left by x brings bit 15 − x to the sign instead, where `0<` reads it; `1~>` (above −1) is "the bit is clear" in three characters. Hopper's collision test is `y@:+g@+@x@R1~>`, the frog's lane rotated by its column.
 - **Many speeds from one counter.** Hopper moves row c when its counter t is a multiple of c, and t goes up 1 for each of the 7 rows it draws, 7 a frame. 7 shares no factor with 2 to 6, so each row moves exactly every c frames, evenly, with no counter of its own.
 - **A negative number costs a character.** `-` always subtracts, and a negative number is the number and `~`: `1~` is −1. Subtracting beats adding a negative (`3-`, not `3~+`), and a flag that is only tested can be stored as 1 rather than `1~`. Two numbers in a row still need a space, `5 3~`. The stripper (`b8strip.py`) keeps exactly the spaces B8Script needs, and every game here is already in its stripped form. Beside each one is a `NAME.TXT`: the same code laid out with comments, which strips back to it.
@@ -215,7 +214,7 @@ This is the deepest game here. The puzzle is linear algebra over GF(2): the orde
 
 ## Tweet 280
 
-Sixteen games that need more than 140 characters.
+Fifteen games that need more than 140 characters.
 
 ### Snake
 
@@ -395,24 +394,6 @@ Get the `@` across five lanes of traffic, from the bottom row to the top: i up, 
 - **Crossing is one flag.** `1=:6&y^;` is true on the goal row: ANDed with 6 it adds 6 to y, back to the start, and taken from the score under the time left, `%{-}`, it adds 1. It runs after every key, so a frame with two keys in it can't step past the goal row. A step down off the bottom row is taken back the same way, `:8=y^;`.
 - Moving right off the edge comes back on the left, as the traffic does, with `15&`.
 - The quickest crossing, found by searching every move, takes about 9 frames. A person has the frame time to react, and that shrinks with every crossing.
-
-### Invaders
-
-```text
-[R:(%::0<-+%1-:);][De!0"/~/}/;/}"$1(:0<e@&32+'32':+:);]"/{"$0_g!19::(:15>255&2_!1-:):f!b!1:::y!z!m!c!1(1z^=:b@m@&&\(y@z!o@:~&b!0)b@z@10D19y@-4R:(?%::46=%44=-15&m@%Rm!32=(m@f!0):)o!4:(1-::+g@+:{@:f@&:~f^;-c@R:}!:o@|o!%:{y@+55D}:)f!o@c@R0<(1y^;16c@-c!0)19:m@%33D:y@-:+g@+@0=o@&);
-```
-
-Shoot all 32 invaders before they land, and dodge their bombs. `,` and `.` move your ship (`A`), space fires; the ship wraps at the sides. The laser is instant and takes the lowest invader in the ship's column. The formation of four rows of eight marches sideways, steps down a line at each edge and speeds up as it comes down. One bomb at a time, `*`, drops from the rightmost column that still has an invader, a line a frame. The game ends when you shoot the last invader, when a row that still has an invader reaches your line, or when a bomb reaches your ship. The bombs took the room of the title, the count of invaders left and the cursor hiding, so the board is the only display.
-
-- **A row is one cell.** A set bit is an invader, bit 15 drawn at the left, as Hopper's lanes are. The march is the same rotate, `R`: c is 1 to go left and 15 to go right, and turning is `16c@-c!`.
-- **The edge test is one rotate.** Every row is ORed into o as it is drawn. If o rotated once more would put a bit in bit 15, the formation is at an edge, so it steps down and turns.
-- **The ship is a bit too.** m holds one set bit, moved with `R` by the key: `::46=%44=-15&` is 1 for `,`, 15 for `.`, and 0 for any other key. Space sets f to m, the shot's column.
-- **The lowest hit is an AND.** The rows are worked from the bottom up. h, the row AND f, is the invader hit; it is taken from f, so the rows above see no shot, and from the row.
-- **The bomb's column is another AND.** o, every row ORed, holds the columns that still have an invader, and `o@:~&` (o AND −o) keeps its lowest set bit: the rightmost one. A bomb is one bit, b, and the line above it, z. It hits when it reaches the ship's line and its bit is the ship's.
-- **Rows past the formation are 0.** The formation sits in 4 cells followed by 15 empty ones. The cell 19 − y on from the top row is the row on the ship's line, or an empty one, so `:y@-:+g@+@0=` tests for the landing with no bounds check.
-- **The speed is the height.** Each frame is a steady 16 ms for each line between the formation and the ship: `19y@-4R` rotates the gap left 4 times, ×16, so a frame is 288 ms at the start and gets shorter each time the formation steps down. Space anywhere in a frame sets f; the frame loop's last 0 clears o.
-- **One number stays on the stack.** The ship's line, 19, is left by the ship's drawing; the end-of-frame test reads it, and the next frame's bomb compares it with z. Every line is kept as the line above it, the form `D` takes.
-- One drawing word, `D`, clears a line and the next and draws a cell's bits with a character: the rows with `W` (55, less 32), the ship with `A` (33), the bomb with `*` (10).
 
 ### Chomp
 

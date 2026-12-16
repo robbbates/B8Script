@@ -1,6 +1,6 @@
 # B8Script games
 
-Fifty games for B8Script: twenty-four full-size ones, and twenty-six tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
+Forty-nine games for B8Script: twenty-four full-size ones, and twenty-five tiny ones that each fit in a tweet. Programs that aren't games, such as Tiny BASIC, a memory monitor and benchmarks, are in [`programs/`](../programs/).
 
 ## Running a game
 
@@ -51,7 +51,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 
 ## Tiny games
 
-Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. After a game, a key starts the next one in all of them but Ski, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp, which have no room for it.
+Twenty-five games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweets.md) shows the code of each and explains how it fits. Four of them share a name with a full-size game, so their file names carry their size instead: `LIGHTS14.B8S`, `BRKOUT28.B8S`, `MASTER28.B8S` and `HANGMN28.B8S`. After a game, a key starts the next one in all of them but Ski, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper and Chomp, which have no room for it.
 
 ### `tweet140/`: 140 characters, the classic tweet
 
@@ -85,13 +85,12 @@ Twenty-six games, each one complete in a tweet. [`docs/tweets.md`](../docs/tweet
 | `MAZE.B8S` | **Maze**: a new maze every game, made by a random walk. Start in the top right cell and get out through the gap at the bottom left. Making the maze takes a while on an 8-bit machine. | Press a key and wait, then i up, j left, k down, l right. |
 | `REVERSE.B8S` | **Reverse**: put 1–9 in order by reversing prefixes. It never starts solved, and the move count is shown. | Any key starts; then 2–9 reverses that many digits. |
 | `HOPPER.B8S` | **Hopper**: get across five lanes of traffic, from the bottom row to the top. Each crossing scores 1 and speeds the traffic up; a car on you ends the game. The sides wrap. | Press a key, then i up, j left, k down, l right. |
-| `INVADERS.B8S` | **Invaders**: shoot all 32 before they land, and dodge their bombs. The formation marches, steps down at each edge and speeds up as it comes down. | `,` left, `.` right, space fires. |
 | `CHOMP.B8S` | **Chomp**: bite a 4 × 7 bar of chocolate, and whoever eats the poisoned square loses. The computer plays perfectly; it says wait while it works out every position. | A row (1–4), then a column (1–7). |
 | `WORDY.B8S` | **Wordy**: guess the 5-letter word in six tries. A capital is right, a small letter is in the word elsewhere, a dot is not in it. For new words, themed or mixed, paste in a list from [`docs/wordy-lists.md`](../docs/wordy-lists.md). | Press a key, then type five letters per guess. |
 
 ### Speed of the real-time tiny games
 
-Ski, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Breakout's frame is 200 ms, five steps a second, which keeps it playable but still a challenge. Hopper's frame is 256 / (score + 4) ms, 64 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. Invaders' frame is 16 ms for each line between the formation and your ship (`19y@-4R`), 288 at the start, so it speeds up as it comes down. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
+Ski, Snake, Duel and Copter move one step per frame of 99 ms (`99 1(` in their code), so about ten steps a second. Breakout's frame is 200 ms, five steps a second, which keeps it playable but still a challenge. Hopper's frame is 256 / (score + 4) ms, 64 at the start and shorter after every crossing, and each lane moves once every 2 to 6 frames. To change the speed, change that number: bigger is slower. Up to 99 it costs nothing; a three-digit frame costs one character, which may not fit the limit. Every frame is steady: a key acts at once, and the frame then waits out the time it had left, so pressing keys doesn't speed a game up.
 
 ## Two games to read
 

@@ -68,8 +68,10 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** nothing. PR 145 (tweets and programs reformat) ready to merge. Then the freeze, which is Robb's to
-shape (the spec marked 1.0, the README's note, maybe a GitHub release and tag). Follow-up work that fits a stage
+**Running:** nothing. PR 145 (tweets and programs reformat) ready to merge. Then `freeze.md` (Sonnet medium):
+the spec's header "Version 1.0", the README's note (a 1.x only adds; breaking changes wait for 2.0), the style
+guide's Draft label dropped, release notes; after its merge, the `v1.0` tag and a GitHub release with the images.
+After 1.0, Robb tells the B8SIC coordinator the sync can go ahead. Follow-up work that fits a stage
 session still open goes to it as a message Robb sends (Robb, 2026-12-16); give him the text, with every option
 spelled out (the session can't see the coordinator's chat).
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:

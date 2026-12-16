@@ -34,7 +34,8 @@ big enough). Still open:
 
 ## Next
 
-- **The freeze** (Toward 1.0): the last step.
+- **The 1.0 freeze** ([prompts/freeze.md](prompts/freeze.md)): the spec's header, the README's note, the style
+  guide's Draft label, and the release notes; then a `v1.0` tag and GitHub release (Robb, 2026-12-16). Sonnet medium.
 
 ## Later
 
@@ -47,7 +48,7 @@ big enough). Still open:
 
 Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the freeze comes last.
 
-- **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
+- **The freeze:** in Next.
 
 ## Known
 

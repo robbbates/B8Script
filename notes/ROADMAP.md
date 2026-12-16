@@ -34,9 +34,8 @@ big enough). Still open:
 
 ## Next
 
-- **The `.TXT` reformat, tweets and programs** ([prompts/reformat-small.md](prompts/reformat-small.md), following
-  [prompts/reformat-common.md](prompts/reformat-common.md)): every `.B8S` byte for byte the same. Opus medium. The
-  games are done (PR 144).
+- **The 1.0 freeze** ([prompts/freeze.md](prompts/freeze.md)): the spec's header, the README's note, the style
+  guide's Draft label, and the release notes; then a `v1.0` tag and GitHub release (Robb, 2026-12-16). Sonnet medium.
 
 ## Later
 
@@ -49,8 +48,7 @@ big enough). Still open:
 
 Robb plans to freeze a 1.0 once these are done (2026-12-13). Order to suit; the freeze comes last.
 
-- **The `.TXT` reformat**: in Next.
-- **The freeze:** the spec marked 1.0, the README's "in development" note replaced.
+- **The freeze:** in Next.
 
 ## Known
 
@@ -82,6 +80,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 145, the tweets' and programs' `.TXT` laid out to the style guide (34 of 35; every `.B8S`
+  unchanged; B8SCALC.TXT left as it is, 6 bytes from its load limit, and named in style.md beside CHESS and SUPERTRK).
+  Robb weighed a fetch-by-default variable syntax and left it as is (rethink.md).
 - 2026-12-16: PR 144, all 25 games' `.TXT` laid out to the style guide (no `.B8S` changed but TETRIS's; about 20
   wrong comments fixed; CHESS.TXT a byte smaller, SUPERTRK.TXT 19,893); style.md settled on long printed strings,
   slashes in comments (doubled only before the closing quote) and the CHESS and SUPERTRK exceptions (Robb). TETRIS

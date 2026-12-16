@@ -561,7 +561,7 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | The other side | `3z@-` | With sides 1 and 2 (REVERSI); `2f@+` turns a flag into player 1 or 2 (QUBIC) |
 | Toggle a flag | `f@0=f!`, or `1f@-f!` for a flag stored as 1 | (QUBIC, TINYBAS) |
 | Two-way range test | `c@47> c@58<&` | True for the digits 48–57 (most games) |
-| One-test range | `32767&30<` | Masking makes a negative large, so one compare checks 0–29 (BRKOUT28) |
+| One-test range | `32767&29<` | Masking makes a negative large, so one compare checks 0–28 (BRKOUT28) |
 | One-test range by wrapping | `32767+3~>` | True outside 1–32766: adding 32767 wraps 1–32766 onto −32768 to −3, and every other value onto −2 and up (TBSIZE) |
 | Unsigned compare | `32768+` on both sides, then `<` | Flipping both sign bits turns the signed compare unsigned (TINYBAS). Adding 32768 flips bit 15 as XOR would: its carry falls off the top |
 | Numbers past 32767 | `y@9999>( 10000~y^; 1x^; 0)` | Keep x×10000+y in two cells and carry (G2048, IDOL money); for full 32-bit numbers, the [Double kit](#double-kit) |
@@ -1064,7 +1064,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Redraw only what changed | Compare with a shadow copy, or XOR rows | After a move most of the screen is not sent again (IDOL, G2048, LIGHTS) |
 | Erase, move, redraw | Rub everything out, move it all, draw it all | Movers never overwrite each other's new places (ROBOTS) |
 | Sprites over a map | Draw the map, then place each live entity with the cursor | (DUNGEON) |
-| Paddle that erases its trail | `"  ====  "$` | Blanks at both ends cover the last position (BRKOUT28) |
+| Paddle that erases its trail | `" ==== "$` | Blanks at both ends cover the last position, when each move is a column and is drawn at once (BRKOUT28) |
 | Overwrite a line | `"/M/}"$` | CR then clear to the end of the line hides what was shown (SIMON) |
 | Clear a panel | Print a row of spaces on each line | Clears part of the screen, not all of it (IDOL) |
 | Status at the bottom | `17 0"/~score /l"$` | Place, label and value in one string (SNAKE, TRON) |
@@ -1142,7 +1142,7 @@ The games share a few shapes: a frame is a steady timed key wait, end conditions
 | Shuffle | `51i! 1( i@1+R j! i@d@+, j@d@+, i@d@+. j@d@+. 1~i^ 0>)` | Fisher–Yates, swapping by fetching both bytes first (KLONDIKE) |
 | Random empty cell | Count the empties, draw below the count, count down to it | Never loops forever on a full board (G2048, BATTLE) |
 | Retry until empty | `1( 8R 8R C :a!, )` | Simplest when the board is mostly empty (SUPERTRK) |
-| Seed from one wait | `32767?%;` | `( -- seed )`: the ms left when the player pressed a key, up to about 32 seconds after the prompt, so the seed is their timing (HILO, HURKLE, NIM, SIMON, BLACKJCK, HANGMN28, MASTER28, MAZE, WORDY). If no key comes, the seed is 0 and the game starts by itself: it plays as an attract mode, or the player restarts it, and a fixed seed after half a minute's wait costs little. Use it once, not in a loop: each pass would wait up to 32 seconds. Other ways, where the bytes allow: count in the idle event `[3` while `0?` waits (REVERSE), or work until a key comes (LIGHTR14 scrambles its board until then) |
+| Seed from one wait | `32767?%;` | `( -- seed )`: the ms left when the player pressed a key, up to about 32 seconds after the prompt, so the seed is their timing (HILO, HURKLE, NIM, SIMON, BLACKJCK, HANGMN28, MASTER28, MAZE, WORDY). If no key comes, the seed is 0 and the game starts by itself: it plays as an attract mode, or the player restarts it, and a fixed seed after half a minute's wait costs little. Use it once a game, not in a loop inside it: each pass would wait up to 32 seconds. As the first wait of a loop round the whole game, it is the key that starts the next game too (HILO, NIM, SIMON and the others). Other ways, where the bytes allow: count in the idle event `[3` while `0?` waits (REVERSE), or work until a key comes (LIGHTR14 scrambles its board until then) |
 | Seed on the stack | `32767?%;7&20+` | The time left is the seed, masked into range (NIM, HILO) |
 | Stir in the player | `?%:r^;` in a steady frame, `N:r^;` | Each key, or each number typed, goes into the state (SKI, KINGDOM) |
 | Replay a sequence | `s@r!`, then the same draws | Store only the seed (SIMON) |

@@ -6,8 +6,9 @@
 "Three lives, and one more at 10,000. Real time: each frame is a steady m ms that keys";
 "act within, where m comes from the speed chosen at the start: 100 ms at 1 (slow) down";
 "to 20 ms at 5 (fast). There is no clock, so a machine's own work adds to";
-"every frame: a slow machine wants a faster setting. Needs an 80 x 24 ANSI screen;";
-"the colours are optional.";
+"every frame: a slow machine wants a faster setting. Each cell of the maze is 1 or 2";
+"columns wide, chosen at the start too: at 1 it fits a screen of 32 x 24, at 2 it needs";
+"80 x 24 (it is 55 wide). Needs an ANSI screen; the colours are optional.";
 
 "How to read the notes. ( a b -- c ) is a stack effect: what a word takes and leaves,";
 "the top of the stack on the right. [X ... ] defines word X; calling X runs its body.";
@@ -20,8 +21,10 @@
 "     cell shows (space, - dot, * pill, = door), except a wall, which is X (88).";
 "     So a ghost leaving a cell redraws it by printing the byte. The wall and the door";
 "     are the two highest codes, so for Nibble a cell is open when its byte is below 61.";
-"  2. Every cell is drawn at screen column 2x. The column between two cells is a # when";
-"     both are walls, so the walls join up, and nothing that moves ever draws there.";
+"  2. Every cell is drawn at screen column x times n, the width of a cell (1 or 2). With";
+"     two columns a cell, the column between two cells is a # when both are walls, so";
+"     the walls join up, and nothing that moves ever draws there. Only P (a cell's";
+"     place) and D (the board drawn) know the width.";
 "  3. Directions are 0 right, 1 up, 2 left, 3 down: the low two bits of l i j k. The";
 "     step on the board is +1, -28, -1 or +28, kept as the string Q4Ol less 80. The";
 "     reverse of d is d+2, and 3&.";
@@ -68,12 +71,14 @@
 "  k  the ghost record being worked on, and in it   a  the ghost's cell   h  its";
 "     direction (4 more while it must turn back)   w  588 or 1176, its table of exits";
 "  x y  the column and row that P found   r  random state";
-"  m  ms per frame (the speed)";
+"  m  ms per frame (the speed)   n  the width of a cell on the screen: 1 or 2 columns";
 "Ghost states: 0 out, 1 frightened, 2 eyes going home, 3 waiting in the house, 4 leaving";
 "it. Ghost numbers: 0 Blinky (red), 1 Pinky (magenta), 2 Inky (cyan), 3 Clyde (yellow).";
 
-"Screen: board row y is screen line y+1, cell x is column 2x. The panel is at column 58;";
-"messages go on lines 22 and 23.";
+"Screen: board row y is screen line y, cell x is column n times x. Under the board,";
+"from column 0: line 21 the score, lives and level, line 22 the name and the keys,";
+"line 23 READY!, and GAME OVER with the question to play again. All of it is within";
+"32 columns.";
 
 "Routines";
 
@@ -93,7 +98,8 @@
 
 "P: ( cell -- )  put the cursor on a board cell, and set x and y to its column and row,";
 "   from the tables of rows and columns, 1764 and 2352 bytes past the cell (no division).";
-[P:1764+,:y!1+%2352+,:x!:+Y]
+"   The row is the screen line, and the column times n the screen column.";
+[P:1764+,:y!%2352+,:x!n@*Y]
 
 "U: ( cell -- cell' )  the tunnel. Its two ends, the only open cells in columns 0 and";
 "   27, are one place: arriving at either puts the mover at the other, still going the";
@@ -106,12 +112,16 @@
 "O: ( c -- )  set colour c unless it is set already (o); used by D, which changes it often";
 [O:o@-(:o!C0)(;0)]
 
-"M: ( -- )  show the lives and the level";
-[M I 6 58 5 58"/~LIVES /l/}/~LEVEL /j/}"$]
+"M: ( -- )  show the lives and the level on line 21, after the score. Neither ever";
+"   gets wider within a game (one bonus life at most), so only the end of the line";
+"   needs clearing.";
+[M I 21 23 21 14"/~LIVES /l/~LEVEL /j/}"$]
 
-"S: ( -- )  show the score, and give the bonus life the first time it passes 10,000.";
-"   s is the score in tens, so the 0 after /s makes it whole.";
-[S s@999>b@34-@0=&(1b@34-! 1l^; M 0) I 3 58"/~SCORE /s0/}"$]
+"S: ( -- )  show the score at the start of line 21, and give the bonus life the first";
+"   time it passes 10,000. s is the score in tens, so the 0 after /s makes it whole.";
+"   The score only grows within a game, and at most 6 digits end by column 12, so it";
+"   needs no clearing and never reaches LIVES at column 14.";
+[S s@999>b@34-@0=&(1b@34-! 1l^; M 0) I 21 0"/~SCORE /s0"$]
 
 "B: ( -- )  build the board for a new level and count its dots and pills in c.";
 "   The maze is the left half, 21 rows of 14 cells, pushed as 21 string addresses; the";
@@ -142,14 +152,15 @@
          :x@+,:35=(;88 0) :a@x@+. :a@27+x@-. :45=%42=|2&c^; 1x^14<);
       1~y^1~>)]
 
-"D: ( -- )  clear the screen and draw the board and the panel. For each row: the cursor";
-"   to its line, then each cell (a wall as # in blue, the rest in the normal colour),";
-"   and after every cell but the last the column between: # if this cell and the next";
-"   are both walls (88 + 88 = 176), else a space.";
-[D"/{"$ 0o! b@a! 0y! 1( y@1+0Y 0x! 1(
-         a@,:88=(;52O 35 0)(57O 0)' x@27<(a@,a@1+,+176=3&32+' 0) 1a^; 1x^28<)
+"D: ( -- )  clear the screen and draw the board and the text under it. For each row:";
+"   the cursor to its line, then each cell (a wall as # in blue, the rest in the";
+"   normal colour), and with two columns a cell, after every cell but the last the";
+"   column between: # if this cell and the next are both walls (88 + 88 = 176), else";
+"   a space.";
+[D"/{"$ 0o! b@a! 0y! 1( y@0Y 0x! 1(
+         a@,:88=(;52O 35 0)(57O 0)' x@27< n@2=&(a@,a@1+,+176=3&32+' 0) 1a^; 1x^28<)
       1y^21<)
-   I 10 58 9 58 1 58"/~NIBBLE/~i j k l  move/~q        quit"$ S M]
+   I 22 0"/~NIBBLE  i j k l move  q quits"$ S M]
 
 "J: ( -- )  draw the ghost of record k where the cursor is: a frightened ghost is a";
 "   blue /" (an @ on odd cycles in the last 9 of the fright, so it flashes), eyes";
@@ -245,13 +256,13 @@
 "   door going left, out; the others waiting in the house, facing up. The cells come";
 "   from 9qot plus 152 (209 265 263 268). For ghost number n above 0, n 0> is -1, so";
 "   0>2+ is direction 1 and 0>3& state 3; ghost 0 gets direction 2 and state 0.";
-"   Then draw them all, say READY! and wait a second (or until a key; n? leaves the key";
-"   and the time left, and both are dropped).";
+"   Then draw them all, say READY! on line 23 and wait a second (or until a key; n?";
+"   leaves the key and the time left, and both are dropped).";
 [A b@461+p! 2:d!t! 0:z!:f!:o!g! 1~i!
    0 1(:8*b@+32-k! :"9qot"+,152+b@+k@2+! :0>2+k@4+! :0>3&k@! :k@6+!
       k@2+@P J 1+:4<);
    p@P x@u!y@v! 51C 67'
-   I 22 23"/~READY!"$ 999?;; 22 23"/~/}"$]
+   I 23 0"/~READY!"$ 999?;; 23 0"/~/}"$]
 
 "Main program";
 
@@ -263,12 +274,14 @@
 "board built once, its exits: the bits of the neighbours below w (61 with the door shut,";
 "then 62 with it open), stored at the cell plus o (588, then 1176). Then 0? waits for a";
 "speed key ([3 stirs r) until it is 1 to 5: less 49 that is 0 to 4, tested unsigned";
-"(32768+ on both sides). Speed s gives m = 100 - 20(s-1) ms per frame.";
-"/{NIBBLE. Speed 1 (slow) to 5 (fast)?"$
+"(32768+ on both sides). Speed s gives m = 100 - 20(s-1) ms per frame. Then the width";
+"of a cell: a key 1 or 2 (49 or 50), less 48.";
+"/{NIBBLE/;/;Speed 1 (slow) to 5 (fast)?"$
 0 1( :b@+a! :28/ a@2352+. a@1764+. 1+:588<);
 B 588o! 61w! 1( 0 1( :b@+a! a@1+,w@<1& a@28-,w@<2&+ a@1-,w@<4&+ a@28+,w@<8&+ a@o@+.
       1+:588<); 1w^; 588o^1177<)
 1(0?49-:m!32768+32773<0=) 100m@20*-m!
+"/;Cells 1 or 2 wide? (1//2)"$ 1(0?:n!49= n@50=| 0=) n@48-n!
 
 "Game loop: one game per pass. Score 0, three lives, level 1, no bonus life yet.";
 1( 0s! 3l! 1j! 0b@34-!
@@ -296,7 +309,7 @@ B 588o! 61w! 1( 0 1( :b@+a! a@1+,w@<1& a@28-,w@<2&+ a@1-,w@<4&+ a@28+,w@<8&+ a@o
       "Board cleared: a pause, and the next level.";
       c@0=(999?;; 1j^; 0)
       c@0=)
-   I 23 0 22 23"/~GAME OVER/~Play again? (y//n) /}"$ 0? 121=)
+   I 23 0"/~GAME OVER  Play again? (y//n) /}"$ 0? 121=)
 
 "Say goodbye; [2 then puts the colours and the cursor back.";
 "/{Bye./;"$

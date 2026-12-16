@@ -180,23 +180,26 @@ TESTS += [
 # frames with no key. The pill takes the score to 500, the ghost to 700
 NIBBLE_GHOST = 'x8i11j11i41j5i11l11i11j5l17i11j23k11j11i11j29k11l41i9'
 
-def nibble(s):
+def nibble(s, width=b'2'):
     """A key sequence for Nibble written in frames, as for frames(), turned into
-    waits: a NUL (the wait for the speed key stirs the seed once), the speed key 3, one NUL for READY's pause, then each frame as
+    waits: a NUL (the wait for the speed key stirs the seed once), the speed key 3, the
+    width of a cell (2 unless given), one NUL for READY's pause, then each frame as
     a steady frame (a key and a NUL, or a NUL)."""
-    return b'\0' b'3\0' + steady(frames(s))
+    return b'\0' b'3' + width + b'\0' + steady(frames(s))
 
 
 TESTS += [
-    ('NIBBLE', 'eat dots', nibble('39q') + b'n', [b'SCORE 60', b'Bye.']),
+    ('NIBBLE', 'eat dots', nibble('39q') + b'n', [b'\x1b[17;27H\x1b[33mC', b'SCORE 60', b'Bye.']),
+    ('NIBBLE', 'eat dots, one column a cell', nibble('39q', b'1') + b'n',
+     [b'\x1b[17;14H\x1b[33mC', b'SCORE 60', b'GAME OVER  Play again? (y/n)', b'Bye.']),
     ('NIBBLE', 'eat a frightened ghost', nibble('7' + NIBBLE_GHOST[2:] + 'q') + b'n',
      [b'\x1b[34m"', b'SCORE 500', b'SCORE 700', b'Bye.']),
     # seed 13
-    ('NIBBLE', 'caught three times', b'\0' * 13 + b'3' + b'\0' * 5000 + b'n',
+    ('NIBBLE', 'caught three times', b'\0' * 13 + b'32' + b'\0' * 5000 + b'n',
      [b'LIVES 2', b'LIVES 1', b'LIVES 0', b'GAME OVER', b'Play again? (y/n)', b'Bye.']),
     ('NIBBLE', 'q quits', nibble('2q') + b'n', [b'Play again? (y/n)', b'Bye.']),
-    ('NIBBLE', 'speed key must be 1 to 5', waited(b'x9') + b'\0\0' b'3\0' + b'\0' * 8 + b'q\0\0\0n',
-     [b'Speed 1 (slow) to 5 (fast)?', b'Play again? (y/n)', b'Bye.']),
+    ('NIBBLE', 'speed key must be 1 to 5, width 1 or 2', waited(b'x9') + b'\0\0' b'3' + waited(b'x3') + b'\0\0' b'1\0' + b'\0' * 8 + b'q\0\0\0n',
+     [b'Speed 1 (slow) to 5 (fast)?', b'Cells 1 or 2 wide? (1/2)', b'Play again? (y/n)', b'Bye.']),
 ]
 
 

@@ -173,5 +173,5 @@ each jump starts its own random state from the seed.
 
 - Every routine's note gives its number, its stack effect and the scratch variables it uses. Since the scratch letters
   are shared, the notes are how to tell which routines may call which.
-- No comment holds a slash, so divisions are written out in words.
+- A slash in a comment is an escape, as in any string, so divisions are written out in words.
 - Where a note names a number (the tank, the normal stock N, and so on), it is one of the game's rules.

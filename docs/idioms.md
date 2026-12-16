@@ -566,7 +566,7 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | One-test range by wrapping | `32767+3~>` | True outside 1–32766: adding 32767 wraps 1–32766 onto −32768 to −3, and every other value onto −2 and up (TBSIZE) |
 | Unsigned compare | `32768+` on both sides, then `<` | Flipping both sign bits turns the signed compare unsigned (TINYBAS). Adding 32768 flips bit 15 as XOR would: its carry falls off the top |
 | Numbers past 32767 | `y@9999>( 10000~y^; 1x^; 0)` | Keep x×10000+y in two cells and carry (G2048, IDOL money); for full 32-bit numbers, the [Double kit](#double-kit) |
-| Percentage in 16 bits | `s@5*7/;` | s×1000/1400 reduced so it never overflows (GREED) |
+| Percentage in 16 bits | `s@10* w@2-5/; /;` | s×1000/(20(w−2)) reduced to s×10/((w−2)/5), so it never overflows: tenths of a percent of a field of 1400 or 600 cells (GREED) |
 | Fixed-point multiply without overflow | `[T :0<{%:0<}-m! :0<(~0)% :0<(~0) 100/n!k! 100/ :k@* % n@*100/; + % :n@* % k@*100* ++ m@(~0)]` | `( a b -- a*b/100 )` for values in hundredths. With a = 100aq+ar and b = 100bq+br, the product over 100 is 100·aq·bq + aq·br + ar·bq + ar·br/100, and no part overflows unless the answer does; m keeps the sign, truncating toward zero (B8SCALC) |
 | Fixed-point divide without overflow | `[Q :0<{%:0<}-m! :0<(~0)% :0<(~0)k! k@/n! 2 1( { 0 0 10 1( { :k@n@-<0=( k@n@-- %1+% 0)( n@+ 0) } 1-:); n! %10*+ } 1-:); m@(~0)]` | `( a b -- a*100/b )`: the whole quotient, then two digits by long division. 10 × the remainder can overflow, so the remainder is added ten times modulo the divisor (as acc − (d − r) once acc ≥ d − r), counting the wraps (B8SCALC) |
 | Random pick that skips the current one | `63R:5G@<0=-` | Adds 1 to any roll at or above the current value (IDOL) |
@@ -896,7 +896,7 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | Border ring | `100_b!` for an 8×8 board in 10×10 | Neighbours are fixed offsets and walks stop at the border, with no edge tests (REVERSI, MINES, BATTLE, LIFE, GREED, DUNGEON) |
 | A spare column | 9 columns for 7 cells | A step off the right edge lands on a dead cell, never the next row (CONNECT4) |
 | Torus by mask | `511&` after each step | A 32×16 grid that wraps with one AND (DUEL; SNAKE keeps the 511 in a variable) |
-| Index to row and column | `[P 72/Y]` with `[Y"/~"$]` | One `/` gives row and column in the order `/~` takes them, so a board as wide as the screen needs no arithmetic at all (GREED; ROBOTS and BATTLE add offsets first) |
+| Index to row and column | `[P w@/Y]` with `[Y"/~"$]` | One `/` by the row length w gives row and column in the order `/~` takes them, so a board drawn at the top left, one screen column a cell, needs no arithmetic at all (GREED; ROBOTS and BATTLE add offsets first) |
 | Neighbour offsets as text | `"456EGVWX"+,70-` | The offsets stored as characters plus a bias (MINES) |
 | Allocate and clear in one loop | `0_g!512 1(0 1_.1-:);` | Takes the heap a byte at a time, storing 0 (SNAKE, DUEL) |
 | Two bytes in one store | `2573 2_!` | Allocates and stores CR and LF as one cell, 13 + 256 × 10, low byte first: the end of each row of a text buffer (MAZE in tweet280) |
@@ -1125,7 +1125,7 @@ The games share a few shapes: a frame is a steady timed key wait, end conditions
 | Flood fill without recursion | Sweep until nothing changes, or keep an explicit stack | Recursion can pass the 64 return-stack entries every build guarantees (MINES) |
 | A maze by random walk | Step two cells at a time at random; on a cell never visited, open the wall crossed; stop when every cell is visited | Aldous–Broder: a perfect maze with no bias, in one loop with no stack, about 80 characters. Slow, as the walk wanders to find the last cells (MAZE in tweet280) |
 | Closest exit, no distances | `E:Z&:(%;0)(;0) "0011221133112211"+,48-` | On a grid every step changes the across-plus-down distance by one, so the exit closest to a target is the first one, in the tie order, that heads toward it. E gives the open exits as bits, Z the ways toward the target; AND them, fall back to all exits if none is left, and a 16-character string gives each mask's first bit (NIBBLE) |
-| Tables instead of a division | `:1764+,:y!1+%2352+,:x!` | The row and column of every cell, kept in tables a fixed distance past the board: two fetches in place of a division by the row length on every move (NIBBLE) |
+| Tables instead of a division | `:1764+,:y!%2352+,:x!` | The row and column of every cell, kept in tables a fixed distance past the board: two fetches in place of a division by the row length on every move (NIBBLE) |
 | One mover per frame | Frame 0 of a cycle moves the player, frames 1 to 4 the ghosts | Every step of the player has the same work between, so it moves evenly even where the work is slow (NIBBLE) |
 | Catch up on arrival | Update a place from the day you last saw it | Nothing runs for places you aren't at (IDOL) |
 | Play again | `K 121=)` | The outer loop's flag is whether the key was y (all) |

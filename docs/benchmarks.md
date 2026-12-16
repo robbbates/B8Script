@@ -170,7 +170,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/GREED` | 5 | 9 |
 | `games/MERCHANT` | 4 | 9 |
 | `games/MINES` | 6 | 9 |
-| `games/QUBIC` | 5 | 9 |
+| `games/QUBIC` | 9 | 9 |
 | `games/FIFTEEN` | 5 | 8 |
 | `games/HANGMAN` | 4 | 8 |
 | `games/LIFE` | 5 | 8 |

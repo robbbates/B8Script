@@ -55,7 +55,7 @@ KEYS = {
     'games/DUNGEON.B8S': (['. w .', 'a s d'], ['p', 'q', 'y n']),
     'games/FIFTEEN.B8S': (['. w .', 'a s d'], ['q']),
     'games/G2048.B8S': (['. w .', 'a s d'], ['q']),
-    'games/GREED.B8S': (['q w e', 'a . d', 'z x c'], ['h', 'Q']),
+    'games/GREED.B8S': (['q w e', 'a . d', 'z x c'], ['3 7', 'h Q', 'y n']),
     'games/HANGMAN.B8S': ([], ['y n']),
     'games/IDOL.B8S': (['c m y', 'k l f', 'r t v'], ['w ?', 's q', 'b x', 'Ret n']),
     'games/KLONDIKE.B8S': (['1 2', '3 4', '5 6', '7 .'], ['d w f', 'h q']),

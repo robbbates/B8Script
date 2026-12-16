@@ -36,8 +36,15 @@ Write and change the `.TXT`, and make the `.B8S` from it, never the other way. S
 
 **A comment is a string dropped at once:** `"text";`. It does nothing, but in the `.TXT` it is still read each time it runs.
 
-- **Comment before, not inside.** Put a word's notes just before its definition, and a loop's before the loop. A comment inside the innermost loop of a hot word slows the `.TXT` on every pass.
-- **Open with what the program is**: the game, its rules, its keys, the screen size it needs.
+- **Comment before, not inside.** Put a word's notes just before its definition, and a loop's explanation above the loop. A comment inside a loop runs on every pass, so it slows the `.TXT` each time round.
+- **Open with what the program is**: the game, its rules, its keys, the screen size it needs. In the opening comment, plain prose is flush left, and a keyed list (`Statements:`, `Errors:`, `Keys:`) gives its entries' second and later lines a two-space hanging indent:
+
+  ```text
+  "Errors: WHAT? (syntax)  HOW? (no such line, divide by 0, RND(0), RETURN or NEXT";
+  "  without GOSUB or FOR)  SORRY (out of memory, which ends at the heap limit, or";
+  "  stack)  BREAK (Ctrl-C while running).";
+  ```
+
 - **Then a Variables block**, one line per variable or group, saying what each holds and which words use it as scratch:
 
   ```text
@@ -48,6 +55,7 @@ Write and change the `.TXT`, and make the `.B8S` from it, never the other way. S
   ```
 
 - **Then sections**, each opened by a one-word comment: `"Routines";`, `"Main program";`.
+- **Setup code that has to sit between word definitions** gets a comment saying why it sits there: a word above it has to exist first, or a word below it reads what it sets up. For example, EVENTS sets its end event `[2` before anything else runs, "so that it is set however the tour ends", and FORM builds each form's table of methods (`3F n!`) right after the words that go in it, because the next form borrows from that table.
 - **Say why, not what,** where the code is clear: `"one division gives both row and column"` helps; `"divide by 40"` doesn't.
 - **A slash in a comment** needs doubling only right before the closing quote, where it would escape the quote: a comment that ends in a slash ends in `//`. A single slash anywhere else is fine, as in `"How it works: docs/programs/CHESS.md"`, since a comment is never printed.
 - **A note for the stripped program** starts with `!`, which `b8strip.py` keeps: `"! K tests Break key.";`. Keep one only to mark a setting a user may need to change for their own machine, so that someone holding only the `.B8S` can find it. Make it one short line, and put the explanation in an ordinary comment, which the strip drops. Every other comment is ordinary.
@@ -148,6 +156,15 @@ That is the indentation rule above at work: each line ends with `)(`, which leav
      "Energy /e"$ L 0)
   ```
 
+- **The fast switch** `:N=:( ;; work 1 0)\` tests the selector against N, does the case's work and leaves the word, so no case falls through to the next. Write one case per line, at the body's level, since each line closes its own block:
+
+  ```text
+  [F 1~y^,
+     :16=:( ;; + 1 0)\
+     :17=:( ;; - 1 0)\
+     :24=:( ;; * 1 0)\
+  ```
+
 - **Else-if by nesting** adds a step for each level, so it drifts right. Prefer the flat case ladder ([Control flow](idioms.md#control-flow) in idioms.md) for more than two levels.
 - **Use `)(` for an else**, not the old copied flag (`:( then 0)0=( else 0)`).
 - **A guard clause** leaves a word early on its own line, at the top of the body: `[T t@1<:( "No torpedoes left."$ L 0)\`.
@@ -195,7 +212,7 @@ That is the indentation rule above at work: each line ends with `)(`, which leav
 - [ ] `)(` at the end of a line, never split; one case per line in a chain.
 - [ ] `-(` for not-equal; true stored as 1 where it is only tested.
 - [ ] `{ }` balanced inside every block.
-- [ ] No comments inside hot loops.
+- [ ] A loop's explanation above the loop, not inside it.
 - [ ] The `.B8S` made from the `.TXT` with `b8strip.py`, and both run.
 
 [↑ Back to top](#b8script-style)

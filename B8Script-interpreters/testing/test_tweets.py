@@ -260,8 +260,8 @@ TESTS = {'tweet140': [
     # at once rolls a 2, a wait that runs out a 1, and one that leaves 32765 a 6
     ('PIG', 'pig, then hold at 102', Timed(b'r', (b'', 0, 32767), *[(b'r', 32765, 32767)] * 17, b'h'),
      [b'PIG to 100', b'bank 0 turn 2 roll 1', b'bank 0 turn 96 roll 6', b'bank 0 turn 102 roll 2 turns\r\nPIG to 100, h=hold\r\nbank 0 turn 0 roll '], None),
-    ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20 + b',' + N * 3 + b',' + N * 3 + b',' + N * 5,
-     [b'\x1b[9;10HO', b'\x1b[1;14HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
+    ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20,
+     [b'\x1b[1;2HO', b'\x1b[16;6HO\x1b[1;6HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
     # Lights Out: the 15-press solution of the all-on board, in both cases
     ('LIGHTS14', 'solve it', b'abfgijmnoqrsvwy', [b'\x1b[1;1HA\x1b[1;2HB', b'\x1b[1;1Ha', b'\x1b[5;5Hy 15'], 'end'),
     ('LIGHTS14', 'upper case, stray keys', b' 0ABFGIJMNOQRSVWY0', [b'\x1b[5;5Hy 18'], 'end'),

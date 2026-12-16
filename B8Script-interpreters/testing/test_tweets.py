@@ -8,8 +8,11 @@ same code as the NAME.B8S (b8strip.py --same). Each test types a fixed key seque
 a checked reference build, as test_games.py does (a NUL is a key that hasn't
 come yet), and checks that the run prints the expected texts and stops without
 an error report, on both versions, which must print exactly the same. A test
-marked 'end' must also reach the end of the program,
-not just run out of keys, and leave the data stack empty. --all adds the slow
+marked 'end' must also reach the end of the game,
+not just run out of keys, and leave the data stack empty. A game that starts again
+on a key ends at that key's wait, with only the wait's count on the stack: its
+first ? (a title that waits for a key, inside the game's loop), or the last ?
+when its code ends with ?) (a key after the end goes round again). --all adds the slow
 checks: that Tic-tac-toe never loses (it plays every legal line against it), and
 that Chomp's table matches a Python solver on all 330 positions.
 See docs/tweets.md for the games themselves.
@@ -33,6 +36,15 @@ class Play(Ref):
             self.waiting = True
             raise NeedKey
         super().step()
+
+
+def at_restart(r, src):
+    """The run stopped at the wait for the key that starts the game again: the
+    title's 32767? (the code's first ?), or the 0? that ends the code, with only
+    that ?'s count on the stack."""
+    code, at = strip(src), r.ip - r.prog_at
+    return r.waiting and (r.ds == [32767] and at == code.index(b'?') or
+                          r.ds == [0] and code.endswith(b'?)') and at == code.rindex(b'?'))
 
 
 def path(folder, game, ext='.B8S'):
@@ -153,6 +165,25 @@ def kingdom(extra):
     return keys
 
 
+def blackjack(seed, plan):
+    """Keys for Blackjack: the seed key, then a NUL for each pause before a hand is
+    dealt (it waits out its second) and the next of plan's keys at each h?, until
+    plan runs out."""
+    code = open(path('tweet280', 'BLACKJCK'), 'rb').read()
+    pause = code.index(b'999?') + 3
+    keys = b''
+    while True:
+        r, out = play('tweet280', 'BLACKJCK', seeded(seed, keys))
+        if not r.waiting:
+            return seeded(seed, keys)
+        if r.ip - r.prog_at == pause:
+            keys += N
+        elif plan:
+            keys, plan = keys + plan[:1], plan[1:]
+        else:
+            return seeded(seed, keys)
+
+
 def maze(seed, bumps=b''):
     """Keys for Maze: the seed key, any bumps (keys that hit a wall), then the
     shortest way out from place 78, found by a breadth-first search of the maze as
@@ -220,11 +251,13 @@ TESTS = {'tweet140': [
     # table starts at 0, so it expects rock and plays paper until it learns
     ('RPS', 'it learns 1 2 3', b'1231231231231231231231', [b' -5'], 'end'),
     ('RPS', 'beat its prediction', b'33323', [b'? SP 1', b'? SP 5'], 'end'),
-    ('SIMON', 'eight rounds', simon(7, 8), [b'88544163', b'score 8'], 'end'),
+    # Simon: each round's line is wiped before the flash and before the typing
+    ('SIMON', 'eight rounds', simon(7, 8), [b'\r\x1b[K8854416\r\x1b[K88544163\r\x1b[K', b'999999999 score 8\r\nSIMON key'], 'end'),
+    ('SIMON', 'a key starts the next game', simon(7, 2) + b'k\09', [b' score 2\r\nSIMON key', b'9 score 0\r\nSIMON key'], 'end'),
     # Pig: the roll is the key's timing, the ms left of 32767, mod 6, plus 1: a key
     # at once rolls a 2, a wait that runs out a 1, and one that leaves 32765 a 6
     ('PIG', 'pig, then hold at 102', Timed(b'r', (b'', 0, 32767), *[(b'r', 32765, 32767)] * 17, b'h'),
-     [b'PIG to 100', b'0+2 1', b'0+96 6', b'2 turns'], 'end'),
+     [b'PIG to 100', b'bank 0 turn 2 roll 1', b'bank 0 turn 96 roll 6', b'bank 0 turn 102 roll 2 turns\r\nPIG to 100, h=hold\r\nbank 0 turn 0 roll '], None),
     ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20 + b',' + N * 3 + b',' + N * 3 + b',' + N * 5,
      [b'\x1b[9;10HO', b'\x1b[1;14HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
     # Lights Out: the 15-press solution of the all-on board, in both cases
@@ -265,12 +298,20 @@ TESTS = {'tweet140': [
     # Tic-tac-toe: it opens in the centre; --all checks every line
     ('TICTAC', 'it wins a sloppy game', b'1739', [b'\r\n.O.', b'OOO', b' I win'], 'end'),
     ('TICTAC', 'it blocks a fork', b'2938', [b' I win'], 'end'),
-    ('BLACKJCK', 'eleven hands', seeded(1, b'hs' * 8),
+    ('BLACKJCK', 'eleven hands', blackjack(1, b'hs' * 8),
      [b'$100 You QA 21 Me 4KA4 19', b'$90 You 5A 16 h? Me K59 24', b'$100 You K9 19 h?8 27'], None),
+    ('BLACKJCK', 'broke, then a key deals again', blackjack(1, b'h' * 30),
+     [b'$10 You 2J 12 h?2 14 h?5 19 h?4 23 Me 2K6 18\r\nBLACKJACK key\r\n$100 You 62'], None),
     ('COPTER', 'flap and crash', frames(b'\0\0\0k' * 30), [b'COPTER', b'CRASH! score 10'], 'end'),
-    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[21;', b'\x1b[22;1Hscore 1'], 'end'),
-    ('HANGMN28', 'guess it', seeded(1, b'binary'), [b'B_____ 0/6 ?', b'BINARY won'], 'end'),
-    ('HANGMN28', 'six misses', seeded(1, b'zqxjvw'), [b'______ 5/6 ?', b'BINARY lost'], 'end'),
+    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[22;1H1', b'\x1b[21;29Ho'], 'end'),
+    ('BRKOUT28', 'the right half sends it right', b'l' * 25 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;26H ==== \x1b[22;1H1\x1b[19;31Ho'], None),
+    ('BRKOUT28', 'the left half sends it left', b'l' * 28 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;29H ==== \x1b[22;1H1\x1b[19;29Ho'], None),
+    ('BRKOUT28', 'a key starts the next game', N * 26 + b'k' + N * 26, [b'\x1b[21;29Ho', b'\x1b[H\x1b[J\x1b[4;33H#', b'\x1b[21;29Ho'], 'end'),
+    # Hangman: seed 1 picks TOGGLE, word 1 of 12; a key at once (32767) picks word 7
+    ('HANGMN28', 'guess it', seeded(1, b'toggle'), [b'T_____ 0/6 ?', b'TOGGLE won'], 'end'),
+    ('HANGMN28', 'six misses', seeded(1, b'zqxjvw'), [b'______ 5/6 ?', b'TOGGLE lost'], 'end'),
+    ('HANGMN28', 'a key starts the next game', seeded(1, b'toggle') + b'kTHREAD',
+     [b'TOGGLE won\r\nHANGMAN key\r\n______ 0/6 ?', b'THREAD won\r\nHANGMAN key'], 'end'),
     # Maze: walls hold; the shortest way out gets out, each maze with its own length
     # (the first maze's is 113, where the binary tree's was always 53); a bump counts
     ('MAZE', 'walls hold', seeded(1, b'iiiillll'), [b'#######################################\r\n#', b'\x1b[2;38H@'], None),
@@ -373,7 +414,7 @@ if __name__ == '__main__':
             r, out = play(folder, game, keys)
             r2, out2 = play(folder, game, keys, ext='.TXT') if os.path.exists(path(folder, game, '.TXT')) else (r, out)
             miss = [t for t in texts if t not in out]
-            ended = not r.waiting and not r.ds
+            ended = not r.waiting and not r.ds or at_restart(r, open(path(folder, game), 'rb').read())
             ok = not miss and r.error is None and (ended or end != 'end') and r2.error is None and out == out2
             if out != out2:
                 print('      B8S and TXT differ')

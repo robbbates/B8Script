@@ -73,7 +73,8 @@ the screen and shows every value; Cancel says so.
 
     [ OK ]  [ Cancel ]
 
-  Tab: next   + - Space: change   Return: press   Esc: cancel
+  Tab: next   j l Space: change
+  Return: press   Esc: cancel
 ```
 
 Six kinds of widget, each answering three messages:

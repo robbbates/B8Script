@@ -2,7 +2,7 @@
 
 Read this first when a new coordinating chat starts, then `notes/ROADMAP.md`. The coordinator is the chat Robb talks
 to between stages: it writes the stage prompts, checks each stage's pull request, lays out decisions for him, and
-records what he decides. **Updated 2026-12-15, at the end of the fourth coordinator chat.**
+records what he decides. **Updated 2026-12-15, at the end of the fifth coordinator chat.**
 
 ## How the work runs
 
@@ -68,22 +68,30 @@ records what he decides. **Updated 2026-12-15, at the end of the fourth coordina
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** nothing. PR 126 (the CHESS verify, the Windows `n?` fix, the bracketed board, CHESS.md and these notes)
-waits for Robb to merge it.
+**Running:** `game-fixes.md` (Opus medium), from Robb's play-testing, started 2026-12-15 evening. When its PR comes:
+check every tweet is within its limit (`test_tweets.py`), TRON either made a game in 140 or retired everywhere, the
+restart list (got it, had it, couldn't), and each game's size; then update the ROADMAP (Next, Landed, the play-test
+list: every game it changed goes on it, with what to try).
 
-**Ready to start:** `game-fixes.md` (Opus medium), from Robb's play-testing. Then `program-overviews.md` (Opus
-medium): not side by side, since both edit full-size games' `.TXT` files (restart; the overview links) and
-`games/README.md`.
+**Next:** `program-overviews.md` (Opus medium), after game-fixes lands: both edit full-size games' `.TXT` files and
+`games/README.md`, so not side by side. `docs/programs/CHESS.md` is already written.
 
 **Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.
 `CHESS.TXT` must not grow: `ref.py` leaves it only about 660 bytes for move lists, and depth 5 needs 562.
 
 **Waiting on Robb:**
+- HOPPER's speed: he tunes it himself at his PC (line 53 of its `.TXT`: `320`; `256` is about 20% faster). If he
+  gives a number instead, put it in, strip, and run HOPPER's tests;
 - his play-testing (the list in the ROADMAP): the real-time games all feel different since PR 121;
 - the INVADERS speed number (now `s@9*`, line 56 of its `.TXT`);
 - a look at the web player's menu taglines (`TAG` in `web/build.py`).
 
 **Decided 2026-12-15** (all built unless said):
+- CHESS's board framed, with `[ ]` round each dark square (PR 126); `CHESS.TXT` must not grow (move-list room);
+- the tweets keep their mix of seeds; `32767?%;` is a byte-saver to reach for when a program runs short, and a
+  timeout that starts the game is fine (attract mode, or restart) (PR 127, idioms.md);
+- from play-testing: INVADERS gets bombs (score and text may go); TRON made a game in 140 or retired, never moved to
+  tweet280; a key restarts every game that fits, never over a tweet's limit; PIG's line labelled (game-fixes.md);
 - `n?` leaves `( key rest )`: steady frames, `32767?%;` seeds (PR 121);
 - the escapes `/` + 20h–3Fh (but `/`, `"`, `;`) reserved for a 1.x;
 - the Double kit; the Objects idiom, with FORM in `programs/` as its demo;

@@ -12,22 +12,18 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
+Robb played every full-size game (2026-12-15): all good but WUMPUS, whose instructions scroll off the screen.
+
 - From the game fixes (PR 130): BRKOUT28 (paddle steering, 200 ms), INVADERS (bombs, the speed as it comes down:
-  `4R` is 16 ms a line), BLACKJCK's pause, PIG's labels,
-  SIMON on one line, HANGMN28's words; any key at the end of a tiny game, y at the end of DUNGEON, IDOL, MERCHANT
-  and SUPERTRK
+  `4R` is 16 ms a line), BLACKJCK's pause, PIG's labels, SIMON on one line, HANGMN28's words; any key at the end of a
+  tiny game
 - CHOMP and WORDY (tweet280; PR 107)
-- Every real-time game, now on a steady frame (PR 121): SKI, SNAKE, DUEL, COPTER, HOPPER, BREAKOUT, TETRIS, NIBBLE
-- HANGMAN, now with a hundred hidden words (PR 114)
-- REVERSI, which now thinks on your time (PR 113): try taking a while over a move, then playing fast
-- EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
-- B8SCALC, now in `programs/` and the web player (PR 111): A1 references, ERR cells, Ctrl-C in a formula
-- FORM, the Objects demo, now in `programs/` and the web player (l and j change values)
+- The tweets' real-time games, on a steady frame (PR 121): SKI, SNAKE, DUEL, COPTER
 - HOPPER at its new speed (256) and its new traffic: every lane the same seven cars in runs, out of step
-- HURKLE, each guess now starting at the left edge
-- LIGHTS14, now the random start (LIGHTR14 renamed; the all-on start and LIGHTK retired)
-- CHESS, which thinks on your time (PR 124) and has the bracketed board (PR 126): take a while over a move, then play
-  the move it expected
+- HURKLE, each guess now starting at the left edge, `?` its start prompt
+- LIGHTS14, now the random start
+- EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
+- FORM, the Objects demo (l and j change values)
 
 ## To review with Robb
 
@@ -39,9 +35,8 @@ big enough). Still open:
 
 ## Next
 
-- **PR 129 brought up to date, HURKLE's prompt, TRON retired** ([prompts/after-fixes.md](prompts/after-fixes.md)):
-  HOPPER's traffic and 256 ms, LIGHTS14 as the only Lights Out tweet, HURKLE's guesses on new lines with `?` as its
-  prompt, TRON deleted (Robb, 2026-12-15). Sonnet high. Replaces PR 129.
+- **WUMPUS's instructions in pages** ([prompts/wumpus-help.md](prompts/wumpus-help.md)): they scroll off a 24-line
+  screen (Robb, 2026-12-15). A key between pages, a clear screen before the game. Sonnet high.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
@@ -89,6 +84,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: PR 131, PR 129 brought up to date (it replaces 129, closed): HOPPER's 256 ms and `7267` traffic,
+  LIGHTS14 the random start (the all-on start and LIGHTK gone), HURKLE's guesses on new lines with `?` as its prompt
+  (140, keeps the restart), TRON retired (Robb). 50 games: 24 full-size, 26 tweets.
 - 2026-12-15: PR 130, the game fixes from Robb's play-testing: SIMON on one line, BRKOUT28 without trails (200 ms,
   the paddle's half steers the ball), INVADERS with bombs (title and count gone for room), TRON speeding up (then retired
   by Robb), HANGMN28's twelve words hidden, BLACKJCK's pause, PIG's labelled line. A key restarts 21 games

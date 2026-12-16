@@ -69,12 +69,14 @@ B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says 
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
 **Running:** nothing. PR 131 (PR 129 brought up to date, HURKLE, TRON retired) is ready to merge; PR 129 closed.
-`wumpus-help.md` (Sonnet high) is ready to start; it can run beside program-overviews only if that stage leaves
-WUMPUS alone (it is under 2.5 KB, so it should).
+Ready to start once it is merged, side by side: `wumpus-help.md` (Sonnet high) and `small-survey.md` (Sonnet
+medium). Then the fitting stages, laid out from the survey's table (Robb chose small screens before 1.0: easy ones,
+plus GREED, QUBIC, NIBBLE). Still Robb's to decide: a size choice asked at start or set in the source (GREED, NIBBLE),
+and MINES's layout.
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
 build nothing in the coordinator chat; small fixes go to a stage too.
 
-**Next:** `program-overviews.md` (Opus medium), once PR 131 is merged: both edit full-size games' `.TXT` files and
+**Next:** `program-overviews.md` (Opus medium), after the fitting stages: both edit full-size games' `.TXT` files and
 `games/README.md`, so not side by side. `docs/programs/CHESS.md` is already written.
 
 **Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.

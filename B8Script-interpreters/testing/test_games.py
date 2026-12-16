@@ -105,24 +105,24 @@ WIN2048 = (
 TESTS += [
     # Seed 278 starts with 2s in the top left and bottom right cells. Each key must
     # move them its own way (upper case too); the cell rubbed out shows which way
-    ('G2048', 'W slides up', b'\0' * 278 + b'xW', [b'\x1b[6;28H   2   ', b'\x1b[18;28H       ']),
-    ('G2048', 's slides down', b'\0' * 278 + b'xs', [b'\x1b[18;4H   2   ', b'\x1b[6;4H       ']),
-    ('G2048', 'a slides left', b'\0' * 278 + b'xa', [b'\x1b[18;4H   2   ', b'\x1b[18;28H       ']),
-    ('G2048', 'd slides right', b'\0' * 278 + b'xd', [b'\x1b[6;28H   2   ', b'\x1b[6;4H       ']),
+    ('G2048', 'W slides up', b'\0' * 278 + b'xW', [b'\x1b[5;23H  2   ', b'\x1b[17;23H      ']),
+    ('G2048', 's slides down', b'\0' * 278 + b'xs', [b'\x1b[17;2H  2   ', b'\x1b[5;2H      ']),
+    ('G2048', 'a slides left', b'\0' * 278 + b'xa', [b'\x1b[17;2H  2   ', b'\x1b[17;23H      ']),
+    ('G2048', 'd slides right', b'\0' * 278 + b'xd', [b'\x1b[5;23H  2   ', b'\x1b[5;2H      ']),
     # seed 1: the keys s a d w over and over leave no move after 40 rounds
-    ('G2048', 'no more moves', b'\0x' + b'sadw' * 40 + b'n', [b'No more moves. Score 1416. Play again?', b'Bye.']),
+    ('G2048', 'no more moves', b'\0x' + b'sadw' * 40 + b'n', [b'No more moves. Score 1416.\x1b[K\r\nPlay again?', b'Bye.']),
     ('G2048', 'make 2048', b'\0' * 6 + b'x' + WIN2048 + b'qn',
-     [b'You made 2048! Keep going', b' 2048 ', b'Score 24200. Play again?', b'Bye.']),
+     [b'You made 2048! Keep going.', b' 2048 ', b'Score 24200.\x1b[K\r\nPlay again?', b'Bye.']),
 ]
 
 
 # Minesweeper, seed 1 (the NUL first), first cell (7,7): visit every cell row by row from the
 # top left and open each one that has no mine, as laid out by that seed (read from the game)
 MINES_ROWS = [
-    '...*..........*.', '*......**.......', '......*.*.....*.', '..*........*....',
-    '*.......*..*....', '*........**.....', '................', '.*.............*',
-    '.......*........', '..*............*', '.*..**.**......*', '*...*...*..*..*.',
-    '................', '.*.*...*........', '*...*...........', '...*..*....*....']
+    '.....*.*.......', '.**........*.*.', '..*...........*', '..*............',
+    '*.*......**....', '....**.........', '...............', '......*.....*..',
+    '...*........*..', '...........*..*', '.***..*.....**.', '*....*.*...*...',
+    '...............', '...*...*..*....', '...........*..*', '*.......*......']
 
 
 def sweep():
@@ -130,7 +130,7 @@ def sweep():
     for y, row in enumerate(MINES_ROWS):
         if y:
             keys += b's'
-        for xx in (range(16) if y % 2 == 0 else range(15, -1, -1)):
+        for xx in (range(15) if y % 2 == 0 else range(14, -1, -1)):
             keys += b'd' * (xx - x) + b'a' * (x - xx)
             x = xx
             keys += b' ' if row[xx] == '.' else b''
@@ -140,8 +140,8 @@ def sweep():
 TESTS += [
     ('MINES', 'clear the field', sweep() + b'n', [b'You cleared the field!', b'Bye.']),
     # seed 0 (no NUL first), with a mine where the last cell is opened
-    ('MINES', 'flags, then a mine', b'x ' + b'w' * 7 + b'a' * 4 + b'f af' + b'd' * 6 + b'ffd n',
-     [b'Mines 39', b'Mines 38', b'Mines 37', b'BOOM! You hit a mine.', b"\x1b[4;11H'", b'\x1b[4;9HX', b'Bye.']),
+    ('MINES', 'flags, then a mine', b'x ' + b'w' * 7 + b'a' * 5 + b'f af' + b'd' * 11 + b'ffa n',
+     [b'Mines 37', b'Mines 36', b'Mines 35', b'BOOM! You hit a mine.', b"\x1b[4;6H'", b'\x1b[4;4HX', b'Bye.']),
 ]
 
 
@@ -247,11 +247,13 @@ KLONDIKE_WIN = (
 
 TESTS += [
     ('KLONDIKE', 'all 52 home', b'\0' b'1' + KLONDIKE_WIN.encode() + b'n',
-     [b'KS Kh Kd KC', b'All 52 are home. You win!', b'Bye.']),
+     [b'\x1b[3;22HKS\x1b[3;25HKh\x1b[3;28HKd\x1b[3;31HKC', b'All 52 are home. You win!\x1b[6;1HPlay again?', b'Bye.']),
     ('KLONDIKE', 'bad moves', waited(b'x1') + b'73w3wf1f1xqn',
-     [b'KLONDIKE   draw 1', b"That doesn't go there.", b'The waste is empty.', b'Bye.']),
+     [b'KLONDIKE  draw 1', b"That doesn't go there", b'The waste is empty', b'Bye.']),
+    ('KLONDIKE', 'the keys on h, and back', waited(b'x1') + b'hxqn',
+     [b'KLONDIKE keys', b'So w 3, or 2 f, or 7 1.', b'Press a key.\x1b[H\x1b[JKLONDIKE  draw 1', b'Bye.']),
     ('KLONDIKE', 'draw three, turn the waste over', b'\0' b'3' + b'd' * 9 + b'qn',
-     [b'TS Qd 6C', b'\x1b[3;3H  \x1b[3;6H0 ', b'Bye.']),
+     [b'TS Qd 6C', b'\x1b[3;1H  \x1b[3;4H0 ', b'Bye.']),
 ]
 
 
@@ -263,7 +265,7 @@ LIGHTS_WIN = b'\0' * 4 + b'xddww aaas ds \0ydw as aass ddd d \0yaaww d d ds s d 
 TESTS += [
     ('LIGHTS', 'three levels', LIGHTS_WIN + b'n',
      [b'Made with 3 presses.', b'Level 2', b'Made with 5 presses.', b'Level 3', b'Made with 7 presses.',
-      b'All out in 7 moves! Next level?', b'Bye.']),
+      b'All out in 7 moves!\x1b[22;5HNext level?', b'Bye.']),
     ('LIGHTS', 'a new puzzle, then quit', b'\0x  n q',
      [b'Level 1    Moves 2', b'Level 1    Moves 0', b'Bye.']),
 ]
@@ -274,9 +276,9 @@ TESTS += [
 # from the game. Then giving up
 TESTS += [
     ('FIFTEEN', 'the 8-puzzle', waited(b'x3') + b'awdwasdsawawddsaasddwasawwn',
-     [b'Moves 26', b'Solved in 26 moves! Play again?', b'Bye.']),
+     [b'Moves 26', b'Solved in 26 moves!\r\nPlay again?', b'Bye.']),
     ('FIFTEEN', 'the 15-puzzle', waited(b'xy') + b'assddwwwasddwaaasdddsawdssawdwasaasdwwasdwwasssdwdwdsawasddwasawawn',
-     [b'Moves 66', b'Solved in 66 moves! Play again?', b'Bye.']),
+     [b'Moves 66', b'Solved in 66 moves!\r\nPlay again?', b'Bye.']),
     ('FIFTEEN', 'three slides down, the rest blocked, give up', waited(b'xy') + b'wwwwwwddddddqn',
      [b'Moves 3', b'Play again?', b'Bye.']),
 ]

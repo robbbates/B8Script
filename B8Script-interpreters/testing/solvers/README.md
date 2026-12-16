@@ -30,7 +30,7 @@ When the game needs new moves:
 | `solve_BREAKOUT.py` | BREAKOUT, "clear the wall": a bot that reads the ball and bricks each frame and places the paddle | `solve_BREAKOUT.py`: `BREAKOUT_WIN` (a number is that many frames with no key) |
 | `solve_FIFTEEN.py` | FIFTEEN, the 3×3 and 4×4 wins: breadth-first search, and weighted A* | `solve_FIFTEEN.py`: each board, its keys and their number |
 | `solve_G2048.py` | G2048, "make 2048": a model of the game that knows every tile to come | `solve_G2048.py SEED [DEPTH]` (lookahead), or `solve_G2048.py SEED DEPTH WIDTH`: a beam search that keeps WIDTH boards (the test's win: `solve_G2048.py 6 2 300`) |
-| `solve_GREED.py` | GREED, "no moves left": takes the move that leaves the most moves next | `solve_GREED.py`: the keys, the score and the percentage |
+| `solve_GREED.py` | GREED, "no moves left" and "the narrow field": takes the move that leaves the most moves next | `solve_GREED.py [3\|7]`: the keys, the score and the percentage, on the narrow field (3) or the wide one (7, the default) |
 | `solve_KLONDIKE.py` | KLONDIKE, "all 52 home" (draw one): a search on a model of the deal | `solve_KLONDIKE.py [SEED [DRAW]]`: `KLONDIKE_WIN` |
 | `solve_LIGHTS.py` | LIGHTS, "three levels": the fewest presses for each level | `solve_LIGHTS.py [SEED]` (the test uses 4): `LIGHTS_WIN` |
 | `solve_MAZE3D.py` | MAZE3D, sizes 1 and 3 walked out: the shortest way out, forward and turns only | `solve_MAZE3D.py`: `MAZE3D_1` and `MAZE3D_3`, steps and keys |

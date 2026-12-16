@@ -13,7 +13,7 @@ Run from the root of the repository. Both use the reference interpreter (`B8Scri
 | `screen.py` | What the two share: the key scripts, the runs and the screen model |
 | `snapshots.txt` | The snapshots of every program wider than 32 columns (but the running text of HILO, KINGDOM and TINYBAS) |
 
-The widths are what the key scripts reached: a screen they never got to could be wider. A few programs have key scripts of their own as well, and a few run on a checked build (`screen.py`, `EXTRA` and `CHECKED`). A row count of 30 means the program scrolls (the model caps at 30).
+The widths are what the key scripts reached: a screen they never got to could be wider. A few programs have key scripts of their own as well, and a few run on a checked build (`screen.py`, `EXTRA` and `CHECKED`). GREED and NIBBLE ask for the size of their screen at the start: every key script picks the small one first (`SMALL`), so they are measured at the size that fits 32 columns. A row count of 30 means the program scrolls (the model caps at 30).
 
 ## Decisions so far
 
@@ -50,6 +50,12 @@ The layouts drafted in a chat on 2026-12-12, built with the changes noted.
 - **REVERSI:** the row digits right against the board (columns 0 and 18), the title and the sides on line 0, then under the board the counts or how deep it has thought, its move, and the keys on four lines.
 - **CHESS:** the frame right against the squares, with the rank digits outside it (28 columns), the name, your side and the level on line 0, and under the board the last move, check, thinking, your move and "That is not a legal move.". CHESS.TXT went from 18,211 bytes to 18,176.
 
+### GREED, QUBIC and NIBBLE, as built (2026-12-16)
+
+- **GREED:** `Field 30 or 70 wide? (3/7)` at the start, asked once; other keys are ignored. The 30 × 20 field with its frame is 32 wide, the 70 × 20 one 72. The same code draws both: everything that depends on the width works from the length of a row with its border. Under the field, from column 0: the score on line 22, and on line 23 the keys (`qweadzxc move  h hints  Q quits`), which a message replaces until the next move. A game ends with `No moves. Play again? (y/n)`.
+- **QUBIC:** the staggered stack as decided: it cost 4 bytes more than a plain stack would (in P). Each layer is six rows: `1 2 3 4  Layer n`, its four rows, a blank. Layer n starts 4 columns right of the one above. The title and how to type a move are at the top right (rows 1 to 4, column 11); right of layer 2 (rows 7 to 10, column 15) are the machine's move, `Move:` with your typing, a complaint (`Three digits 1-4`, `Cell is taken.`) and the result. `Play again?` is on row 23. Its widest column, 32, is the `y` you type after `Do you want to go first? (y/n)`.
+- **NIBBLE:** `Cells 1 or 2 wide? (1/2)` after the speed, asked once. A cell's screen column is its maze column times that width; with two, the column between two walls is still drawn. The maze is on lines 0 to 20 (28 wide at 1, 55 at 2), and under it, from column 0: the score, lives and level on line 21, the name and the keys on line 22, and `READY!` or `GAME OVER  Play again? (y/n)` on line 23. It plays the same at both widths.
+
 ## The programs
 
 Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **40** and **32** say whether it fits each. **Ease** is the work to bring it to 32: *none*, *easy* (moving or rewording text), *moderate* (constants or drawing code), *hard* (the game itself changes), or *kept* (it stays as it is, and a copy in a small-screens folder fits 32). **1.0** marks the programs fitted to 32 before 1.0, as decided above. Where an opening text is wider than the game's own screen, both are named.
@@ -60,12 +66,9 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 |---|---|---|---|---|---|---|---|---|---|
 | IDOL | 80 | 24 | no | no | A 56-wide star map, a 21-wide panel, an 80-wide status line | The map smaller, the panel and status below. Every jump range and distance is in map units, so the balance of the game changes: a design chat first | hard | after | `\|` |
 | BATTLE | 79 | 23 | no | no | Two 10 × 10 boards side by side, two columns per cell | Cells one column wide (`ABCDEFGHIJ`): two boards in 28 | moderate | after | |
-| GREED | 79 | 24 | no | no | A 70 × 20 grid | Decided above: a choice of size at the start, the text squeezed to the left | moderate | yes | `\|` |
 | ROBOTS | 79 | 24 | no | no | A 60 × 20 arena and a side panel | A 30 × 20 arena, the panel on the bottom lines | moderate | after | `\|` |
-| QUBIC | 76 | 15 | no | no | Four 4 × 4 layers side by side (64) | Decided above: the layers stacked down the screen, each 4 columns right of the one above (about 23 rows) | moderate | yes | |
 | B8SCALC | 75 | 24 | no | no | The sheet: 8 columns of 9 (71), and the help page (75). Made for 80 × 24 | A small copy: 3 columns on screen that follow the cursor, the help rewrapped | moderate | after | |
 | BREAKOUT | 74 | 24 | no | no | 12 bricks 4 wide, and a side panel | 7 bricks (30 wide), the panel on the top line | moderate | after | `\|` |
-| NIBBLE | 71 | 24 | no | no | The maze in two-column cells (55), a side panel | Decided above: a choice of 2 columns a cell or 1, the text under the maze | moderate | yes | |
 | DUNGEON | 69 | 21 | no | no | The status line (69); the map is exactly 40 | Two status lines; at 32 the map itself must shrink | moderate | after | |
 | MAZE3D | 64 | 21 | no | no | The 3D view (46) and a side panel | The view scaled to 30, the panel below | moderate | after | `\ _ \|` |
 | TETRIS | 50 | 23 | no | no | The well (24) and its panel beside it | Level and lines on the top line, the keys on a help screen or under the well | moderate | after | |
@@ -75,6 +78,8 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | LIFE | 32 | 17 | yes | yes | | | none | | |
 | EVENTS | 32 | 19 | yes | yes | | | none | yes | |
 | KLONDIKE | 32 | 15 | yes | yes | | | none | yes | |
+| GREED | 32 | 24 | yes | yes | | | none | yes | `\|` |
+| QUBIC | 32 | 23 | yes | yes | | | none | yes | |
 | MAZE | 31 | 24 | yes | yes | | | none | yes | |
 | FORM | 31 | 14 | yes | yes | | | none | yes | |
 | FIFTEEN | 31 | 17 | yes | yes | | | none | yes | `\|` |
@@ -83,11 +88,12 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | REVERSI | 31 | 24 | yes | yes | | | none | yes | |
 | CHESS | 31 | 23 | yes | yes | | | none | yes | `\|` |
 | G2048 | 30 | 24 | yes | yes | | | none | yes | `\|` |
+| NIBBLE | 30 | 24 | yes | yes | | | none | yes | |
 | CONNECT4 | 29 | 15 | yes | yes | | | none | | |
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | | |
 | HOPPER, CHOMP, LIGHTS14 | 16 or less | 8 | yes | yes | | | none | | |
 
-KLONDIKE's key scripts reach row 15; a long pile can reach row 23. DUEL's arena is 32 wide; its key script turns back at column 27. MAZE's key script doesn't walk out, so it measures 23 rows; "Out in n keys" is on the 24th. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
+KLONDIKE's key scripts reach row 15; a long pile can reach row 23. GREED and NIBBLE are measured with the small choice; the large one is for 80 columns (GREED's wide field is 72 wide, NIBBLE's maze 55 at two columns a cell). DUEL's arena is 32 wide; its key script turns back at column 27. MAZE's key script doesn't walk out, so it measures 23 rows; "Out in n keys" is on the 24th. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
 
 ### Programs that scroll text
 
@@ -117,10 +123,10 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 
 | | At 40 | At 32 |
 |---|---|---|
-| Fit already | 48 | 48 |
+| Fit already | 51 | 51 |
 | Kept, with a small copy | 2 (MANDEL, MON) | 2 (MANDEL, MON) |
-| Need work | 11 | 11 |
-| of which moderate | 10 | 10 |
+| Need work | 8 | 8 |
+| of which moderate | 7 | 7 |
 | of which hard | 1 (IDOL) | 1 (IDOL) |
-| Fitted before 1.0 | | 28: 23 done (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS, SUPERTRK, MASTER, MERCHANT, HANGMAN, SIEVE, PI, EVENTS, FORM, KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS), MANDEL and MON kept with their copies, GREED, QUBIC, NIBBLE left |
+| Fitted before 1.0 | | 28, all done: 26 fitted (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS, SUPERTRK, MASTER, MERCHANT, HANGMAN, SIEVE, PI, EVENTS, FORM, KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS, GREED, QUBIC, NIBBLE), MANDEL and MON kept with their copies |
 | After 1.0 | | 8 (BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, TETRIS, IDOL) |

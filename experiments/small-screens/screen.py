@@ -22,6 +22,12 @@ BAD = set(b'\\^_`{|}~')          # ASCII symbols the C64 has no glyph for
 EXTRA = {'LIFE': [b''],
          'B8SCALC': [b'="Total\rk=1250\rk=300\rk=A2 A3+\r/F2/H']}
 
+# The programs that ask for the size of their screen at the start, and the keys that
+# pick the small one: they are typed before every key script, so the survey measures the
+# small screen (the large one is for 80 columns). GREED: a field 30 wide. NIBBLE: speed 3,
+# and cells one column wide.
+SMALL = {'GREED': b'3', 'NIBBLE': b'31'}
+
 # The programs that need a checked build (B8SCALC), or show more on one (EVENTS's
 # third stop shows its mistakes only on a checked build). Their runs are all checked.
 CHECKED = {'B8SCALC', 'EVENTS'}
@@ -43,7 +49,7 @@ def runs(path, steps=4_000_000, seconds=30):
     prog = open(path, 'rb').read()
     name = os.path.splitext(os.path.basename(path))[0].upper()
     for k in KEYS + EXTRA.get(name, []):
-        r = Ref(prog, k, cpm='/cpm/' in path.replace('\\', '/'), checked=name in CHECKED)
+        r = Ref(prog, SMALL.get(name, b'') + k, cpm='/cpm/' in path.replace('\\', '/'), checked=name in CHECKED)
         signal.alarm(seconds)
         try:
             r.run(steps)

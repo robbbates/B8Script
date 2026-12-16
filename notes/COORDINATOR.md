@@ -68,14 +68,13 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** nothing. PR 140 (fit32-boards) ready to merge once Robb answers its two questions (MINES 38 or 37;
-CHESS's right-side space removed too). Then fit32-big and `invaders.md` (Opus medium each), one at a time. When each
-lands, check the survey numbers it gives (32 wide, 24 rows). Follow-up work that fits a stage session still open goes
-to it as a message Robb sends (Robb, 2026-12-16); give him the text.
+**Running:** nothing. PR 141 (fit32-big, the last fitting stage) ready to merge. Then `invaders.md` (Opus
+medium). Then the program overviews and the `.TXT` reformat, and the freeze. Follow-up work that fits a stage session
+still open goes to it as a message Robb sends (Robb, 2026-12-16); give him the text.
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
 build nothing in the coordinator chat; small fixes go to a stage too.
 
-**Next:** `program-overviews.md` (Opus medium), after the four fitting stages: both edit full-size games' `.TXT` files and
+**Next:** `program-overviews.md` (Opus medium), after INVADERS: both edit full-size games' `.TXT` files and
 `games/README.md`, so not side by side. `docs/programs/CHESS.md` is already written.
 
 **Then, before the freeze:** the `.TXT` reformat (Sonnet high, last of the program work), then the freeze itself.

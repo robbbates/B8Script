@@ -219,6 +219,8 @@ def wordy_words():
 
 
 N = b'\0'
+# INVADERS: a win, each frame's keys (j and l move, space fires)
+INVADE = [b' ', b'j ', b'j ', b'j ', b'jj ', b'j ', b'j ', b'j ', b' ', b' ', b' ', b' ', b' ', b' ', b'l ', b'l ', b'l ', b' ', b' ', b' ', b' ', b' ', b'j ', b'j ', b'jj ', b'j ', b'jj ', b' ', b' ', b'l ', b'll ', b'll ']
 WW = wordy_words()
 TESTS = {'tweet140': [
     # Hurkle: a key that leaves 23 ms puts the target at column 3, row 2
@@ -328,10 +330,12 @@ TESTS = {'tweet140': [
     ('HOPPER', 'k stops at the bottom, j wraps', seeded(1, frames(b'k' + b'j' * 9), key=b'\x04'), [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),
     # Invaders: all 32 shot (keys found by a bot that searches a few frames ahead);
     # no keys, and the formation lands; one shot takes only the lowest invader
-    ('INVADERS', 'shoot them all', b'k' + frames(b'          l                 l      jj       l '), [b'INVADERS\x1b', b'A 0 left\x1b[?25h'], 'end'),
-    ('INVADERS', 'they land', b'k' + N * 200, [b'W W W W W W W W \x1b[20;1H', b'A 32 left\x1b[?25h'], 'end'),
-    ('INVADERS', 'one shot, one invader', b'k' + frames(b' '), [b'\x1b[5;1H\x1b[K\r\n\x1b[K      W W W   W W W W \x1b[4;1H\x1b[K\r\n\x1b[K      W W W W W W W W '], None),
-    ('INVADERS', 'j wraps', b'k' + frames(b'j' * 8), [b'\x1b[K                              A '], None),
+    ('INVADERS', 'shoot them all', b'\0'.join(INVADE) + b'\0', [b'\x1b[5;1H\x1b[K\r\n\x1b[K  \x1b[20;1H\x1b[K\r\n\x1b[K                A '], 'end'),
+    ('INVADERS', 'they land', N * 400, [b'\x1b[19;1H\x1b[K\r\n\x1b[K  W W W W W W W W \x1b[18;1H'], 'end'),
+    ('INVADERS', 'a bomb on the ship', b'jjj' + N * 60, [b'\x1b[20;1H\x1b[K\r\n\x1b[K                        A \x1b[19;1H\x1b[K\r\n\x1b[K                        * '], 'end'),
+    ('INVADERS', 'a bomb beside the ship', b'jjjj' + N * 40, [b'\x1b[K                      A \x1b[19;1H\x1b[K\r\n\x1b[K                        * ', b'\x1b[20;1H\x1b[K\r\n\x1b[K                      A '], None),
+    ('INVADERS', 'one shot, one invader', frames(b' '), [b'\x1b[5;1H\x1b[K\r\n\x1b[K              W W W W W W W \x1b[4;1H\x1b[K\r\n\x1b[K              W W W W W W W W '], None),
+    ('INVADERS', 'l wraps', frames(b'l'), [b'\x1b[20;1H\x1b[K\r\n\x1b[KA '], None),
     # Chomp: wait shows while the table is worked out; 34 leaves 7 7 3 3, a lost
     # position, so it gives up at once; after 21 it leaves only the poison; 10 is not a bite, so it waits for another
     ('CHOMP', 'the winning first bite', b'34', [b'wait\x1b[H\x1b[J', b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),

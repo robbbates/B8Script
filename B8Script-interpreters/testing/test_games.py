@@ -284,15 +284,18 @@ TESTS += [
 ]
 
 
-# Greed, seed 1: a whole game, as played by a bot on a model of the field read
-# from the game, taking the move that leaves it most moves next (the first of
-# q w e a d z x c on a tie). You start on row 10, column 13, where all eight
-# directions are open
+# Greed, seed 1: a whole game on the wide field (7) and one on the narrow (3), as
+# played by a bot on a model of the field read from the game (solvers/solve_GREED.py),
+# taking the move that leaves it most moves next (the first of q w e a d z x c on a
+# tie). On the wide field you start on row 10, column 13, where all eight directions
+# are open
 TESTS += [
-    ('GREED', 'no moves left', b'\0xaqzawqecdxeddddddxaaaxzqazzaqecedwdczzaqqaaaqwewedzaccdcewdxdecwwedzcddxqzzawzqaqqdn',
-     [b'Score 305  21.7%', b'No moves left. Play again?', b'Bye.']),
+    ('GREED', 'no moves left', b'\0' b'7' b'aqzawqecdxeddddddxaaaxzqazzaqecedwdczzaqqaaaqwewedzaccdcewdxdecwwedzcddxqzzawzqaqqdn',
+     [b'Score 305  21.7%', b'No moves. Play again?', b'Bye.']),
+    ('GREED', 'the narrow field', b'\0' b'3' b'zaxazddzaqeecwqdcwaqwddddcxaaazwcwcxeaaweqwzxzawwdn',
+     [b'\x1b[22;1H+------------------------------+', b'Score 163  27.1%', b'No moves. Play again?', b'Bye.']),
     # Seed 211: you start where only d x c are open
-    ('GREED', 'the moves shown, a blocked one, quit', b'\0' * 211 + b'xhwQn',
+    ('GREED', 'the moves shown, a blocked one, quit', b'\0' * 211 + b'x7hwQn',
      [b'You can go: d x c ', b"You can't go that way.", b'Score 0  0.0%', b'Play again?', b'Bye.']),
 ]
 

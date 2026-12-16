@@ -13,7 +13,7 @@ Robb wants to try every program the Duet stages build (2026-12-15). The coordina
 reminds him, and takes it off when he has played it.
 
 - From the game fixes (PR 130): BRKOUT28 (paddle steering, 200 ms), INVADERS (bombs, the speed as it comes down:
-  `4R` is 16 ms a line), TRON (does the speed-up make it a game, or retire it?), BLACKJCK's pause, PIG's labels,
+  `4R` is 16 ms a line), BLACKJCK's pause, PIG's labels,
   SIMON on one line, HANGMN28's words; any key at the end of a tiny game, y at the end of DUNGEON, IDOL, MERCHANT
   and SUPERTRK
 - CHOMP and WORDY (tweet280; PR 107)
@@ -36,6 +36,9 @@ big enough). Still open:
 
 ## Next
 
+- **PR 129 brought up to date, HURKLE's prompt, TRON retired** ([prompts/after-fixes.md](prompts/after-fixes.md)):
+  HOPPER's traffic and 256 ms, LIGHTS14 as the only Lights Out tweet, HURKLE's guesses on new lines with `?` as its
+  prompt, TRON deleted (Robb, 2026-12-15). Sonnet high. Replaces PR 129.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
@@ -84,8 +87,8 @@ Under discussion, nothing decided unless the note says so:
 ## Landed
 
 - 2026-12-15: PR 130, the game fixes from Robb's play-testing: SIMON on one line, BRKOUT28 without trails (200 ms,
-  the paddle's half steers the ball), INVADERS with bombs (title and count gone for room), TRON speeding up (kept in
-  140, pending Robb), HANGMN28's twelve words hidden, BLACKJCK's pause, PIG's labelled line. A key restarts 21 games
+  the paddle's half steers the ball), INVADERS with bombs (title and count gone for room), TRON speeding up (then retired
+  by Robb), HANGMN28's twelve words hidden, BLACKJCK's pause, PIG's labelled line. A key restarts 21 games
   (tweets that had room, and "Play again?" in DUNGEON, IDOL, MERCHANT, SUPERTRK); no room in SKI, TRON, the Lights Out
   tweets, INVADERS, SNAKE, DUEL, TICTAC, MAZE, HOPPER, CHOMP.
 - 2026-12-15: PR 126, CHESS verified: deep perft right, 8-4-0 against the old at level 3 (the same moves at levels 1

@@ -29,7 +29,7 @@ big enough). Still open:
 - **Fitting to 32 columns**, one stage at a time (they share the web player, the survey README and
   benchmarks.md), each following [prompts/fit32-common.md](prompts/fit32-common.md):
   1. [fit32-text.md](prompts/fit32-text.md): SUPERTRK, MASTER, MERCHANT, HANGMAN, MANDEL, MON, SIEVE, PI, EVENTS,
-     FORM; and BRKOUT28 with 192 bricks (Robb, 2026-12-16). Sonnet high.
+     FORM. Sonnet high.
   2. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
   3. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
 - **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)), (Robb, 2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one

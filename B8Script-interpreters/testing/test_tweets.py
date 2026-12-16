@@ -231,14 +231,15 @@ def mash(seed, keys, n):
 
 
 def breakout_clear():
-    """Keys for a BRKOUT28 game that breaks all 96 bricks. A model of the game
+    """Keys for a BRKOUT28 game that breaks all 192 bricks. A model of the game
     (the ball's walls, top, bricks and the paddle's four parts) searched for the
-    paddle's place at each return of the ball; these are its 24 places and the
+    paddle's place at each return of the ball; these are its 5 places and the
     frames from each return to the next. The ball first reaches the paddle's row
-    in frame 24. In the frame after a return the paddle moves to its next place
-    (, and . a column a key), and every other frame finds no key."""
-    places = [26, 3, 4, 2, 28, 19, 13, 11, 21, 3, 28, 18, 6, 26, 0, 10, 22, 3, 7, 25, 0, 9, 15, 17]
-    gaps = [24, 96, 36, 68, 36, 38, 36, 36, 36, 36, 36, 38, 36, 36, 36, 38, 36, 36, 38, 36, 36, 38, 36, 36]
+    in frame 18. In the frame after a return the paddle moves to its next place
+    (, and . a column a key), and every other frame finds no key. The last
+    flight breaks the last bricks; the ball then falls past the paddle."""
+    places = [28, 1, 28, 1, 24]
+    gaps = [18, 90, 30, 94, 34]
     keys, p = b'', 0
     for q, n in zip(places, gaps):
         keys += (b'.' if q > p else b',') * abs(q - p) + b'\0' * n
@@ -343,13 +344,14 @@ TESTS = {'tweet140': [
     ('COPTER', 'flap and crash', frames(b'\0\0\0k' * 30), [b'COPTER', b'CRASH! score 10'], 'end'),
     ('COPTER', 'a key starts the next game', N * 13 + b'k' + N * 13,
      [b'CRASH! score 11\r\n          |   H       |'], 'end'),
-    ('BRKOUT28', 'every brick broken', breakout_clear() + N * 60, [b'\x1b[22;1H96\x1b[21;8Ho'], 'end'),
-    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[17;32Ho\x1b[16;32H ', b'\x1b[22;1H1', b'\x1b[21;28Ho'], 'end'),
-    ('BRKOUT28', 'the right end sends it two right', b'.' * 25 + N * 60, [b'\x1b[20;29Ho', b'\x1b[20;26H====\x1b[22;1H1\x1b[19;31Ho', b'\x1b[18;32Ho'], None),
-    ('BRKOUT28', 'the right half sends it right', b'.' * 26 + N * 60, [b'\x1b[20;29Ho', b'\x1b[20;27H====\x1b[22;1H1\x1b[19;30Ho'], None),
-    ('BRKOUT28', 'the left half sends it left', b'.' * 27 + N * 60, [b'\x1b[20;29Ho', b'\x1b[20;28H====\x1b[22;1H1\x1b[19;28Ho'], None),
-    ('BRKOUT28', 'the left end sends it two left', b'.' * 28 + N * 60, [b'\x1b[20;29Ho', b'\x1b[20;29H====\x1b[22;1H1\x1b[19;27Ho\x1b[20;29H \x1b[20;1H\x1b[K\x1b[20;29H====\x1b[22;1H1\x1b[18;25Ho'], None),
-    ('BRKOUT28', 'a key starts the next game', N * 26 + b'k' + N * 27, [b'\x1b[21;28Ho', b'\x1b[H\x1b[J\x1b[4;32H#', b'\x1b[21;28Ho'], 'end'),
+    ('BRKOUT28', 'every brick broken', breakout_clear() + N * 120, [b'\x1b[22;1H192\x1b[21;3Ho'], 'end'),
+    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[7;17H#', b'\x1b[7;17Ho', b'\x1b[8;18Ho\x1b[7;17H ', b'\x1b[22;1H1', b'\x1b[21;31Ho'], 'end'),
+    ('BRKOUT28', 'the right end sends it two right', b'.' * 26 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;27H====\x1b[22;1H1\x1b[19;32Ho', b'\x1b[18;31Ho'], None),
+    ('BRKOUT28', 'the right half sends it right', b'.' * 27 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;28H====\x1b[22;1H1\x1b[19;31Ho', b'\x1b[18;32Ho\x1b[19;31H ', b'\x1b[17;32Ho\x1b[18;32H '], None),
+    ('BRKOUT28', 'the left half sends it left', b'.' * 28 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;29H====\x1b[22;1H1\x1b[19;29Ho'], None),
+    # the left end: the right half first (back at column 8 in frame 44), then the paddle to 8
+    ('BRKOUT28', 'the left end sends it two left', b'.' * 27 + N * 18 + b',' * 19 + N * 40, [b'\x1b[20;9Ho', b'\x1b[20;9H====\x1b[22;1H2\x1b[19;7Ho', b'\x1b[18;5Ho'], None),
+    ('BRKOUT28', 'a key starts the next game', N * 20 + b'k' + N * 20, [b'\x1b[21;31Ho', b'\x1b[H\x1b[J\x1b[7;32H#', b'\x1b[21;31Ho'], 'end'),
     # Hangman: seed 1 picks TOGGLE, word 1 of 12; a key at once (32767) picks word 7
     ('HANGMN28', 'guess it', seeded(1, b'toggle'), [b'T_____ 0/6 ?', b'TOGGLE won'], 'end'),
     ('HANGMN28', 'six misses', seeded(1, b'zqxjvw'), [b'______ 5/6 ?', b'TOGGLE lost'], 'end'),

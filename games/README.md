@@ -80,7 +80,7 @@ Twenty-five games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `TICTAC.B8S` | **Tic-tac-toe** against an unbeatable opponent. A draw is the best you can do. | 1–9, row by row from the top left. |
 | `BLACKJCK.B8S` | **Blackjack**: $100, betting $10 a hand. The dealer draws to 17. | Press a key, then h to hit, any other key to stand. |
 | `COPTER.B8S` | **Copter**: fly down a narrowing cave. Gravity pulls you right; you have inertia. | Any key pushes left. |
-| `BRKOUT28.B8S` | **Breakout**: 96 bricks; keep the ball in play. The half of the paddle that the ball meets sends it that way, and its ends send it out steeper. The score is the bricks broken. | `,` left, `.` right. |
+| `BRKOUT28.B8S` | **Breakout**: 192 bricks, six rows of 32; keep the ball in play. The half of the paddle that the ball meets sends it that way, and its ends send it out steeper. The score is the bricks broken. | `,` left, `.` right. |
 | `HANGMN28.B8S` | **Hangman**: twelve six-letter computer words, hidden in the program text, six misses allowed. | Press a key, then guess letters. |
 | `MAZE.B8S` | **Maze**: a new maze every game, made by a random walk. Start in the top right cell and get out through the gap at the bottom left. Making the maze takes a while on an 8-bit machine. | Press a key and wait, then i up, j left, k down, l right. |
 | `REVERSE.B8S` | **Reverse**: put 1–9 in order by reversing prefixes. It never starts solved, and the move count is shown. | Any key starts; then 2–9 reverses that many digits. |

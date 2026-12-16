@@ -3,7 +3,7 @@
 usage: test_pretty.py [-v]
 
 For every program in the repository (games/, its tiny-game folders, programs/
-and programs/cpm/, both .B8S and .TXT):
+programs/cpm/ and programs/small/, both .B8S and .TXT):
   - the listing must cover the whole program: the source column, read top to
     bottom, must be the program as b8strip.py strips it (white space aside);
   - a names file beside it (NAME.SYM) must only name letters the program uses.
@@ -24,7 +24,7 @@ verbose = '-v' in sys.argv
 
 
 def programs():
-    for pat in ('games/*', 'games/*/*', 'programs/*', 'programs/cpm/*'):
+    for pat in ('games/*', 'games/*/*', 'programs/*', 'programs/cpm/*', 'programs/small/*'):
         for f in sorted(glob.glob(os.path.join(ROOT, pat))):
             if f.endswith(('.B8S', '.TXT')):
                 yield f

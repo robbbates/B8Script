@@ -17,7 +17,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 
 
 def programs():
-    for d in ('games', 'games/tweet140', 'games/tweet280', 'programs', 'programs/cpm'):
+    for d in ('games', 'games/tweet140', 'games/tweet280', 'programs', 'programs/cpm', 'programs/small'):
         for txt in sorted(glob.glob(os.path.join(ROOT, d, '*.TXT'))):
             b8s = txt[:-4] + '.B8S'
             if os.path.exists(b8s):

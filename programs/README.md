@@ -1,6 +1,6 @@
 # B8Script programs
 
-Programs for B8Script that aren't games: a BASIC interpreter, a spreadsheet, a memory monitor, a benchmark, two classic demonstrations of arithmetic, a tour of the events, a settings dialog built with objects, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
+Programs for B8Script that aren't games: a BASIC interpreter, a spreadsheet, a memory monitor, a benchmark, two classic demonstrations of arithmetic, a tour of the events, a settings dialog built with objects, in [`small/`](small/) copies of MANDEL and MON for a 32-column screen, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
 
 Every `.B8S` file is a complete program. Run it with any B8Script runner, the same way as a game (`B8S PI.B8S`, on Windows or CP/M; see [`games/README.md`](../games/README.md#running-a-game)). Each one also has a `NAME.TXT` with comments that explain how it works. It runs the same as the `.B8S`, which is that file with the comments and spaces stripped out.
 
@@ -10,10 +10,19 @@ Every `.B8S` file is a complete program. Run it with any B8Script runner, the sa
 | `B8SCALC.B8S` | **B8SCALC**, a spreadsheet whose formulas are B8Script: 8 columns by 20 rows on an 80 × 24 ANSI terminal, recalculated until it settles. A bad formula shows `ERR` and the rest of the sheet carries on. Needs a checked build. [How it works](../docs/programs/B8SCALC.md). | i j k l move, Return edits the cell, `/H` shows the help, `/Q` quits. See [below](#b8scalc). |
 | `MON.B8S` | **MON**, a memory monitor in the manner of the Apple 1's Wozmon: look at memory, change it, run machine code. | See below. |
 | `SIEVE.B8S` | **The BYTE sieve**, the benchmark from *BYTE* magazine (1981): find the primes with the Sieve of Eratosthenes, over 8,191 flags. | Type how many iterations to make. As the original does, it prints `10 iterations` (for 10), then the count when they're done, `1899 primes`. Time it with a watch to compare machines. |
-| `PI.B8S` | **The digits of pi**, by the spigot of Rabinowitz and Wagon, which needs nothing bigger than a 16-bit cell. | Type how many digits, 1 to 250. They come out in groups of ten, fifty to a line. 250 digits take a while on an 8-bit machine. |
+| `PI.B8S` | **The digits of pi**, by the spigot of Rabinowitz and Wagon, which needs nothing bigger than a 16-bit cell. | Type how many digits, 1 to 250. They come out in groups of ten, twenty to a line. 250 digits take a while on an 8-bit machine. |
 | `MANDEL.B8S` | **The Mandelbrot set**, drawn in characters, 78 × 22, with 16-bit fixed-point arithmetic. | Just run it. Denser characters mean the point took longer to escape; `@` is inside the set. |
 | `EVENTS.B8S` | **EVENTS**, a guided tour of the four events: idle `[3`, break `[1`, error `[0` and end `[2`, one screen each. Its `EVENTS.TXT` is written to be read: each event's routine is explained where it is defined. [How it works](../docs/programs/EVENTS.md). | Press a key at each stop. At stop 2, press Ctrl-C and answer y or n; Ctrl-C twice quickly stops it. Stop 3 runs its mistakes only on a checked build (in the web player, turn on Checked). |
-| `FORM.B8S` | **FORM**, a settings dialog of six kinds of widget (a name, a number, a choice, checkboxes, a slider and buttons), written with the [Objects idiom](../docs/idioms.md#objects): each kind carries its own draw and key code. A plain version and a comparison are in [`experiments/objects/`](../experiments/objects/). Needs an 80 × 24 screen. [How it works](../docs/programs/FORM.md). | Tab moves to the next widget. In the name, type letters; Backspace deletes. On the others, l and j change the value and Space steps it round. Space or Return presses a button; Esc cancels. |
+| `FORM.B8S` | **FORM**, a settings dialog of six kinds of widget (a name, a number, a choice, checkboxes, a slider and buttons), written with the [Objects idiom](../docs/idioms.md#objects): each kind carries its own draw and key code. A plain version and a comparison are in [`experiments/objects/`](../experiments/objects/). Fits a 32 × 24 screen. [How it works](../docs/programs/FORM.md). | Tab moves to the next widget. In the name, type letters; Backspace deletes. On the others, l and j change the value and Space steps it round. Space or Return presses a button; Esc cancels. |
+
+## Small screens
+
+MANDEL and MON are 78 and 73 columns wide, too wide for a 32-column screen, and making them smaller would change what they are: MANDEL is a benchmark whose picture and times are compared, and MON's text column is half its use. So they stay as they are, and [`small/`](small/) has a copy of each for a screen 32 columns wide. Each `.TXT` says what it changes; the rest is the original's, explained there.
+
+| File | Program | How to use it |
+|---|---|---|
+| `MANDEL31.B8S` | **MANDEL31**: the Mandelbrot set, 31 × 11, with MANDEL's arithmetic and table over the same span. | Just run it. |
+| `MON30.B8S` | **MON30**: MON with 8 bytes a line and no text column, 30 columns wide. | MON's commands; Return shows the next 8. |
 
 ## CP/M file programs
 

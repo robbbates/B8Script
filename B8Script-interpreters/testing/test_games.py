@@ -533,22 +533,22 @@ TESTS += [
     ('MASTER', 'out of tries', b'\0' * 64 + b'x' + b'4321' * 10 + b'n',
      [b' 9: 4321   0 black, 4 white', b'10: 4321   0 black, 4 white', b'Out of tries. The code was 1234', b'Bye.']),
     # Hangman, seed 90: the word is heading (hangman.py lists them)
-    ('HANGMAN', 'hanged', b'\0' * 90 + b'xtorslun', [b'Misses: 1 of 6     Tried: t', b'Misses: 6 of 6', b'Hanged! The word was heading', b'Bye.']),
-    ('HANGMAN', 'guessed', b'\0' * 90 + b'xtheadingn', [b'Misses: 1 of 6     Tried: adeghint', b'You got it!', b'Bye.']),
+    ('HANGMAN', 'hanged', b'\0' * 90 + b'xtorslun', [b'Misses: 1 of 6\r\nTried: t', b'Misses: 6 of 6', b'Hanged! The word was heading', b'Bye.']),
+    ('HANGMAN', 'guessed', b'\0' * 90 + b'xtheadingn', [b'Misses: 1 of 6\r\nTried: adeghint', b'You got it!', b'Bye.']),
     # seed 4
     ('CONNECT4', 'it wins', b'\0' * 3 + waited(b'x111111122n'), [b'I played 1. Your move (1-7): ', b'I played 6.', b'I win!', b'Bye.']),
     # Merchant, seed 2: food at Lisbon, sold at Tunis
     ('MERCHANT', 'a trade, more stores', b'\0' + waited(b'xb130\rt2s130\rfq'),
-     [b'Day 1 of 40', b'Ducats  260   Stores 17/20   Hold 30/30', b'Day 3 of 40', b'Stores filled.',
-      b'Ducats  875   Stores 20/20   Hold 0/30', b'GAME OVER on day 3', b'Final ducats: 875',
-      b'You made a profit of 375 ducats.']),
+     [b'Day 1 of 40', b'Ducats  260   Stores 17/20\r\nHold    30/30', b'Day 3 of 40', b'Stores filled.',
+      b'Ducats  875   Stores 20/20\r\nHold    0/30', b'GAME OVER on day 3', b'Final ducats: 875',
+      b'Your profit is 375 ducats.']),
     ('MERCHANT', 'play again', b'\0' + waited(b'xb130\rt2s130\rfq') + b'yxqn',
-     [b'You made a profit of 375 ducats.\r\n\r\nPlay again? (y/n) y', b'GAME OVER on day 1',
+     [b'Your profit is 375 ducats.\r\n\r\nPlay again? (y/n) y', b'GAME OVER on day 1',
       b'Final ducats: 500', b'Play again? (y/n) n']),
     # Super Star Trek, seed 11: one warp north-west finds a Klingon, which fires back
     ('SUPERTRK', 'phasers, shields', b'\0' * 10 + waited(b'xj41\rxp50\rxz500\rxq'),
-     [b'Stardates  40', b'Energy     3000', b'Klingons   10', b'Condition  RED', b'Klingon at 7,2 hit for 50.',
-      b'Klingon at 7,2 fires: 73 units.', b'Shields    500', b'Time is up. The Klingons win.']),
+     [b'Stardates 40', b'Energy    3000', b'Klingons  10', b'Condition RED', b'Klingon at 7,2 hit for 50.',
+      b'Klingon at 7,2 fires: 73 units.', b'Shields   500', b'Time is up. The Klingons win.']),
     ('SUPERTRK', 'play again', b'\0' * 10 + waited(b'xj41\rxp50\rxz500\rxq') + b'yxqn',
      [b'Time is up. The Klingons win.\r\n\r\nPlay again? (y/n) y', b'SUPER STAR TREK',
       b'Play again? (y/n) n']),
@@ -727,10 +727,10 @@ def play(path, keys, steps=20_000_000):
 if __name__ == '__main__':
     want = [a.upper() for a in sys.argv[1:]]
     bad = 0
-    # the stripped NAME.B8S of every game, and of every program in programs/ and
-    # programs/cpm/, must hold the same code as its NAME.TXT
+    # the stripped NAME.B8S of every game, and of every program in programs/,
+    # programs/cpm/ and programs/small/, must hold the same code as its NAME.TXT
     PROGS = os.path.normpath(os.path.join(here, '..', '..', 'programs'))
-    for d, txt in sorted((d, t) for d in (GAMES, PROGS, os.path.join(PROGS, 'cpm')) for t in os.listdir(d)):
+    for d, txt in sorted((d, t) for d in (GAMES, PROGS, os.path.join(PROGS, 'cpm'), os.path.join(PROGS, 'small')) for t in os.listdir(d)):
         name, ext = os.path.splitext(txt)
         if ext != '.TXT' or (want and name not in want):
             continue

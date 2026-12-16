@@ -7,7 +7,7 @@ K waits for a key, R clears rows 11 to 18, and Y waits for y or n.
 
 ## The end event comes first
 
-`0s! [2 "/|/;/;Goodbye from EVENTS, at stop /s of 4./;"$]` is defined before anything else runs. `[2` runs however
+`0s! [2 "/|/;/;Goodbye from EVENTS, at stop /s./;"$]` is defined before anything else runs. `[2` runs however
 the program ends: at the end of its text, after a no at Ctrl-C, after two quick Ctrl-Cs, or after an error that
 stops it. It shows the cursor again and reads s to say where the tour was: events see the program's variables.
 

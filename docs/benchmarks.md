@@ -158,6 +158,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/G2048` | 5 | 13 |
 | `programs/MON` | 13 | 10 |
 | `games/KLONDIKE` | 9 | 12 |
+| `programs/small/MON30` | 12 | 8 |
 | `games/MAZE3D` | 7 | 11 |
 | `games/SUPERTRK` | 6 | 11 |
 | `games/BREAKOUT` | 9 | 10 |
@@ -185,6 +186,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet280/NIM357` | 6 | 6 |
 | `games/tweet280/WORDY` | 5 | 6 |
 | `programs/MANDEL` | 6 | 4 |
+| `programs/small/MANDEL31` | 6 | 4 |
 | `programs/SIEVE` | 6 | 6 |
 | `games/tweet140/HILO` | 5 | 4 |
 | `games/tweet140/LIGHTS14` | 5 | 3 |

@@ -33,6 +33,11 @@ The widths are what the key scripts reached: a screen they never got to could be
 - **GREED's and NIBBLE's size** is a question at the start, like NIBBLE's speed choice.
 - **MINES:** a 15 × 16 field (15 columns, 16 rows), keeping the spaces between cells and the box, but no space between each side wall and the outermost cells: 31 wide. It plays much the same.
 
+### Decided on 2026-12-16
+
+- **MANDEL and MON** stay as they are: MANDEL is a benchmark whose picture and times are compared, and MON's text column is half its use. Their copies for 32 columns are in `programs/small/`: MANDEL31 (31 × 11, the same span and arithmetic) and MON30 (8 bytes a line, no text column, a typed line of 30 at most).
+- **SUPERTRK's galaxy map** has its rows lettered A to H, each letter right against the first cell, and the status names the quadrant the same way (E1: row E, column 1).
+
 ### Layouts drafted
 
 These were worked out in a chat on 2026-12-12 and are drafts, not final.
@@ -58,7 +63,7 @@ These were worked out in a chat on 2026-12-12 and are drafts, not final.
 
 ## The programs
 
-Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **40** and **32** say whether it fits each. **Ease** is the work to bring it to 32: *none*, *easy* (moving or rewording text), *moderate* (constants or drawing code), *hard* (the game itself changes). **1.0** marks the programs fitted to 32 before 1.0, as decided above. Where an opening text is wider than the game's own screen, both are named.
+Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **40** and **32** say whether it fits each. **Ease** is the work to bring it to 32: *none*, *easy* (moving or rewording text), *moderate* (constants or drawing code), *hard* (the game itself changes), or *kept* (it stays as it is, and a copy in a small-screens folder fits 32). **1.0** marks the programs fitted to 32 before 1.0, as decided above. Where an opening text is wider than the game's own screen, both are named.
 
 ### Programs that draw a screen
 
@@ -81,14 +86,14 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | CHESS | 69 | 16 | no | no | The opening text (69); the messages at 33–57 beside the framed board (31) | Decided above: no gap after the row numbers, the messages under the board | easy | yes | `\|` |
 | DUNGEON | 69 | 21 | no | no | The status line (69); the map is exactly 40 | Two status lines; at 32 the map itself must shrink | moderate | after | |
 | MAZE3D | 64 | 21 | no | no | The 3D view (46) and a side panel | The view scaled to 30, the panel below | moderate | after | `\ _ \|` |
-| FORM | 61 | 13 | no | no | The key help on the bottom line; the dialog is 26 | The help on two lines. FORMP (`experiments/objects/`) prints the same and changes with it | easy | yes | |
 | TETRIS | 50 | 23 | no | no | The well (24) and its panel beside it | Level and lines on the top line, the keys on a help screen or under the well | moderate | after | |
-| EVENTS | 38 | 19 | yes | no | Its pages' text, written for 40 × 24 | The text rewrapped at 32 | easy | yes | |
 | SNAKE | 32 | 18 | yes | yes | | | none | yes | |
 | DUEL | 32 | 18 | yes | yes | | | none | yes | |
 | BRKOUT28 | 32 | 22 | yes | yes | | | none | yes | |
 | LIFE | 32 | 17 | yes | yes | | | none | | |
+| EVENTS | 32 | 19 | yes | yes | | | none | yes | |
 | MAZE | 31 | 24 | yes | yes | | | none | yes | |
+| FORM | 31 | 14 | yes | yes | | | none | yes | |
 | CONNECT4 | 29 | 15 | yes | yes | | | none | | |
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | | |
 | HOPPER, CHOMP, LIGHTS14 | 16 or less | 8 | yes | yes | | | none | | |
@@ -101,19 +106,21 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 
 | Program | Width | 40 | 32 | What is wide | Proposed fix | Ease | 1.0 | C64 |
 |---|---|---|---|---|---|---|---|---|
-| SUPERTRK | 78 | no | no | The command line, the map | Split the command line; check the map | easy | yes | |
-| MANDEL | 78 | no | no | The picture | Its width constant to 31 | easy | yes | `~` |
-| MON | 73 | no | no | 16 bytes a line | 8 bytes without the character column (30), or 4 with it | easy | yes | |
-| MASTER | 57 | no | no | Text lines | Reword or split | easy | yes | |
-| MERCHANT | 53 | no | no | Text lines | Reword or split | easy | yes | |
-| SIEVE | 41 | no | no | Its opening line | Reword | easy | yes | |
-| PI | 38 | yes | no | Its opening line | Reword | easy | yes | |
-| HANGMAN | 34 | yes | no | The status line under the gallows | Split it | easy | yes | `\ _ \|` |
+| MANDEL | 78 | no | no | The picture | Kept as it is, as decided above; MANDEL31 is its copy | kept | yes | `~` |
+| MON | 73 | no | no | 16 bytes a line | Kept as it is, as decided above; MON30 is its copy | kept | yes | |
 | TINYBAS | 73 | yes | yes | Only the player's own typing, echoed | | none | | |
 | HILO, KINGDOM | long | yes | yes | Running text with no line ends: it wraps harmlessly | | none | | |
+| SUPERTRK | 32 | yes | yes | | | none | yes | |
 | WUMPUS | 32 | yes | yes | | | none | yes | |
+| MASTER | 31 | yes | yes | | | none | yes | |
+| MERCHANT | 31 | yes | yes | | | none | yes | |
+| MANDEL31 (small) | 31 | yes | yes | | | none | yes | `~` |
+| MON30 (small) | 31 | yes | yes | Only the player's own typing, echoed: a line of 30 at most | | none | yes | |
+| HANGMAN | 30 | yes | yes | | | none | yes | `\ _ \|` |
+| SIEVE | 26 | yes | yes | | | none | yes | |
 | MASTER28 | 25 | yes | yes | | | none | yes | |
 | NIM357 | 24 | yes | yes | | | none | yes | |
+| PI | 20 | yes | yes | | | none | yes | |
 | BLACKJCK | 19 | yes | yes | | | none | yes | |
 | COPTER, PIG, LEDIT (cpm), LANDER, NIM, SKI, REFLEX, REVERSE, WORDY, RPS, SIMON, HURKLE, TICTAC, HANGMN28 | 32 or less | yes | yes | | | none | | COPTER, SKI `\|`; HANGMN28 `_` |
 
@@ -121,10 +128,11 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 
 | | At 40 | At 32 |
 |---|---|---|
-| Fit already | 34 | 31 |
-| Need work | 25 | 28 |
-| of which easy | 14 | 17 |
+| Fit already | 41 | 41 |
+| Kept, with a small copy | 2 (MANDEL, MON) | 2 (MANDEL, MON) |
+| Need work | 18 | 18 |
+| of which easy | 7 | 7 |
 | of which moderate | 10 | 10 |
 | of which hard | 1 (IDOL) | 1 (IDOL) |
-| Fitted before 1.0 | | 28: 8 done (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS), the 17 easy, GREED, QUBIC, NIBBLE |
+| Fitted before 1.0 | | 28: 16 done (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS, SUPERTRK, MASTER, MERCHANT, HANGMAN, SIEVE, PI, EVENTS, FORM), MANDEL and MON kept with their copies, the 7 easy left (KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS), GREED, QUBIC, NIBBLE |
 | After 1.0 | | 8 (BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, TETRIS, IDOL) |

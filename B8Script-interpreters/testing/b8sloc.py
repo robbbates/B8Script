@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from b8strip import strip_map
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-FOLDERS = ['games', 'games/tweet140', 'games/tweet280', 'programs', 'programs/cpm']
+FOLDERS = ['games', 'games/tweet140', 'games/tweet280', 'programs', 'programs/cpm', 'programs/small']
 
 
 def find(name):

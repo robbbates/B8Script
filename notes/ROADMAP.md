@@ -15,6 +15,8 @@ reminds him, and takes it off when he has played it.
 - WUMPUS's instructions in pages (PR 132)
 - The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK, SNAKE, DUEL, BRKOUT28
 - The tweet rework (PR 136) and 192 bricks (PR 138): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
+- The text programs at 32 columns (PR 139): SUPERTRK's lettered map and help screen, MERCHANT, HANGMAN, MASTER,
+  EVENTS, FORM, SIEVE, PI; MANDEL31 and MON30 in `programs/small/`
 
 ## To review with Robb
 
@@ -28,10 +30,8 @@ big enough). Still open:
 
 - **Fitting to 32 columns**, one stage at a time (they share the web player, the survey README and
   benchmarks.md), each following [prompts/fit32-common.md](prompts/fit32-common.md):
-  1. [fit32-text.md](prompts/fit32-text.md): SUPERTRK, MASTER, MERCHANT, HANGMAN, MANDEL, MON, SIEVE, PI, EVENTS,
-     FORM. Sonnet high.
-  2. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
-  3. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
+  1. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
+  2. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
 - **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)), (Robb, 2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one
   shot at a time; speed 1 to 5 on steady frames. Opus medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
@@ -82,6 +82,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 139, the text programs at 32 columns: SUPERTRK (the command line on two lines, help on a screen
+  of its own, the galaxy map's rows lettered A to H and the quadrant shown as E1), MASTER, MERCHANT, HANGMAN, SIEVE,
+  PI (twenty digits a line), EVENTS and FORM (with FORMP); MANDEL and MON kept, with copies MANDEL31 (31 x 11) and
+  MON30 (8 bytes a line) in the new `programs/small/`.
 - 2026-12-16: PR 138, BRKOUT28 with 192 bricks (six rows of 32, rows 1 to 6; 279 bytes); a game of 5 paddle
   places clears them all.
 - 2026-12-16: PR 136, the tweet rework: BRKOUT28 clearable (the paddle's ends send the ball 2 across, and the walls

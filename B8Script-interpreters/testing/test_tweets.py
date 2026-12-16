@@ -103,7 +103,7 @@ def simon(seed, rounds):
 
 def lights(cells):
     """Lights Out from a board that starts all on and has these cells pressed, as
-    LIGHTR14 and LIGHTK stir it. Returns a solution found by chasing the lights,
+    LIGHTS14 stirs it. Returns a solution found by chasing the lights,
     and the board as drawn first and as drawn at the end."""
     def press(b, c):
         r, q = divmod(c, 5)
@@ -128,14 +128,9 @@ def lights(cells):
 
 
 def lightr(k):
-    """LIGHTR14: the key that starts it comes after k-1 empty looks, so the stir
+    """LIGHTS14: the key that starts it comes after k-1 empty looks, so the stir
     makes k presses, every 8th cell mod 25, from cell 8."""
     return (N * (k - 1) + b's',) + lights([8 * i % 25 for i in range(1, k + 1)])
-
-
-def lightk(key):
-    """LIGHTK: the key's code c presses c cells, c, c-1 ... 1, mod 25."""
-    return (bytes([key]),) + lights([c % 25 for c in range(key, 0, -1)])
 
 
 def kingdom(extra):
@@ -193,9 +188,9 @@ TESTS = {'tweet140': [
     # Hurkle: a key that leaves 23 ms puts the target at column 3, row 2
     ('HURKLE', 'find the Hurkle', seeded(23, b'32'), [b'32 WIN'], 'end'),
     ('HURKLE', 'a hit on the fifth guess wins', seeded(23, b'0009952232'),
-     [b'22E\n32 WIN'], 'end'),
+     [b'22E\r\n32 WIN'], 'end'),
     ('HURKLE', 'five misses reveal its place', seeded(23, b'0009952233'),
-     [b"00SE\n09NE\n95NW\n22E\n33N\nIt was 32"], 'end'),
+     [b"00SE\r\n09NE\r\n95NW\r\n22E\r\n33N\r\nIt was 32"], 'end'),
     # Hurkle: a key at once leaves all 32767 ms (67: column 7, row 6); a wait that
     # runs out leaves 0, and it hides at 00
     ('HURKLE', 'a key at once', b'k76', [b'76 WIN'], 'end'),
@@ -227,19 +222,12 @@ TESTS = {'tweet140': [
      [b'PIG to 100', b'0+2 1', b'0+96 6', b'2 turns'], 'end'),
     ('TRON', 'turn into its own trail', N * 5 + b'.' + N * 20 + b',' + N * 3 + b',' + N * 3 + b',' + N * 5,
      [b'\x1b[9;10HO', b'\x1b[1;14HO', b'\x1b[18;1Hscore 21\x1b[?25h'], 'end'),
-    # Lights Out: the 15-press solution of the all-on board, in both cases
-    ('LIGHTS14', 'solve it', b'abfgijmnoqrsvwy', [b'\x1b[1;1HA\x1b[1;2HB', b'\x1b[1;1Ha', b'\x1b[5;5Hy 15'], 'end'),
-    ('LIGHTS14', 'upper case, stray keys', b' 0ABFGIJMNOQRSVWY0', [b'\x1b[5;5Hy 18'], 'end'),
-    # LIGHTR14 and LIGHTK: the board their stir leaves, solved; in upper case, with
-    # stray keys (Space toggles nothing that shows; 0 is cell p, pressed twice)
-    *(('LIGHTR14', f'a stir of {k}, solved', st + keys, [first, last], 'end')
+    # Lights Out: the board the stir leaves, solved; in upper case, with stray keys
+    # (Space toggles nothing that shows; 0 is cell p, pressed twice)
+    *(('LIGHTS14', f'a stir of {k}, solved', st + keys, [first, last], 'end')
       for k, (st, keys, first, last) in ((k, lightr(k)) for k in (1, 2, 37, 50))),
-    ('LIGHTR14', 'upper case, stray keys', lightr(23)[0] + b' 0' + lightr(23)[1].upper() + b'0',
+    ('LIGHTS14', 'upper case, stray keys', lightr(23)[0] + b' 0' + lightr(23)[1].upper() + b'0',
      [lightr(23)[2], lightr(23)[3]], 'end'),
-    *(('LIGHTK', f'key {chr(c)!r}, solved', st + keys, [first, last], 'end')
-      for c, (st, keys, first, last) in ((c, lightk(c)) for c in b' 0Aaqz~')),
-    ('LIGHTK', 'upper case, stray keys', lightk(113)[0] + b' 0' + lightk(113)[1].upper() + b'0',
-     [lightk(113)[2], lightk(113)[3]], 'end'),
 ], 'tweet280': [
     # Reverse: seed 1 shuffles to 695723418; these eight flips sort it
     ('REVERSE', 'solve seed 1', b'\0k29536286',

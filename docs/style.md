@@ -49,7 +49,7 @@ Write and change the `.TXT`, and make the `.B8S` from it, never the other way. S
 
 - **Then sections**, each opened by a one-word comment: `"Routines";`, `"Main program";`.
 - **Say why, not what,** where the code is clear: `"one division gives both row and column"` helps; `"divide by 40"` doesn't.
-- **A slash in a comment** is an escape like any other, so write `//`, and a comment that ends in a slash ends in `//`.
+- **A slash in a comment** is an escape like any other, so write `//`, and a comment that ends in a slash ends in `//`. A path a comment names, such as `"How it works: docs/programs/CHESS.md"`, keeps its single slashes: a comment is never printed, so the escape does nothing there. Only a slash just before the closing quote still matters.
 - **A note for the stripped program** starts with `!`, which `b8strip.py` keeps: `"! K tests Break key.";`. Keep one only to mark a setting a user may need to change for their own machine, so that someone holding only the `.B8S` can find it. Make it one short line, and put the explanation in an ordinary comment, which the strip drops. Every other comment is ordinary.
 
 [↑ Back to top](#b8script-style)
@@ -119,7 +119,10 @@ Spaces cost nothing in the `.B8S`, so in the `.TXT` they show the program's gram
   ```
 
 - **A block that opens and closes on one line** doesn't change the indent of the next.
-- **Keep lines under about 90 characters**, as nine in ten lines of the corpus are. Break a long line between phrases, never inside one.
+- **Keep lines under about 90 characters**, as nine in ten lines of the corpus are. Break a long line between phrases, never inside one. A printed string is one phrase: one that is longer can run past 90 rather than be split into two prints.
+- **Two programs bend the layout to a byte limit**, since every space and comment of a `.TXT` is in memory while it runs:
+  - **CHESS.TXT** stays at 18,216 bytes or under. With it loaded, `ref.py` leaves about 690 bytes for the move lists, and a search at depth 5 needs 562. So each piece's moves in its generators stay on one line however long, and the story of the search, the thinking and the key stop is told in its overview, [docs/programs/CHESS.md](programs/CHESS.md), rather than in the `.TXT`.
+  - **SUPERTRK.TXT** stays under 19,900 bytes: at 20,194 it ran a checked `ref.py` out of heap. So a note's second and later lines are indented two spaces rather than three, and its notes stay short.
 
 [↑ Back to top](#b8script-style)
 

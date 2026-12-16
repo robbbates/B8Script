@@ -17,7 +17,7 @@ checks: that Tic-tac-toe never loses (it plays every legal line against it), and
 that Chomp's table matches a Python solver on all 330 positions.
 See docs/tweets.md for the games themselves.
 """
-import sys, os, random
+import sys, os, random, re
 here = os.path.dirname(os.path.abspath(__file__))
 GAMES = os.path.normpath(os.path.join(here, '..', '..', 'games'))   # games/ at the root of the repository
 sys.path.insert(0, here)
@@ -39,12 +39,17 @@ class Play(Ref):
 
 
 def at_restart(r, src):
-    """The run stopped at the wait for the key that starts the game again: the
-    title's 32767? (the code's first ?), or the 0? that ends the code, with only
-    that ?'s count on the stack."""
+    """The run stopped at the wait for the key that starts the game again, with
+    only that ?'s count on the stack: the code's first ? after its leading words
+    (a title's wait, such as 32767?), or a ? that ends the code (0?) and then
+    ends or repeats the game's loop."""
     code, at = strip(src), r.ip - r.prog_at
-    return r.waiting and (r.ds == [32767] and at == code.index(b'?') or
-                          r.ds == [0] and code.endswith(b'?)') and at == code.rindex(b'?'))
+    start = 0
+    while code[start:start + 1] == b'[':
+        start = code.index(b']', start) + 1
+    count = re.search(rb'\d+$', code[:at])
+    return (r.waiting and count is not None and r.ds == [int(count.group())] and
+            (at == code.index(b'?', start) or code[at:] == b"?)"))
 
 
 def path(folder, game, ext='.B8S'):
@@ -228,31 +233,38 @@ TESTS = {'tweet140': [
     ('HURKLE', 'a hit on the fifth guess wins', seeded(23, b'0009952232'),
      [b'22E\n32 WIN'], 'end'),
     ('HURKLE', 'five misses reveal its place', seeded(23, b'0009952233'),
-     [b"00SE\n09NE\n95NW\n22E\n33N\nIt was 32"], 'end'),
+     [b"00SE\n09NE\n95NW\n22E\n33N\r\nIt was 32"], 'end'),
     # Hurkle: a key at once leaves all 32767 ms (67: column 7, row 6); a wait that
     # runs out leaves 0, and it hides at 00
     ('HURKLE', 'a key at once', b'k76', [b'76 WIN'], 'end'),
     ('HURKLE', 'no key: the wait runs out', b'\x0000', [b'00 WIN'], 'end'),
+    ('HURKLE', 'a key starts the next game', b'k76k76', [b'76 WIN\r\nKey', b'76 WIN'], 'end'),
     # Hi-Lo: a key that leaves 4 ms picks 4; binary search finds it
     ('HILO', 'binary search wins', seeded(4, b'64\r32\r16\r8\r4\r'), [b'64>', b'4= WIN'], 'end'),
     ('HILO', 'seven misses lose', seeded(1, b'100\r50\r25\r12\r6\r3\r2\r'), [b'2> was 1'], 'end'),
     ('HILO', 'a key at once picks 127', b'k127\r', [b'127= WIN'], 'end'),
+    ('HILO', 'a key starts the next game', b'k127\rk127\r', [b'127= WIN\r\n0-127', b'127= WIN'], 'end'),
     # Lander: free fall, then a suicide burn (found by search over every burn)
     ('LANDER', 'suicide burn lands', b'0' * 21 + b'99998999996', [b'h1000 v0 f99 ?0', b'?6 v1 LANDED'], 'end'),
-    ('LANDER', 'no burn crashes', b'0' * 30, [b'CRASH'], 'end'),
+    ('LANDER', 'no burn crashes', b'0' * 26, [b'CRASH'], 'end'),
+    ('LANDER', 'a key starts the next game', b'0' * 27 + b'9', [b'CRASH\r\nh1000 v0 f99 ?9'], None),
     # Nim: start 24. Taking 3 leaves 21 (1 mod 4), and the player keeps it there
-    ('NIM', 'perfect play wins', seeded(4, b'3333333'), [b'24 take 3, I 1', b'I lose'], 'end'),
-    ('NIM', 'start 21 loses', seeded(1, b'3333333333'), [b'21 take 3', b'you lose'], 'end'),
+    ('NIM', 'perfect play wins', seeded(4, b'333333'), [b'24 take 3, I 1', b'I lose'], 'end'),
+    ('NIM', 'start 21 loses', seeded(1, b'333333'), [b'21 take 3', b'you lose'], 'end'),
     ('NIM', 'a key at once: 27', b'k3', [b'27 take 3'], None),
+    ('NIM', 'a key starts the next game', Timed((b'k', 1, 32767), b'333333k3'), [b'you lose\r\nNIM', b'27 take 3'], None),
     ('REFLEX', 'early and on time', b'k' + N * 8 + b'x' + N * 6 + b'yzk' + N * 51 + b'a',
      [b'GO! 7', b'early', b'GO! 50', b'total 2060'], 'end'),
+    ('REFLEX', 'a key starts the next game', b'k' + N * 8 + b'x' + N * 6 + b'yzk' + N * 51 + b'ak',
+     [b'total 2060\r\nREFLEX', b'Key\r\nwait..'], None),
     # Ski: nobody steers, so the course drifts into the skier
     ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n87'], 'end'),
     ('SKI', 'j steers left', b'\0\0j\0\0', [b'          |   V    |\r\n          |  V     |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
     # table starts at 0, so it expects rock and plays paper until it learns
-    ('RPS', 'it learns 1 2 3', b'1231231231231231231231', [b' -5'], 'end'),
+    ('RPS', 'it learns 1 2 3', b'123123123', [b' -5'], 'end'),
     ('RPS', 'beat its prediction', b'33323', [b'? SP 1', b'? SP 5'], 'end'),
+    ('RPS', 'a key starts the next game', b'33323k3', [b'? SP 5\r\n? SP 1'], None),
     # Simon: each round's line is wiped before the flash and before the typing
     ('SIMON', 'eight rounds', simon(7, 8), [b'\r\x1b[K8854416\r\x1b[K88544163\r\x1b[K', b'999999999 score 8\r\nSIMON key'], 'end'),
     ('SIMON', 'a key starts the next game', simon(7, 2) + b'k\09', [b' score 2\r\nSIMON key', b'9 score 0\r\nSIMON key'], 'end'),

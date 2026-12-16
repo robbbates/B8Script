@@ -625,7 +625,7 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 | Digit key to its value | `0?:'15&` | The low nibble of 0–9 is the value; `:'` echoes the key first (LANDER) |
 | Any key to 1–3 | `0?:'3&:0=-` | Low two bits, with 0 bumped to 1 (NIM) |
 | Opposite of a 0–3 direction | `2+3&` | Adding 2, mod 4, swaps up and down, left and right (FIFTEEN) |
-| Step from a 0–3 heading | `:1&63*1+%2&1%-*` | +1, +64, −1 or −64 on a 64-wide grid, with no table (SNAKE, DUEL) |
+| Step from a 0–3 heading | `:1&31*1+%2&1%-*` | +1, +32, −1 or −32 on a 32-wide grid, with no table (SNAKE, DUEL) |
 | Test bit 15 − x | `x@R0<`; `x@R1~>` for "clear" | Rotate the cell left by x, with R above, and read the sign: no `1<<x` loop. On a row drawn with bit 15 at the left, x is the column (HOPPER) |
 | A bit and its neighbours | `b@7* 2/; 31&` | Three adjacent bits centred on b; the edges fall off by themselves (LIGHTS) |
 | What changed | new old `X` | XOR (the word X, above) with the last drawn copy leaves only the bits to redraw (LIGHTS) |
@@ -865,7 +865,7 @@ o@ 1G                              send message 1 (key) to it
 | Save a variable around recursion | `v@{TN;0v@-T}v!` | The caller's value waits on the return stack (TICTAC). The [Locals kit](#locals-kit) does it for a whole word, on every way out |
 | Save the random state | `[Q r@{ ... }r!]` | A deterministic draw inside leaves the game's sequence untouched (IDOL) |
 | Neighbour chain | `[T:F:1-F:1+F:6-F6+F]` | Copy the base before each call; the last call consumes it (LIGHTS14) |
-| One mover for two players | `[S{D+1023&:64/"/~"$}':g@+:,%1%.]` | Both players share every line but the steering (DUEL) |
+| One mover for two players | `[S{D+511&:32/"/~"$}':g@+:,%1%.]` | Both players share every line but the steering (DUEL) |
 | Eval that must leave one value | `t a@X v! t-(:1)` with `[0` set | An address goes under the code. Afterwards the top is the result and the address must be next. Code that took too much underflows at `v!` or `t-` (error s); code that left too much finds something else there, and `(:1)` fills the data stack (error S). Either way `[0` gets it. It catches mistakes, not malice: an extra value equal to the address passes (B8SCALC) |
 | A word that reads digits after it | `[L m!};}:n!,48-32767&10<( 0 1( n@,48-:32767&10<0=\ %10*+ 1n^; 1); 0) n@{ m@V]`, `[A0L]` | `A` calls L; L drops A's return and takes A's caller's, which points just after the `A` in the code. It reads the digits there as a number and pushes the address past them as its own return, so `A12` reads row 12 and goes on after the 2. With no digit it takes the number from the stack, so `3A` works too (B8SCALC) |
 | Flush the skip cache | `193_:q! 64 1( { 48{:}%. 1+ 40{:}%. 1+ 41{:}%. 1+ } 1-:); 93%.`, then `q@X` | The base and fast builds of the Z80, 8080, 6502 and 6809 remember where each skip ended, by the low 6 bits of its start address, for code in the heap too. Code rewritten in place can then be skipped by its old brackets. 64 empty `0()` skips 3 bytes apart start at every value of the low 6 bits, so running them evicts every entry (B8SCALC) |
@@ -894,10 +894,10 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | --- | --- | --- |
 | Border ring | `100_b!` for an 8×8 board in 10×10 | Neighbours are fixed offsets and walks stop at the border, with no edge tests (REVERSI, MINES, BATTLE, LIFE, GREED, DUNGEON) |
 | A spare column | 9 columns for 7 cells | A step off the right edge lands on a dead cell, never the next row (CONNECT4) |
-| Torus by mask | `1023&` after each step | A 64×16 grid that wraps with one AND (DUEL; SNAKE keeps the 1023 in a variable) |
+| Torus by mask | `511&` after each step | A 32×16 grid that wraps with one AND (DUEL; SNAKE keeps the 511 in a variable) |
 | Index to row and column | `[P 72/Y]` with `[Y"/~"$]` | One `/` gives row and column in the order `/~` takes them, so a board as wide as the screen needs no arithmetic at all (GREED; ROBOTS and BATTLE add offsets first) |
 | Neighbour offsets as text | `"345EGWXY"+,70-` | The offsets stored as characters plus a bias (MINES) |
-| Allocate and clear in one loop | `0_g!1024 1(0 1_.1-:);` | Takes the heap a byte at a time, storing 0 (SNAKE, DUEL) |
+| Allocate and clear in one loop | `0_g!512 1(0 1_.1-:);` | Takes the heap a byte at a time, storing 0 (SNAKE, DUEL) |
 | Two bytes in one store | `2573 2_!` | Allocates and stores CR and LF as one cell, 13 + 256 × 10, low byte first: the end of each row of a text buffer (MAZE in tweet280) |
 | Fixed-width records in a string | `"Lisbon  Tunis   Genoa   "u!` and `%8*+` | The data stays in the program text (MERCHANT, IDOL) |
 | Hidden, chained words in a string | a letter is `w@i@+,49+`; word n at `n 6* l@+` | Each letter is stored 49 below its code, a to z as `0` to `I`, so a reader of the source doesn't see the answers, and none is a quote or a slash. Each word starts with the last letter of the one before, so a word of k letters costs k − 1 bytes and word n starts at n(k − 1). Only lower-case a to z may go in: a capital S would come out as a quote. `testing/wordy.py` and `hangman.py` make and check the strings (WORDY, HANGMAN) |
@@ -986,7 +986,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Filter by lines | `1( 72~?:a!( ... 1 0)( 0 0) )` | `n~?` gives address 0 at the input's end, and doesn't echo redirected input. In place of `...`, work on the line at a, leaving the stack as it found it |
 
 - **Use `0?` for keys and `n~?` for typed text**, which echoes and handles Backspace for you.
-- **i j k l are the arrow keys.** On a keyboard they sit like the arrows (or like w a s d), and their codes, 105 to 108, run in a row, so arithmetic on the key can stand in for four tests. Their low two bits are 1, 2, 3 and 0, all different, so `3&` turns i, j, k, l into 1, 2, 3, 0, and a four-character string indexed with `+,` gives each one's step, stored as a printable character with a bias: in Maze `"Q'Oy"` less 80 is +1 for l, −41 (a row up, on a grid 41 wide) for i, −1 for j and +41 for k. Every other key also lands on one of the four, which Maze can allow because a wall stops a wrong step; mask or test the key first where a stray step would matter.
+- **i j k l are the arrow keys.** On a keyboard they sit like the arrows (or like w a s d), and their codes, 105 to 108, run in a row, so arithmetic on the key can stand in for four tests. Their low two bits are 1, 2, 3 and 0, all different, so `3&` turns i, j, k, l into 1, 2, 3, 0, and a four-character string indexed with `+,` gives each one's step, stored as a printable character with a bias: in Maze `"R0Pr"` less 81 is +1 for l, −33 (a row up, on a grid 33 wide) for i, −1 for j and +33 for k. Every other key also lands on one of the four, which Maze can allow because a wall stops a wrong step; mask or test the key first where a stray step would matter.
 - **`1?` is a quick look, not a clock.** Each look can cost up to a millisecond, so in long computations look every few hundred steps.
 
 **How the number reader works.** `[N0v!1(0?:48<\48-:#v@10*+v!1);v@]`, a piece at a time (from the tutorial):
@@ -1014,7 +1014,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | Digits at a place in the text | `[V 0 1( t@,48-:32767&10<0=:{(;0)}\ %10*+ 1t^; 1)]` | `( -- n )`, leaving t just after the digits (LEDIT) |
 | Key to a number by position | `"wasd"i@+, c@=` in a loop | The index where the key matches is the command (G2048, ROBOTS, FIFTEEN) |
 | Keypad to a step | `v@1- 3/ 1-d! 1-o!` | Position 0–8 to dy and dx of −1…+1 (ROBOTS) |
-| i j k l as arrow keys | `0?3&"Q'Oy"+,80-` | The step for a 41-wide grid: +1, −41, −1 or +41. MAZE in tweet280 keeps it as a word, `[D3&"Q'Oy"+,80-]`, which its maze generator also calls with random bits. See below |
+| i j k l as arrow keys | `0?3&"R0Pr"+,81-` | The step for a 33-wide grid: +1, −33, −1 or +33. MAZE in tweet280 keeps it as a word, `[D3&"R0Pr"+,81-]`, which its maze generator also calls with random bits. See below |
 | j k l as −1, 0, +1 | `0?107-` | k is the middle letter, so subtracting its code leaves −1, 0 or +1; check the range (`:1+32767&3<`) unless every key may move. No game uses it yet: SKI uses the two-test form above |
 | Ask until valid | `1( K 48- :c!0> c@8<&:( ; c@F 0) 0= )` | A bad key leaves the false flag, so the loop asks again (CONNECT4, KLONDIKE) |
 | Echo printable keys only | `:32>(:' 0)` | (KLONDIKE, WUMPUS, QUBIC) |
@@ -1056,7 +1056,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | --- | --- | --- |
 | Home, don't clear | `0 0"/~"$` at the top of the draw | Overwrites the old picture in place, with no flicker (LIFE, TETRIS) |
 | A page drawn in place | `0 0"/~"$`, the rows, `"/}"$` for a row with nothing in it, and a status line that ends in `/}` | Clear once at the start; every page after overwrites the last, and nothing scrolls (HEXDUMP) |
-| Index straight to the cursor | `[P64/"/~"$]` | `/` leaves the quotient (the row) under the remainder (the column): the order `/~` takes them in (SNAKE, DUEL, DUNGEON) |
+| Index straight to the cursor | `[P32/"/~"$]` | `/` leaves the quotient (the row) under the remainder (the column): the order `/~` takes them in (SNAKE, DUEL, DUNGEON) |
 | Cell to screen place | `[Q2*5+%4*29+Y]` | Scale and offset each half for Y (LIGHTS, BATTLE, G2048) |
 | Clear, then draw | `"/{IDOL/;/;..."$` | The clear and the first text in one string (IDOL) |
 | Clear and place in one string | `1 0"/{/~+"$` | Clears, then puts the frame's first corner at row 1 (IDOL) |
@@ -1064,7 +1064,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Redraw only what changed | Compare with a shadow copy, or XOR rows | After a move most of the screen is not sent again (IDOL, G2048, LIGHTS) |
 | Erase, move, redraw | Rub everything out, move it all, draw it all | Movers never overwrite each other's new places (ROBOTS) |
 | Sprites over a map | Draw the map, then place each live entity with the cursor | (DUNGEON) |
-| Paddle that erases its trail | `" ==== "$` | Blanks at both ends cover the last position, when each move is a column and is drawn at once (BRKOUT28) |
+| Paddle that erases its trail | `19p@19 0"/~/}/~===="$` | Go to the start of the paddle's row, clear it with `/}`, then draw the bar at its place: nothing is left behind, and no blank runs past the right edge (BRKOUT28) |
 | Overwrite a line | `"/M/}"$` | CR then clear to the end of the line hides what was shown (SIMON) |
 | Clear a panel | Print a row of spaces on each line | Clears part of the screen, not all of it (IDOL) |
 | Status at the bottom | `17 0"/~score /l"$` | Place, label and value in one string (SNAKE) |
@@ -1073,7 +1073,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Both walls in one string | `j@49j@0"/~\|/~\|"$` | The left and right bars of a frame row with one `$` (BREAKOUT, ROBOTS) |
 | Clear the line, put the border back | `%79"/}/~\|"$` | `/}` also erases the frame's right-hand bar, so a second `/~` in the same string redraws it (IDOL) |
 | Clear a line and step in | `0 0Y"/} "$` | To the start of the line, clear it, and a space: the text starts at column 1 on a clean line (IDOL) |
-| Mark the map and draw from one index | `96 1(1-:32+:g@+1%.32/1+"/~#"$:);` | The bricks lie one map row down, so the same index marks the map byte and, through `32/`, gives the screen row and column (BRKOUT28) |
+| Mark the map and draw from one index | `96 1(1-:32+:g@+1%.32/"/~#"$:);` | The bricks lie one map row down, so the same index marks the map byte and, through `32/`, gives the screen row and column (BRKOUT28) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 
@@ -1148,7 +1148,7 @@ The games share a few shapes: a frame is a steady timed key wait, end conditions
 | Replay a sequence | `s@r!`, then the same draws | Store only the seed (SIMON) |
 | A world from a seed | `[H 0G@+ 25173*13849+ r! 1R;]` | Names, prices and maps are drawn again from seed and place, not stored (IDOL) |
 | Cheap sizes | `7&`, `31&`, `3&` on R's byte | Masks for power-of-two ranges skip the modulo (SIMON, BLACKJCK) |
-| A shorter step that reaches every state | `r@5*1+:r!4096/;` | Any multiplier one more than a multiple of 4 with an odd increment goes through all 65,536 states, as the kit's R does; `5*1+` is the shortest. That matters when a loop runs until chance finishes it: a random walk driven by a short cycle can go round the same cells for ever. `4096/;` leaves bits 12 and 13 at the bottom for a `3&` (MAZE in tweet280) |
+| A shorter step that reaches every state | `r@5*1+:r!4096/;` | Any multiplier one more than a multiple of 4 with an odd increment goes through all 65,536 states, as the kit's R does; `5*1+` is the shortest. That matters when a loop runs until chance finishes it: a random walk driven by a short cycle can go round the same cells for ever. `4096/;` brings the top bits down for a `3&`; the division is signed, so the sign bit takes part too (MAZE in tweet280) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 

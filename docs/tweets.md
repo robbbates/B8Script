@@ -24,20 +24,20 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 
 | Game | 280 | Kind | You press |
 |---|---|---|---|
-| [Snake](#snake) | 273 | Real-time, 2D | `,` and `.` |
-| [Mastermind](#mastermind) | 278 | Deduction | Four digits, Return |
-| [Nim 3-5-7](#nim-3-5-7) | 275 | Strategy against a perfect opponent | Heap, then count |
-| [Duel](#duel) | 275 | Real-time, against the computer | `,` and `.` |
+| [Snake](#snake) | 271 | Real-time, 2D | `,` and `.` |
+| [Mastermind](#mastermind) | 279 | Deduction | Four digits, Return |
+| [Nim 3-5-7](#nim-3-5-7) | 276 | Strategy against a perfect opponent | Heap, then count |
+| [Duel](#duel) | 272 | Real-time, against the computer | `,` and `.` |
 | [Kingdom](#kingdom) | 270 | Economic strategy | A number, Return |
 | [Tic-tac-toe](#tic-tac-toe) | 277 | Against an unbeatable opponent | 1–9 |
 | [Blackjack](#blackjack) | 280 | Cards | h, any key |
 | [Copter](#copter) | 260 | Real-time, one key | Any key |
-| [Breakout](#breakout) | 277 | Real-time arcade | j, l |
+| [Breakout](#breakout) | 279 | Real-time arcade | j, l |
 | [Hangman](#hangman) | 277 | Words | Letters |
 | [Maze](#maze) | 271 | A new maze every game | i j k l |
 | [Reverse](#reverse) | 275 | Puzzle | Any key, then 2–9 |
 | [Hopper](#hopper) | 280 | Real-time, cross the traffic | i j k l |
-| [Invaders](#invaders) | 279 | Real-time shooter | j, l, space |
+| [Invaders](#invaders) | 277 | Real-time shooter | `,` and `.`, space |
 | [Chomp](#chomp) | 277 | Strategy against a perfect opponent | Row 1–4, then column 1–7 |
 | [Wordy](#wordy) | 278 | Words | Any key, then letters |
 
@@ -55,12 +55,12 @@ These come up again and again.
 - **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's score and Pig's turns all live there, and so do Maze's keys and Hopper's score.
 - **Flags are −1.** A true flag is all ones, so it is arithmetic. `:106=%108=-` turns the keys j and l into −1 and +1 with no branch, and Hi-Lo's `:0<%0>-` turns a difference into its sign the same way. `flag 32&` is 32 or nothing; Lights Out gets the same from a cell that holds 0 or 1 with `32*`.
 - **Numbers inside the string.** `/h` in a string prints the variable h as `#` would, so Lander's status line is one string, `"/;h/h v/v f/f ?"$`, with no `#` at all. It prints the value the variable has when the string is printed; a number worked out on the stack still needs `#`.
-- **The cursor place comes off the stack.** `/~` takes a row and a column, both from 0, from under the string's address, and a map index divided by the map's width leaves just those two, quotient then remainder. So `:64/"/~"$` puts the cursor at a bike's place in Duel's 64-wide map, ready for its letter. Snake does the same, Breakout divides by 32, Maze by 41, and Lights Out by 5, to put each of its 25 cells in a 5 × 5 square.
+- **The cursor place comes off the stack.** `/~` takes a row and a column, both from 0, from under the string's address, and a map index divided by the map's width leaves just those two, quotient then remainder. So `:32/"/~"$` puts the cursor at a bike's place in Duel's 32-wide map, ready for its letter. Snake does the same, Breakout divides by 32, Maze by 33, and Lights Out by 5, to put each of its 25 cells in a 5 × 5 square.
 - **Two places in one string.** Each `/~` in a string takes the next row and column, the first `/~` the pair nearest the string. Breakout draws its ball and its score with one `$`.
 - **Pick the string, then print it.** `" CRASH"v@5<(;" LANDED"0)$` pushes one message, swaps in the other if the test holds, and prints whichever is left: an if-else with one `$`.
-- **Padding instead of edge tests.** Lights Out's grid has a dead border, as [Conway's Life](../games/LIFE.TXT) does, so pressing a corner toggles border cells that are never shown. Duel goes the other way: its arena is a torus, so `1023&` is the only bounds check it needs.
+- **Padding instead of edge tests.** Lights Out's grid has a dead border, as [Conway's Life](../games/LIFE.TXT) does, so pressing a corner toggles border cells that are never shown. Duel goes the other way: its arena is a torus, so `511&` is the only bounds check it needs.
 - **`1:(` is a value and a true flag.** `(` needs a flag, and a nonzero count is one, so `4:(` starts a loop with 4 on the stack in three characters. Tic-tac-toe uses it three times.
-- **Allocate and clear in one go.** `0_g!` notes the heap top, then `1024 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Snake, Duel and Breakout use it.
+- **Allocate and clear in one go.** `0_g!` notes the heap top, then `512 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Snake, Duel and Breakout use it.
 - **An unsigned bounds test.** `32767&30<` is true only for 0–29: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
 - **Hide the cursor while drawing.** Snake, Duel and Hopper hide it with ``/` `` in their first string, so it doesn't sit beside the snake or the bikes. The end event, `[2"/|"$]`, shows it again however the game ends, Ctrl-C included.
 - **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R, and Invaders does the same with each row of its formation.
@@ -220,10 +220,10 @@ Sixteen games that need more than 140 characters.
 ### Snake
 
 ```text
-[2"/|"$]"/{/`"$0_g!1024 1(0 1_.1-:);1023m![P64/"/~"$][Rr@75*74+:r!64/;m@&][Q17 0"/~score /l"$][F0 1(;R:g@+,):g@+128%.P"*"$Q][D:1&63*1+%2&1%-*]0r!0i!0j!0d!0l!F1(99 1(?%:44=%46=-d^;:);R;d@3&1+i@g@+.d@Di@+m@&:i!g@+,:7&\:(1l^;F0)0=(j@:P32':g@+:,1-D%0%.+m@&j!0)i@:g@+1%.P79'1);Q
+[2"/|"$]"/{/`"$0_g!512 1(0 1_.1-:);511m![P32/"/~"$][Rr@75*74+:r!64/;m@&][Q17 0"/~score /l"$][F0 1(;R:g@+,):g@+128%.P"*"$Q][D:1&31*1+%2&1%-*]0r!0i!0j!0d!0l!F1(99 1(?%:44=%46=-d^;:);R;d@3&1+i@g@+.d@Di@+m@&:i!g@+,:7&\:(1l^;F0)0=(j@:P32':g@+:,1-D%0%.+m@&j!0)i@:g@+1%.P79'1);Q
 ```
 
-Steer with `,` and `.`, eat the `*`, and don't bite yourself. The board is 64 × 16 and wraps at the edges, like Duel's. The score, shown below the board, is how many you have eaten.
+Steer with `,` and `.`, eat the `*`, and don't bite yourself. The board is 32 × 16 and wraps at the edges, like Duel's. The score, shown below the board, is how many you have eaten.
 
 - **The tail follows a trail, not a history.** The usual snake keeps a list of every position so it knows where the tail is. This one stores, in each cell the head leaves, the direction it left by (1–4). The tail reads its own cell, clears it and steps the same way, so the body is its own linked list. That saves a 2 KB buffer and about 20 characters.
 - Food is 128, so `7&` tests "body" (1–4) and leaves food (128) and empty (0) to the next test.
@@ -233,10 +233,10 @@ Steer with `,` and `.`, eat the `*`, and don't bite yourself. The board is 64 ×
 ### Mastermind
 
 ```text
-[Rr@25173*13849+:r!256/;255&]5_s!4_c!1("/;MASTERMIND: 4 digits 1-6, 10 tries. Key"$32767?%;r!4 1(1-:s@+R6/%;49+%.:);34s@4+.10 1("/;"$4~?a!s@@c@!s@2+@c@2+!0b!4 1(1-:s@+,{:}%a@+,=b@%-b!:);0w!4 1(1-:a@+,v!4 1(1-:c@+:,:v@=:w@%-w!:{0=&%.}\:);:);" /bB"$w@b@-#"W"$1-:0>b@4<&);" "$s@$1)
+[Rr@25173*13849+:r!256/;255&]5_s!4_c!1("/;MASTERMIND: 4 digits 1-6,/;10 tries. Key"$32767?%;r!4 1(1-:s@+R6/%;49+%.:);34s@4+.10 1("/;"$4~?a!s@@c@!s@2+@c@2+!0b!4 1(1-:s@+,{:}%a@+,=b@%-b!:);0w!4 1(1-:a@+,v!4 1(1-:c@+:,:v@=:w@%-w!:{0=&%.}\:);:);" /bB"$w@b@-#"W"$1-:0>b@4<&);" "$s@$1)
 ```
 
-Type four digits from 1 to 6 and press Return. B is the number in the right place, W the number of right digits in the wrong place. Repeats are allowed in the code and in guesses. The code is shown at the end; then the title comes back, and a key starts the next game.
+The title takes two lines. Type four digits from 1 to 6 and press Return. B is the number in the right place, W the number of right digits in the wrong place. Repeats are allowed in the code and in guesses. The code is shown at the end; then the title comes back, and a key starts the next game.
 
 - Whites are the hard part. A copy of the code is taken with two cell moves (`s@@c@!s@2+@c@2+!`). Then each guess digit crosses off the first equal digit in the copy. Every match counts, and W is matches minus B.
 - The crossing-off is branchless: the copy's byte is ANDed with "not equal", so a match writes 0, and the same flag breaks the inner loop.
@@ -245,10 +245,10 @@ Type four digits from 1 to 6 and press Return. B is the number in the right plac
 ### Nim 3-5-7
 
 ```text
-[Z{:}%{:}%&{|}-][X0:x!y!3 1(:h@+,:x@Zx!y^;1-:);]"NIM 3-5-7: heap 1-3, then how many. Last wins"$4_h!1(1283h@1+!7h@3+.1("/;"$1 1(:h@+,#32'1+:4<);"? "$0?:'3&:0=-h@+:,0?:'15&:0=--:0<0=&%.Xy@0=:(" you win"$0)\X3 1(:h@+,:x@Zx@0=+:t!>t@0<-:{(:t@%h@+.0)}\1-:);Xy@:0=(" I win"$0))0?)
+[Z{:}%{:}%&{|}-][X0:x!y!3 1(:h@+,:x@Zx!y^;1-:);]"NIM 3-5-7: heap 1-3,/;then how many. Last wins"$4_h!1(1283h@1+!7h@3+.1("/;"$1 1(:h@+,#32'1+:4<);"? "$0?:'3&:0=-h@+:,0?:'15&:0=--:0<0=&%.Xy@0=:(" you win"$0)\X3 1(:h@+,:x@Zx@0=+:t!>t@0<-:{(:t@%h@+.0)}\1-:);Xy@:0=(" I win"$0))0?)
 ```
 
-Three heaps of 3, 5 and 7. Press a heap (1–3), then how many to take. Whoever takes the last stick wins. The computer plays perfectly. 3 XOR 5 XOR 7 = 1, so you, moving first, can win, but only if every move you make leaves the XOR of the heaps at 0. One slip and it never gives the game back. After a game, a key starts the next.
+The title takes two lines. Three heaps of 3, 5 and 7. Press a heap (1–3), then how many to take. Whoever takes the last stick wins. The computer plays perfectly. 3 XOR 5 XOR 7 = 1, so you, moving first, can win, but only if every move you make leaves the XOR of the heaps at 0. One slip and it never gives the game back. After a game, a key starts the next.
 
 - `Z` is XOR, as (a|b) − (a&b): B8Script has no XOR command, and this one is exact because the bits of a&b are all in a|b, so the subtract never borrows. `X` works out the XOR and the sum of the heaps in one loop.
 - **The whole strategy is one expression.** For each heap, the target size is `(heap XOR x) + (x = 0)`. When x isn't 0, that is the classic winning reply. When x is 0 (a lost position), the flag adds −1, so it takes one stick and plays on. A move is legal when the target is below the heap and not negative: `>t@0<-` is the flag heap > t minus the flag t < 0, as t is negative only for an empty heap, where heap > t holds too.
@@ -257,10 +257,10 @@ Three heaps of 3, 5 and 7. Press a heap (1–3), then how many to take. Whoever 
 ### Duel
 
 ```text
-[2"/|"$]17 0"/{/`/~O you, X me: , left . right"$0_g!1024 1(0 1_.1-:);[D:1&63*1+%2&1%-*][S{D+1023&:64/"/~"$}':g@+:,%1%.][ADj@+1023&g@+,]520i!0d!556j!2e!1(99 1(?%:44=%46=-d^;:)d@+i@%79S%i!p!e@A(1e^;0)e@A(2e^;0)j@e@88S%j!q!p@q@|0=)17 0"/~/}"$" WIN"p@(;" LOSE"0)q@p@&(;" DRAW"0)$
+[2"/|"$]17 0"/{/`/~O you, X me: , left . right"$0_g!512 1(0 1_.1-:);[D:1&31*1+%2&1%-*][S{D+511&:32/"/~"$}':g@+:,%1%.][ADj@+511&g@+,]264i!0d!280j!2e!1(99 1(?%:44=%46=-d^;:)d@+i@%79S%i!p!e@A(1e^;0)e@A(2e^;0)j@e@88S%j!q!p@q@|0=)17 0"/~/}"$" WIN"p@(;" LOSE"0)q@p@&(;" DRAW"0)$
 ```
 
-A light-cycle duel: you are `O`, the computer is `X`, and you start facing each other. Last one moving wins. The line below the arena says who is who and which keys turn, and at the end it shows the result.
+A light-cycle duel on a 32 × 16 arena: you are `O`, the computer is `X`, and you start facing each other. Last one moving wins. The line below the arena says who is who and which keys turn, and at the end it shows the result.
 
 - The computer looks one cell ahead. If it is blocked, it turns right, and if that is blocked too, it turns the other way. It never drives into a wall it can see, so you win by boxing it in. Against random keys it won 144 games in 150.
 - `S` moves either bike, draws it and marks the map, so the two players share every line of code but the steering.
@@ -297,12 +297,13 @@ The computer can't be beaten. It is `O` and opens in the centre. You are `X`: pr
 ### Blackjack
 
 ```text
-[Rr@25173*13849+:r!256/;255&13/%;][CR:"A23456789TJQK"+,'1+:10>(;10 0)][HC%{:1=}|{+}][V{:12<}&10&+][S{:}%{:}%V][D999?;;0 0HH]1("/;BLACKJACK key"$32767?%;r!100b!1("/;$/b You "$D1(S:32'#21<:(;" h?"$0?104=0):(;H1~0))V:21>(;1~0)" Me "$D1(S17<:(;H1~0))V:32'#:21>(;0 0)-:0<%0>-10*b^0>)1)
+[Rr@25173*13849+:r!256/;255&13/%;][CR:"A23456789TJQK"+,'1+:10>(;10 0)][HC%{:1=}|{+}][V{:12<}&10&+][S{:}%{:}%V][D999?;;0 0HH]1("/;BLACKJACK key"$32767?%;r!100b!1("/;$/b/;You "$D1(S:32'#21<:(;" h?"$0?104=0):({H}0))V:21>(;1~0)"/;Me "$D1(S17<:({H}0))V:32'#:21>(;0 0)-:0<%0>-10*b^0>)1)
 ```
 
-You start with $100 and bet $10 a hand. Press h to hit, any other key to stand. The dealer draws to 17. Ties push, and the game runs until you're broke; then a key starts the next game. Each side's cards come after a pause of about a second (a key ends it early), so you can see how the other side's turn went.
+You start with $100 and bet $10 a hand. Press h to hit, any other key to stand. The dealer draws to 17. The money is on a line of its own, your hand on the next, and the dealer's under yours. Ties push, and the game runs until you're broke; then a key starts the next game. Each side's cards come after a pause of about a second (a key ends it early), so you can see how the other side's turn went.
 
 - **A hand is two numbers on the stack:** the sum, counting aces as 1, and a flag for "has an ace". `H` deals a card into it. `V` turns it into the best total by adding 10 when there is an ace and the sum is under 12. That one rule is all the soft-hand logic.
+- **A word can run with a flag parked.** After a hit, `:({H}0)` keeps the flag that ends the loop on the return stack while `H` deals, so the loop's `)` finds it. That saves the two characters `;` and `1~` would cost.
 - **Busts fold into one comparison.** A player bust becomes −1 and a dealer bust becomes 0, so the sign of player minus dealer is the result in every case, double busts included.
 
 ### Copter
@@ -319,15 +320,15 @@ The one-key game. A cave scrolls past, and gravity pulls your craft, `H`, to the
 ### Breakout
 
 ```text
-[Z:@~%!]0_g!736 1(0 1_.1-:);1("/{"$96 1(1-:32+:g@+1%.32/1+"/~#"$:);11:y!x!1d!1~e!0s!0p!1(200 1(?%107-::*1=&p@+:32767&29<(:p!0);19p@"/~ ==== "$:);y@x@x@1=x@32=|(dZ0)y@0=(eZ0)d@x^;e@y^32*x@+1-g@+:,(:0%.eZ1s^;0);x@p@-3+4/%1=y@19=&(:2&1-d!eZ0);y@x@21 0"/~/s/~o/~ "$y@20<)1(99?;)0?)
+[Z:@~%!]0_g!736 1(0 1_.1-:);1("/{"$96 1(1-:32+:g@+1%.32/"/~#"$:);11:y!x!1d!1~e!0s!0p!1(200 1(?%107-::*1=&p@+:32767&29<(:p!0);19p@19 0"/~/}/~===="$:);y@x@x@0=x@31=|(dZ0)y@0=(eZ0)d@x^;e@y^32*x@+g@+:,(:0%.eZ1s^;0);x@p@-4+4/%1=y@19=&(:2&1-d!eZ0);y@x@21 0"/~/s/~o/~ "$y@20<)1(99?;)0?)
 ```
 
 Three rows of 32 bricks; j and l move the paddle a column a key. Keep the ball in play. Where the ball meets the paddle steers it: the left half sends it left, the right half right. The score, below the paddle, is the number of bricks broken. Once no key has come for 99 ms after the ball is lost, a key starts the next game.
 
 - **The ball erases what it breaks.** A brick the ball hits isn't drawn over: the ball moves into its cell and reverses, and next frame the ball's old cell is wiped, brick and all.
-- **The paddle erases its own trail.** It is drawn with a blank on each side, as `" ==== "`, inside the frame's key loop, so each key's move of one column is drawn at once and the blanks wipe the trail however many keys come.
+- **The paddle erases its own trail.** Inside the frame's key loop, `19p@19 0"/~/}/~===="$` goes to the start of the paddle's row, clears it with `/}` and draws the bar at its place, so each key's move is drawn at once and nothing is left behind however many keys come. A blank on each side would push the bar past column 32 at the right edge.
 - One unsigned test, `32767&29<`, clamps both ends of the paddle's place, 0 to 28: a step left from 0 gives −1, which the mask turns into a large number.
-- **The bounce is a remainder.** Over the bar, x − p + 3 is 4 to 7, so `4/` leaves 1 under the remainder, 0 to 3. The remainder AND 2, less 1, is the ball's way across: −1 on the left half, 1 on the right. The quotient, 1, is the flag for "over the bar".
+- **The bounce is a remainder.** Over the bar, x − p + 4 is 4 to 7, so `4/` leaves 1 under the remainder, 0 to 3. The remainder AND 2, less 1, is the ball's way across: −1 on the left half, 1 on the right. The quotient, 1, is the flag for "over the bar".
 - `Z` negates a variable in place: `dZ` and `eZ` are the bounces.
 - **The ball, its wipe and the score are one string.** `y@x@` notes the ball's place before it moves; at the end of the frame `y@x@21 0"/~/s/~o/~ "$` draws the score at row 21, the ball at its new place and a blank at its old one. Each `/~` takes the pair pushed last.
 - The frame is a steady 200 ms.
@@ -350,19 +351,19 @@ Guess the word a letter at a time; six misses and you lose. Each line shows the 
 ### Maze
 
 ```text
-"ijkl. Key, wait"$32767?%;r!0_g!19:(39:(35 1_.1-:);2573 2_!1-:);34 1_.[D3&"Q'Oy"+,80-]32:g@697+.g@78+:i!.170:(r@5*1+:r!4096/;D:i@+:w!+:t!g@-:41>%735<&t@,&:31>(t@i!0)35=:(32:w@.t@.0)+:)"/{"$g@$78i!1(i@41/"/~@"$0?D:i@+g@+,32=&i@41/"/~ "$i^697-%1+%)20 0"/~Out in "$#" keys"$
+"ijkl. Key, wait"$32767?%;r!0_g!23:(31:(35 1_.1-:);2573 2_!1-:);34 1_.[D3&"R0Pr"+,81-]32:g@693+.g@62+:i!.164:(r@5*1+:r!4096/;D:i@+:w!+:t!g@-:33>%723<&t@,&:31>(t@i!0)35=:(32:w@.t@.0)+:)"/{"$g@$62i!1(i@33/"/~@"$0?D:i@+g@+,32=&i@33/"/~ "$i^693-%1+%)23 0"/~Out in "$#" keys"$
 ```
 
-A new 19 × 9 maze every game. You are `@`, in the top right cell; get out through the gap at the bottom left. i, j, k and l move up, left, down and right. When you get out it says how many keys you pressed. The shortest way out is different in every maze, 81 steps on average, from 53 to 153 over all 65,536 seeds.
+A new 15 × 11 maze every game, 31 columns by 23 rows. You are `@`, in the top right cell; get out through the gap at the bottom left. i, j, k and l move up, left, down and right. When you get out it says how many keys you pressed, on the line right under the maze. The shortest way out is different in every maze, 71 steps on average, from 49 to 145 over all 65,536 seeds.
 
-- **Random-walk generation (Aldous–Broder).** A walker starts in the top right cell and steps two places at a time in random directions. When it lands on a cell it has never been in, it opens the wall it crossed. It stops when all 171 cells have been visited. A wall is opened only into a new cell, so the maze is perfect, every cell reachable by exactly one path, and every perfect maze is as likely as any other: no bias, no open top row, no staircase. It is a loop, not a recursion, so it needs no stack. The cells left to visit are counted down on the stack, and the 0 left at the end is the key count.
-- **The catch: it is slow.** The walk finds the last few cells by wandering through finished maze, about 2,300 steps on average and 4,500 at most. Making a maze takes about 10 seconds on a 4 MHz Z80 and about 30 at 1 MHz on a 6502 or 6809, up to twice that for the slowest seeds, so the title says to wait.
-- **The generator has to reach every state.** A generator with short cycles would let some seeds walk round the same few cells for ever. `r@5*1+` (a multiplier one more than a multiple of 4, an odd increment) goes through all 65,536 states, as the Random kit's step does, in 6 fewer characters, and every seed finishes. `4096/;` takes bits 12 and 13 for the direction.
-- **The maze is a string.** It is built in a buffer of 41-byte rows: 39 maze characters, then CR and LF, with a `"` after the last row. So `g@$` prints the whole maze, and the same buffer is the wall map for moving: a step is allowed only onto a space.
-- **Two loops fill the buffer.** Each row is 39 `#` and then `2573 2_!`, which stores CR and LF as one cell (13 + 256 × 10, low byte first). Each loop's count is its own entry flag, `19:(`.
-- **Edges cost one test.** A step off the left or right edge lands on an LF or a CR, which the walk treats as a wall. A step off the top or bottom would leave the buffer, so the walk takes the cell's byte only when the place is in rows 1 to 17.
-- **One table for the walk and the keys.** `D` takes the low two bits of a number and indexes the string `"Q'Oy"`, whose characters minus 80 are +1, −41, −1 and +41. The walk feeds it random bits for a half step; the game feeds it the key, as l, i, j and k have the low bits 0 to 3. A blocked move becomes a step of 0 (`32=&`), so moving and not moving are the same code, and a key that bumps a wall is counted like any other.
-- The walk works on addresses and the game on places in the buffer: the walk's stores need no `g@+`, and the place divided by 41 is the cursor's row and column.
+- **Random-walk generation (Aldous–Broder).** A walker starts in the top right cell and steps two places at a time in random directions. When it lands on a cell it has never been in, it opens the wall it crossed. It stops when all 165 cells have been visited. A wall is opened only into a new cell, so the maze is perfect, every cell reachable by exactly one path, and every perfect maze is as likely as any other: no bias, no open top row, no staircase. It is a loop, not a recursion, so it needs no stack. The cells left to visit are counted down on the stack, and the 0 left at the end is the key count.
+- **The catch: it is slow.** The walk finds the last few cells by wandering through finished maze, about 2,100 steps on average and 4,400 at most. Making a maze takes about 10 seconds on a 4 MHz Z80 and about 30 at 1 MHz on a 6502 or 6809, up to twice that for the slowest seeds, so the title says to wait.
+- **The generator has to reach every state.** A generator with short cycles would let some seeds walk round the same few cells for ever. `r@5*1+` (a multiplier one more than a multiple of 4, an odd increment) goes through all 65,536 states, as the Random kit's step does, in 6 fewer characters, and every seed finishes. `4096/;` takes the top bits for the direction (the division is signed, so the generator's top bit counts too).
+- **The maze is a string.** It is built in a buffer of 33-byte rows: 31 maze characters, then CR and LF, with a `"` after the last row. So `g@$` prints the whole maze, and the same buffer is the wall map for moving: a step is allowed only onto a space.
+- **Two loops fill the buffer.** Each row is 31 `#` and then `2573 2_!`, which stores CR and LF as one cell (13 + 256 × 10, low byte first). Each loop's count is its own entry flag, `23:(`.
+- **Edges cost one test.** A step off the left or right edge lands on an LF or a CR, which the walk treats as a wall. A step off the top or bottom would leave the buffer, so the walk takes the cell's byte only when the place is in rows 1 to 21.
+- **One table for the walk and the keys.** `D` takes the low two bits of a number and indexes the string `"R0Pr"`, whose characters minus 81 are +1, −33, −1 and +33. The walk feeds it random bits for a half step; the game feeds it the key, as l, i, j and k have the low bits 0 to 3. A blocked move becomes a step of 0 (`32=&`), so moving and not moving are the same code, and a key that bumps a wall is counted like any other.
+- The walk works on addresses and the game on places in the buffer: the walk's stores need no `g@+`, and the place divided by 33 is the cursor's row and column.
 
 ### Reverse
 
@@ -398,14 +399,14 @@ Get the `@` across five lanes of traffic, from the bottom row to the top: i up, 
 ### Invaders
 
 ```text
-[R:(%::0<-+%1-:);][De!0"/~/}/;/}"$1(:0<e@&32+'32':+:);]"/{"$0_g!19::(:15>255&2_!1-:):f!b!1:::y!z!m!c!1(1z^=:b@m@&&\(y@z!o@:~&b!0)b@z@10D19y@-4R:(?%::108=%106=-15&m@%Rm!32=(m@f!0):)o!4:(1-::+g@+:{@:f@&:~f^;-c@R:}!:o@|o!%:{y@+55D}:)f!o@c@R0<(1y^;16c@-c!0)19:m@%33D:y@-:+g@+@0=o@&);
+[R:(%::0<-+%1-:);][De!0"/~/}/;/}"$1(:0<e@&32+'32':+:);]"/{"$0_g!19::(:15>255&2_!1-:):f!b!1:::y!z!m!c!1(1z^=:b@m@&&\(y@z!o@:~&b!0)b@z@10D19y@-4R:(?%::46=%44=-15&m@%Rm!32=(m@f!0):)o!4:(1-::+g@+:{@:f@&:~f^;-c@R:}!:o@|o!%:{y@+55D}:)f!o@c@R0<(1y^;16c@-c!0)19:m@%33D:y@-:+g@+@0=o@&);
 ```
 
-Shoot all 32 invaders before they land, and dodge their bombs. j and l move your ship (`A`), space fires; the ship wraps at the sides. The laser is instant and takes the lowest invader in the ship's column. The formation of four rows of eight marches sideways, steps down a line at each edge and speeds up as it comes down. One bomb at a time, `*`, drops from the rightmost column that still has an invader, a line a frame. The game ends when you shoot the last invader, when a row that still has an invader reaches your line, or when a bomb reaches your ship. The bombs took the room of the title, the count of invaders left and the cursor hiding, so the board is the only display.
+Shoot all 32 invaders before they land, and dodge their bombs. `,` and `.` move your ship (`A`), space fires; the ship wraps at the sides. The laser is instant and takes the lowest invader in the ship's column. The formation of four rows of eight marches sideways, steps down a line at each edge and speeds up as it comes down. One bomb at a time, `*`, drops from the rightmost column that still has an invader, a line a frame. The game ends when you shoot the last invader, when a row that still has an invader reaches your line, or when a bomb reaches your ship. The bombs took the room of the title, the count of invaders left and the cursor hiding, so the board is the only display.
 
 - **A row is one cell.** A set bit is an invader, bit 15 drawn at the left, as Hopper's lanes are. The march is the same rotate, `R`: c is 1 to go left and 15 to go right, and turning is `16c@-c!`.
 - **The edge test is one rotate.** Every row is ORed into o as it is drawn. If o rotated once more would put a bit in bit 15, the formation is at an edge, so it steps down and turns.
-- **The ship is a bit too.** m holds one set bit, moved with `R` by the key: `::108=%106=-15&` is 1 for j, 15 for l, and 0 for any other key. Space sets f to m, the shot's column.
+- **The ship is a bit too.** m holds one set bit, moved with `R` by the key: `::46=%44=-15&` is 1 for `,`, 15 for `.`, and 0 for any other key. Space sets f to m, the shot's column.
 - **The lowest hit is an AND.** The rows are worked from the bottom up. h, the row AND f, is the invader hit; it is taken from f, so the rows above see no shot, and from the row.
 - **The bomb's column is another AND.** o, every row ORed, holds the columns that still have an invader, and `o@:~&` (o AND −o) keeps its lowest set bit: the rightmost one. A bomb is one bit, b, and the line above it, z. It hits when it reaches the ship's line and its bit is the ship's.
 - **Rows past the formation are 0.** The formation sits in 4 cells followed by 15 empty ones. The cell 19 − y on from the top row is the row on the ship's line, or an empty one, so `:y@-:+g@+@0=` tests for the landing with no bounds check.

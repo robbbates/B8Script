@@ -12,8 +12,8 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
-Nothing. Robb has played every game and reviewed every program (2026-12-15): all good but WUMPUS, whose
-instructions scroll off the screen (Next).
+- WUMPUS's instructions in pages (PR 132)
+- The tweets at 32 columns (PR 134): SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, INVADERS (`,` `.`)
 
 ## To review with Robb
 
@@ -27,12 +27,10 @@ big enough). Still open:
 
 - **Fitting to 32 columns**, one stage at a time (they share the web player, the survey README and
   benchmarks.md), each following [prompts/fit32-common.md](prompts/fit32-common.md):
-  1. [fit32-tweets.md](prompts/fit32-tweets.md): SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, and
-     INVADERS's `,` `.` keys and cursor. Opus medium.
-  2. [fit32-text.md](prompts/fit32-text.md): SUPERTRK, MASTER, MERCHANT, HANGMAN, MANDEL, MON, SIEVE, PI, EVENTS,
+  1. [fit32-text.md](prompts/fit32-text.md): SUPERTRK, MASTER, MERCHANT, HANGMAN, MANDEL, MON, SIEVE, PI, EVENTS,
      FORM. Sonnet high.
-  3. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
-  4. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
+  2. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
+  3. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
@@ -81,6 +79,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 134, the tweets at 32 columns: SNAKE and DUEL on 32 × 16, MAZE 31 × 23 with its count right under,
+  BRKOUT28 32 wide, NIM357's and MASTER28's titles on two lines, BLACKJCK's "Me" hand on its own line, INVADERS on
+  `,` and `.` (the cursor stays showing: hiding it needs 7 bytes, 3 were free).
 - 2026-12-16: PR 133, the small-screen survey measured again (60 programs; 24 fit 32 already), Robb's decisions
   recorded. PR 132, WUMPUS's instructions in two pages and every line within 32 columns (2,498 bytes).
 - 2026-12-15: PR 131, PR 129 brought up to date (it replaces 129, closed): HOPPER's 256 ms and `7267` traffic,

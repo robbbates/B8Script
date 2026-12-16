@@ -12,8 +12,8 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
-Nothing. Robb has played every game and reviewed every program (2026-12-15): all good but WUMPUS, whose
-instructions scroll off the screen (Next).
+- WUMPUS's instructions in pages (PR 132)
+- The tweets at 32 columns (PR 134): SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, INVADERS (`,` `.`)
 
 ## To review with Robb
 

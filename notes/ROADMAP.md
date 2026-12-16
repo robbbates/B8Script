@@ -22,6 +22,7 @@ reminds him, and takes it off when he has played it.
 - GREED, QUBIC and NIBBLE at 32 columns (PR 141): GREED's field 30 or 70, QUBIC's staggered layers, NIBBLE 1 or 2
   columns a cell
 - INVADERS, the full-size game (PR 142): at 32 and 64 columns, speed 1 to 5
+- TETRIS at 32 columns (PR 144): level and lines on the top line, the keys under the well
 
 ## To review with Robb
 
@@ -33,13 +34,14 @@ big enough). Still open:
 
 ## Next
 
-- **The `.TXT` reformat**, two stages one after the other, each following
-  [prompts/reformat-common.md](prompts/reformat-common.md) (every `.B8S` byte for byte the same; CHESS.TXT may not
-  grow): [reformat-games.md](prompts/reformat-games.md), then [reformat-small.md](prompts/reformat-small.md) (tweets
-  and programs). Opus medium each.
+- **The `.TXT` reformat, tweets and programs** ([prompts/reformat-small.md](prompts/reformat-small.md), following
+  [prompts/reformat-common.md](prompts/reformat-common.md)): every `.B8S` byte for byte the same. Opus medium. The
+  games are done (PR 144).
 
 ## Later
 
+- **The old copied-flag if/else idiom to `)(`** (Robb, 2026-12-16, after 1.0): in LIGHTS, HANGMAN, SUPERTRK, G2048,
+  KLONDIKE, BATTLE, QUBIC, REVERSI and IDOL. A code change in each, with its tests.
 - **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way, such as a small
   ecosystem of creature kinds. Deferred.
 
@@ -67,7 +69,7 @@ Small items, none of them language changes.
 
 - **Small screens after 1.0** (Robb, 2026-12-15; the 1.0 set is done): the fitting stages followed
   [prompts/fit32-common.md](prompts/fit32-common.md), kept for these. After 1.0:
-  BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, TETRIS, IDOL. Decisions in `experiments/small-screens/README.md`.
+  BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, IDOL (TETRIS was fitted before 1.0, PR 144). Decisions in `experiments/small-screens/README.md`.
 
 ## Ideas
 
@@ -80,6 +82,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 144, all 25 games' `.TXT` laid out to the style guide (no `.B8S` changed but TETRIS's; about 20
+  wrong comments fixed; CHESS.TXT a byte smaller, SUPERTRK.TXT 19,893); style.md settled on long printed strings,
+  slashes in comments (doubled only before the closing quote) and the CHESS and SUPERTRK exceptions (Robb). TETRIS
+  fitted to 32 × 24 (Robb).
 - 2026-12-16: PR 143, overviews for IDOL, TINYBAS, SUPERTRK, NIBBLE, MAZE3D and BATTLE in `docs/programs/`; every
   overview linked from its README row and the top of its `.TXT`; CHESS.md corrected on equal-score moves. WUMPUS,
   KLONDIKE and DUNGEON checked and left without one.

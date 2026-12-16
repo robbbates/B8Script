@@ -41,15 +41,15 @@ class Play(Ref):
 def at_restart(r, src):
     """The run stopped at the wait for the key that starts the game again, with
     only that ?'s count on the stack: the code's first ? after its leading words
-    (a title's wait, such as 32767?), or a ? that ends the code (0?) and then
-    ends or repeats the game's loop."""
+    (a title's wait, such as 32767?), or a ? at the end of the code: the 0? whose
+    key repeats the games' loop, or the 99? before it that lets keys settle."""
     code, at = strip(src), r.ip - r.prog_at
     start = 0
     while code[start:start + 1] == b'[':
         start = code.index(b']', start) + 1
     count = re.search(rb'\d+$', code[:at])
     return (r.waiting and count is not None and r.ds == [int(count.group())] and
-            (at == code.index(b'?', start) or code[at:] == b"?)"))
+            (at == code.index(b'?', start) or code[at:] in (b'?)', b'?;)0?)')))
 
 
 def path(folder, game, ext='.B8S'):
@@ -161,7 +161,7 @@ def kingdom(extra):
     keys = b''
     for year in range(10):
         r, out = play('tweet280', 'KINGDOM', keys)
-        if not r.waiting:
+        if not r.waiting or at_restart(r, open(path('tweet280', 'KINGDOM'), 'rb').read()):
             break
         words = out.split(b'\r\n')[-1].split()
         pop, grain = int(words[2]), int(words[4])
@@ -291,6 +291,7 @@ TESTS = {'tweet140': [
     # Reverse: seed 1 shuffles to 695723418; these eight flips sort it
     ('REVERSE', 'solve seed 1', b'\0k29536286',
      [b'Moves 0 695723418', b'YOU WIN! Moves 8'], 'end'),
+    ('REVERSE', 'a key starts the next game', b'\0k29536286k', [b'YOU WIN! Moves 8\r\nREVERSE 2-9. Key\r\nMoves 0 '], None),
     # Snake: the first food is next to the start, so it grows at once
     ('SNAKE', 'eat, grow, new food', frames(N * 8 + b'.' + N * 4 + b',' + N * 30),
      [b'\x1b[1;2H*', b'\x1b[7;64H*', b'\x1b[1;2HO\x1b[1;1H \x1b[1;3HO\x1b[1;2H '], None),
@@ -299,9 +300,12 @@ TESTS = {'tweet140': [
     ('MASTER28', 'crack 4321', seeded(64, b'1122\r3344\r5566\r1234\r4321\r'),
      [b'1122 1B1W', b'5566 0B0W', b'1234 0B4W', b'4321 4B0W 4321'], 'end'),
     ('MASTER28', 'ten misses', seeded(64, b'1111\r' * 10), [b'1111 1B0W 4321'], 'end'),
+    ('MASTER28', 'a key starts the next game', seeded(64, b'1111\r' * 10) + b'k',
+     [b'1111 1B0W 4321\r\nMASTERMIND: 4 digits 1-6, 10 tries. Key\r\n'], None),
     # Nim 3-5-7: the nim-sum line (found by a model of the game) beats it
     ('NIM357', 'perfect play wins', b'1121111121212121', [b'2 5 6 ?', b'you win'], 'end'),
-    ('NIM357', 'it punishes a mistake', b'11' + b'31' * 10, [b'I win'], 'end'),
+    ('NIM357', 'a key starts the next game', b'1121111121212121k', [b'you win\r\n3 5 7 ?'], None),
+    ('NIM357', 'it punishes a mistake', b'11' + b'31' * 6, [b'I win'], 'end'),
     ('DUEL', 'head on, the computer swerves', N * 40, [b'\x1b[18;1HO you, X me', b'\x1b[7;28HX', b'\x1b[K LOSE\x1b[?25h'], 'end'),
     ('DUEL', 'the computer crashes', frames(b',\0,\0\0\0\0,\0\0.\0\0\0\0\0,\0\0,\0\0\0\0\0\0\0.\0\0\0,\0\0\0\0\0\0,\0\0\0.\0\0'),
      [b' WIN'], 'end'),
@@ -309,6 +313,7 @@ TESTS = {'tweet140': [
     ('KINGDOM', 'steady ruler', kingdom(0), [b'10: pop 99', b'\r\nscore 99'], 'end'),
     ('KINGDOM', 'greedy ruler', kingdom(0.5), [b'Overthrown'], 'end'),
     ('KINGDOM', 'starve them', b'500\r', [b'Overthrown\r\nscore 99'], 'end'),
+    ('KINGDOM', 'a key starts the next game', b'500\rk', [b'Overthrown\r\nscore 99\r\n1: pop 99 grain 4999 feed? '], None),
     # Tic-tac-toe: it opens in the centre; --all checks every line
     ('TICTAC', 'it wins a sloppy game', b'1739', [b'\r\n.O.', b'OOO', b' I win'], 'end'),
     ('TICTAC', 'it blocks a fork', b'2938', [b' I win'], 'end'),
@@ -317,6 +322,8 @@ TESTS = {'tweet140': [
     ('BLACKJCK', 'broke, then a key deals again', blackjack(1, b'h' * 30),
      [b'$10 You 2J 12 h?2 14 h?5 19 h?4 23 Me 2K6 18\r\nBLACKJACK key\r\n$100 You 62'], None),
     ('COPTER', 'flap and crash', frames(b'\0\0\0k' * 30), [b'COPTER', b'CRASH! score 10'], 'end'),
+    ('COPTER', 'a key starts the next game', N * 13 + b'k' + N * 13,
+     [b'CRASH! score 11\r\n          |   H       |'], 'end'),
     ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[22;1H1', b'\x1b[21;29Ho'], 'end'),
     ('BRKOUT28', 'the right half sends it right', b'l' * 25 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;26H ==== \x1b[22;1H1\x1b[19;31Ho'], None),
     ('BRKOUT28', 'the left half sends it left', b'l' * 28 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;29H ==== \x1b[22;1H1\x1b[19;29Ho'], None),
@@ -360,6 +367,8 @@ TESTS = {'tweet140': [
      [b'\r\n' + WW[0].encode() + b' ' + WW[0].upper().encode() + b' ' + WW[0].encode()], 'end'),
     ('WORDY', 'a loss, and repeated letters', seeded(1, b'sassyabcdeeeeeeqqqqqzzzzzrrrrr', key=b'x'),
      [b'sassy s..S.\r\nabcde ...de\r\neeeee ..E..', b'\r\nrrrrr .R... dress'], 'end'),
+    ('WORDY', 'a key starts the next game', seeded(1, b'sassyabcdeeeeeeqqqqqzzzzzrrrrr', key=b'x') + b'k',
+     [b'\r\nrrrrr .R... dress\r\nWORDY\r\n'], None),
 ]}
 
 

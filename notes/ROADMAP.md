@@ -12,18 +12,8 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
-Robb played every full-size game (2026-12-15): all good but WUMPUS, whose instructions scroll off the screen.
-
-- From the game fixes (PR 130): BRKOUT28 (paddle steering, 200 ms), INVADERS (bombs, the speed as it comes down:
-  `4R` is 16 ms a line), BLACKJCK's pause, PIG's labels, SIMON on one line, HANGMN28's words; any key at the end of a
-  tiny game
-- CHOMP and WORDY (tweet280; PR 107)
-- The tweets' real-time games, on a steady frame (PR 121): SKI, SNAKE, DUEL, COPTER
-- HOPPER at its new speed (256) and its new traffic: every lane the same seven cars in runs, out of step
-- HURKLE, each guess now starting at the left edge, `?` its start prompt
-- LIGHTS14, now the random start
-- EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
-- FORM, the Objects demo (l and j change values)
+Nothing. Robb has played every game and reviewed every program (2026-12-15): all good but WUMPUS, whose
+instructions scroll off the screen (Next).
 
 ## To review with Robb
 

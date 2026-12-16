@@ -1,0 +1,40 @@
+# Stage: BRKOUT28 clears, SNAKE and DUEL at 32 or 64, the INVADERS tweet retired
+
+Read `CLAUDE.md`, `docs/new-program.md` and `notes/prompts/fit32-common.md` first (its proof, tests and docs apply to
+each changed program). End with a pull request into `main`. Plain code, every trick explained in the `.TXT`. Each
+tweet stays within 280 characters of `.B8S`; cut text before game.
+
+## 1. BRKOUT28 can never be cleared
+
+Robb, 2026-12-16: a perfect game leaves a checkerboard of bricks. The ball always steps ±1 in x and ±1 in y, so x + y
+keeps its parity for the whole game (a bounce off a wall, a brick or the paddle only flips a sign): the ball can only
+ever reach the cells of one colour of a checkerboard. Rework it so every brick can be reached, keeping it a fair
+breakout that fits 32 columns. Ways to break the parity, for you to weigh and choose:
+
+- the paddle's middle sends the ball straight up (d = 0) and its ends at ±1, or its outer quarters at ±2;
+- a brick hit that changes the horizontal step as well;
+- anything else plain that does it.
+
+Prove it: in the `.TXT` explain why every brick is now reachable, and add a scripted test (or a model checked against
+`ref.py`) that clears the whole wall or shows each cell is reachable. Say in the handoff which way you chose and why.
+
+## 2. SNAKE and DUEL: a field 32 or 64 wide
+
+Robb, 2026-12-16: if they can fit, a choice at the start between a field 32 wide (as now) and 64 wide (as before
+PR 134), with the field's width (and its size, where the code needs it) held in variables rather than written into
+the code as constants. Each line the game prints at 32 must still fit 32 columns. If one of them can't fit the
+choice in 280, leave it at 32 and say how many bytes short it was.
+
+## 3. The INVADERS tweet is retired
+
+Robb, 2026-12-16: it doesn't play well. Delete `games/tweet280/INVADERS.TXT` and `.B8S` and every mention: tweets.md
+(its section, its table row, the counts, tricks that name it), the READMEs and their counts, `docs/idioms.md` (where
+it is an example, name another program or drop the example), `docs/benchmarks.md`, the web player's pad and menu,
+the tests, `experiments/small-screens/` (its row, the Counts, `screen.py` if it names it). `grep -rn INVADERS` must
+find nothing outside git history. A full-size Invaders game comes later in its own stage; don't start it.
+
+## Handoff
+
+CLAUDE.md, rule 6: per program, what changed, the size before and after, its widest column and rows, and what to try;
+BRKOUT28's chosen fix and its proof. Then a plain line on whether the pull request is ready to merge.
+Model: Opus, medium.

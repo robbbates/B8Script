@@ -68,9 +68,11 @@ records what he decides. **Updated 2026-12-15, at the end of the fifth coordinat
 B8Script is heading for a 1.0: see "Toward 1.0" in the ROADMAP. The README says it is in development, and ends with
 an AI content disclaimer in Robb's words (PR 117); don't change its wording without him.
 
-**Running:** nothing. PR 134 (fit32-tweets) ready to merge; INVADERS got the `,` `.` keys but no room to hide the
-cursor (7 bytes, 3 free), so it shows. Then fit32-text, fit32-boards, fit32-big, one at a time. When each lands,
-check the survey numbers it gives (32 wide, 24 rows) and the tweets' limits.
+**Running:** fit32-text (Sonnet high), if Robb has started it. Then `tweet-rework.md` (Opus medium): BRKOUT28 can
+never be cleared (the ball's x + y parity), SNAKE and DUEL a choice of 32 or 64 wide, the INVADERS tweet retired
+(Robb, 2026-12-16). Then fit32-boards, fit32-big. A full-size INVADERS: design questions put to Robb on 2026-12-16;
+its prompt follows his answers. When each fitting stage lands, check the survey numbers it gives (32 wide, 24 rows)
+and the tweets' limits.
 Robb asked (2026-12-15) that the coordinator only coordinate for now, to spend Duet credit rather than his own usage:
 build nothing in the coordinator chat; small fixes go to a stage too.
 

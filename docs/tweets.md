@@ -1,8 +1,8 @@
 # Tweet games
 
-Twenty-nine B8Script games, in two sizes:
+Twenty-seven B8Script games, in two sizes:
 
-- **Tweet 140**: the classic tweet. Thirteen games.
+- **Tweet 140**: the classic tweet. Eleven games.
 - **Tweet 280**: the tweet since 2017. Sixteen games that need the room.
 
 Each one is a complete program, with no line breaks and nothing left out. Paste it into a runner and play.
@@ -21,9 +21,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Simon](#simon) | 139 | Memory | Digits |
 | [Pig](#pig) | 140 | Push your luck | h, any key |
 | [Tron](#tron) | 140 | Real-time, 2D | `,` and `.` |
-| [Lights Out](#lights-out) | 135 | Puzzle | a–y |
-| [Lights Out, a random start](#lights-out-a-random-start) | 138 | Puzzle | Any key, then a–y |
-| [Lights Out, the key's start](#lights-out-the-keys-start) | 137 | Puzzle | Any key, then a–y |
+| [Lights Out](#lights-out) | 138 | Puzzle | Any key, then a–y |
 
 | Game | 280 | Kind | You press |
 |---|---|---|---|
@@ -46,7 +44,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 
 Ski, Tron, Snake, Duel, Copter, Breakout, Hopper and Invaders are real-time. Tron, Snake, Duel, Breakout, Maze, Hopper, Invaders and Chomp clear the screen with `/{` and draw with the cursor escape `/~`, Lights Out clears it once and draws each cell in its place with `/~`, and Simon clears its line with `/}`, so those need a console that does the screen escapes (see [The console](b8script.md#the-console)). The rest are plain teletype games.
 
-After a game, a key starts the next one in every game that has the room: most print their title again and its wait for a key starts the next game, the rest wait for a key after the result. The real-time ones first wait until no key has come for 99 ms, so a key still held from the game doesn't start the next. Pig starts the next game at once, as its first key rolls. Ski, Tron, the three Lights Outs, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp have no room for it, and end.
+After a game, a key starts the next one in every game that has the room: most print their title again and its wait for a key starts the next game, the rest wait for a key after the result. The real-time ones first wait until no key has come for 99 ms, so a key still held from the game doesn't start the next. Pig starts the next game at once, as its first key rolls. Ski, Tron, Lights Out, Snake, Duel, Tic-tac-toe, Maze, Hopper, Invaders and Chomp have no room for it, and end.
 
 ## The tricks that make them fit
 
@@ -55,7 +53,7 @@ These come up again and again.
 - **Randomness from the player.** No machine has a clock B8Script can read, but a person can't time a key to the millisecond. `32767?%;` waits up to about 32 seconds for a key and leaves the milliseconds that were left, and that is the seed. Pig rolls its die this way on every key (the time left, mod 6), so every roll is fresh. Reverse has the idle event count instead: `[31r^;]` adds 1 to r while `0?` waits for a key.
 - **A steady frame.** `n?` leaves the key and the time that was left. `99 1(?%...:);` acts on each key and then waits again for just that time, so a frame lasts 99 ms whatever keys come in it, and holding a key doesn't speed the game up. Ski, Tron, Snake, Duel, Copter, Breakout, Hopper and Invaders all frame this way. Where the loop's last 0 can do a job, it does: Tron and Duel add it to the direction, Invaders stores it to clear a variable.
 - **A generator you can replay.** `r@25173*13849+:r!256/;` is a linear congruential generator; its low bits repeat quickly, so the code always takes the high byte. Set `r` to the same seed and you get the same numbers again. Simon uses this to store nothing: it replays the sequence to show it, and again to check your answer.
-- **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's and Tron's scores, Pig's turns and Lights Out's presses all live there, and so do Maze's keys and Hopper's score.
+- **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's and Tron's scores and Pig's turns all live there, and so do Maze's keys and Hopper's score.
 - **Flags are −1.** A true flag is all ones, so it is arithmetic. `:106=%108=-` turns the keys j and l into −1 and +1 with no branch, and Hi-Lo's `:0<%0>-` turns a difference into its sign the same way. `flag 32&` is 32 or nothing; Lights Out gets the same from a cell that holds 0 or 1 with `32*`.
 - **Numbers inside the string.** `/h` in a string prints the variable h as `#` would, so Lander's status line is one string, `"/;h/h v/v f/f ?"$`, with no `#` at all. It prints the value the variable has when the string is printed; a number worked out on the stack still needs `#`.
 - **The cursor place comes off the stack.** `/~` takes a row and a column, both from 0, from under the string's address, and a map index divided by the map's width leaves just those two, quotient then remainder. So `:64/"/~O"$` draws Tron's bike at its place in a 64-wide map. Snake and Duel do the same, Breakout divides by 32, Maze by 41, and Lights Out by 5, to put each of its 25 cells in a 5 × 5 square.
@@ -63,7 +61,7 @@ These come up again and again.
 - **Pick the string, then print it.** `" CRASH"v@5<(;" LANDED"0)$` pushes one message, swaps in the other if the test holds, and prints whichever is left: an if-else with one `$`.
 - **Padding instead of edge tests.** Lights Out's grid has a dead border, as [Conway's Life](../games/LIFE.TXT) does, so pressing a corner toggles border cells that are never shown. Tron goes the other way: its arena is a torus, so `1023&` is the only bounds check it needs.
 - **`1:(` is a value and a true flag.** `(` needs a flag, and a nonzero count is one, so `4:(` starts a loop with 4 on the stack in three characters. Tic-tac-toe uses it three times.
-- **Allocate and clear in one go.** `0_g!` notes the heap top, then `1024 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Tron, Snake, Duel and Breakout use it, and Lights Out fills its grid with 1s the same way, `1 1_.`, so every light starts on.
+- **Allocate and clear in one go.** `0_g!` notes the heap top, then `1024 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Tron, Snake, Duel and Breakout use it.
 - **An unsigned bounds test.** `32767&30<` is true only for 0–29: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
 - **Hide the cursor while drawing.** Tron, Snake, Duel and Hopper hide it with ``/` `` in their first string, so it doesn't sit beside the bike. The end event, `[2"/|"$]`, shows it again however the game ends, Ctrl-C included.
 - **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R, and Invaders does the same with each row of its formation.
@@ -75,7 +73,7 @@ These come up again and again.
 
 ## Tweet 140
 
-Thirteen games of at most 140 characters. Each title is just a name and the keys; the rules are here.
+Eleven games of at most 140 characters. Each title is just a name and the keys; the rules are here.
 
 ### Hi-Lo
 
@@ -102,6 +100,7 @@ Press a key to start; the wait seeds the Hurkle's place. Then enter each guess a
 - Each guess is kept only as its difference from the Hurkle, so the hint and the hit test reuse it. Each direction comes from the sign of its difference, and a difference of 0 prints nothing: it skips the letter and runs an empty else, whose `)` takes the 0 as a false loop flag (*If not zero, using the value up either way* in [idioms.md](idioms.md)).
 - The loop breaks on a hit, so the guesses left are the win flag. The space in `) (` is the one that matters: written together, `)(` would be an else.
 - `/x/y` in the losing string prints the two variables, cheaper than `x@#y@#`.
+- Each new line is `/;`, CR LF, so it starts at the left edge on any terminal. A bare `10'` is a line feed alone, which leaves the cursor in its column on many terminals.
 
 ### Lander
 
@@ -211,47 +210,21 @@ A light cycle that never stops, leaving a wall behind it. `,` turns left and `.`
 ### Lights Out
 
 ```text
-[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+g@+6+]"/{"$0_g!50 1(1 1_.1-:);0 1(0s!0 1(:5/"/~"$::Q,:s^;32*-97+'1+:25<);32':#s@0=\0?1-31&QT1+1);
+[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+a+6+]"/{"$50 1(1-:1%a+.:)1(8+25/%;:QT1?;0=);1(0:z!1(:5/"/~"$::Q,:z^;32*-97+'1+:25<);z@0=\0?1-31&QT1)
 ```
 
-The classic 5 × 5 puzzle. Each cell is labelled with its key, a to y: an upper-case letter is a light that's on, lower case is off. Pressing a cell toggles it and its four neighbours. Turn every light off. It starts with all 25 on, the famous hard start, whose best solution takes 15 presses. Upper-case keys work too. The board is redrawn in place after every press, with the number of presses so far beside its bottom row.
+The classic 5 × 5 puzzle. Each cell is labelled with its key, a to y: an upper-case letter is a light that's on, lower case is off. Pressing a cell toggles it and its four neighbours. Turn every light off. The board is stirred until you press a key, so each game starts differently, and every start can be won. Upper-case keys work too. The board is redrawn in place after every press.
 
 This is the deepest game here. The puzzle is linear algebra over GF(2): the order of presses doesn't matter, pressing twice undoes a press, and the 5 × 5 board has 2 hidden null patterns, so only a quarter of all boards can be solved at all. The way most people learn to solve it is "chasing the lights": clear each row by pressing the cells below its lit ones, then the lights left on the bottom row tell you which top-row presses to start with.
 
 - The board is a 7 × 6 byte grid: 5 × 5 cells with a dead column on the right and dead rows above and below. Every neighbour of a real cell is then just ±1 or ±6, with no edge tests. The column on the right does double duty as the left border of the next row.
 - `F` flips one byte, as 1 − v (each is 0 or 1), `T` flips a cell and its four neighbours, and `Q` turns a cell number 0–24 into an address.
-- The grid is 50 bytes of heap, each allocated and set to 1 in one loop, so every light starts on. The border starts on too, but it is never shown or counted.
-- **Each cell is drawn at its place.** `:5/"/~"$` divides the cell number by 5, and `/~` takes the row and column that leaves. The screen is cleared once at the start, and every press draws the 25 letters over the last ones, so the board stays in one place.
+- **The grid lives in the variables.** The grid's 50 bytes are the cells of the variables `a` to `y`, from `a`'s address: `50 1(1-:1%a+.:)` fills them with 1s, so every light starts on, and `Q` adds `a`. That saves allocating the grid and keeping its address. `z`, past the grid, counts the lit cells. It relies on the variables lying in one block, as they do in every interpreter here; the spec doesn't promise it (see [Don't rely on](b8script.md#dont-rely-on)). The border starts on too, but it is never shown or counted.
+- **A stir that can always be won.** A random pattern of lights would be unsolvable three times in four. So the board starts all on, and until a key comes, `1(8+25/%;:QT1?;0=)` presses every 8th cell, mod 25. Presses from a board that can be solved leave one that can be solved, and 8 and 25 share no factor, so the presses go through every cell. Which of the 50 boards it lands on depends on how long the key took. The fill loop counts down to 0 and leaves the 0 on the stack, where the stir takes it as its first cell.
+- **Each cell is drawn at its place.** `:5/"/~"$` divides the cell number by 5, and `/~` takes the row and column that leaves. The screen is cleared once at the start, and every press draws the 25 letters over the last ones, so the board stays in one place. The draw starts its index and the count at once: `0:z!1(`.
 - The case of each letter is `32*-`: the cell's 0 or 1 times 32, taken off the lower-case letter.
-- A count of lit cells, made while drawing, is the win test. The press count lives on the stack and is printed after each drawing.
-- `1-31&` keeps every key inside the grid's 50 bytes, so a stray key can never write over the program. Each key lands on one of 32 places. Most keys, digits and punctuation among them, land on a cell. z to `~`, Z to `^` and `:` to `>` land on the dead row below and toggle one bottom-row cell alone: a cheat, left in rather than spending characters to block it. Space, `@`, `` ` ``, `?`, `_` and DEL toggle nothing that shows, but count as presses.
-
-[↑ Back to top](#tweet-games)
-
-### Lights Out, a random start
-
-```text
-[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+a+6+]"/{"$50 1(1-:1%a+.:)1(8+25/%;:QT1?;0=);1(0:z!1(:5/"/~"$::Q,:z^;32*-97+'1+:25<);z@0=\0?1-31&QT1)
-```
-
-Lights Out as above, but from a board stirred until you press a key, so each game starts differently (`LIGHTR14.B8S`). To make room it drops the press count.
-
-- **A stir that can always be won.** A random pattern of lights would be unsolvable three times in four. So the board starts all on, and until a key comes, `1(8+25/%;:QT1?0=)` presses every 8th cell, mod 25. Presses from a board that can be solved leave one that can be solved, and 8 and 25 share no factor, so the presses go through every cell. Which of the 50 boards it lands on depends on how long the key took. The fill loop counts down to 0 and leaves the 0 on the stack, where the stir takes it as its first cell.
-- **The grid lives in the variables.** The 7 × 6 grid's 50 bytes are the cells of the variables `a` to `y`, from `a`'s address: `50 1(1-:1%a+.:)` fills them with 1s, and `Q` adds `a` where Lights Out fetches `g`. That saves allocating the grid and keeping its address. `z`, past the grid, counts the lit cells. It relies on the variables lying in one block, as they do in every interpreter here; the spec doesn't promise it (see [Don't rely on](b8script.md#dont-rely-on)).
-- The draw starts its index and the count at once: `0:z!1(`.
-
-[↑ Back to top](#tweet-games)
-
-### Lights Out, the key's start
-
-```text
-[F:,1%-%.][T:F:1-F:1+F:6-F6+F][Q5/%6*+a+6+]"/{"$50 1(1-:1%a+.:);0?1(:25/%;QT1-:);1(0:z!1(:5/"/~"$::Q,:z^;32*-97+'1+:25<);z@0=\0?1-31&QT1)
-```
-
-Lights Out again, with the board picked by the key you press to start (`LIGHTK.B8S`), so the same key always gives the same puzzle: "try board q".
-
-- **The key is the seed.** `0?1(:25/%;QT1-:)` takes the key's code c and presses c cells, c, c−1 and on down to 1, each mod 25. The board depends on c mod 50, so the 95 printable keys give all 50 boards this can make, a to z 26 of them, and keys 50 codes apart give the same one (`1` and `c`). As with the random start, presses from a solvable board keep it solvable.
-- The grid in the variables and the draw are the random start's.
+- The count of lit cells, made while drawing, is the win test.
+- `1-31&` keeps every key inside the grid's 50 bytes, so a stray key can never write over the program. Each key lands on one of 32 places. Most keys, digits and punctuation among them, land on a cell. z to `~`, Z to `^` and `:` to `>` land on the dead row below and toggle one bottom-row cell alone: a cheat, left in rather than spending characters to block it. Space, `@`, `` ` ``, `?`, `_` and DEL toggle nothing that shows.
 
 [↑ Back to top](#tweet-games)
 
@@ -422,7 +395,7 @@ Press any key to start; its timing seeds the shuffle. Each turn shows the move c
 ### Hopper
 
 ```text
-[R:(%::0<-+%1-:);][2"/|"$]"/{/`HOPPER ijkl"$32767?*0 2_:2-g!!5:(%75*74+:::+&2_!%1-:)&2_!7y!8x!0:t!1(:4+320%/;1(?%::106=%108=-x^15&x!:105=%107=-y^:8=y^;1=:6&y^;%{-}:);7:(:0"/~"$:::1&14*1+%1t^%/%;0=&%:+g@+:{@%R:}!16:(%:0<29&32+':+%1-:);;1-:);y@x@"/~@"$y@:+g@+@x@R1~>)8 0"/~score "$#
+[R:(%::0<-+%1-:);][2"/|"$]"/{/`HOPPER ijkl"$32767?*0 2_:2-g!!5:(%7+:15&7267%R2_!%1-:)&2_!7y!8x!0:t!1(:4+256%/;1(?%::106=%108=-x^15&x!:105=%107=-y^:8=y^;1=:6&y^;%{-}:);7:(:0"/~"$:::1&14*1+%1t^%/%;0=&%:+g@+:{@%R:}!16:(%:0<29&32+':+%1-:);;1-:);y@:x@"/~@"$:+g@+@x@R1~>)8 0"/~score "$#
 ```
 
 Get the `@` across five lanes of traffic, from the bottom row to the top: i up, j left, k down, l right. The sides wrap. Each crossing scores 1, puts you back on the bottom row in the same column, and speeds the traffic up. A car on your cell ends the game, and the score is printed below the road. The title stays above the road; the key you press to start seeds the traffic.
@@ -430,12 +403,12 @@ Get the `@` across five lanes of traffic, from the bottom row to the top: i up, 
 - **A lane is one cell.** A set bit is a car, and bit 15 is drawn at the left. The seven rows, from the goal to the start, are seven cells in the heap; the goal and start rows hold 0, so the same code draws them and moves them, and they stay empty.
 - **The traffic moves by rotating.** `R` rotates a cell left n times with `::0<-+` (see [Rotate a cell](#the-tricks-that-make-them-fit)). Even rows rotate 1 left, odd rows 15 left, which is 1 right, so the traffic runs both ways and every row is drawn the same way. Mirroring the odd rows, so that only left rotates are needed, would take a second drawing loop and a second collision test, which cost more than R.
 - **The collision is the same rotate.** Rotating the frog's lane left by its column puts its cell in the sign bit, so `R1~>` is "still alive", and the main loop's flag.
-- **Each row moves at its own speed.** Row c moves on frames where the counter t is a multiple of c, and t goes up 7 a frame, one per row drawn: rows 2 to 6 move every 2 to 6 frames, fastest at the top. Each frame is `320 / (score + 4)` ms, 80 at the start, so every crossing speeds the traffic up, and the wait never reaches 0.
+- **Each row moves at its own speed.** Row c moves on frames where the counter t is a multiple of c, and t goes up 7 a frame, one per row drawn: rows 2 to 6 move every 2 to 6 frames, fastest at the top. Each frame is `256 / (score + 4)` ms, 64 at the start, so every crossing speeds the traffic up, and the wait never reaches 0.
 - **One pass per row.** The loop over the rows rotates each lane, stores it, keeps a copy and draws it at once, 16 cells, the top bit each time: cheaper than one loop to move and another to draw.
-- **The lanes come from the seed on the stack.** The start key times the milliseconds left when it came, `32767?*`, is stepped with `75*74+` and never stored, and each lane is v AND 2v, so cars come in runs, about four to a lane. Bit 0 of 2v is always clear, so bit 0 of every lane is too: every lane starts with a gap.
+- **Every lane is the same traffic, out of step.** Each lane is a full lane with three gaps of 3 taken out: `7267` is `0001110001100011`, cars in runs of 3, 2 and 2, seven to a lane. It is rotated by v mod 16, where v is the seed (the start key times the milliseconds left when it came, `32767?*`) plus 7 for each lane, kept on the stack and never stored. So no lane is ever empty or blocked, the lanes start out of step, and each game starts differently. Changing that one number changes the traffic: each 1 bit is a car, and under 10000 keeps it four digits.
 - **Crossing is one flag.** `1=:6&y^;` is true on the goal row: ANDed with 6 it adds 6 to y, back to the start, and taken from the score under the time left, `%{-}`, it adds 1. It runs after every key, so a frame with two keys in it can't step past the goal row. A step down off the bottom row is taken back the same way, `:8=y^;`.
 - Moving right off the edge comes back on the left, as the traffic does, with `15&`.
-- A bot that looks two frames ahead crosses about every 15 frames at the start. A person has the frame time to react, and that shrinks with every crossing.
+- The quickest crossing, found by searching every move, takes about 9 frames. A person has the frame time to react, and that shrinks with every crossing.
 
 ### Invaders
 

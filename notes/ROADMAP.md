@@ -23,6 +23,9 @@ reminds him, and takes it off when he has played it.
 - EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
 - B8SCALC, now in `programs/` and the web player (PR 111): A1 references, ERR cells, Ctrl-C in a formula
 - FORM, the Objects demo, now in `programs/` and the web player (l and j change values)
+- HOPPER at its new speed (256) and its new traffic: every lane the same seven cars in runs, out of step
+- HURKLE, each guess now starting at the left edge
+- LIGHTS14, now the random start (LIGHTR14 renamed; the all-on start and LIGHTK retired)
 - CHESS, which thinks on your time (PR 124) and has the bracketed board (PR 126): take a while over a move, then play
   the move it expected
 

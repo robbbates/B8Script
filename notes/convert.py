@@ -239,8 +239,6 @@ SITES = {
         # l = (k+2)&3. (l@2+3& would make the 9 match direction 3.)
         ('games/FIFTEEN.TXT', 'l@2^=', '2+3&l@=', 1),
         # The tiny Lights games: every byte is 0 or 1, so 1 XOR b is 1-b
-        ('games/tweet140/LIGHTK.TXT', '1^', '1%-', 1),
-        ('games/tweet140/LIGHTR14.TXT', '1^', '1%-', 1),
         ('games/tweet140/LIGHTS14.TXT', '1^', '1%-', 1),
         # TICTAC: the bit was set with m@| just before, so XOR clears it: m-v
         ('games/tweet280/TICTAC.TXT', '%:m@^m!%', '%:m@%-m!%', 1),

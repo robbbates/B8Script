@@ -77,7 +77,7 @@ Width is the widest column now. **40** and **32** say whether it fits each. **Ea
 | LIFE | 32 | 17 | yes | yes | | | none | |
 | HURKLE | 32 | 7 | yes | yes | | | none | |
 | CONNECT4 | 29 | 15 | yes | yes | | | none | |
-| HOPPER, LIGHTK, LIGHTR14, LIGHTS14 | 16 or less | 9 | yes | yes | | | none | |
+| HOPPER, LIGHTS14 | 16 or less | 9 | yes | yes | | | none | |
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | |
 
 ### Programs that scroll text

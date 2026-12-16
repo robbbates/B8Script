@@ -81,8 +81,6 @@ build nothing in the coordinator chat; small fixes go to a stage too.
 `CHESS.TXT` must not grow: `ref.py` leaves it only about 660 bytes for move lists, and depth 5 needs 562.
 
 **Waiting on Robb:**
-- HOPPER's speed: he tunes it himself at his PC (line 53 of its `.TXT`: `320`; `256` is about 20% faster). If he
-  gives a number instead, put it in, strip, and run HOPPER's tests;
 - his play-testing (the list in the ROADMAP): the real-time games all feel different since PR 121;
 - the INVADERS speed number (now `s@9*`, line 56 of its `.TXT`);
 - a look at the web player's menu taglines (`TAG` in `web/build.py`).

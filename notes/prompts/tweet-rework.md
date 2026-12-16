@@ -39,17 +39,17 @@ it is an example, name another program or drop the example), `docs/benchmarks.md
 the tests, `experiments/small-screens/` (its row, the Counts, `screen.py` if it names it). `grep -rn INVADERS` must
 find nothing outside git history. A full-size Invaders game comes later in its own stage; don't start it.
 
-## 4. `,` and `.` move left and right
+## 4. `,` and `.` for left and right, where they help
 
-Robb, 2026-12-16: in a game that only moves left and right, `,` is left and `.` right, the standard from now on (DUEL,
-SNAKE and INVADERS already use them; they sit under `<` and `>`). Their codes are 44 and 46, two digits each where j
-and l are three, and centring on 45 (`45-` gives -1 and +1) is shorter than on 107.
+Robb, 2026-12-16: `,` (44) and `.` (46) are the left and right keys of a game that only moves left and right, but
+only where they don't break a trick built on the old keys (j and l centred on 107 for -1 and +1 shared with i and
+k, say) and where they save space (`45-` is a digit shorter than `107-`). Otherwise the game keeps its keys.
 
-- Change **BRKOUT28** and **SKI** from j and l, and **BREAKOUT** from a and d (space and q stay), with their help,
-  tweets.md, the READMEs, idioms.md where it quotes them, the web player's pads, and the tests. Give each size before
-  and after.
-- Write the standard into `docs/new-program.md` (and the style guide, `docs/style.md`, if it has a section on keys):
-  `,` and `.` for a game that only moves left and right; i j k l for four ways, as now.
+- Look at **BRKOUT28** and **SKI** (j and l) and **BREAKOUT** (a and d; space and q stay). Change each one that
+  passes that test, with its help, tweets.md, the READMEs, idioms.md where it quotes them, the web player's pads and
+  the tests. For each, give the size before and after, or why it kept its keys.
+- Write the rule into `docs/new-program.md` (and `docs/style.md` if it has a section on keys): `,` and `.` for a
+  game that only moves left and right, where they save space and break no trick; i j k l for four ways, as now.
 
 ## Handoff
 

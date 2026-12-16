@@ -47,7 +47,8 @@ ref.Ref.__init__, ref.Ref.step = init, step
 want = [a.upper() for a in sys.argv[1:]]
 files = {}
 for f in (glob.glob(f'{root}/games/**/*.B8S', recursive=True) + glob.glob(f'{root}/games/**/*.TXT', recursive=True)
-          + glob.glob(f'{root}/programs/*.B8S') + glob.glob(f'{root}/programs/*.TXT')):
+          + glob.glob(f'{root}/programs/*.B8S') + glob.glob(f'{root}/programs/*.TXT')
+          + glob.glob(f'{root}/programs/small/*.B8S') + glob.glob(f'{root}/programs/small/*.TXT')):
     name = os.path.splitext(os.path.relpath(f, root))[0]
     files[name] = open(f, 'rb').read()
 progs = {os.path.basename(n) for n in files if n.startswith('programs/')}

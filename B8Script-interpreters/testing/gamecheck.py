@@ -22,7 +22,7 @@ sys.path.insert(0, here)
 from ref import Ref
 
 INP = b'y12345 nswe\rabc\r3\r7\r' * 20
-DOCS_ONLY = {'IDOL.TXT', 'MON.B8S', 'MON.TXT'}   # (MON shows memory, which differs: test_programs.py)
+DOCS_ONLY = {'IDOL.TXT', 'MON.B8S', 'MON.TXT', 'MON30.B8S', 'MON30.TXT'}   # (MON and MON30 show memory, which differs: test_programs.py)
 LONG = {'IDOL.B8S': 10, 'CHOMP.B8S': 4, 'CHOMP.TXT': 4,   # more work before the cut-off, to get past the start
         'B8SCALC.B8S': 40, 'B8SCALC.TXT': 40}              # (CHOMP's table, B8SCALC's sheet)
 KEYS = {'LIFE': b''}        # LIFE runs while it waits for a key: no key, so its generations run
@@ -33,7 +33,8 @@ RET = {'6502': 0x60, '6809': 0x39, 'win32': 0xC3}
 def programs_for(want):
     """The programs to run: every game and program, or those NAMEd (tweet games too)."""
     programs = sorted(glob.glob(f'{GAMES}/*.B8S') + glob.glob(f'{GAMES}/*.TXT') +
-                      glob.glob(f'{PROGS}/*.B8S') + glob.glob(f'{PROGS}/*.TXT'))
+                      glob.glob(f'{PROGS}/*.B8S') + glob.glob(f'{PROGS}/*.TXT') +
+                      glob.glob(f'{PROGS}/small/*.B8S') + glob.glob(f'{PROGS}/small/*.TXT'))
     if want:
         programs += sorted(glob.glob(f'{GAMES}/tweet140/*.B8S') + glob.glob(f'{GAMES}/tweet140/*.TXT') +
                            glob.glob(f'{GAMES}/tweet280/*.B8S') + glob.glob(f'{GAMES}/tweet280/*.TXT'))

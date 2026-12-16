@@ -1,4 +1,5 @@
-"""Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON, EVENTS, FORM.
+"""Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON, EVENTS, FORM,
+and their small-screen copies in programs/small/: MANDEL31 and MON30.
 
 usage: test_programs.py            check them on ref.py
        test_programs.py OUT        and on every build in OUT (as built by build.sh, and
@@ -6,9 +7,9 @@ usage: test_programs.py            check them on ref.py
 
 ref.py's output is checked against models written here in Python: SIEVE's text,
 from Gilbreath's sieve, PI's digits (themselves checked against Machin's formula), MANDEL's picture
-with the same 16-bit arithmetic, and MON's lines. Then every build must print what
-ref.py prints. MON's start-up line names the heap top, which differs between
-builds, so its first line is left out; its R command runs one RET of the build's
+with the same 16-bit arithmetic (MANDEL31's too), and MON's and MON30's lines. Then
+every build must print what ref.py prints. MON's start-up line names the heap top,
+which differs between builds, so it is left out (MON30's is its second); MON's R command runs one RET of the build's
 CPU, which ref.py can't, so that part is checked by the build alone.
 
 EVENTS is played through its stops (EVENTS_CASES), each on a checked and an
@@ -49,7 +50,7 @@ def sieve_count():
 
 def sieve_text(n):
     """SIEVE's output after n is typed."""
-    return (b'SIEVE: the BYTE benchmark. Iterations? %d\r\n%d iterations\r\n\r\n%d primes\r\n'
+    return (b'SIEVE: the BYTE benchmark.\r\nIterations? %d\r\n%d iterations\r\n\r\n%d primes\r\n'
             % (n, n, sieve_count() if n else 0))
 
 
@@ -95,18 +96,20 @@ def pi_text(n):
     out = ''
     for c, ch in enumerate(d):
         if c > 1 and (c - 1) % 10 == 0:
-            out += '\r\n  ' if (c - 1) % 50 == 0 else ' '
+            out += '\r\n  ' if (c - 1) % 20 == 0 else ' '
         out += ch + ('.' if c == 0 else '')
     return (out + '\r\n').encode()
 
 
-def mandel_text():
+def mandel_text(rows=22, cols=78, du=5, dv=7, v0=77):
+    """MANDEL's picture; MANDEL31's is mandel_text(11, 31, 13, 15, 75): u goes up
+    du/2 a column (truncated), v dv a row from -v0."""
     shades = '  .,:;-~=+*xo%#&@'
     out = ''
-    for r in range(22):
-        v = r * 7 - 77
-        for c in range(78):
-            u = tdiv(c * 5, 2) - 141
+    for r in range(rows):
+        v = r * dv - v0
+        for c in range(cols):
+            u = tdiv(c * du, 2) - 141
             x = y = k = 0
             while True:
                 if ((x + 128) & 32767) >= 257 or ((y + 128) & 32767) >= 257:
@@ -137,7 +140,18 @@ MON_OUT = [b'*C000: 48 49 0D ff 7e 41 00 01 02 03 04 05', b'*: 06 07 08 09 0A 0B
            b'C010: 0A 0B 0C 0D 0E 0F 10 11 20 21 22 23 24 25 26 27  ........ !"#$%&\'',
            b'C020: 28 29                                            ()', b'*']
 
+# MON30: the same, 8 bytes a line and no text column (and it reads a line of 30 at most)
+MON30_IN = (b'C000: 48 49 0D ff 7e 41 00 01\r: 02 03 04 05 06 07 08 09 0A\r'
+            b'C000\r\r?\rc002.c005\rC000.C010\r')
+MON30_OUT = [b'*C000: 48 49 0D ff 7e 41 00 01', b'*: 02 03 04 05 06 07 08 09 0A', b'*C000',
+             b'C000: 48 49 0D FF 7E 41 00 01 ', b'*', b'C008: 02 03 04 05 06 07 08 09 ',
+             b'*?', b'  XXXX  XXXX.YYYY  XXXXR', b'  XXXX: hh hh  : hh', b'  Return: next 8  Q: quit',
+             b'*c002.c005', b'C002: 0D FF 7E 41 ',
+             b'*C000.C010', b'C000: 48 49 0D FF 7E 41 00 01 ', b'C008: 02 03 04 05 06 07 08 09 ',
+             b'C010: 0A ', b'*']
+
 RUNS = [('SIEVE.B8S', b'1\r'), ('PI.B8S', b'60\r'), ('MANDEL.B8S', b''), ('MON.B8S', MON_IN),
+        ('small/MANDEL31.B8S', b''), ('small/MON30.B8S', MON30_IN),
         ('FORM.B8S', b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r')]
 
 
@@ -147,14 +161,14 @@ def prog(name):
 
 # ---- EVENTS ----
 CC = b'\x03'
-BYE = b'\x1b[?25h\r\n\r\nGoodbye from EVENTS, at stop %d of 4.\r\n'
-NEXT = b'Press a key for the next mistake.'
+BYE = b'\x1b[?25h\r\n\r\nGoodbye from EVENTS, at stop %d.\r\n'
+NEXT = b'Press a key for the next one.'
 
 
 def letter(c, at):
     """What [0 prints for an error: its letter, and the character its place points at."""
-    return (b'[0 got the letter \x1b[K%s\x1b[16;1Hand the place, the address of the\x1b[K\x1b[17;1H'
-            b'character that failed: it points at \x1b[K%s' % (c, at))
+    return (b'[0 got the letter \x1b[K%s\x1b[16;1Hand the place, the address of\x1b[K\x1b[17;1H'
+            b'the character that failed. It\x1b[K\x1b[18;1Hpoints at \x1b[K%s' % (c, at))
 
 
 # (name, input, timed keys, which builds: 'c' checked, 'u' unchecked, 'b' both,
@@ -212,14 +226,21 @@ def check_ref():
             ok(f'SIEVE  {f}, {n} iterations', r.run(100_000_000) == sieve_text(n) and r.error is None)
     for n in (1, 7, 50, 250):
         o = Ref(prog('PI.B8S'), b'%d\r' % n).run(400_000_000)
-        ok(f'PI     {n} digits', o.split(b'\r\n', 1)[1] == pi_text(n))
+        ok(f'PI     {n} digits', o.split(b'\r\n', 2)[2] == pi_text(n))
     o = Ref(prog('PI.B8S'), b'999\r').run(400_000_000)
-    ok('PI     999 is taken as 250', o.split(b'\r\n', 1)[1] == pi_text(250))
+    ok('PI     999 is taken as 250', o.split(b'\r\n', 2)[2] == pi_text(250))
     ok('MANDEL the picture', Ref(prog('MANDEL.B8S'), b'').run(100_000_000) == mandel_text())
     o = Ref(prog('MON.B8S'), MON_IN).run(50_000_000).split(b'\r\n')
     ok('MON    store, show, help, ranges', o[2:] == MON_OUT)
     o = Ref(prog('MON.B8S'), b'q\r').run(5_000_000)
     ok('MON    Q quits', o.endswith(b'*q\r\n'))
+    for f in ('MANDEL31.B8S', 'MANDEL31.TXT'):
+        ok(f'MANDEL31 {f}: the picture', Ref(prog('small/' + f), b'').run(100_000_000) == mandel_text(11, 31, 13, 15, 75))
+    for f in ('MON30.B8S', 'MON30.TXT'):
+        o = Ref(prog('small/' + f), MON30_IN).run(50_000_000).split(b'\r\n')
+        ok(f'MON30  {f}: store, show, help, ranges', o[:1] == [b'MON30: a memory monitor.'] and o[5:] == MON30_OUT)
+        o = Ref(prog('small/' + f), b'q\r').run(5_000_000)
+        ok(f'MON30  {f}: Q quits', o.endswith(b'*q\r\n'))
     # FORM: every widget changed, then OK (experiments/objects/test_objects.py has the rest)
     keys = b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r'
     want = b'Name   Robb\r\nLevel  7\r\nColour Blue \r\nSound  off\r\nHints  on \r\nVolume 8\r\n'
@@ -286,8 +307,9 @@ def check_builds(out, cpus=('z80', '8080', '6502', '6809', 'win32', 'c')):
             for p, inp in RUNS:
                 exp = Ref(prog(p), inp, cpm=cpm).run(400_000_000)
                 got = run(prog(p), inp)
-                if p == 'MON.B8S':
-                    exp, got = exp.split(b'\r\n', 1)[1], got.split(b'\r\n', 1)[1]
+                if p in ('MON.B8S', 'small/MON30.B8S'):        # (from the line after the heap top's)
+                    k = 1 if p == 'MON.B8S' else 2
+                    exp, got = exp.split(b'\r\n', k)[k], got.split(b'\r\n', k)[k]
                 if got != exp:
                     fails.append(p)
             # R: one RET, then the monitor goes on

@@ -28,7 +28,8 @@ CHECKED = {'B8SCALC', 'EVENTS'}
 
 def programs():
     return sorted(glob.glob(f'{ROOT}/games/*.B8S') + glob.glob(f'{ROOT}/games/tweet*/*.B8S') +
-                  glob.glob(f'{ROOT}/programs/*.B8S') + glob.glob(f'{ROOT}/programs/cpm/*.B8S'))
+                  glob.glob(f'{ROOT}/programs/*.B8S') + glob.glob(f'{ROOT}/programs/cpm/*.B8S') +
+                  glob.glob(f'{ROOT}/programs/small/*.B8S'))
 
 class _Timeout(Exception):
     pass

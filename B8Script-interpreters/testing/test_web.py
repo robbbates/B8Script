@@ -100,7 +100,8 @@ section('the scripted games')
 
 INP = b'y12345 nswe\rabc\r3\r7\r' * 20
 for g in sorted(glob.glob(f'{ROOT}/games/*.B8S') + glob.glob(f'{ROOT}/games/*.TXT') + glob.glob(f'{ROOT}/games/*/*.B8S') + glob.glob(f'{ROOT}/games/*/*.TXT')
-                + glob.glob(f'{ROOT}/programs/*.B8S') + glob.glob(f'{ROOT}/programs/*.TXT')):
+                + glob.glob(f'{ROOT}/programs/*.B8S') + glob.glob(f'{ROOT}/programs/*.TXT')
+                + glob.glob(f'{ROOT}/programs/small/*.B8S') + glob.glob(f'{ROOT}/programs/small/*.TXT')):
     if os.path.basename(g) == 'IDOL.TXT':        # documentation only
         continue
     same(os.path.relpath(g, ROOT), open(g, 'rb').read(), INP, steps=3_000_000)

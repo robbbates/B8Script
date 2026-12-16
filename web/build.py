@@ -1,5 +1,5 @@
 """Builds b8script.html, the web player: template.html with b8s.js and every program
-in games/ (with tweet140/ and tweet280/) and programs/ put inside it, so that the one file works on its own,
+in games/ (with tweet140/ and tweet280/) and programs/ (with small/) put inside it, so that the one file works on its own,
 opened from disk or from any web server.
 
 usage: build.py            write b8script.html
@@ -18,6 +18,7 @@ OUT = os.path.join(HERE, 'b8script.html')
 # (group in the menu, folder, README section that describes it, or None)
 GROUPS = [
     ('Programs', 'programs', ('programs/README.md', None)),
+    ('Programs for small screens', 'programs/small', ('programs/README.md', '## Small screens')),
     ('Games', 'games', ('games/README.md', '## Full-size games')),
     ('Tiny games: 140 characters', 'games/tweet140', ('games/README.md', '### `tweet140/`')),
     ('Tiny games: 280 characters', 'games/tweet280', ('games/README.md', '### `tweet280/`')),
@@ -29,7 +30,9 @@ HOW = {'programs/B8SCALC.B8S': 'i j k l move, Return edits the cell, /H is the h
                                'with " is a label; anything else is a formula, such as A1 A2+ or 1 5 0 S (A1 to A5 added). '
                                'Keep Checked on. To load a saved sheet, type /L and paste it.',
        'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a range, XXXX: hh hh '
-                           'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.'}
+                           'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.',
+       'programs/small/MON30.B8S': 'XXXX shows 8 bytes, Return the next 8, XXXX.YYYY a range, XXXX: hh hh '
+                                   'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.'}
 
 # Each program's own keys, for the on-screen pad: (left side, right side), each a list of
 # rows; a key is a character, or Spc, Ret, Bs, Tab, Esc or Dot (the . key), and . is a gap. Rows follow the
@@ -41,6 +44,7 @@ KEYS = {
     'programs/EVENTS.B8S': ([], ['y n', 'Spc']),
     'programs/FORM.B8S': ([], ['Tab j l', 'Spc Ret', 'Esc Bs']),
     'programs/MON.B8S': ([], ['Ret']),
+    'programs/small/MON30.B8S': ([], ['Ret']),
     'programs/PI.B8S': ([], DIGITS),
     'programs/SIEVE.B8S': ([], DIGITS),
     'programs/TINYBAS.B8S': ([], ['Ret']),
@@ -132,6 +136,8 @@ TAG = {
     'programs/FORM.B8S': 'settings dialog built of objects',
     'programs/MANDEL.B8S': 'the Mandelbrot set in text',
     'programs/MON.B8S': 'a memory monitor, like Wozmon',
+    'programs/small/MANDEL31.B8S': 'the Mandelbrot set, 31 x 11',
+    'programs/small/MON30.B8S': 'MON, 8 bytes a line',
     'programs/PI.B8S': 'the digits of pi',
     'programs/SIEVE.B8S': "BYTE's prime sieve benchmark",
     'games/BATTLE.B8S': 'Battleship against the computer',

@@ -3,7 +3,7 @@
 [`games/REVERSI.TXT`](../../games/REVERSI.TXT) has the words; this is the view from above.
 
 REVERSI plays Othello against you, and it thinks while you choose your move. The longer you take, the deeper it
-looks, up to five moves. Line 5 of the notes beside the board shows how far it has got: "Thinking: depth n", then
+looks, up to five moves. The line under the board shows how far it has got: "Thinking: depth n", then
 "Ready.".
 
 ## The problem

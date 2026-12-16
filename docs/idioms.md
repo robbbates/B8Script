@@ -860,7 +860,7 @@ o@ 1G                              send message 1 (key) to it
 | Names and code in one list | `"ADD +]SUB -]MUL *]"w!`, `[Y w@%Z 1(:,32-%1+%){]` | Each entry is a name, a blank and its code. Y steps past the blank of entry n and jumps in, so `7 2 1Y` leaves 5; a matcher compares the same names up to their blank (TBSIZE keeps every statement handler after its keyword) |
 | A chain of tail calls | `"... t@,::+o@+@{]"` | Each handler ends by jumping to the handler for the next character, so its `]` returns to whoever started the chain: no loop and no test between steps (TBSPEED's expression evaluator) |
 | A state block instead of variables | `[G:+g@+]`, then `3G@` and `3G!` | Cell n of one block; saves letters and can be saved or cleared in a loop (IDOL) |
-| Message as an address | `[Z 16 41Y $ E]`, `""Z` to clear | A word takes a string's address and prints it in a fixed place (KLONDIKE) |
+| Message as an address | `[Z 3 11Y $ E]`, `""Z` to clear | A word takes a string's address and prints it in a fixed place (KLONDIKE) |
 | Pending message | `s@( s@$ 0) "/}"$ 0s!` | s holds a message address or 0; the draw prints it once (DUNGEON) |
 | Output to screen or buffer | `[E o@0=:(%'0)\ o@. 1o^;]` | o is 0 for the screen, or the address of the next byte (IDOL) |
 | Save a variable around recursion | `v@{TN;0v@-T}v!` | The caller's value waits on the return stack (TICTAC). The [Locals kit](#locals-kit) does it for a whole word, on every way out |
@@ -897,7 +897,7 @@ The 26 variables hold one cell each; anything bigger lives on the heap, reached 
 | A spare column | 9 columns for 7 cells | A step off the right edge lands on a dead cell, never the next row (CONNECT4) |
 | Torus by mask | `511&` after each step | A 32×16 grid that wraps with one AND (DUEL; SNAKE keeps the 511 in a variable) |
 | Index to row and column | `[P 72/Y]` with `[Y"/~"$]` | One `/` gives row and column in the order `/~` takes them, so a board as wide as the screen needs no arithmetic at all (GREED; ROBOTS and BATTLE add offsets first) |
-| Neighbour offsets as text | `"345EGWXY"+,70-` | The offsets stored as characters plus a bias (MINES) |
+| Neighbour offsets as text | `"456EGVWX"+,70-` | The offsets stored as characters plus a bias (MINES) |
 | Allocate and clear in one loop | `0_g!512 1(0 1_.1-:);` | Takes the heap a byte at a time, storing 0 (SNAKE, DUEL) |
 | Two bytes in one store | `2573 2_!` | Allocates and stores CR and LF as one cell, 13 + 256 × 10, low byte first: the end of each row of a text buffer (MAZE in tweet280) |
 | Fixed-width records in a string | `"Lisbon  Tunis   Genoa   "u!` and `%8*+` | The data stays in the program text (MERCHANT, IDOL) |
@@ -1069,7 +1069,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Overwrite a line | `"/M/}"$` | CR then clear to the end of the line hides what was shown (SIMON) |
 | Clear a panel | Print a row of spaces on each line | Clears part of the screen, not all of it (IDOL) |
 | Status at the bottom | `17 0"/~score /l"$` | Place, label and value in one string (SNAKE) |
-| Rows before the divide | `[P36+18/:+2+Y]`, `[P40+40/"/~"$]` | Adding k widths to an index before `/` adds k to the quotient (the row) and leaves the remainder (the column) alone, so a row offset costs nothing extra (MINES, DUNGEON, BATTLE, ROBOTS, REVERSI) |
+| Rows before the divide | `[P34+17/:+1-Y]`, `[P40+40/"/~"$]` | Adding k widths to an index before `/` adds k to the quotient (the row) and leaves the remainder (the column) alone, so a row offset costs nothing extra (MINES, DUNGEON, BATTLE, ROBOTS, REVERSI) |
 | One row, two places | `i@4+:42%2"/~/i  . . . ./~/i  . . . ."$` | `:42%2` turns row r into `r 42 r 2`: column 2 for the first `/~`, column 42 for the second (BATTLE) |
 | Both walls in one string | `j@49j@0"/~\|/~\|"$` | The left and right bars of a frame row with one `$` (BREAKOUT, ROBOTS) |
 | Clear the line, put the border back | `%79"/}/~\|"$` | `/}` also erases the frame's right-hand bar, so a second `/~` in the same string redraws it (IDOL) |

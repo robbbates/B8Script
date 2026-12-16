@@ -312,7 +312,7 @@ TESTS += [
      b'\0x\0y' + b''.join(b'\0' * 1000 + RV_GREEDY[k:k + 2] for k in range(0, len(RV_GREEDY), 2)) + b'n',
      [b'I win 54 to 10.', b'Bye.']),
     ('REVERSI', 'marks, a bad cell, the cursor, resign', b'\0x\0ymd4a1 d3qn',
-     [b'\x1b[6;11H+', b"You can't play there.", b'I play ', b'X 4   O 1', b'You resign.', b'Bye.']),
+     [b'\x1b[6;9H+', b"You can't play there.", b'I play ', b'X 4   O 1', b'You resign.', b'Bye.']),
 ]
 
 

@@ -38,28 +38,17 @@ The widths are what the key scripts reached: a screen they never got to could be
 - **MANDEL and MON** stay as they are: MANDEL is a benchmark whose picture and times are compared, and MON's text column is half its use. Their copies for 32 columns are in `programs/small/`: MANDEL31 (31 × 11, the same span and arithmetic) and MON30 (8 bytes a line, no text column, a typed line of 30 at most).
 - **SUPERTRK's galaxy map** has its rows lettered A to H, each letter right against the first cell, and the status names the quadrant the same way (E1: row E, column 1).
 
-### Layouts drafted
+### The easy seven, as built (2026-12-16)
 
-These were worked out in a chat on 2026-12-12 and are drafts, not final.
+The layouts drafted in a chat on 2026-12-12, built with the changes noted.
 
-**KLONDIKE** (in place; 80 to 32 × 24)
-- Header `KLONDIKE  draw 1  h help  q quit`, its right edge at column 32 (the 7th pile's right edge).
-- `Stock  Waste` at the left; `Foundations` and `-- -- -- --` right-aligned to column 32.
-- `Move: w 3  That doesn't go there` on one line under the stock line. Messages lose their periods (`That doesn't go there`, `The waste is empty`, `That pile is empty`). The win message goes on the Move line alone.
-- The help moves to an h screen: the old help text, with "A move is a source, then a destination:" split over two lines. Any key returns.
-- The opening question becomes `Draw 1 or 3 at a time? (1/3)`. The rules text is wrapped at 32.
-- Smallest possible: 20 columns (piles 3 apart), but it needs 24 rows whatever the width.
-
-**FIFTEEN** (in place; 79 to 25)
-- Keep the box (it uses `|`, which the C64 shows as a graphic: accepted).
-- The board goes at the left, not centred. Header `FIFTEEN`, help `w a s d slide  q gives up`, and `Moves n` under the board. The rules text is wrapped at 32.
-- "Solved in n moves! Play again? (y/n)" (39) goes on two lines.
-
-**G2048** (in place; 76 to 30)
-- Cells 7 columns wide (6 inside, room for 16384), 3 rows tall as now; the board at the left with no indent.
-- Header `2048   w a s d slide   q quits`. `You made 2048! Keep going.` `No more moves. Score n.` and `Play again? (y/n)` on separate lines. The rules text is wrapped at 32. Keeps `|`.
-
-**MINES** (in place; 76 to 31). The field is 15 × 16, decided above: the spaces between cells and the box kept, no space between each side wall and the outermost cells. The header splits into `MINESWEEPER  f flags  q quits` and `w a s d move  space opens`.
+- **KLONDIKE:** the header `KLONDIKE  draw 1  h help  q quit`, `Stock  Waste` and `Foundations` on line 1, and the stock, waste and foundations on line 2, the last foundation ending at column 32. `Move:` on line 3 echoes the source and the destination, and the message follows at column 11, without its period. The help is an h screen, and any key returns. The opening question, `Draw 1 or 3 at a time? (1/3)`, is asked once and ignores other keys. On a win the board is empty, so `All 52 are home. You win!` and `Play again?` take lines 3 and 5.
+- **FIFTEEN:** the box at the left, the header `FIFTEEN` and the help `w a s d slide  q gives up`, `Moves n` under the board, and `Solved in n moves!` and `Play again? (y/n)` on two lines.
+- **G2048:** cells 7 columns wide (6 inside, room for 131072), the board at column 0, the header `2048   w a s d slide   q quits` on line 0, and the score and the messages under the board.
+- **MINES:** the 15 × 16 field decided above, 31 wide, and 38 mines (40 on 256 cells is 37.5 on 240). The header on two lines, the field's box under it, the messages under the box.
+- **LIGHTS:** the board at column 4, the help on two lines, the opening text wrapped at 32.
+- **REVERSI:** the row digits right against the board (columns 0 and 18), the title and the sides on line 0, then under the board the counts or how deep it has thought, its move, and the keys on four lines.
+- **CHESS:** the frame right against the squares, with the rank digits outside it (28 columns), the name, your side and the level on line 0, and under the board the last move, check, thinking, your move and "That is not a legal move.". CHESS.TXT went from 18,211 bytes to 18,176.
 
 ## The programs
 
@@ -70,20 +59,13 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | Program | Width | Rows | 40 | 32 | What is wide | Proposed fix | Ease | 1.0 | C64 |
 |---|---|---|---|---|---|---|---|---|---|
 | IDOL | 80 | 24 | no | no | A 56-wide star map, a 21-wide panel, an 80-wide status line | The map smaller, the panel and status below. Every jump range and distance is in map units, so the balance of the game changes: a design chat first | hard | after | `\|` |
-| KLONDIKE | 80 | 24 | no | no | The help column at 41–80 | Drafted above | easy | yes | |
 | BATTLE | 79 | 23 | no | no | Two 10 × 10 boards side by side, two columns per cell | Cells one column wide (`ABCDEFGHIJ`): two boards in 28 | moderate | after | |
-| FIFTEEN | 79 | 17 | no | no | The help line; the board centred at 29 | Drafted above | easy | yes | `\|` |
 | GREED | 79 | 24 | no | no | A 70 × 20 grid | Decided above: a choice of size at the start, the text squeezed to the left | moderate | yes | `\|` |
 | ROBOTS | 79 | 24 | no | no | A 60 × 20 arena and a side panel | A 30 × 20 arena, the panel on the bottom lines | moderate | after | `\|` |
-| G2048 | 76 | 24 | no | no | Cells 8 wide; message lines | Drafted above | easy | yes | `\|` |
-| MINES | 76 | 24 | no | no | The header (65); the box is 35 | Decided above: a 15 × 16 field, 31 wide; the header on two lines | easy | yes | `\|` |
 | QUBIC | 76 | 15 | no | no | Four 4 × 4 layers side by side (64) | Decided above: the layers stacked down the screen, each 4 columns right of the one above (about 23 rows) | moderate | yes | |
 | B8SCALC | 75 | 24 | no | no | The sheet: 8 columns of 9 (71), and the help page (75). Made for 80 × 24 | A small copy: 3 columns on screen that follow the cursor, the help rewrapped | moderate | after | |
 | BREAKOUT | 74 | 24 | no | no | 12 bricks 4 wide, and a side panel | 7 bricks (30 wide), the panel on the top line | moderate | after | `\|` |
-| LIGHTS | 73 | 18 | no | no | The opening text (73); the help line (69); the board centred at 26 | Recentre, split the help, rewrap the text (the board is 23) | easy | yes | `\|` |
-| REVERSI | 72 | 19 | no | no | The opening text (72); the side panel at 29–65 | Decided above: no gap after the row numbers, the help and messages under the board (22) | easy | yes | |
 | NIBBLE | 71 | 24 | no | no | The maze in two-column cells (55), a side panel | Decided above: a choice of 2 columns a cell or 1, the text under the maze | moderate | yes | |
-| CHESS | 69 | 16 | no | no | The opening text (69); the messages at 33–57 beside the framed board (31) | Decided above: no gap after the row numbers, the messages under the board | easy | yes | `\|` |
 | DUNGEON | 69 | 21 | no | no | The status line (69); the map is exactly 40 | Two status lines; at 32 the map itself must shrink | moderate | after | |
 | MAZE3D | 64 | 21 | no | no | The 3D view (46) and a side panel | The view scaled to 30, the panel below | moderate | after | `\ _ \|` |
 | TETRIS | 50 | 23 | no | no | The well (24) and its panel beside it | Level and lines on the top line, the keys on a help screen or under the well | moderate | after | |
@@ -92,13 +74,20 @@ Measured on 2026-12-16. Width is the widest column now, rows the lowest row. **4
 | BRKOUT28 | 32 | 22 | yes | yes | | | none | yes | |
 | LIFE | 32 | 17 | yes | yes | | | none | | |
 | EVENTS | 32 | 19 | yes | yes | | | none | yes | |
+| KLONDIKE | 32 | 15 | yes | yes | | | none | yes | |
 | MAZE | 31 | 24 | yes | yes | | | none | yes | |
 | FORM | 31 | 14 | yes | yes | | | none | yes | |
+| FIFTEEN | 31 | 17 | yes | yes | | | none | yes | `\|` |
+| MINES | 31 | 24 | yes | yes | | | none | yes | `\|` |
+| LIGHTS | 31 | 19 | yes | yes | | | none | yes | `\|` |
+| REVERSI | 31 | 24 | yes | yes | | | none | yes | |
+| CHESS | 31 | 23 | yes | yes | | | none | yes | `\|` |
+| G2048 | 30 | 24 | yes | yes | | | none | yes | `\|` |
 | CONNECT4 | 29 | 15 | yes | yes | | | none | | |
 | HEXDUMP (cpm) | 28 | 1 | yes | yes | | | none | | |
 | HOPPER, CHOMP, LIGHTS14 | 16 or less | 8 | yes | yes | | | none | | |
 
-KLONDIKE measures 30 rows because one key script repeats its first question until the screen scrolls; its game screen is 24. DUEL's arena is 32 wide; its key script turns back at column 27. MAZE's key script doesn't walk out, so it measures 23 rows; "Out in n keys" is on the 24th. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
+KLONDIKE's key scripts reach row 15; a long pile can reach row 23. DUEL's arena is 32 wide; its key script turns back at column 27. MAZE's key script doesn't walk out, so it measures 23 rows; "Out in n keys" is on the 24th. LIFE draws only while no key is waiting, so it has a key script of its own with no keys; B8SCALC and EVENTS are run on a checked build (`screen.py`).
 
 ### Programs that scroll text
 
@@ -128,11 +117,10 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 
 | | At 40 | At 32 |
 |---|---|---|
-| Fit already | 41 | 41 |
+| Fit already | 48 | 48 |
 | Kept, with a small copy | 2 (MANDEL, MON) | 2 (MANDEL, MON) |
-| Need work | 18 | 18 |
-| of which easy | 7 | 7 |
+| Need work | 11 | 11 |
 | of which moderate | 10 | 10 |
 | of which hard | 1 (IDOL) | 1 (IDOL) |
-| Fitted before 1.0 | | 28: 16 done (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS, SUPERTRK, MASTER, MERCHANT, HANGMAN, SIEVE, PI, EVENTS, FORM), MANDEL and MON kept with their copies, the 7 easy left (KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS), GREED, QUBIC, NIBBLE |
+| Fitted before 1.0 | | 28: 23 done (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS, SUPERTRK, MASTER, MERCHANT, HANGMAN, SIEVE, PI, EVENTS, FORM, KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS), MANDEL and MON kept with their copies, GREED, QUBIC, NIBBLE left |
 | After 1.0 | | 8 (BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, TETRIS, IDOL) |

@@ -25,7 +25,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | File | Game | How to play |
 |---|---|---|
 | `BATTLE.B8S` | **Battleship** against the computer: five ships each on a 10 × 10 sea. | Place ships with w a s d, t to turn, space to set, r for random. Fire with w a s d and space, or type a cell such as `c5`. q gives up. |
-| `BREAKOUT.B8S` | **Breakout**: knock out the wall with the ball. Three balls; where the ball hits the paddle sets its angle. | a and d move the paddle, space serves, q quits. |
+| `BREAKOUT.B8S` | **Breakout**: knock out the wall with the ball. Three balls; where the ball hits the paddle sets its angle. | `,` and `.` move the paddle, space serves, q quits. |
 | `CHESS.B8S` | **Chess** against the machine, with the full rules: castling, en passant, promotion (always to a queen), check, mate and stalemate. Level 1 to 3 is how many moves it looks ahead, then captures; a move takes seconds at level 1 and minutes at level 3 on a 4 MHz Z80. It thinks while you choose your move, up to two moves deeper than its level: the notes beside the board show how deep it has got, and if you play the move it expected, it answers at once. | Choose White or Black and the level, then type a move as its two squares (`e2e4`) and Return; Backspace corrects; castle by moving the king two squares. q gives up. |
 | `CONNECT4.B8S` | **Connect Four**: you are X and move first. The machine takes a win when it sees one and blocks yours. | 1–7 drops a piece into that column. y plays again. |
 | `DUNGEON.B8S` | **Dungeon**, a small roguelike: find the stairs `>` and go deeper. Gold `$`, potions `!`, a sword and armour `]`. | w a s d move; walk into a monster to fight it. p drinks a potion, q quits. y plays again. |
@@ -62,7 +62,7 @@ Twenty-five games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `LANDER.B8S` | **Lunar Lander**, turn by turn, with tight fuel. Touch down slower than 5. | 0–9 burns that much fuel each turn. |
 | `NIM.B8S` | **Nim**: take 1–3 sticks, and whoever takes the last loses. The computer plays perfectly. | Press a key, then 1–3 each turn. |
 | `REFLEX.B8S` | **Reflex**: five rounds; hit a key the moment it says GO. Lowest total wins, and pressing early costs 999. | Press a key to start, then any key at GO. |
-| `SKI.B8S` | **Ski**: a slalom course scrolls past; stay between the poles. The score is the number of lines you last. | j left, l right. |
+| `SKI.B8S` | **Ski**: a slalom course scrolls past; stay between the poles. The score is the number of lines you last. | `,` left, `.` right. |
 | `RPS.B8S` | **Rock Paper Scissors** against an AI that learns your habits. First to +5 or −5. | 1 rock, 2 paper, 3 scissors. |
 | `SIMON.B8S` | **Simon**: repeat a growing string of digits after it vanishes. It all stays on one line. | Press a key, then type the digits. |
 | `PIG.B8S` | **Pig**, the dice game: reach 100 in as few turns as you can. A 1 loses the turn's points. | Any key rolls, h banks the points. |
@@ -80,7 +80,7 @@ Twenty-five games, each one complete in a tweet. [`docs/tweets.md`](../docs/twee
 | `TICTAC.B8S` | **Tic-tac-toe** against an unbeatable opponent. A draw is the best you can do. | 1–9, row by row from the top left. |
 | `BLACKJCK.B8S` | **Blackjack**: $100, betting $10 a hand. The dealer draws to 17. | Press a key, then h to hit, any other key to stand. |
 | `COPTER.B8S` | **Copter**: fly down a narrowing cave. Gravity pulls you right; you have inertia. | Any key pushes left. |
-| `BRKOUT28.B8S` | **Breakout**: 96 bricks; keep the ball in play. The half of the paddle that the ball meets sends it that way. The score is the bricks broken. | j left, l right. |
+| `BRKOUT28.B8S` | **Breakout**: 96 bricks; keep the ball in play. The half of the paddle that the ball meets sends it that way, and its ends send it out steeper. The score is the bricks broken. | `,` left, `.` right. |
 | `HANGMN28.B8S` | **Hangman**: twelve six-letter computer words, hidden in the program text, six misses allowed. | Press a key, then guess letters. |
 | `MAZE.B8S` | **Maze**: a new maze every game, made by a random walk. Start in the top right cell and get out through the gap at the bottom left. Making the maze takes a while on an 8-bit machine. | Press a key and wait, then i up, j left, k down, l right. |
 | `REVERSE.B8S` | **Reverse**: put 1–9 in order by reversing prefixes. It never starts solved, and the move count is shown. | Any key starts; then 2–9 reverses that many digits. |

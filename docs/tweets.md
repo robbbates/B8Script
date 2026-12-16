@@ -16,7 +16,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Lander](#lander) | 137 | Physics, turn by turn | 0–9 |
 | [Nim](#nim) | 137 | Strategy against a perfect opponent | 1–3 |
 | [Reflex](#reflex) | 140 | Reaction time | Any key |
-| [Ski](#ski) | 137 | Real-time scroller | j, l |
+| [Ski](#ski) | 135 | Real-time scroller | `,` and `.` |
 | [Rock Paper Scissors](#rock-paper-scissors) | 138 | Against an AI that learns | 1–3 |
 | [Simon](#simon) | 139 | Memory | Digits |
 | [Pig](#pig) | 140 | Push your luck | h, any key |
@@ -32,7 +32,7 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 | [Tic-tac-toe](#tic-tac-toe) | 277 | Against an unbeatable opponent | 1–9 |
 | [Blackjack](#blackjack) | 280 | Cards | h, any key |
 | [Copter](#copter) | 260 | Real-time, one key | Any key |
-| [Breakout](#breakout) | 279 | Real-time arcade | j, l |
+| [Breakout](#breakout) | 278 | Real-time arcade | `,` and `.` |
 | [Hangman](#hangman) | 277 | Words | Letters |
 | [Maze](#maze) | 271 | A new maze every game | i j k l |
 | [Reverse](#reverse) | 275 | Puzzle | Any key, then 2–9 |
@@ -52,7 +52,7 @@ These come up again and again.
 - **A steady frame.** `n?` leaves the key and the time that was left. `99 1(?%...:);` acts on each key and then waits again for just that time, so a frame lasts 99 ms whatever keys come in it, and holding a key doesn't speed the game up. Ski, Snake, Duel, Copter, Breakout and Hopper all frame this way. Where the loop's last 0 can do a job, it does: Duel adds it to the direction.
 - **A generator you can replay.** `r@25173*13849+:r!256/;` is a linear congruential generator; its low bits repeat quickly, so the code always takes the high byte. Set `r` to the same seed and you get the same numbers again. Simon uses this to store nothing: it replays the sequence to show it, and again to check your answer.
 - **The stack as a variable.** A counter that lives on the stack under a loop costs one character to update (`1-`), where a variable costs five (`1~t^;`). Hi-Lo's tries, Nim's sticks, Reflex's rounds, Ski's score and Pig's turns all live there, and so do Maze's keys and Hopper's score.
-- **Flags are −1.** A true flag is all ones, so it is arithmetic. `:106=%108=-` turns the keys j and l into −1 and +1 with no branch, and Hi-Lo's `:0<%0>-` turns a difference into its sign the same way. `flag 32&` is 32 or nothing; Lights Out gets the same from a cell that holds 0 or 1 with `32*`.
+- **Flags are −1.** A true flag is all ones, so it is arithmetic. Hopper's `:106=%108=-` turns the keys j and l into −1 and +1 with no branch, and Hi-Lo's `:0<%0>-` turns a difference into its sign the same way. `flag 32&` is 32 or nothing; Lights Out gets the same from a cell that holds 0 or 1 with `32*`.
 - **Numbers inside the string.** `/h` in a string prints the variable h as `#` would, so Lander's status line is one string, `"/;h/h v/v f/f ?"$`, with no `#` at all. It prints the value the variable has when the string is printed; a number worked out on the stack still needs `#`.
 - **The cursor place comes off the stack.** `/~` takes a row and a column, both from 0, from under the string's address, and a map index divided by the map's width leaves just those two, quotient then remainder. So `:32/"/~"$` puts the cursor at a bike's place in Duel's 32-wide map, ready for its letter. Snake does the same, Breakout divides by 32, Maze by 33, and Lights Out by 5, to put each of its 25 cells in a 5 × 5 square.
 - **Two places in one string.** Each `/~` in a string takes the next row and column, the first `/~` the pair nearest the string. Breakout draws its ball and its score with one `$`.
@@ -60,7 +60,7 @@ These come up again and again.
 - **Padding instead of edge tests.** Lights Out's grid has a dead border, as [Conway's Life](../games/LIFE.TXT) does, so pressing a corner toggles border cells that are never shown. Duel goes the other way: its arena is a torus, so `511&` is the only bounds check it needs.
 - **`1:(` is a value and a true flag.** `(` needs a flag, and a nonzero count is one, so `4:(` starts a loop with 4 on the stack in three characters. Tic-tac-toe uses it three times.
 - **Allocate and clear in one go.** `0_g!` notes the heap top, then `512 1(0 1_.1-:)` allocates one byte at a time and stores a 0 in each. That is cheaper than allocating the block and clearing it with an index. Snake, Duel and Breakout use it.
-- **An unsigned bounds test.** `32767&30<` is true only for 0–29: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
+- **An unsigned bounds test.** `32767&29<` is true only for 0–28: masking turns a negative number into a large positive one. Breakout clamps its paddle with it, one test instead of two.
 - **Hide the cursor while drawing.** Snake, Duel and Hopper hide it with ``/` `` in their first string, so it doesn't sit beside the snake or the bikes. The end event, `[2"/|"$]`, shows it again however the game ends, Ctrl-C included.
 - **Rotate a cell.** There is no rotate, but `::0<-+` rotates left one bit in six characters: 2v minus the sign flag. The flag is −1 when the top bit is set, so subtracting it puts that bit into bit 0, and 2v is even, so it never carries. Rotating right costs about three times as much, but left 15 is right 1, so one word, `[R:(%::0<-+%1-:);]`, does both. Hopper keeps each lane of traffic in one cell and moves it with R.
 - **Test a bit by rotating it to the top.** With no shift, `1<<x` is a loop. Rotating the cell left by x brings bit 15 − x to the sign instead, where `0<` reads it; `1~>` (above −1) is "the bit is clear" in three characters. Hopper's collision test is `y@:+g@+@x@R1~>`, the frog's lane rotated by its column.
@@ -141,14 +141,15 @@ Five rounds. After a random pause it says GO!, and you hit a key as fast as you 
 ### Ski
 
 ```text
-[S1(:1<\32'1-1);]5q!9p!0r!0 1(r@25173*13849+:r!:0<%256/;31&p@<%-:p^;99 1(?%:r^;:106=%108=-q^;:);~q^1-8~&\p@S"|"$q@1-S"V"$8q@-S"|/;"$1+1)#
+[S1(:1<\32'1-1);]5q!9p!0r!0 1(r@25173*13849+:r!:0<%256/;31&p@<%-:p^;99 1(?%:r^;45-::*1=&q^;:);~q^1-8~&\p@S"|"$q@1-S"V"$8q@-S"|/;"$1+1)#
 ```
 
-A slalom course scrolls up past your skier, `V`. Steer with j and l to stay between the poles. There is no title: the course starts at once. The score, printed when you crash, is the number of lines you survive.
+A slalom course scrolls up past your skier, `V`. Steer with `,` and `.` to stay between the poles. There is no title: the course starts at once. The score, printed when you crash, is the number of lines you survive.
 
 - The course wanders by −1, 0 or +1 a line. It is the difference of two random bits, one of them more likely to be set the further right the course is, so it drifts back toward the middle and never leaves the screen. No clamping code needed.
 - The skier is kept as `q`, its place relative to the left pole, so a crash is just `q` outside 1–8 and a line is always three runs of spaces.
 - Every key you press is added into the random state, so your steering changes the course to come.
+- `45-::*1=&` turns `,` and `.` into −1 and +1, and every other key into 0: less 45 they are −1 and 1, the only keys whose square is 1.
 - The score is a count on the stack, under the loop: `1+1)` adds a line and loops, and `#` prints it at the end.
 - One frame is a steady 99 ms, about 10 lines a second, however many keys you press. Make the number bigger to slow it down, smaller to speed it up.
 
@@ -319,15 +320,17 @@ The one-key game. A cave scrolls past, and gravity pulls your craft, `H`, to the
 ### Breakout
 
 ```text
-[Z:@~%!]0_g!736 1(0 1_.1-:);1("/{"$96 1(1-:32+:g@+1%.32/"/~#"$:);11:y!x!1d!1~e!0s!0p!1(200 1(?%107-::*1=&p@+:32767&29<(:p!0);19p@19 0"/~/}/~===="$:);y@x@x@0=x@31=|(dZ0)y@0=(eZ0)d@x^;e@y^32*x@+g@+:,(:0%.eZ1s^;0);x@p@-4+4/%1=y@19=&(:2&1-d!eZ0);y@x@21 0"/~/s/~o/~ "$y@20<)1(99?;)0?)
+[Z:@~%!]0_g!736:(0 1_.1-:);1("/{"$96:(1-:32+:g@+1%.32/"/~#"$:);11:y!x!1d!1~e!0s!0p!1(200:(?%45-::*1=&p@+:32767&29<(:p!0);19p@19 0"/~/}/~===="$:);y@x@x@d@+:32&(dZ~1-0)31&x!y@0=(eZ0)e@y^32*x@+g@+:,(0%.eZ1s^0);x@p@-4+4/%1=y@19=&(:2-:1~>-d!eZ0);y@x@21 0"/~/s/~o/~ "$y@20<)1(99?;)0?)
 ```
 
-Three rows of 32 bricks; j and l move the paddle a column a key. Keep the ball in play. Where the ball meets the paddle steers it: the left half sends it left, the right half right. The score, below the paddle, is the number of bricks broken. Once no key has come for 99 ms after the ball is lost, a key starts the next game.
+Three rows of 32 bricks; `,` and `.` move the paddle a column a key. Keep the ball in play. Where the ball meets the paddle steers it: the left half sends it left, the right half right, and each end sends it out at a steeper angle, two columns a row. The score, below the paddle, is the number of bricks broken. Once no key has come for 99 ms after the ball is lost, a key starts the next game.
 
 - **The ball erases what it breaks.** A brick the ball hits isn't drawn over: the ball moves into its cell and reverses, and next frame the ball's old cell is wiped, brick and all.
 - **The paddle erases its own trail.** Inside the frame's key loop, `19p@19 0"/~/}/~===="$` goes to the start of the paddle's row, clears it with `/}` and draws the bar at its place, so each key's move is drawn at once and nothing is left behind however many keys come. A blank on each side would push the bar past column 32 at the right edge.
+- `45-::*1=&` turns `,` and `.` into −1 and +1 and every other key into 0, as Ski's does.
 - One unsigned test, `32767&29<`, clamps both ends of the paddle's place, 0 to 28: a step left from 0 gives −1, which the mask turns into a large number.
-- **The bounce is a remainder.** Over the bar, x − p + 4 is 4 to 7, so `4/` leaves 1 under the remainder, 0 to 3. The remainder AND 2, less 1, is the ball's way across: −1 on the left half, 1 on the right. The quotient, 1, is the flag for "over the bar".
+- **The bounce is a remainder.** Over the bar, x − p + 4 is 4 to 7, so `4/` leaves 1 under the remainder, 0 to 3, the bar's characters from the left. The quotient, 1, is the flag for "over the bar". `2-:1~>-` makes the remainder −2, −1, 1 or 2 (less 2, then 1 more where it isn't negative): the ball's way across.
+- **Every brick can be hit.** A step one across keeps x + y even or odd, a step two across keeps x even or odd, and the ball comes back to the paddle's row after an even number of rows. So with walls that only reverse the ball, the column where it meets the paddle would keep its evenness all game, and the even columns of rows 1 and 3 (if it starts on an odd column) could never be hit. The ball turns on a wall's outer edge instead, as a real one does, one column short of its step (from column 30, two to the right, it lands on 31), which changes that evenness. `x@d@+:32&(dZ~1-0)31&x!` does it: only a column off the field has the 32 bit set, −v − 1 is the bounce, and 31& takes −1, −2, 32 and 33 to 0, 1, 31 and 30. `test_tweets.py` plays a game that clears all 96.
 - `Z` negates a variable in place: `dZ` and `eZ` are the bounces.
 - **The ball, its wipe and the score are one string.** `y@x@` notes the ball's place before it moves; at the end of the frame `y@x@21 0"/~/s/~o/~ "$` draws the score at row 21, the ball at its new place and a blank at its old one. Each `/~` takes the pair pushed last.
 - The frame is a steady 200 ms.

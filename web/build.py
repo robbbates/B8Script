@@ -32,7 +32,7 @@ HOW = {'programs/B8SCALC.B8S': 'i j k l move, Return edits the cell, /H is the h
                            'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.'}
 
 # Each program's own keys, for the on-screen pad: (left side, right side), each a list of
-# rows; a key is a character, or Spc, Ret, Bs, Tab or Esc, and . is a gap. Rows follow the
+# rows; a key is a character, or Spc, Ret, Bs, Tab, Esc or Dot (the . key), and . is a gap. Rows follow the
 # program's layout (w a s d as a cross, TICTAC's 1-9 as its board). Programs that need
 # typing use the phone's keyboard as well.
 DIGITS = ['7 8 9', '4 5 6', '1 2 3', 'Bs 0 Ret']
@@ -45,7 +45,7 @@ KEYS = {
     'programs/SIEVE.B8S': ([], DIGITS),
     'programs/TINYBAS.B8S': ([], ['Ret']),
     'games/BATTLE.B8S': (['. w .', 'a s d'], ['t r', 'Spc q']),
-    'games/BREAKOUT.B8S': (['a d'], ['Spc', 'q']),
+    'games/BREAKOUT.B8S': ([', Dot'], ['Spc', 'q']),
     'games/CHESS.B8S': (['a b c d', 'e f g h', 'y n q'], ['1 2 3 4', '5 6 7 8', 'Bs Ret']),
     'games/CONNECT4.B8S': (['1 2', '3 4'], ['5 6', '7 y']),
     'games/DUNGEON.B8S': (['. w .', 'a s d'], ['p', 'q', 'y n']),
@@ -80,21 +80,21 @@ KEYS.update({
     d + '/REFLEX.B8S': ([], ['Spc']),
     d + '/RPS.B8S': ([], ['1 2 3']),
     d + '/SIMON.B8S': ([], ['1 2 3 4', '5 6 7 8']),
-    d + '/SKI.B8S': (['j'], ['l']),
+    d + '/SKI.B8S': ([','], ['Dot']),
 })
 KEYS.update({
     'games/tweet280/BLACKJCK.B8S': (['h'], ['Spc']),
-    'games/tweet280/BRKOUT28.B8S': (['j'], ['l']),
+    'games/tweet280/BRKOUT28.B8S': ([','], ['Dot']),
     'games/tweet280/CHOMP.B8S': ([], ['1 2 3 4', '5 6 7']),
     'games/tweet280/COPTER.B8S': ([], ['Spc']),
-    'games/tweet280/DUEL.B8S': ([','], ['.']),
+    'games/tweet280/DUEL.B8S': ([','], ['Dot']),
     'games/tweet280/HOPPER.B8S': (['. i .', 'j k l'], []),
     'games/tweet280/KINGDOM.B8S': ([], DIGITS),
     'games/tweet280/MASTER28.B8S': ([], ['1 2 3', '4 5 6', 'Bs . Ret']),
     'games/tweet280/MAZE.B8S': (['. i .', 'j k l'], []),
     'games/tweet280/NIM357.B8S': ([], ['1 2 3', '4 5 6', '7 . .']),
     'games/tweet280/REVERSE.B8S': ([], DIGITS),
-    'games/tweet280/SNAKE.B8S': ([','], ['.']),
+    'games/tweet280/SNAKE.B8S': ([','], ['Dot']),
     'games/tweet280/TICTAC.B8S': ([], ['1 2 3', '4 5 6', '7 8 9']),
     'games/tweet280/WORDY.B8S': ([], ['Spc']),
 })

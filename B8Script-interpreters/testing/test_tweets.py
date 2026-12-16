@@ -286,7 +286,8 @@ TESTS = {'tweet140': [
      [b'total 2060\r\nREFLEX', b'Key\r\nwait..'], None),
     # Ski: nobody steers, so the course drifts into the skier
     ('SKI', 'drift into a wall', N * 300, [b'|V       |\r\n87'], 'end'),
-    ('SKI', 'j steers left', b'\0\0j\0\0', [b'          |   V    |\r\n          |  V     |'], None),
+    ('SKI', ', steers left', b'\0\0,\0\0', [b'          |   V    |\r\n          |  V     |'], None),
+    ('SKI', '. steers right', b'\0\0.\0\0', [b'          |   V    |\r\n          |    V   |'], None),
     # Rock paper scissors: the AI learns a cycle; beating its prediction wins. Its
     # table starts at 0, so it expects rock and plays paper until it learns
     ('RPS', 'it learns 1 2 3', b'123123123', [b' -5'], 'end'),

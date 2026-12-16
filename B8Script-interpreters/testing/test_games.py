@@ -150,15 +150,15 @@ TESTS += [
 # model of T, and puts the paddle where the ball will land, at the end of the paddle that sends it
 # on to bricks. No ball is lost. A number is that many frames with no key (NULs)
 BREAKOUT_WIN = (
-    '\0x ddddd93aaaa84aaa93dddddd82aa86aaaa84dddddd90a183d83aaaaaa98ddddddd105'
-    'aaaaa99a83dddddd66a326aaaa107a71a77d77aa82dd82aaa42d44ddd233aaa53dddddddd'
-    '52aaaaaaaa66dddddddd126aaaaaa46ddddd71d49aaaaaaaaaa38ddddd17d21dddd70a47d'
-    '47aaa49d25dd72aaaaaaa67dddd44d47dd72aaaaaaaa66aa72dddddd112d47'
+    '\0x .....93,,,,84,,,93......82,,86,,,,84......90,183.83,,,,,,98.......105'
+    ',,,,,99,83......66,326,,,,107,71,77.77,,82..82,,,42.44...233,,,53........'
+    '52,,,,,,,,66........126,,,,,,46.....71.49,,,,,,,,,,38.....17.21....70,47.'
+    '47,,,49.25..72,,,,,,,67....44.47..72,,,,,,,,66,,72......112.47'
 )
 
 
 def frames(s):
-    return b''.join(b'\0' * int(n) if n else k.encode() for n, k in re.findall(r'(\d+)|([^\d.])', s))
+    return b''.join(b'\0' * int(n) if n else k.encode() for n, k in re.findall(r'(\d+)|(\D)', s))
 
 
 def steady(keys):

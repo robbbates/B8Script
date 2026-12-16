@@ -2,9 +2,9 @@
 
 Dec 8, 2026 · @ROB8S
 
-> **Draft.** This is a first draft of Robb's house style, written from the conventions of the games and programs in this repository. It is for review: expect it to change.
-
 B8Script packs a lot into each character, so a program is easy to write and hard to read. This guide is about the reading: how to lay out, name and comment a program so that someone else (or you, next month) can follow it. Each rule comes from what the corpus already does. The language is in [b8script.md](b8script.md), and the idioms this guide recommends are in [idioms.md](idioms.md).
+
+This is Robb's house style, a guide and not part of the language: it can change, and a program that ignores it is still correct B8Script.
 
 **Contents**
 

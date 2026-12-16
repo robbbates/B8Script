@@ -1,6 +1,6 @@
 # B8Script Spec
 
-Dec 14, 2026 · @ROB8S
+Version 1.0 · Dec 16, 2026 · @ROB8S
 
 B8Script is a postfix stack language for 64 KB 8-bit computers. Every instruction is one ASCII character, and the source text runs directly, with no compile step.
 
@@ -456,7 +456,9 @@ The version is the high byte of the [version-and-flags cell](#memory-heap-and-ma
 |---|---|
 | 0 | 1.0 |
 
-**A 1.x only adds.** After 1.0, a new minor version gives new meanings only to what this spec calls unsafe now (a reserved byte, a reserved escape, `[` and a character it doesn't take, an event digit kept for later); anything that would change what a correct 1.0 program does waits for 2.0. So a program checks that the version is at least the one it needs, and a build of a later version runs it as well: `0_2+@256/; 1<( "Needs 1.1"$ 0)( ... 0)` runs the program in the second block only from version 1 on.
+This spec is version 1.0, and it is frozen.
+
+**A 1.x only adds.** A later 1.x gives new meanings only to what this spec calls unsafe (a reserved byte, a reserved escape, `[` and a character it doesn't take, an event digit kept for later), so a program written for any earlier 1.x still runs on it. Anything that would change what a correct program does waits for 2.0. A program that needs a later 1.x checks that the version is at least the one it needs: `0_2+@256/; 1<( "Needs 1.1"$ 0)( ... 0)` runs the program in the second block only from version 1 on.
 
 [↑ Back to top](#b8script-spec)
 

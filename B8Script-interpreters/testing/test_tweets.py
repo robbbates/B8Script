@@ -204,25 +204,25 @@ def blackjack(seed, plan):
 
 def maze(seed, bumps=b''):
     """Keys for Maze: the seed key, any bumps (keys that hit a wall), then the
-    shortest way out from place 78, found by a breadth-first search of the maze as
+    shortest way out from place 62, found by a breadth-first search of the maze as
     the game printed it. Returns the keys and the message the game should end with."""
     from collections import deque
     r, out = play('tweet280', 'MAZE', seed)
     top = out.index(b'\x1b[H\x1b[J') + 6
-    m = out[top:top + 19 * 41]
-    prev, todo = {78: None}, deque([78])
+    m = out[top:top + 23 * 33]
+    prev, todo = {62: None}, deque([62])
     while todo:
         a = todo.popleft()
-        for step, key in ((1, b'l'), (-1, b'j'), (41, b'k'), (-41, b'i')):
+        for step, key in ((1, b'l'), (-1, b'j'), (33, b'k'), (-33, b'i')):
             b = a + step
             if 0 <= b < len(m) and m[b] == 32 and b not in prev:
                 prev[b] = (a, key)
                 todo.append(b)
-    keys, a = b'', 697
+    keys, a = b'', 693
     while prev[a]:
         a, key = prev[a]
         keys = key + keys
-    return seed + bumps + keys, b'\x1b[21;1HOut in %d keys' % (len(bumps) + len(keys))
+    return seed + bumps + keys, b'\x1b[24;1HOut in %d keys' % (len(bumps) + len(keys))
 
 
 def mash(seed, keys, n):
@@ -237,8 +237,8 @@ def wordy_words():
 
 
 N = b'\0'
-# INVADERS: a win, each frame's keys (j and l move, space fires)
-INVADE = [b' ', b'j ', b'j ', b'j ', b'jj ', b'j ', b'j ', b'j ', b' ', b' ', b' ', b' ', b' ', b' ', b'l ', b'l ', b'l ', b' ', b' ', b' ', b' ', b' ', b'j ', b'j ', b'jj ', b'j ', b'jj ', b' ', b' ', b'l ', b'll ', b'll ']
+# INVADERS: a win, each frame's keys (, and . move, space fires)
+INVADE = [b' ', b', ', b', ', b', ', b',, ', b', ', b', ', b', ', b' ', b' ', b' ', b' ', b' ', b' ', b'. ', b'. ', b'. ', b' ', b' ', b' ', b' ', b' ', b', ', b', ', b',, ', b', ', b',, ', b' ', b' ', b'. ', b'.. ', b'.. ']
 WW = wordy_words()
 TESTS = {'tweet140': [
     # Hurkle: a key that leaves 23 ms puts the target at column 3, row 2
@@ -298,19 +298,19 @@ TESTS = {'tweet140': [
     ('REVERSE', 'a key starts the next game', b'\0k29536286k', [b'YOU WIN! Moves 8\r\nREVERSE 2-9. Key\r\nMoves 0 '], None),
     # Snake: the first food is next to the start, so it grows at once
     ('SNAKE', 'eat, grow, new food', frames(N * 8 + b'.' + N * 4 + b',' + N * 30),
-     [b'\x1b[1;2H*', b'\x1b[7;64H*', b'\x1b[1;2HO\x1b[1;1H \x1b[1;3HO\x1b[1;2H '], None),
+     [b'\x1b[1;2H*', b'\x1b[14;32H*', b'\x1b[1;2HO\x1b[1;1H \x1b[1;3HO\x1b[1;2H '], None),
     ('SNAKE', 'random steering, then a crash', frames(mash(3, b'\0' * 6 + b',.', 20000)), [b'\x1b[18;1Hscore 3', b'\x1b[18;1Hscore 4\x1b[?25h'], 'end'),
     # Mastermind: seed 64 (the key with 64 ms of the wait left) picks 4321
     ('MASTER28', 'crack 4321', seeded(64, b'1122\r3344\r5566\r1234\r4321\r'),
      [b'1122 1B1W', b'5566 0B0W', b'1234 0B4W', b'4321 4B0W 4321'], 'end'),
     ('MASTER28', 'ten misses', seeded(64, b'1111\r' * 10), [b'1111 1B0W 4321'], 'end'),
     ('MASTER28', 'a key starts the next game', seeded(64, b'1111\r' * 10) + b'k',
-     [b'1111 1B0W 4321\r\nMASTERMIND: 4 digits 1-6, 10 tries. Key\r\n'], None),
+     [b'1111 1B0W 4321\r\nMASTERMIND: 4 digits 1-6,\r\n10 tries. Key\r\n'], None),
     # Nim 3-5-7: the nim-sum line (found by a model of the game) beats it
     ('NIM357', 'perfect play wins', b'1121111121212121', [b'2 5 6 ?', b'you win'], 'end'),
     ('NIM357', 'a key starts the next game', b'1121111121212121k', [b'you win\r\n3 5 7 ?'], None),
     ('NIM357', 'it punishes a mistake', b'11' + b'31' * 6, [b'I win'], 'end'),
-    ('DUEL', 'head on, the computer swerves', N * 40, [b'\x1b[18;1HO you, X me', b'\x1b[7;28HX', b'\x1b[K LOSE\x1b[?25h'], 'end'),
+    ('DUEL', 'head on, the computer swerves', N * 40, [b'\x1b[18;1HO you, X me', b'\x1b[7;18HX', b'\x1b[K LOSE\x1b[?25h'], 'end'),
     ('DUEL', 'the computer crashes', frames(b',\0,\0\0\0\0,\0\0.\0\0\0\0\0,\0\0,\0\0\0\0\0\0\0.\0\0\0,\0\0\0\0\0\0,\0\0\0.\0\0'),
      [b' WIN'], 'end'),
     # Kingdom: steady feeding lasts ten years; greedy growth is overthrown
@@ -322,27 +322,27 @@ TESTS = {'tweet140': [
     ('TICTAC', 'it wins a sloppy game', b'1739', [b'\r\n.O.', b'OOO', b' I win'], 'end'),
     ('TICTAC', 'it blocks a fork', b'2938', [b' I win'], 'end'),
     ('BLACKJCK', 'eleven hands', blackjack(1, b'hs' * 8),
-     [b'$100 You QA 21 Me 4KA4 19', b'$90 You 5A 16 h? Me K59 24', b'$100 You K9 19 h?8 27'], None),
+     [b'$100\r\nYou QA 21\r\nMe 4KA4 19', b'$90\r\nYou 5A 16 h?\r\nMe K59 24', b'$100\r\nYou K9 19 h?8 27'], None),
     ('BLACKJCK', 'broke, then a key deals again', blackjack(1, b'h' * 30),
-     [b'$10 You 2J 12 h?2 14 h?5 19 h?4 23 Me 2K6 18\r\nBLACKJACK key\r\n$100 You 62'], None),
+     [b'$10\r\nYou 2J 12 h?2 14 h?5 19 h?4 23\r\nMe 2K6 18\r\nBLACKJACK key\r\n$100\r\nYou 62'], None),
     ('COPTER', 'flap and crash', frames(b'\0\0\0k' * 30), [b'COPTER', b'CRASH! score 10'], 'end'),
     ('COPTER', 'a key starts the next game', N * 13 + b'k' + N * 13,
      [b'CRASH! score 11\r\n          |   H       |'], 'end'),
-    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[22;1H1', b'\x1b[21;29Ho'], 'end'),
-    ('BRKOUT28', 'the right half sends it right', b'l' * 25 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;26H ==== \x1b[22;1H1\x1b[19;31Ho'], None),
-    ('BRKOUT28', 'the left half sends it left', b'l' * 28 + N * 60, [b'\x1b[20;30Ho', b'\x1b[20;29H ==== \x1b[22;1H1\x1b[19;29Ho'], None),
-    ('BRKOUT28', 'a key starts the next game', N * 26 + b'k' + N * 26, [b'\x1b[21;29Ho', b'\x1b[H\x1b[J\x1b[4;33H#', b'\x1b[21;29Ho'], 'end'),
+    ('BRKOUT28', 'one brick, then the ball is lost', N * 200, [b'\x1b[4;31H#', b'\x1b[22;1H1', b'\x1b[21;27Ho'], 'end'),
+    ('BRKOUT28', 'the right half sends it right', b'l' * 24 + N * 60, [b'\x1b[20;28Ho', b'\x1b[20;25H====\x1b[22;1H1\x1b[19;29Ho'], None),
+    ('BRKOUT28', 'the left half sends it left', b'l' * 27 + N * 60, [b'\x1b[20;28Ho', b'\x1b[20;28H====\x1b[22;1H1\x1b[19;27Ho'], None),
+    ('BRKOUT28', 'a key starts the next game', N * 26 + b'k' + N * 26, [b'\x1b[21;27Ho', b'\x1b[H\x1b[J\x1b[4;32H#', b'\x1b[21;27Ho'], 'end'),
     # Hangman: seed 1 picks TOGGLE, word 1 of 12; a key at once (32767) picks word 7
     ('HANGMN28', 'guess it', seeded(1, b'toggle'), [b'T_____ 0/6 ?', b'TOGGLE won'], 'end'),
     ('HANGMN28', 'six misses', seeded(1, b'zqxjvw'), [b'______ 5/6 ?', b'TOGGLE lost'], 'end'),
     ('HANGMN28', 'a key starts the next game', seeded(1, b'toggle') + b'kTHREAD',
      [b'TOGGLE won\r\nHANGMAN key\r\n______ 0/6 ?', b'THREAD won\r\nHANGMAN key'], 'end'),
     # Maze: walls hold; the shortest way out gets out, each maze with its own length
-    # (the first maze's is 113, where the binary tree's was always 53); a bump counts
-    ('MAZE', 'walls hold', seeded(1, b'iiiillll'), [b'#######################################\r\n#', b'\x1b[2;38H@'], None),
-    ('MAZE', 'walk out', maze(seeded(1))[0], [b'\x1b[21;1HOut in 113 keys'], 'end'),
+    # (the first maze's is 65, the second's 77), on the line right under the maze; a bump counts
+    ('MAZE', 'walls hold', seeded(1, b'iiiillll'), [b'###############################\r\n#', b'\x1b[2;30H@'], None),
+    ('MAZE', 'walk out', maze(seeded(1))[0], [b'\x1b[24;1HOut in 65 keys'], 'end'),
     *(('MAZE', what, keys, [end], 'end') for what, (keys, end) in (
-        ('another maze', maze(seeded(6))),
+        ('another maze', maze(seeded(2))),
         ('bumps count', maze(seeded(10), b'iil')))),
     # Hopper: three crossings (found by a breadth-first search over a model of it), then
     # it steps into the bottom lane and waits there to be hit
@@ -355,10 +355,10 @@ TESTS = {'tweet140': [
     # no keys, and the formation lands; one shot takes only the lowest invader
     ('INVADERS', 'shoot them all', b'\0'.join(INVADE) + b'\0', [b'\x1b[5;1H\x1b[K\r\n\x1b[K  \x1b[20;1H\x1b[K\r\n\x1b[K                A '], 'end'),
     ('INVADERS', 'they land', N * 400, [b'\x1b[19;1H\x1b[K\r\n\x1b[K  W W W W W W W W \x1b[18;1H'], 'end'),
-    ('INVADERS', 'a bomb on the ship', b'jjj' + N * 60, [b'\x1b[20;1H\x1b[K\r\n\x1b[K                        A \x1b[19;1H\x1b[K\r\n\x1b[K                        * '], 'end'),
-    ('INVADERS', 'a bomb beside the ship', b'jjjj' + N * 40, [b'\x1b[K                      A \x1b[19;1H\x1b[K\r\n\x1b[K                        * ', b'\x1b[20;1H\x1b[K\r\n\x1b[K                      A '], None),
+    ('INVADERS', 'a bomb on the ship', b',,,' + N * 60, [b'\x1b[20;1H\x1b[K\r\n\x1b[K                        A \x1b[19;1H\x1b[K\r\n\x1b[K                        * '], 'end'),
+    ('INVADERS', 'a bomb beside the ship', b',,,,' + N * 40, [b'\x1b[K                      A \x1b[19;1H\x1b[K\r\n\x1b[K                        * ', b'\x1b[20;1H\x1b[K\r\n\x1b[K                      A '], None),
     ('INVADERS', 'one shot, one invader', frames(b' '), [b'\x1b[5;1H\x1b[K\r\n\x1b[K              W W W W W W W \x1b[4;1H\x1b[K\r\n\x1b[K              W W W W W W W W '], None),
-    ('INVADERS', 'l wraps', frames(b'l'), [b'\x1b[20;1H\x1b[K\r\n\x1b[KA '], None),
+    ('INVADERS', '. wraps', frames(b'.'), [b'\x1b[20;1H\x1b[K\r\n\x1b[KA '], None),
     # Chomp: wait shows while the table is worked out; 34 leaves 7 7 3 3, a lost
     # position, so it gives up at once; after 21 it leaves only the poison; 10 is not a bite, so it waits for another
     ('CHOMP', 'the winning first bite', b'34', [b'wait\x1b[H\x1b[J', b'#######\r\n#######\r\n#######\r\n#######\x1b[2;1HP I lose'], 'end'),

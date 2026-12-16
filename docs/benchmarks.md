@@ -176,7 +176,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/tweet280/MASTER28` | 8 | 5 |
 | `programs/EVENTS` | 5 | 8 |
 | `games/MASTER` | 4 | 7 |
-| `games/tweet280/BLACKJCK` | 6 | 7 |
+| `games/tweet280/BLACKJCK` | 6 | 8 |
 | `games/tweet280/BRKOUT28` | 7 | 4 |
 | `games/tweet280/HOPPER` | 7 | 5 |
 | `games/tweet280/INVADERS` | 7 | 5 |

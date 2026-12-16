@@ -80,7 +80,7 @@ The search notes which reply it expects, as it goes, with no extra search:
 
 At your turn, while your line is empty, the main program loops: make the move expected, search my answer at the
 level's depth and then one deeper each time up to level + 2, take the move back, and keep the answer unless a key
-broke in. The notes beside the board say "Thinking: depth n", then "Ready.". At level 1, or before the first search,
+broke in. A line under the board says "Thinking: depth n", then "Ready.". At level 1, or before the first search,
 there is no expected reply, so a short search of your side guesses one ("Thinking: guessing your move").
 
 When you play, your move is compared with the one expected. On a hit, and if the thinking reached at least the
@@ -104,8 +104,10 @@ line. Thinking starts again if the line becomes empty, and after "That is not a 
 P draws the board from your side, framed, with the file letters above and below and the ranks at both sides. Each
 square is three characters: `[` or a space, the piece's letter or a space, then `]` or a space. (file + rank) & 1 is
 0 on a dark square, and that bit picks the bracket from the strings `"[ "` and `"] "`. Since the piece table starts
-with a space, an empty square needs no special case. The notes (whose turn, the last move, thinking, check) go at
-column 32, beside the board.
+with a space, an empty square needs no special case. The board fits in 28 columns: the frame stands right against
+the squares, with the rank digits outside it. Your side and the level go on the top line, beside the name; the last
+move, check, thinking, your move and "That is not a legal move." go on lines of their own under the board, at
+column 0, so the screen is 32 × 24.
 
 ## How fast
 

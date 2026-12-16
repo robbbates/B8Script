@@ -50,7 +50,7 @@ def waited(keys):
 TESTS += [
     # Seed 39: 10, 4, 16 12, 1 19
     ('WUMPUS', 'shoot it from room 3', b'\0' * 39 + b'nm2\rm3\rs1\r4\rq',
-     [b'I smell a Wumpus!', b'Aha! You got the Wumpus!', b"Hee hee hee - the Wumpus'll getcha next time!!", b'Bye.']),
+     [b'I smell a Wumpus!', b'Aha! You got the Wumpus!', b"Hee hee hee - the Wumpus'll\r\ngetcha next time!!", b'Bye.']),
     # Seed 58: 6, 13, 5 9, 4 18
     ('WUMPUS', 'a pit', b'\0' * 58 + b'nm5\rq', [b'I feel a draft!', b'fell in a pit!', b'Ha ha ha - you lose!']),
     # Seed 77: 3, 4, 15 6, 16 1
@@ -62,8 +62,12 @@ TESTS += [
     ('WUMPUS', 'five misses', b'n' + b's1\r8\r' * 5 + b'q',
      [b'Missed.', b'You have no arrows left.', b'you lose!']),
     ('WUMPUS', 'not a tunnel', b'\0nm7\r', [b'Not possible - ']),
+    # The instructions: two pages, a key after each, then a clear screen before the game
+    ('WUMPUS', 'instructions in pages', b'y  ',
+     [b'where you are, he eats you.\r\n\r\nPress a key.\x1b[H\x1b[JEach turn you move',
+      b'  bats    Bats nearby!\r\n\r\nPress a key.\x1b[H\x1b[J\r\nHunt the Wumpus!']),
     # Seed 81: 3, 1, 18 9, 6 20
-    ('WUMPUS', 'walk into it, eaten', b'\0' * 81 + b'nm2\rm1\rq', [b'Bumped a Wumpus!', b'the Wumpus got you!']),
+    ('WUMPUS', 'walk into it, eaten', b'\0' * 81 + b'nm2\rm1\rq', [b'Bumped a Wumpus!', b'Tsk tsk tsk - Wumpus got you!']),
 ]
 
 

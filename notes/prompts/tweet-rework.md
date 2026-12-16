@@ -9,11 +9,16 @@ tweet stays within 280 characters of `.B8S`; cut text before game.
 Robb, 2026-12-16: a perfect game leaves a checkerboard of bricks. The ball always steps ±1 in x and ±1 in y, so x + y
 keeps its parity for the whole game (a bounce off a wall, a brick or the paddle only flips a sign): the ball can only
 ever reach the cells of one colour of a checkerboard. Rework it so every brick can be reached, keeping it a fair
-breakout that fits 32 columns. Ways to break the parity, for you to weigh and choose:
+breakout that fits 32 columns. The fix, in Robb's order (2026-12-16):
 
-- the paddle's middle sends the ball straight up (d = 0) and its ends at ±1, or its outer quarters at ±2;
-- a brick hit that changes the horizontal step as well;
-- anything else plain that does it.
+1. **Preferred, as in the real game:** the paddle's outer ends send the ball two columns across a step (d = ±2),
+   its inner part one (d = ±1). A step of 2 across and 1 up changes x + y by an odd amount, so the ball changes
+   colour. Mind the walls: a ball two columns from a wall must still bounce cleanly and never pass into it.
+2. **If that can't fit in 280:** Robb's own fix: at a bounce off the right wall, the ball moves straight up or down
+   for that one step (x unchanged, y moves), then carries on reflected. x + y changes by 1, so the ball swaps colour
+   at every right-wall bounce.
+
+Say which you used, and if it is the second, how many bytes short the first was.
 
 Prove it: in the `.TXT` explain why every brick is now reachable, and add a scripted test (or a model checked against
 `ref.py`) that clears the whole wall or shows each cell is reachable. Say in the handoff which way you chose and why.

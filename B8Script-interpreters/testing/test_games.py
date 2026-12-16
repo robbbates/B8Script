@@ -610,7 +610,8 @@ TESTS += [
       b'Play again? (y/n) n']),
     ('LIFE', 'ten generations, then a key', b'\0' * 11 + b'x', [b'Generation 0', b'Generation 10']),
     ('TETRIS', 'two pieces, quit', b'\0x' + steady(b'\0' * 30 + b'a' + b'\0' * 20 + b' ' + b'\0' * 10 + b'ddddd \0' + b'\0' * 9 + b'q') + b'n',
-     [b'Level 0', b'Lines 0', b'GAME OVER. Lines: 0   Play again? (y/n) ']),
+     [b'TETRIS   Level 0   Lines 0', b'a d move  w rotate  s down', b'space drop  q quit',
+      b'GAME OVER', b'Play again? (y/n) ']),
 ]
 
 

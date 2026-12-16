@@ -47,7 +47,7 @@ The interpreters are in [`B8Script-interpreters/`](../B8Script-interpreters/), a
 | `REVERSI.B8S` | **Reversi** (Othello) on 8 × 8, against the computer, which thinks while you choose your move: the longer you think, the deeper it looks (up to five moves), and a line under the board shows how deep it has got. [How it works](../docs/programs/REVERSI.md). | w a s d and space, or type a cell such as `d3`. m marks your legal moves, q resigns. |
 | `ROBOTS.B8S` | **Robots**: the robots step towards you each turn. Make them crash into each other. | q w e / a d / z x c move, s stays, space waits, t teleports, Q quits. |
 | `SUPERTRK.B8S` | **Super Star Trek**: 8 × 8 quadrants; destroy every Klingon before the stardates run out. [How it works](../docs/programs/SUPERTRK.md). | m move, j warp, l long-range scan, g map, p phasers, t torpedo, z shields, h help, q quit. y plays again. |
-| `TETRIS.B8S` | **Tetris**. | a d move, w rotates, s moves down, space drops, q quits. |
+| `TETRIS.B8S` | **Tetris**: a well 10 wide and 20 deep, level and lines on the top line, the keys under the well. Every 10 lines a level, and the pieces fall faster. | a d move, w rotates, s moves down, space drops, q quits. |
 | `WUMPUS.B8S` | **Hunt the Wumpus**, after the 1973 original: 20 rooms on a dodecahedron. | m moves, s shoots, then type room numbers and press Return. |
 
 ## Tiny games

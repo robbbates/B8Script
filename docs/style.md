@@ -120,9 +120,10 @@ Spaces cost nothing in the `.B8S`, so in the `.TXT` they show the program's gram
 
 - **A block that opens and closes on one line** doesn't change the indent of the next.
 - **Keep lines under about 90 characters**, as nine in ten lines of the corpus are. Break a long line between phrases, never inside one. A printed string longer than that is exempt: splitting it into two prints would change the code.
-- **Two programs bend the layout to a byte limit**, since every space and comment of a `.TXT` is in memory while it runs:
+- **Three programs bend the layout to a byte limit**, since every space and comment of a `.TXT` is in memory while it runs:
   - **CHESS.TXT** stays at 18,216 bytes or under. With it loaded, `ref.py` leaves about 690 bytes for the move lists, and a search at depth 5 needs 562. So each piece's moves in its generators stay on one line however long, and the story of the search, the thinking and the key stop is told in its overview, [docs/programs/CHESS.md](programs/CHESS.md), rather than in the `.TXT`.
   - **SUPERTRK.TXT** stays under 19,900 bytes: at 20,194 it ran a checked `ref.py` out of heap. So a note's second and later lines are indented two spaces rather than three, and its notes stay short.
+  - **B8SCALC.TXT** stays at 15,731 bytes or under. The load command reads a file into a 6,144-byte block on the heap, and with one more byte that block no longer fits under the generic Z80 build's heap limit (`test_b8scalc.py` lays the heap out as that build does). So Y's body is not indented a step for its word, the cases of its ladders sit at the selector's level, and a few long lines stay long.
 
 [↑ Back to top](#b8script-style)
 

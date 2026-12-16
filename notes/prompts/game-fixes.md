@@ -29,12 +29,15 @@ characters of `.B8S`); when a fix needs room, cut the title or other text first.
   its room allows. `docs/idioms.md` has the trick; `testing/wordy.py` and `testing/hangman.py` show how the strings
   are made.
 - **BLACKJCK (tweet280): a short pause** (about a second) after each side plays, so you can see what happened.
+- **PIG (tweet140): label the line.** Each line is `/y+/s` then the roll: `0+8 2` means 0 banked, 8 riding on this
+  turn, rolled a 2. The bank only grows on `h`, so Robb read the unchanging first number as a bug. Make the two
+  numbers plain, as far as its 6 characters of room allow (say `bank 8 +4`), cutting the title if that helps.
 - **A key restarts every game it can** (Robb: "every game you can without breaking tweet sized limits"). After a
   game ends, a key starts it again. Many full-size games already ask "Play again?": leave those. For each other game,
   full-size and tweet, add it if it fits; a tweet may cut text to make room, but never goes over its limit. List
   the games that got it, already had it, and couldn't take it.
 
-Leave HOPPER's speed alone: Robb is tuning it himself. Leave PIG's layout alone too.
+Leave HOPPER's speed alone: Robb is tuning it himself.
 
 ## Tests
 

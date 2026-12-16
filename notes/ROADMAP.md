@@ -13,7 +13,7 @@ Robb wants to try every program the Duet stages build (2026-12-15). The coordina
 reminds him, and takes it off when he has played it.
 
 - WUMPUS's instructions in pages (PR 132)
-- The tweets at 32 columns (PR 134): SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, INVADERS (`,` `.`)
+- The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK (SNAKE, DUEL and BRKOUT28 after their rework)
 
 ## To review with Robb
 
@@ -31,6 +31,11 @@ big enough). Still open:
      FORM. Sonnet high.
   2. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
   3. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
+- **BRKOUT28 clearable, SNAKE and DUEL at 32 or 64, `,` and `.` for left and right, the INVADERS tweet retired**
+  ([prompts/tweet-rework.md](prompts/tweet-rework.md)), after fit32-text (Robb, 2026-12-16). Opus medium.
+- **INVADERS as a full-size game** ([prompts/invaders.md](prompts/invaders.md)), after tweet-rework (Robb,
+  2026-12-16): a choice of 32 or 64 wide, shields, a UFO, three kinds, the march speeding up, 3 lives and waves; one
+  shot at a time; speed 1 to 5 on steady frames. Opus medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.

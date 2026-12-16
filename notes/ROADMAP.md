@@ -25,14 +25,14 @@ big enough). Still open:
 
 ## Next
 
-- **WUMPUS's instructions in pages** ([prompts/wumpus-help.md](prompts/wumpus-help.md)): they scroll off a 24-line
-  screen (Robb, 2026-12-15). A key between pages, a clear screen before the game, and the whole game at 32 columns.
-  Sonnet high.
-- **The small-screen survey measured again** ([prompts/small-survey.md](prompts/small-survey.md)): the new and
-  changed programs, and Robb's fitting decisions recorded in `experiments/small-screens/README.md`. Sonnet medium.
-  It can run beside anything (it changes no program).
-- **Fitting to 32 columns**, after the survey: stages laid out from its table (tweets and text, board layouts, then
-  GREED, QUBIC and NIBBLE). Before the program overviews and the `.TXT` reformat, since all three edit the same files.
+- **Fitting to 32 columns**, one stage at a time (they share the web player, the survey README and
+  benchmarks.md), each following [prompts/fit32-common.md](prompts/fit32-common.md):
+  1. [fit32-tweets.md](prompts/fit32-tweets.md): SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, and
+     INVADERS's `,` `.` keys and cursor. Opus medium.
+  2. [fit32-text.md](prompts/fit32-text.md): SUPERTRK, MASTER, MERCHANT, HANGMAN, MANDEL, MON, SIEVE, PI, EVENTS,
+     FORM. Sonnet high.
+  3. [fit32-boards.md](prompts/fit32-boards.md): KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS. Opus medium.
+  4. [fit32-big.md](prompts/fit32-big.md): GREED, QUBIC, NIBBLE. Opus medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
@@ -67,10 +67,8 @@ Small items, none of them language changes.
 
 ## Decided, not built
 
-- **Small screens before 1.0** (Robb, 2026-12-15): every program the survey calls easy fits 32 columns, plus GREED
-  (a choice of screen size), QUBIC (layers stacked down the screen) and NIBBLE (a choice of 1 or 2 columns a cell);
-  the size choices asked at the start; MINES a 15 × 16 field in its box with no space inside the walls (31 wide).
-  The other moderate programs and IDOL after 1.0. Details in the survey prompt and, once it lands, the survey README.
+- **Small screens before 1.0** (Robb, 2026-12-15): 27 programs fit to 32 × 24 (the stages above). After 1.0:
+  BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, TETRIS, IDOL. Decisions in `experiments/small-screens/README.md`.
 
 ## Ideas
 
@@ -83,6 +81,8 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: PR 133, the small-screen survey measured again (60 programs; 24 fit 32 already), Robb's decisions
+  recorded. PR 132, WUMPUS's instructions in two pages and every line within 32 columns (2,498 bytes).
 - 2026-12-15: PR 131, PR 129 brought up to date (it replaces 129, closed): HOPPER's 256 ms and `7267` traffic,
   LIGHTS14 the random start (the all-on start and LIGHTK gone), HURKLE's guesses on new lines with `?` as its prompt
   (140, keeps the restart), TRON retired (Robb). 50 games: 24 full-size, 26 tweets.

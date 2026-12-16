@@ -229,10 +229,11 @@ def typed(moves):
 
 
 TESTS += [
-    ('QUBIC', 'it wins', b'\0y' + typed(QUBIC_LOST) + b'n', [b'I play ', b'I win!', b'Bye.']),
+    ('QUBIC', 'it wins', b'\0y' + typed(QUBIC_LOST) + b'n',
+     [b'I play ', b'\x1b[11;16HI win!', b'\x1b[24;1HPlay again?', b'Bye.']),
     ('QUBIC', 'you win', b'\0' * 55 + b'n' + typed(QUBIC_WON) + b'n', [b'I play ', b'You win!', b'Bye.']),
     ('QUBIC', 'bad moves', b'\0y1 2 3\r12\r9 9 9\r123\r1x1x1\rqn',
-     [b'Type three digits, each 1 to 4', b'That cell is taken.', b'I play ']),
+     [b'Three digits 1-4', b'Cell is taken.', b'I play ']),
 ]
 
 

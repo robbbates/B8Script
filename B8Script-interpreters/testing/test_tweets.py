@@ -266,10 +266,10 @@ TESTS = {'tweet140': [
     *(('MAZE', what, keys, [end], 'end') for what, (keys, end) in (
         ('another maze', maze(seeded(6))),
         ('bumps count', maze(seeded(10), b'iil')))),
-    # Hopper: three crossings (found by a bot that looks two frames ahead), then
+    # Hopper: three crossings (found by a breadth-first search over a model of it), then
     # it steps into the bottom lane and waits there to be hit
     ('HOPPER', 'three crossings, then a car',
-     seeded(1, frames(b'i' + N * 5 + b'iiiii' + N * 5 + b'i' + N * 4 + b'ii' + N * 2 + b'iiiii' + N * 6 + b'iiii' + b'i' + N * 60), key=b'\x08'),
+     seeded(1, frames(N * 2 + b'lliijiiiiiliiiiii' + N + b'jiiilii' + b'i' + N * 60), key=b'\x08'),
      [b'HOPPER ijkl', b'\x1b[9;1Hscore 3\x1b[?25h'], 'end'),
     ('HOPPER', 'straight up into a car', seeded(1, frames(b'iiiiii'), key=b'\x04'), [b'\x1b[7;9H@\x1b[9;1Hscore 0\x1b[?25h'], 'end'),
     ('HOPPER', 'k stops at the bottom, j wraps', seeded(1, frames(b'k' + b'j' * 9), key=b'\x04'), [b'\x1b[8;9H@', b'\x1b[8;16H@'], None),

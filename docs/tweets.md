@@ -390,7 +390,7 @@ Press any key to start; its timing seeds the shuffle. Each turn shows the move c
 ### Hopper
 
 ```text
-[R:(%::0<-+%1-:);][2"/|"$]"/{/`HOPPER ijkl"$32767?*0 2_:2-g!!5:(%75*74+:::+&2_!%1-:)&2_!7y!8x!0:t!1(:4+320%/;1(?%::106=%108=-x^15&x!:105=%107=-y^:8=y^;1=:6&y^;%{-}:);7:(:0"/~"$:::1&14*1+%1t^%/%;0=&%:+g@+:{@%R:}!16:(%:0<29&32+':+%1-:);;1-:);y@x@"/~@"$y@:+g@+@x@R1~>)8 0"/~score "$#
+[R:(%::0<-+%1-:);][2"/|"$]"/{/`HOPPER ijkl"$32767?*0 2_:2-g!!5:(%7+:15&7267%R2_!%1-:)&2_!7y!8x!0:t!1(:4+256%/;1(?%::106=%108=-x^15&x!:105=%107=-y^:8=y^;1=:6&y^;%{-}:);7:(:0"/~"$:::1&14*1+%1t^%/%;0=&%:+g@+:{@%R:}!16:(%:0<29&32+':+%1-:);;1-:);y@:x@"/~@"$:+g@+@x@R1~>)8 0"/~score "$#
 ```
 
 Get the `@` across five lanes of traffic, from the bottom row to the top: i up, j left, k down, l right. The sides wrap. Each crossing scores 1, puts you back on the bottom row in the same column, and speeds the traffic up. A car on your cell ends the game, and the score is printed below the road. The title stays above the road; the key you press to start seeds the traffic.
@@ -398,12 +398,12 @@ Get the `@` across five lanes of traffic, from the bottom row to the top: i up, 
 - **A lane is one cell.** A set bit is a car, and bit 15 is drawn at the left. The seven rows, from the goal to the start, are seven cells in the heap; the goal and start rows hold 0, so the same code draws them and moves them, and they stay empty.
 - **The traffic moves by rotating.** `R` rotates a cell left n times with `::0<-+` (see [Rotate a cell](#the-tricks-that-make-them-fit)). Even rows rotate 1 left, odd rows 15 left, which is 1 right, so the traffic runs both ways and every row is drawn the same way. Mirroring the odd rows, so that only left rotates are needed, would take a second drawing loop and a second collision test, which cost more than R.
 - **The collision is the same rotate.** Rotating the frog's lane left by its column puts its cell in the sign bit, so `R1~>` is "still alive", and the main loop's flag.
-- **Each row moves at its own speed.** Row c moves on frames where the counter t is a multiple of c, and t goes up 7 a frame, one per row drawn: rows 2 to 6 move every 2 to 6 frames, fastest at the top. Each frame is `320 / (score + 4)` ms, 80 at the start, so every crossing speeds the traffic up, and the wait never reaches 0.
+- **Each row moves at its own speed.** Row c moves on frames where the counter t is a multiple of c, and t goes up 7 a frame, one per row drawn: rows 2 to 6 move every 2 to 6 frames, fastest at the top. Each frame is `256 / (score + 4)` ms, 64 at the start, so every crossing speeds the traffic up, and the wait never reaches 0.
 - **One pass per row.** The loop over the rows rotates each lane, stores it, keeps a copy and draws it at once, 16 cells, the top bit each time: cheaper than one loop to move and another to draw.
-- **The lanes come from the seed on the stack.** The start key times the milliseconds left when it came, `32767?*`, is stepped with `75*74+` and never stored, and each lane is v AND 2v, so cars come in runs, about four to a lane. Bit 0 of 2v is always clear, so bit 0 of every lane is too: every lane starts with a gap.
+- **Every lane is the same traffic, out of step.** Each lane is a full lane with three gaps of 3 taken out: `7267` is `0001110001100011`, cars in runs of 3, 2 and 2, seven to a lane. It is rotated by v mod 16, where v is the seed (the start key times the milliseconds left when it came, `32767?*`) plus 7 for each lane, kept on the stack and never stored. So no lane is ever empty or blocked, the lanes start out of step, and each game starts differently. Changing that one number changes the traffic: each 1 bit is a car, and under 10000 keeps it four digits.
 - **Crossing is one flag.** `1=:6&y^;` is true on the goal row: ANDed with 6 it adds 6 to y, back to the start, and taken from the score under the time left, `%{-}`, it adds 1. It runs after every key, so a frame with two keys in it can't step past the goal row. A step down off the bottom row is taken back the same way, `:8=y^;`.
 - Moving right off the edge comes back on the left, as the traffic does, with `15&`.
-- A bot that looks two frames ahead crosses about every 15 frames at the start. A person has the frame time to react, and that shrinks with every crossing.
+- The quickest crossing, found by searching every move, takes about 9 frames. A person has the frame time to react, and that shrinks with every crossing.
 
 ### Invaders
 

@@ -20,6 +20,9 @@ reminds him, and takes it off when he has played it.
 - EVENTS, the tour of the four events (PR 110; in the web player: try Ctrl-C at stop 2)
 - B8SCALC, now in `programs/` and the web player (PR 111): A1 references, ERR cells, Ctrl-C in a formula
 - FORM, the Objects demo, now in `programs/` and the web player (l and j change values)
+- HOPPER at its new speed (256) and its new traffic: every lane the same seven cars in runs, out of step
+- HURKLE, each guess now starting at the left edge
+- LIGHTS14, now the random start (LIGHTR14 renamed; the all-on start and LIGHTK retired)
 - CHESS, which thinks on your time (PR 124) and has the bracketed board (PR 126): take a while over a move, then play
   the move it expected
 
@@ -36,7 +39,7 @@ big enough). Still open:
 - **Fixes from Robb's play-testing** ([prompts/game-fixes.md](prompts/game-fixes.md)): SIMON's last round left on
   screen, BRKOUT28's trails, speed and fixed pattern, bombs in INVADERS, TRON made a game in 140 or retired, HANGMN28's
   words hidden, a pause in BLACKJCK, PIG's line labelled, and a key restarts every game that has room (Robb, 2026-12-15). Duet, Opus
-  medium. HOPPER's speed: Robb tunes it himself (line 53 of its `.TXT`, `320`).
+  medium.
 - **Overviews of the bigger programs** ([prompts/program-overviews.md](prompts/program-overviews.md)): decided (Robb,
   2026-12-15). `docs/programs/` has B8SCALC, CHESS, EVENTS, FORM and REVERSI; the stage writes IDOL, TINYBAS,
   SUPERTRK, NIBBLE, MAZE3D, BATTLE and any others over about 2.5 KB. Alongside the `.TXT` reformat or before it.
@@ -84,6 +87,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-15: from Robb's play-testing (coordinator): HOPPER's frame `256 / (score + 4)` ms (Robb's number) and
+  new traffic, a full lane with three gaps of 3 (`7267`) rotated out of step, so no lane is ever near empty
+  (280 bytes); HURKLE starts each guess with `/;`, not a bare line feed (136); Lights Out in a tweet is one game,
+  LIGHTS14, the random start (LIGHTR14 renamed; the all-on LIGHTS14 and LIGHTK retired; 51 games).
 - 2026-12-15: PR 126, CHESS verified: deep perft right, 8-4-0 against the old at level 3 (the same moves at levels 1
   and 2), 225 pondering moves with no key lost, the normal search 12-26% cheaper; stacks 29 and 36. It fixed the
   Windows `n?` (its two cells lacked the arena's high word: B8S crashed on CHESS), the C harness (a typed Ctrl-C is a

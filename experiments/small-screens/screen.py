@@ -16,6 +16,16 @@ KEYS = [b'y12345 nswe\rabc\r3\r7\r' * 20,
         b'12\r24\rh\rs\r' * 50]
 BAD = set(b'\\^_`{|}~')          # ASCII symbols the C64 has no glyph for
 
+# Key scripts for the programs the six above don't reach, run after them, by name.
+#   LIFE runs until a key comes, so it needs a run with no keys at all.
+#   B8SCALC: a label, two numbers and their sum down column A, two places, then the help.
+EXTRA = {'LIFE': [b''],
+         'B8SCALC': [b'="Total\rk=1250\rk=300\rk=A2 A3+\r/F2/H']}
+
+# The programs that need a checked build (B8SCALC), or show more on one (EVENTS's
+# third stop shows its mistakes only on a checked build). Their runs are all checked.
+CHECKED = {'B8SCALC', 'EVENTS'}
+
 def programs():
     return sorted(glob.glob(f'{ROOT}/games/*.B8S') + glob.glob(f'{ROOT}/games/tweet*/*.B8S') +
                   glob.glob(f'{ROOT}/programs/*.B8S') + glob.glob(f'{ROOT}/programs/cpm/*.B8S'))
@@ -30,8 +40,9 @@ def runs(path, steps=4_000_000, seconds=30):
     """The output of each key script (cut off after steps, or seconds)."""
     signal.signal(signal.SIGALRM, _alarm)
     prog = open(path, 'rb').read()
-    for k in KEYS:
-        r = Ref(prog, k, cpm='/cpm/' in path.replace('\\', '/'))
+    name = os.path.splitext(os.path.basename(path))[0].upper()
+    for k in KEYS + EXTRA.get(name, []):
+        r = Ref(prog, k, cpm='/cpm/' in path.replace('\\', '/'), checked=name in CHECKED)
         signal.alarm(seconds)
         try:
             r.run(steps)

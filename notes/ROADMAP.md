@@ -12,14 +12,7 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
-- WUMPUS's instructions in pages (PR 132)
-- The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK, SNAKE, DUEL, BRKOUT28
-- The tweet rework (PR 136) and 192 bricks (PR 138): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
-- The text programs at 32 columns (PR 139): SUPERTRK's lettered map and help screen, MERCHANT, MASTER, EVENTS,
-  FORM, SIEVE, PI; MANDEL31 and MON30 in `programs/small/`
-- The board games at 32 columns (PR 140): KLONDIKE (h for help), FIFTEEN, G2048, MINES (15 × 16, 38 mines), LIGHTS
-  and REVERSI
-- GREED and NIBBLE at 32 columns (PR 141): GREED's field 30 or 70, NIBBLE 1 or 2 columns a cell
+Nothing: Robb has played every program (2026-12-16).
 
 ## To review with Robb
 
@@ -73,7 +66,7 @@ Under discussion, nothing decided unless the note says so:
 ## Landed
 
 - 2026-12-16: **B8Script 1.0 released** (tag `v1.0` on PR 146's merge commit; one zip per CPU, no listings). The
-  B8SIC coordinator told; its sync is under way. Robb play-tested INVADERS, QUBIC, TETRIS, HANGMAN and CHESS.
+  B8SIC coordinator told; its sync is under way. Robb play-tested every program: all fine.
 - 2026-12-16: PR 146, **the 1.0 freeze**: the spec "Version 1.0 · Dec 16, 2026", the README's note (a 1.x only adds;
   breaking changes wait for 2.0), the style guide no longer a draft, the README's counts (fifty games, twenty-five
   tweets) and its size line dropped (Robb); every release image confirmed current (`mkrel.py`); release notes in the

@@ -15,14 +15,11 @@ reminds him, and takes it off when he has played it.
 - WUMPUS's instructions in pages (PR 132)
 - The tweets at 32 columns (PR 134): MAZE, NIM357, MASTER28, BLACKJCK, SNAKE, DUEL, BRKOUT28
 - The tweet rework (PR 136) and 192 bricks (PR 138): clear BRKOUT28's wall; SKI and BREAKOUT on `,` and `.`
-- The text programs at 32 columns (PR 139): SUPERTRK's lettered map and help screen, MERCHANT, HANGMAN, MASTER,
-  EVENTS, FORM, SIEVE, PI; MANDEL31 and MON30 in `programs/small/`
-- The board games at 32 columns (PR 140): KLONDIKE (h for help), FIFTEEN, G2048, MINES (15 × 16, 38 mines), LIGHTS,
-  REVERSI and CHESS (messages under the board)
-- GREED, QUBIC and NIBBLE at 32 columns (PR 141): GREED's field 30 or 70, QUBIC's staggered layers, NIBBLE 1 or 2
-  columns a cell
-- INVADERS, the full-size game (PR 142): at 32 and 64 columns, speed 1 to 5
-- TETRIS at 32 columns (PR 144): level and lines on the top line, the keys under the well
+- The text programs at 32 columns (PR 139): SUPERTRK's lettered map and help screen, MERCHANT, MASTER, EVENTS,
+  FORM, SIEVE, PI; MANDEL31 and MON30 in `programs/small/`
+- The board games at 32 columns (PR 140): KLONDIKE (h for help), FIFTEEN, G2048, MINES (15 × 16, 38 mines), LIGHTS
+  and REVERSI
+- GREED and NIBBLE at 32 columns (PR 141): GREED's field 30 or 70, NIBBLE 1 or 2 columns a cell
 
 ## To review with Robb
 
@@ -34,9 +31,7 @@ big enough). Still open:
 
 ## Next
 
-- **The `v1.0` tag and GitHub release**, on PR 146's merge commit, from its release notes and file list (who makes
-  it: ask Robb).
-- **The B8SIC sync**: Robb tells the B8SIC coordinator it can go ahead.
+Nothing planned. See Later.
 
 ## Later
 
@@ -77,6 +72,8 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-16: **B8Script 1.0 released** (tag `v1.0` on PR 146's merge commit; one zip per CPU, no listings). The
+  B8SIC coordinator told; its sync is under way. Robb play-tested INVADERS, QUBIC, TETRIS, HANGMAN and CHESS.
 - 2026-12-16: PR 146, **the 1.0 freeze**: the spec "Version 1.0 · Dec 16, 2026", the README's note (a 1.x only adds;
   breaking changes wait for 2.0), the style guide no longer a draft, the README's counts (fifty games, twenty-five
   tweets) and its size line dropped (Robb); every release image confirmed current (`mkrel.py`); release notes in the

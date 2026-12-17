@@ -64,7 +64,7 @@ async function runSrc(page, src) {
   await page.goto(URL);
   const n = await page.$$eval('#prog option', o => o.length);
   const count = d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.B8S')).length;
-  const all = count('programs') + count('games') + count('games/tweet140') + count('games/tweet280');
+  const all = count('programs') + count('programs/small') + count('games') + count('games/tweet140') + count('games/tweet280');
   ok(`the menu holds every program (${n} of ${all})`, n === all);                // programs, games, the tiny games
 
   await page.selectOption('#prog', 'programs/MANDEL.B8S');
@@ -253,6 +253,38 @@ async function runSrc(page, src) {
   got = await screen(page);
   ok('paste: a BASIC program typed into Tiny BASIC runs', got.includes('HI') && got.includes('42'), got.join('|'));
   await page.keyboard.press('Control+c');
+
+  // the log: off when the page opens; Record keeps what programs print as text,
+  // without escape sequences, with Backspace taken back; it can be changed, saved
+  // and cleared, and Record off stops it
+  await runSrc(page, '"/{not kept/;"$');
+  await until(page, /^Ended/, 3000);
+  await page.click('#logb');
+  ok('log: off at first, and empty', (await page.$eval('#logtext', e => e.value)) === '' && !(await page.$eval('#lrec', e => e.classList.contains('on'))));
+  await page.click('#lrec');
+  await page.keyboard.press('Escape');
+  ok('log: Escape closes it', await page.$eval('#log', e => e.hidden));
+  await runSrc(page, '"/{onx"$ 8\' "e/;/}two/;"$ "3"$');
+  await until(page, /^Ended/, 3000);
+  await page.click('#logb');
+  let lg = await page.$eval('#logtext', e => e.value);
+  ok('log: the text, without escapes, Backspace taken back', lg === 'one\ntwo\n3', JSON.stringify(lg));
+  await page.fill('#logtext', 'edited\n');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#lsave')]);
+  const saved = fs.readFileSync(await dl.path(), 'latin1');
+  ok('log: Save downloads it as NAME-log.txt, with CR LF', dl.suggestedFilename() === 'TINYBAS-log.txt' && saved === 'edited\r\n', dl.suggestedFilename() + ' ' + JSON.stringify(saved));
+  await page.click('#lclose');
+  await runSrc(page, '"more/;"$');
+  await until(page, /^Ended/, 3000);
+  await page.click('#logb');
+  lg = await page.$eval('#logtext', e => e.value);
+  ok('log: a change is kept, new output goes on the end', lg === 'edited\nmore\n', JSON.stringify(lg));
+  await page.click('#lrec'); await page.click('#lclear'); await page.click('#lclose');
+  await runSrc(page, '"off/;"$');
+  await until(page, /^Ended/, 3000);
+  await page.click('#logb');
+  ok('log: Clear empties it, and Record off keeps nothing', (await page.$eval('#logtext', e => e.value)) === '');
+  await page.click('#lclose');
 
   // a real-time game takes keys while it runs
   await page.selectOption('#prog', 'games/BREAKOUT.B8S');

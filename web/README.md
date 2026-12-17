@@ -10,6 +10,7 @@ Every game in [`games/`](../games/) and every program in [`programs/`](../progra
 - **Stop** stops a program at once, as two quick presses do. Its end event `[2` still runs; Stop again stops that too.
 - The arrow keys send Esc `[` and a letter, as on an ANSI terminal.
 - Pasting types the text, so a BASIC program can be pasted into Tiny BASIC.
+- **Log** keeps a record of what programs print, as plain text to copy, change or save (as `NAME-log.txt`), such as B8SCALC's saved sheet, which can be longer than the screen. **Record** in it turns it on; it's off when the page opens. Escape sequences are skipped, CR is dropped and Backspace takes back a character, so a program that prints lines logs cleanly and a game's log is a jumble. A change made in it is kept, and new output goes on the end.
 - On a phone, tap the screen for the keyboard. The bar below the screen has Esc, Ctrl, Tab, the arrows, Backspace, Return and Break.
   - Each program has its own big keys: the ones it uses, laid out as it uses them (w a s d as a cross, GREED's eight directions as a 3 × 3 grid, Tic-tac-toe's 1 to 9 as its board, Ski's , and . one each side). **Pad** shows or hides them. Movement keys repeat while held.
   - Upright, while the phone's keyboard is up, everything but the screen makes way for it, for typing in Tiny BASIC or MON, and comes back when the keyboard closes (Ctrl and Break too: close the keyboard to use them).
@@ -63,4 +64,4 @@ Every game in [`games/`](../games/) and every program in [`programs/`](../progra
 
 The tests are in [`B8Script-interpreters/testing/`](../B8Script-interpreters/testing/):
 - **`test_web.py`** runs the test suite, Tiny BASIC, the programs, the scripted games and the cases of `test_events.py` (with their timed keys, in `ref.py`'s layout and in the page's) on `b8s.js` under Node, and checks every run against `ref.py`, byte for byte (a break report by its shape).
-- **`test_page.js`** drives the page in Chromium (Playwright), as a computer and as phones: the screen, typing, the phone's keyboard, the pad, the serial line's speeds, the 8-bit CPU, `n?`'s clock, the break key, `[1`, `[2` and `[3`, and checked reports.
+- **`test_page.js`** drives the page in Chromium (Playwright), as a computer and as phones: the screen, typing, the phone's keyboard, the pad, the serial line's speeds, the 8-bit CPU, `n?`'s clock, the break key, `[1`, `[2` and `[3`, checked reports, and the log.

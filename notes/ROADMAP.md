@@ -17,10 +17,7 @@ Nothing: Robb has played every program (2026-12-16).
 ## To review with Robb
 
 The walk-throughs of PRs 107 to 113 were done with Robb on 2026-12-15 (now in `docs/programs/` where the program is
-big enough). Still open:
-
-- **B8SCALC in the web player:** a save can't be copied out of the screen (a page change: a copy button, or a
-  selectable screen).
+big enough). Nothing open.
 
 ## Next
 
@@ -31,7 +28,12 @@ Nothing planned. See Later.
 - **The old copied-flag if/else idiom to `)(`** (Robb, 2026-12-16, after 1.0): in LIGHTS, HANGMAN, SUPERTRK, G2048,
   KLONDIKE, BATTLE, QUBIC, REVERSI and IDOL. A code change in each, with its tests.
 - **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way, such as a small
-  ecosystem of creature kinds. Deferred.
+  ecosystem of creature kinds. Deferred; Robb isn't sure he wants the ecosystem game (2026-12-17).
+- **The next emergent game** (2026-12-17): Robb is choosing, and will bring it up. Options laid out: WIRE
+  (Wireworld: draw circuits from 4 cell kinds; gates, clocks, a computer), SAND (a powder toy: sand, water, fire,
+  plant, wall), BURN (a forest fire with firebreaks and a score), WALKERS (Lemmings-like crowds steered with a few
+  tiles), ARENA (Core War-like programs fighting in one memory; the biggest). Coordinator's recommendation: WIRE, or
+  BURN for a game with a score.
 - **Emergent behaviour** (Robb, 2026-12-16): explore what simple B8Script parts can combine into: cellular automata,
   ecosystems, and the like. New games too.
 
@@ -65,6 +67,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-17: PR NN, **the web player's Log** (Robb chose it over a selectable screen, which can't reach a save
+  longer than 24 lines): Record keeps what programs print as plain text to copy, edit or save; B8SCALC's save comes
+  out whole. `test_page.js` checks it, and counts `programs/small` in the menu. The menu taglines approved (Robb).
 - 2026-12-16: **B8Script 1.0 released** (tag `v1.0` on PR 146's merge commit; one zip per CPU, no listings). The
   B8SIC coordinator told; its sync is under way. Robb play-tested every program: all fine.
 - 2026-12-16: PR 146, **the 1.0 freeze**: the spec "Version 1.0 · Dec 16, 2026", the README's note (a 1.x only adds;

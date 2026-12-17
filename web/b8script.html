@@ -113,7 +113,7 @@ body.touch #keys, body.showkeys #keys { display: block; }
 .overlay[hidden] { display: none; }
 .overlay .bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .overlay .bar .title { font-weight: 700; margin-right: auto; }
-#src {
+#src, #logtext {
   flex: 1; width: 100%; resize: none; padding: 8px; border-radius: 6px;
   border: 1px solid var(--line); background: var(--screen); color: var(--screen-text);
   font: 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
@@ -153,6 +153,7 @@ body.touch #keys, body.showkeys #keys { display: block; }
   <button id="cpu" title="Run at the pace of a real 8-bit machine: about 24,600 steps a second, a Z80 at 7.3728 MHz">8-bit CPU</button>
   <button id="chk" title="Run as a checked build: an error stops the program with a report">Checked</button>
   <button id="keysb" title="Show the on-screen keys">Keys</button>
+  <button id="logb" title="The log: a record of what programs print, as text to copy, edit or save">Log</button>
   <button id="qrefb" title="Quick reference: every command on one page">Ref</button>
   <button id="helpb" aria-label="Help">?</button>
   <input type="file" id="file" accept=".b8s,.B8S,.txt,.TXT" hidden>
@@ -201,6 +202,19 @@ body.touch #keys, body.showkeys #keys { display: block; }
     <button id="eclose">Close</button>
   </div>
   <textarea id="src" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+</div>
+
+<div id="log" class="overlay" hidden>
+  <div class="bar">
+    <span class="title">Log</span>
+    <button id="lrec" title="Record what programs print, from now on">Record</button>
+    <button id="lcopy">Copy</button>
+    <button id="lsave">Save</button>
+    <button id="lclear">Clear</button>
+    <button id="lclose">Close</button>
+  </div>
+  <textarea id="logtext" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+            placeholder="Nothing recorded. Press Record, close this, and run a program: what it prints is kept here as text."></textarea>
 </div>
 
 <div id="qref" class="overlay" hidden>
@@ -287,6 +301,8 @@ body.touch #keys, body.showkeys #keys { display: block; }
       <li>Upright, while the phone's keyboard is up, everything but the screen makes way for it (for Tiny BASIC, MON and other typing), and comes back when the keyboard closes. Ctrl and Break are among what makes way: close the keyboard to use them.</li>
       <li>Turned sideways, the screen takes the whole height, with the program's keys either side; <b>☰</b> shows the bars above and below.</li>
     </ul>
+    <h2>Log</h2>
+    <p><b>Log</b> keeps a record of what programs print, as plain text: to copy, change or save, such as B8SCALC's saved sheet, which can be longer than the screen. Press <b>Record</b> in it to start (it's off when the page opens), close it, and run the program. The record skips the cursor moves and screen clears, so a game's log is a jumble; it's for programs that print lines. <b>Copy</b> copies it, <b>Save</b> downloads it as a text file, and <b>Clear</b> empties it. What you change in it is kept, and new output goes on the end.</p>
     <h2>Checked</h2>
     <p>With <b>Checked</b> on, the program runs as a checked build: variables start at 0, and an error (a stack underflow, an unclosed bracket, a word not defined, …) stops it with a report: <code>Err</code>, the error's letter, and its line and column.</p>
     <h2>Edit and Open</h2>
@@ -1108,6 +1124,7 @@ function kick() {
 }
 function flush(now) {                  // the interpreter's output: to the line, or the screen
   if (!core.out.length) return;
+  if (logOn) logWrite(core.out);
   if (baud) lineSend(core.out, now); else term.write(core.out);
   core.out.length = 0;
 }
@@ -1189,6 +1206,10 @@ function send(codes, opts = {}) {
 const NAMED = { Enter: [13], Backspace: [8], Tab: [9], Escape: [27], Delete: [127],
   ArrowUp: [27, 91, 65], ArrowDown: [27, 91, 66], ArrowRight: [27, 91, 67], ArrowLeft: [27, 91, 68] };
 document.addEventListener('keydown', e => {
+  if (!$('log').hidden) {
+    if (e.key === 'Escape') { closeLog(); e.preventDefault(); }
+    return;
+  }
   if (!$('editor').hidden || !$('help').hidden) {
     if (e.key === 'Escape') { $('editor').hidden = $('help').hidden = true; e.preventDefault(); }
     return;
@@ -1207,7 +1228,7 @@ document.addEventListener('keydown', e => {
   send(codes, { repeat: e.repeat });
 });
 document.addEventListener('paste', e => {
-  if (!$('editor').hidden) return;
+  if (!$('editor').hidden || !$('log').hidden) return;
   const t = (e.clipboardData || window.clipboardData).getData('text');
   if (!t) return;
   e.preventDefault();
@@ -1410,6 +1431,55 @@ document.addEventListener('drop', e => {
   e.preventDefault(); document.body.classList.remove('drop');
   if (e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]);
 });
+
+// ---------------------------------------------------------------- the log
+// With Record on, what programs print is kept as plain text: printable bytes,
+// tabs and line ends. Escape sequences (cursor moves, clears) are skipped, CR is
+// dropped (CR LF is one line end), and Backspace takes back the last character on
+// the line. It is kept in logText, up to LOGMAX characters (the oldest go first).
+// The box shows it while the log is open; what is changed there is kept on close.
+const LOGMAX = 1 << 20;
+let logOn = false, logText = '', logEsc = 0;  // logEsc: 0 text, 1 after Esc, 2 in Esc [
+function logWrite(bytes) {
+  let s = '';
+  for (const b of bytes) {
+    if (logEsc === 1) { logEsc = b === 91 ? 2 : 0; continue; }
+    if (logEsc === 2) { if (!((b >= 48 && b <= 57) || b === 59 || b === 63)) logEsc = 0; continue; }
+    if (b === 27) logEsc = 1;
+    else if (b === 10) s += '\n';
+    else if (b === 9 || (b >= 32 && b < 127) || b >= 160) s += String.fromCharCode(b);
+    else if (b === 8) {
+      if (s.length) { if (s[s.length - 1] !== '\n') s = s.slice(0, -1); }
+      else if (logText.length && logText[logText.length - 1] !== '\n') logText = logText.slice(0, -1);
+    }
+  }
+  logText += s;
+  if (logText.length > LOGMAX) logText = logText.slice(logText.length - LOGMAX);
+}
+function setLog(v) { logOn = v; $('lrec').classList.toggle('on', v); $('logb').classList.toggle('on', v); }
+function closeLog() { logText = $('logtext').value; $('log').hidden = true; focusKeys(); }
+$('logb').onclick = () => {
+  document.body.classList.remove('menu');
+  $('logtext').value = logText;
+  $('log').hidden = false;
+  $('logtext').scrollTop = $('logtext').scrollHeight;   // the newest at the bottom, in view
+};
+$('lrec').onclick = () => setLog(!logOn);
+$('lclose').onclick = closeLog;
+$('lclear').onclick = () => { logText = ''; $('logtext').value = ''; };
+$('lcopy').onclick = () => {
+  const t = $('logtext').value;
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(() => {});
+  else { $('logtext').select(); document.execCommand('copy'); }
+};
+$('lsave').onclick = () => {
+  const name = (shown || 'B8Script').replace(/ \(edited\)$/, '').replace(/^.*\//, '').replace(/\.(B8S|TXT)$/i, '') + '-log.txt';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('logtext').value.replace(/\n/g, '\r\n')], { type: 'text/plain' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 
 // ---------------------------------------------------------------- start
 const want = decodeURIComponent(location.hash.slice(1)).toUpperCase();

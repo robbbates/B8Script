@@ -73,16 +73,9 @@ guide is no longer a draft. The README ends with an AI content disclaimer in Rob
 wording without him. Robb's coordinate-only rule of 2026-12-15 is lifted (2026-12-16): the coordinator may do small
 work itself again.
 
-**First, if not done yet:**
-1. Check PR 146 is merged and everything pushed to it is in `main`.
-2. **The `v1.0` tag and the GitHub release.** Ask Robb whether the coordinator makes them or he does (it is
-   publishing). The tag goes on PR 146's merge commit. The release notes are in PR 146's body, under "Release
-   notes"; the files are the 62 images (and, if wanted, their `.lst` listings) in each CPU's `small/`, `base/` and
-   `fast/` folders, listed there too. If the coordinator makes it: `gh api repos/robbbates/B8Script/git/refs -f
-   ref=refs/tags/v1.0 -f sha=MERGE_SHA`, then `gh api repos/robbbates/B8Script/releases -f tag_name=v1.0 -f
-   name="B8Script 1.0" -f body=...`, then upload each file to the release's `upload_url`. Robb dropped the README's
-   "under 900 bytes" line: keep interpreter sizes out of the notes except the 2,048-byte rule.
-3. **Remind Robb to tell the B8SIC coordinator** its B8Script sync can go ahead now that 1.0 is out.
+**Released** (2026-12-16): Robb published the `v1.0` tag and release himself (a session can't make tags or
+releases: it pushes only to `claude/...` branches). The files are one zip per CPU with the tier folders inside, no
+listings. The B8SIC coordinator is told and its sync is under way.
 
 **After 1.0** (Robb, 2026-12-16): not much, and no more squeezing the interpreters ("we've squeezed all we can out of
 2K"). The spec changes only as a 1.x (additions in reserved places) or a 2.0. Likely:

@@ -2,7 +2,7 @@
 
 Read this first when a new coordinating chat starts, then `notes/ROADMAP.md`. The coordinator is the chat Robb talks
 to between stages: it writes the stage prompts, checks each stage's pull request, lays out decisions for him, and
-records what he decides. **Updated 2026-12-16, at the end of the sixth coordinator chat, with 1.0 frozen.**
+records what he decides. **Updated 2026-12-16, at the end of the seventh coordinator chat, with 1.0 released.**
 
 ## How the work runs
 
@@ -65,7 +65,7 @@ records what he decides. **Updated 2026-12-16, at the end of the sixth coordinat
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-16, evening)
+## Where things stand (2026-12-16, night)
 
 **B8Script 1.0 is frozen** (PR 146): the spec reads "Version 1.0 · Dec 16, 2026", the README's note says a 1.x only
 adds (a program written for 1.0 runs on every 1.x; anything that would break a program waits for 2.0), and the style
@@ -86,10 +86,22 @@ listings. The B8SIC coordinator is told and its sync is under way.
 - the after-1.0 items in the ROADMAP (the old if/else idiom in nine games, the small-screen fits left over).
 A 2.0 idea is in `notes/rethink.md` ("A variable that fetches by default"), left as is for 1.0.
 
+**Start here: the game built on objects** (Robb, 2026-12-16). The new chat opens by discussing it with Robb, as
+design talk, not a stage yet. ROADMAP, Later, has the idea: many kinds of thing that each act their own way, such as a
+small ecosystem of creature kinds. It sits next to the emergent-behaviour item (simple parts combining into something
+unguided), which is what Robb enjoys most. Read first:
+- the Objects idiom in `docs/idioms.md` (the 22-byte kit: `G` sends a message, `P` reaches a property of self;
+  sharing is by copy, "has the same properties as", not inheritance);
+- `experiments/objects/README.md` (FORMP against FORMO: same size, about 5% slower, a new kind added without editing
+  an old word);
+- `programs/FORM.TXT`, the idiom's demo.
+Lay out the fundamentals first (what the world is, what a creature is, what one turn does), then the options.
+
 **Waiting on Robb:**
-- his play-testing: the ROADMAP's list, from the 32-column fitting and the new INVADERS;
 - a look at the web player's menu taglines (`TAG` in `web/build.py`);
 - B8SCALC's save in the web player (ROADMAP, To review).
+
+Every program is play-tested (2026-12-16).
 
 **Decisions worth knowing** (all built):
 - `,` and `.` move left and right in a game that only moves left and right, where they save space and break no

@@ -67,6 +67,12 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-17: PR 150, **`b8strip.py --wrap`** (Robb): a copy of a stripped program in lines for an editor that
+  can't take a long one: a line end after each top-level word, and where a line would pass the width; `--width W`
+  (79 if not given), `--lf` or `--cr` (CR LF if not given). Every `.B8S` stays one line, and new programs too (Robb).
+  `test_b8strip.py`. Strings and hex loads can't be broken, so their lines stay long; `--wrap` lists them, with
+  where each starts in the source, so the user can split them (Robb). SUPERTRK's help split into strings of at most
+  79 bytes (3,856 bytes, `.TXT` 19,885: its header points to the help rather than listing the keys).
 - 2026-12-17: PR 149, **the web player's Log** (Robb chose it over a selectable screen, which can't reach a save
   longer than 24 lines): Record keeps what programs print as plain text to copy, edit or save; B8SCALC's save comes
   out whole. `test_page.js` checks it, and counts `programs/small` in the menu. The menu taglines approved (Robb).

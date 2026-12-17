@@ -106,6 +106,8 @@ copied out through the web player's Log (2026-12-17).
 Every program is play-tested (2026-12-16).
 
 **Decisions worth knowing** (all built):
+- every `.B8S` is one line, with no line breaks, and so is every new one; `b8strip.py --wrap` makes a copy in lines
+  for whoever needs it (Robb, 2026-12-17);
 - `,` and `.` move left and right in a game that only moves left and right, where they save space and break no
   trick (`docs/new-program.md`);
 - small screens: every program fits 32 × 24 but BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D and IDOL (after

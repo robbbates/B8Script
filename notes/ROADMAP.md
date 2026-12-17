@@ -67,7 +67,7 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
-- 2026-12-17: PR NN, **the web player's Log** (Robb chose it over a selectable screen, which can't reach a save
+- 2026-12-17: PR 149, **the web player's Log** (Robb chose it over a selectable screen, which can't reach a save
   longer than 24 lines): Record keeps what programs print as plain text to copy, edit or save; B8SCALC's save comes
   out whole. `test_page.js` checks it, and counts `programs/small` in the menu. The menu taglines approved (Robb).
 - 2026-12-16: **B8Script 1.0 released** (tag `v1.0` on PR 146's merge commit; one zip per CPU, no listings). The

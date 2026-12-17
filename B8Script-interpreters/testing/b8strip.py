@@ -1,8 +1,15 @@
 """Strip a B8Script program of its comments and white space.
 
-usage: b8strip.py SRC [OUT]        write the stripped program to OUT (or print it)
-       b8strip.py --same A B       check that A and B hold the same code: equal
-                                   once both are stripped (exit 1 if not)
+usage: b8strip.py [WRAP] SRC [OUT]  write the stripped program to OUT (or print it)
+       b8strip.py --same A B        check that A and B hold the same code: equal
+                                    once both are stripped (exit 1 if not)
+
+The stripped program is one line, with no line end at all: the .B8S files in
+this repository are kept that way. For an editor that can't take a long line,
+WRAP breaks it into lines:
+  --wrap       break it, at 79 columns, with CR LF line ends
+  --width W    break it at W columns (and turn --wrap on)
+  --lf, --cr   end lines with LF only, or CR only (and turn --wrap on)
 
 A comment is a string dropped at once: '"text";', with white space allowed
 between the closing quote and the ';'. It pushes an address and drops it, so
@@ -31,13 +38,23 @@ into numbers, and ')(' is an else, so a space is kept:
 A comment taken out counts as white space, so '5"c";3' becomes '5 3'.
 
 Strings are kept exactly as they are, '/' escapes and all.
+
+Wrapping. A line end is white space too, so it can go where a gap changes
+nothing (see wrap_points): it takes the place of a kept space, or goes between
+two characters that don't join, but never in a string, and never after a '['
+('[' and a space is an anonymous block, but '[' and CR stops with W). Each
+line end costs its bytes, and a dispatch each time it runs, so wrap puts one
+after each word defined at the top level, where it runs once, and breaks a
+line inside a word only where it would pass the width. A line that can't be
+broken in time (a long string or hex load) stays long. Stripping a wrapped program gives
+the one-line program back, so --same still works on it.
 """
 import sys
 
 HEX = b'0123456789ABCDEFabcdef'
 DIG = b'0123456789'
 QUOTE, SEMI, OPEN, GRAVE, SLASH = 0x22, 0x3B, 0x5B, 0x60, 0x2F
-LPAR, RPAR = 0x28, 0x29
+LPAR, RPAR, CLOSE = 0x28, 0x29, 0x5D
 
 
 def blank(c):
@@ -112,6 +129,73 @@ def strip_map(src):
     return bytes(out), where
 
 
+def wrap_points(s):
+    """The places a line end can go in the stripped program s, in order, as
+    (index, replace, after_word): the line end goes before s[index]; replace
+    is True when s[index] is a kept space that the line end takes the place
+    of; after_word is True right after a word or block defined at the top
+    level, where the line end runs only once."""
+    points = []
+    square = paren = 0       # how deep in [ ] and ( ) the code is
+    inhex = False            # the characters just before are a hex load
+    i, n = 0, len(s)
+    while i < n:
+        c = s[i]
+        p = s[i - 1] if i else None
+        if p is not None:
+            if c == 32:
+                if p != OPEN:                      # '[ ' must stay a space
+                    points.append((i, True, False))
+            elif p != 32 and not (
+                    p == OPEN                          # '[' looks at the next character
+                    or p == GRAVE                      # so does a grave
+                    or (inhex and c in HEX)            # it would split a hex load
+                    or (p in DIG and c in DIG)         # it would split a number
+                    or (p == RPAR and c == LPAR)):     # it would undo an else
+                points.append((i, False, p == CLOSE and square == 0 and paren == 0))
+        if c == QUOTE:                             # a string: nothing inside it
+            i = string_end(s, i)
+            inhex = False
+            continue
+        if c == OPEN:
+            square += 1
+        elif c == CLOSE:
+            square -= 1
+        elif c == LPAR:
+            paren += 1
+        elif c == RPAR:
+            paren -= 1
+        inhex = c in HEX and (p == GRAVE or (inhex and p != 32))
+        i += 1
+    return points
+
+
+def wrap(s, width=79, eol=b'\r\n'):
+    """The stripped program s in lines of at most width characters where it
+    can be, with a line end after every word defined at the top level."""
+    points = wrap_points(s)
+    lines = []
+    start = 0                # where the line being made starts in s
+    k = 0                    # the first point not yet passed
+    while True:
+        while k < len(points) and points[k][0] <= start:
+            k += 1
+        rest = points[k:]
+        word = next((q for q in rest if q[2]), None)
+        if word and word[0] - start <= width:
+            cut = word                             # the end of a word, if it fits
+        elif len(s) - start <= width:
+            cut = word                             # the rest fits: only a word's end
+        else:
+            fits = [q for q in rest if q[0] - start <= width]
+            cut = fits[-1] if fits else (rest[0] if rest else None)
+        if cut is None:
+            lines.append(s[start:])
+            return eol.join(lines)
+        lines.append(s[start:cut[0]])
+        start = cut[0] + 1 if cut[1] else cut[0]
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a and a[0] == '--same':
@@ -122,7 +206,22 @@ if __name__ == '__main__':
         d = next((k for k in range(min(len(x), len(y))) if x[k] != y[k]), min(len(x), len(y)))
         print(f'DIFFERENT CODE at stripped byte {d}:\n  {a[1]}: {x[max(0, d-30):d+30]!r}\n  {a[2]}: {y[max(0, d-30):d+30]!r}')
         sys.exit(1)
+    width, eol, wrapped = 79, b'\r\n', False
+    while a and a[0].startswith('--'):
+        o = a.pop(0)
+        if o == '--wrap':
+            wrapped = True
+        elif o == '--width':
+            width, wrapped = int(a.pop(0)), True
+        elif o == '--lf':
+            eol, wrapped = b'\n', True
+        elif o == '--cr':
+            eol, wrapped = b'\r', True
+        else:
+            sys.exit(f'b8strip.py: unknown option {o}')
     s = strip(open(a[0], 'rb').read())
+    if wrapped:
+        s = wrap(s, width, eol)
     if len(a) > 1:
         open(a[1], 'wb').write(s)
     else:

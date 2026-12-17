@@ -86,7 +86,10 @@ listings. The B8SIC coordinator is told and its sync is under way.
 - the after-1.0 items in the ROADMAP (the old if/else idiom in nine games, the small-screen fits left over).
 A 2.0 idea is in `notes/rethink.md` ("A variable that fetches by default"), left as is for 1.0.
 
-**Start here: the game built on objects** (Robb, 2026-12-16). The new chat opens by discussing it with Robb, as
+**The next game** (2026-12-17): Robb isn't sure about the ecosystem game below; he is choosing among the options in
+the ROADMAP ("The next emergent game") and will bring it up. Don't press it.
+
+**Was: the game built on objects** (Robb, 2026-12-16). The new chat opens by discussing it with Robb, as
 design talk, not a stage yet. ROADMAP, Later, has the idea: many kinds of thing that each act their own way, such as a
 small ecosystem of creature kinds. It sits next to the emergent-behaviour item (simple parts combining into something
 unguided), which is what Robb enjoys most. Read first:
@@ -97,9 +100,8 @@ unguided), which is what Robb enjoys most. Read first:
 - `programs/FORM.TXT`, the idiom's demo.
 Lay out the fundamentals first (what the world is, what a creature is, what one turn does), then the options.
 
-**Waiting on Robb:**
-- a look at the web player's menu taglines (`TAG` in `web/build.py`);
-- B8SCALC's save in the web player (ROADMAP, To review).
+**Waiting on Robb:** the choice of the next game (above). The menu taglines are approved, and B8SCALC's save is
+copied out through the web player's Log (2026-12-17).
 
 Every program is play-tested (2026-12-16).
 

@@ -46,7 +46,8 @@ two characters that don't join, but never in a string, and never after a '['
 line end costs its bytes, and a dispatch each time it runs, so wrap puts one
 after each word defined at the top level, where it runs once, and breaks a
 line inside a word only where it would pass the width. A line that can't be
-broken in time (a long string or hex load) stays long. Stripping a wrapped program gives
+broken in time (a long string or hex load) stays long; b8strip.py lists those
+lines, with where in SRC the string or hex load starts, so it can be split. Stripping a wrapped program gives
 the one-line program back, so --same still works on it.
 """
 import sys
@@ -129,6 +130,38 @@ def strip_map(src):
     return bytes(out), where
 
 
+def too_long(src, width=79):
+    """The lines of src, wrapped at width, that are still longer than width,
+    as (line, length, src_line, src_col): line counts from 1 in the wrapped
+    copy, and src_line and src_col (from 1) are where, in src, the string or
+    hex load that holds the line long starts, for whoever wants to break it."""
+    s, where = strip_map(src)
+    found = []
+    for n, (a, b) in enumerate(wrap_lines(s, width), 1):
+        if b - a <= width:
+            continue
+        # the first string or hex load that runs past the width
+        i = a
+        while i < b:
+            if s[i] == QUOTE:
+                j = string_end(s, i)
+            elif s[i] == GRAVE and i + 1 < b and s[i + 1] in HEX:
+                j = i + 1
+                while j < b and s[j] in HEX:
+                    j += 1
+            else:
+                i += 1
+                continue
+            if j - a > width:
+                break
+            i = j
+        at = where[min(i, b - 1)]
+        line = src.count(b'\n', 0, at) + 1
+        col = at - (src.rfind(b'\n', 0, at) + 1) + 1
+        found.append((n, b - a, line, col))
+    return found
+
+
 def wrap_points(s):
     """The places a line end can go in the stripped program s, in order, as
     (index, replace, after_word): the line end goes before s[index]; replace
@@ -173,6 +206,11 @@ def wrap_points(s):
 def wrap(s, width=79, eol=b'\r\n'):
     """The stripped program s in lines of at most width characters where it
     can be, with a line end after every word defined at the top level."""
+    return eol.join(s[a:b] for a, b in wrap_lines(s, width))
+
+
+def wrap_lines(s, width=79):
+    """Where wrap breaks s: each line as (start, end), indexes in s."""
     points = wrap_points(s)
     lines = []
     start = 0                # where the line being made starts in s
@@ -190,9 +228,9 @@ def wrap(s, width=79, eol=b'\r\n'):
             fits = [q for q in rest if q[0] - start <= width]
             cut = fits[-1] if fits else (rest[0] if rest else None)
         if cut is None:
-            lines.append(s[start:])
-            return eol.join(lines)
-        lines.append(s[start:cut[0]])
+            lines.append((start, len(s)))
+            return lines
+        lines.append((start, cut[0]))
         start = cut[0] + 1 if cut[1] else cut[0]
 
 
@@ -219,9 +257,17 @@ if __name__ == '__main__':
             eol, wrapped = b'\r', True
         else:
             sys.exit(f'b8strip.py: unknown option {o}')
-    s = strip(open(a[0], 'rb').read())
+    src = open(a[0], 'rb').read()
+    s = strip(src)
     if wrapped:
         s = wrap(s, width, eol)
+        long = too_long(src, width)
+        if long:
+            print(f'b8strip.py: {len(long)} line{"s" * (len(long) > 1)} longer than {width}: a string or a hex '
+                  f'load can\'t be broken. To shorten one, split it in {a[0]}:', file=sys.stderr)
+            for n, length, line, col in long:
+                print(f'  wrapped line {n}: {length} characters; its string or hex load starts at line {line}, '
+                      f'column {col}', file=sys.stderr)
     if len(a) > 1:
         open(a[1], 'wb').write(s)
     else:

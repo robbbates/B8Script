@@ -21,16 +21,20 @@ big enough). Nothing open.
 
 ## Next
 
-- **B8SMON, a minimal OS in B8Script** (Robb, 2026-12-18; an experiment, in `experiments/mini-os/`): MON, HEXLOAD
-  and the CF kit A in one monitor, with `L` (load Intel HEX), `XXXX<nnnn` and `XXXX>nnnn` (read and write a sector)
-  and `XXXXG` (run B8Script text). Two files: B8SMON (card in the memory map) and B8SMONP (on ports). No directory:
-  the user keeps a record of where things are. Stage prompt: [prompts/b8smon.md](prompts/b8smon.md).
+Nothing planned. See Later.
 
 ## Later
 
+- **B8SMON, what next** (`experiments/mini-os/`, 2026-12-18): the DRQ wait has no limit (a card that never raises
+  DRQ, or a bus reading 00h, hangs it: a dozen bytes to fix); sectors go through `T` and `C`, 0.72 s a read on a
+  4 MHz Z80 (a loop of their own costs about 17 bytes in B8SMONP, a fifth page); the boot sector
+  (`0000<0000`, then `0000G`), not tried.
 - **The mini-OS packaged** (2026-12-18): one Intel HEX file per CPU with the interpreter and B8SMON. B8Script runs its
   program from RAM, so a ROM image needs a build option that copies the embedded program to PROG at reset. A native
   monitor under it was discussed; for now B8SMON is the monitor.
+- **B8SMON, what's open** (`experiments/mini-os/`, 2026-12-18): B8SMONP's guard (53 bytes; without it 1,089, still
+  five pages); a timeout for a machine with no card (`E` waits for ever, after the banner); the boot sector
+  (`0000<0000`, then `0000G`), not tried.
 - **The CompactFlash kit, what next** (`experiments/cf-storage/`, 2026-12-18): the letters (`E` init, `G` read, `P`
   write); whether kit B (machine-code loops, 24 times as fast on the Z80) is worth carrying; idioms.md (kit A is 225
   bytes memory-mapped, 362 with ports); the boot sector; memory-mapped registers above the heap limit on checked
@@ -83,6 +87,13 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-18: PR 158, **B8SMON**, a minimal OS in B8Script (an experiment, a stage): MON, HEXLOAD and the CF kit in
+  one monitor, with `L`, `XXXX<nnnn`, `XXXX>nnnn` and `XXXXG`. 965 bytes (card in the memory map) and 1,020 (on
+  ports), four pages each. `test_mini.py`, 108 runs on ref.py and the Z80, 8080, 6502 and 6809 builds, all passing.
+- 2026-12-18: PR 158, **B8SMON, a minimal OS in B8Script** (a stage; an experiment in `experiments/mini-os/`): MON,
+  HEXLOAD and the CF kit A in one monitor, with `L` (Intel HEX), `XXXX<nnnn` and `XXXX>nnnn` (sectors) and `XXXXG`
+  (run B8Script text). B8SMON (card in the memory map) 1,019 bytes, four pages; B8SMONP (ports) 1,142, five.
+  `test_mini.py`: 96 runs on ref.py and the Z80, 8080, 6502 and 6809 builds, all passing.
 - 2026-12-18: PR 157, **the Console kit's byte printer** `B` (`[B255&:16/;15&D15&D]`), and `H` by bytes
   (`[H:256~&256/;BB]`): 36 bytes for both against 45 for the old H. Console and the CP/M kit now share `B` (Robb).
 - 2026-12-18: PR 156, **HEXLOAD**, an Intel HEX loader in 248 bytes: a line at a time through `n~?`, with a delay per

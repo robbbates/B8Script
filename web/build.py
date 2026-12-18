@@ -137,6 +137,7 @@ TAG = {
     'programs/FORM.B8S': 'settings dialog built of objects',
     'programs/MANDEL.B8S': 'the Mandelbrot set in text',
     'programs/MON.B8S': 'a memory monitor, like Wozmon',
+    'programs/HEXLOAD.B8S': 'an Intel HEX loader',
     'programs/small/MANDEL31.B8S': 'the Mandelbrot set, 31 x 11',
     'programs/small/MON30.B8S': 'MON, 8 bytes a line',
     'programs/PI.B8S': 'the digits of pi',

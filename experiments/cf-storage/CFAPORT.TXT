@@ -1,0 +1,84 @@
+"CompactFlash kit A, I/O ports (Z80, 8080): numbered 512-byte sectors on a CF card";
+"in 8-bit IDE mode. The protocol is B8Script, as in CFAMEM.TXT; only T and C";
+"differ, reaching the registers through two small gateways of 8080 code (one copy";
+"serves both CPUs, as in the CP/M kit). The design is notes/storage.md;";
+"experiments/cf-storage/README.md has the tests and the measurements.";
+"";
+"  E  ( -- err )         Init: set 8-bit mode. 0, or the card's error register";
+"  G  ( buf n -- err )   Read sector n into the 512 bytes at buf";
+"  P  ( buf n -- err )   Write the 512 bytes at buf into sector n";
+"";
+"n is one cell, read unsigned: sectors 0 to 65535. err is 0, or the error";
+"register: 10h (ID not found) for a sector past the end, 04h (aborted) for a";
+"command the card refused.";
+"Helpers: T reads a register, C writes one, Z runs a command. Variables: b the";
+"base port, i and o the gateways; p and e as scratch. The letters are open:";
+"change them all together.";
+
+"The guard: the version-and-flags cell names a Z80 (CPU 1) or an 8080 (CPU 2):";
+"   240& keeps the CPU field, so 16 and 32 pass. Anywhere else it says so and ends.";
+0_2+@240& :16= %32= | 0=:("Needs a Z80 or an 8080./;"$0)\
+
+"b: the card's base port. Register r is port b+r. Set it for the machine: 10h";
+"   here, as on an RC2014-style CF module.";
+16b!
+
+"i: the In gateway, ( -- byte ). The 8080 has only a fixed port in IN, so T";
+"   stores the port into the code's second byte before each call.";
+"     DB pp     IN A,(pp)     the register";
+"     D1        POP DE        the return address";
+"     6F        LD L,A";
+"     26 00     LD H,0        the byte, as a cell";
+"     E5 D5     PUSH HL, PUSH DE: the byte becomes TOS";
+"     C9        RET           written by the loader";
+9_:i! `DB00D16F2600E5D5 ;
+
+"o: the Out gateway, ( byte -- ). The port is its fifth byte. On return the cell";
+"   on top becomes TOS, so there must be a cell under the byte: C's callers";
+"   always leave one.";
+"     E1        POP HL        the return address";
+"     D1        POP DE        the byte";
+"     7B        LD A,E";
+"     D3 pp     OUT (pp),A";
+"     E9        JP (HL)       return (the loader's C9 after it is not reached)";
+"   Both keep BC, as the contract asks.";
+7_:o! `E1D17BD300E9 ;
+
+"T: ( r -- byte )  read register r: its port into the IN, then the call";
+[T b@+ i@1+. i@` ]
+
+"C: ( byte r -- )  write byte to register r. Needs a cell under the byte.";
+[C b@+ o@4+. o@` ]
+
+"Z: ( n cmd -- status )  run a command for sector n, and wait for the card, as in";
+"   CFAMEM.TXT. Under each C there is a cell: n, or the cell under n.";
+[Z {
+  1( 7T 128& )
+  1:1C 2C
+  :p! 3C  p1+, 4C
+  0 5C  224 6C
+  } 7C
+  0 1( ; 7T :128& ) ]
+
+"E: ( -- err )  Init: command EFh with features 01h, 8-bit mode. 0: is a spare";
+"   cell, the one under Z's writes, and n; the spare goes with the flag, as in G.";
+[E 0: 239Z 1&:( ;; 1T 0) ]
+
+"G: ( buf n -- err )  read sector n into buf, as in CFAMEM.TXT. The data";
+"   register's port goes into the IN once, before the 512 calls.";
+[G 32Z 1&:( ;; 1T 0)(
+  ; 1( 7T 8& 0= )
+  :512+e! p!
+  b@ i@1+.
+  1( i@` p@. 1p^e@- )
+  0 0) ]
+
+"P: ( buf n -- err )  write buf into sector n, as in CFAMEM.TXT. The 0 pushed";
+"   before the loop is the cell under each byte, and then the wait's first drop.";
+[P 48Z 1&:( ;; 1T 0)(
+  ; 1( 7T 8& 0= )
+  :512+e! p! 0
+  b@ o@4+.
+  1( p@, o@` 1p^e@- )
+  1( ; 7T :128& ) 1&:( ; 1T 0)
+  0) ]

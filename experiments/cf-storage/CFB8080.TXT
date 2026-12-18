@@ -1,0 +1,108 @@
+"CompactFlash kit B, 8080: kit A (CFAPORT.TXT) with the 512 bytes of a sector moved by";
+"machine code. The words, their letters and the protocol are kit A's; only the";
+"two loops in G and P are 8080 code. The design is notes/storage.md;";
+"experiments/cf-storage/README.md has the tests and the measurements.";
+"";
+"  E  ( -- err )         Init: set 8-bit mode. 0, or the card's error register";
+"  G  ( buf n -- err )   Read sector n into the 512 bytes at buf";
+"  P  ( buf n -- err )   Write the 512 bytes at buf into sector n";
+"";
+"Helpers: T reads a register, C writes one, Z runs a command. Variables: b the";
+"base port, i and o the gateways; x and y the sector code; p as scratch. The letters are open: change";
+"them all together.";
+
+"The guard: the version-and-flags cell names an 8080 (CPU 2): 240& keeps the";
+"   CPU field. Anywhere else it says so and ends.";
+0_2+@240& 32= 0=:("Needs an 8080./;"$0)\
+
+"b: the card's base port. Register r is port b+r. Set it for the machine: 10h";
+"   here, as on an RC2014-style CF module.";
+16b!
+
+"i: the In gateway, ( -- byte ). The 8080 has only a fixed port in IN, so T";
+"   stores the port into the code's second byte before each call.";
+"     DB pp     IN A,(pp)     the register";
+"     D1        POP DE        the return address";
+"     6F        LD L,A";
+"     26 00     LD H,0        the byte, as a cell";
+"     E5 D5     PUSH HL, PUSH DE: the byte becomes TOS";
+"     C9        RET           written by the loader";
+9_:i! `DB00D16F2600E5D5 ;
+
+"o: the Out gateway, ( byte -- ). The port is its fifth byte. On return the cell";
+"   on top becomes TOS, so there must be a cell under the byte: C's callers";
+"   always leave one.";
+"     E1        POP HL        the return address";
+"     D1        POP DE        the byte";
+"     7B        LD A,E";
+"     D3 pp     OUT (pp),A";
+"     E9        JP (HL)       return (the loader's C9 after it is not reached)";
+"   Both keep BC, as the contract asks.";
+7_:o! `E1D17BD300E9 ;
+
+"T: ( r -- byte )  read register r: its port into the IN, then the call";
+[T b@+ i@1+. i@` ]
+
+"C: ( byte r -- )  write byte to register r. Needs a cell under the byte.";
+[C b@+ o@4+. o@` ]
+
+"Z: ( n cmd -- status )  run a command for sector n, and wait for the card, as in";
+"   CFAMEM.TXT. Under each C there is a cell: n, or the cell under n.";
+[Z {
+  1( 7T 128& )
+  1:1C 2C
+  :p! 3C  p1+, 4C
+  0 5C  224 6C
+  } 7C
+  0 1( ; 7T :128& ) ]
+
+"E: ( -- err )  Init: command EFh with features 01h, 8-bit mode. 0: is a spare";
+"   cell, the one under Z's writes, and n; the spare goes with the flag, as in G.";
+[E 0: 239Z 1&:( ;; 1T 0) ]
+
+"x: ( buf -- buf+512 )  read the data register 512 times into buf: C counts the";
+"   256 bytes of a page (from 0, so DCR makes it FFh first), B the 2 pages. The";
+"   8080 has no relative jumps and no IN with a port in a register, so after the";
+"   load the kit stores into the code the loop's address, in both jumps, and the";
+"   data register's port, in the IN. Offsets from x on the left.";
+"      0  D1        POP D         the return address";
+"      1  E1        POP H         buf";
+"      2  C5        PUSH B        keep BC, as the contract asks";
+"      3  01 00 02  LXI B,0200h   C = 0: 256 bytes; B = 2 pages";
+"      6  DB pp     IN pp         the loop: a byte from the data register";
+"      8  77        MOV M,A       into buf";
+"      9  23        INX H";
+"     10  0D        DCR C";
+"     11  C2 ll hh  JNZ x+6       the rest of the page";
+"     14  05        DCR B";
+"     15  C2 ll hh  JNZ x+6       the second page (C is 0 again)";
+"     18  C1        POP B";
+"     19  E5 D5     PUSH H, PUSH D: buf+512 becomes TOS";
+"     21  C9        RET           written by the loader";
+22_:x! `D1E1C5010002DB0077230DC2000005C20000C1E5D5 ;
+x@6+ :x@12+! x@16+!  b@ x@7+.
+
+"y: ( buf -- buf+512 )  the same from buf to the data register:";
+"      6  7E        MOV A,M       the loop: a byte of buf";
+"      7  D3 pp     OUT pp        to the data register";
+"      9  23        INX H  ... and the rest as in x";
+22_:y! `D1E1C50100027ED300230DC2000005C20000C1E5D5 ;
+y@6+ :y@12+! y@16+!  b@ y@8+.
+
+"G: ( buf n -- err )  read sector n into buf: command 20h; if ERR, the error";
+"   register; else wait for DRQ, then x moves the 512 bytes. It leaves buf+512,";
+"   dropped.";
+[G 32Z 1&:( ;; 1T 0)(
+  ; 1( 7T 8& 0= )
+  x@` ;
+  0 0) ]
+
+"P: ( buf n -- err )  write buf into sector n: command 30h, the same up to DRQ,";
+"   then y moves the 512 bytes; then wait while BSY as the card writes them (the";
+"   buf+512 that y leaves is the wait's first drop). If ERR then, the error";
+"   register.";
+[P 48Z 1&:( ;; 1T 0)(
+  ; 1( 7T 8& 0= )
+  y@`
+  1( ; 7T :128& ) 1&:( ; 1T 0)
+  0) ]

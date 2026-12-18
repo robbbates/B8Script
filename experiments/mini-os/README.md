@@ -205,9 +205,9 @@ ladder). `B8SMONP` cannot run on `ref.py` (it needs ports); it follows the same 
 
 ## Open for Robb
 
-- **The cost of the ports program's speed.** `G` and `P` through `T` and `C` make a sector take 0.7 s and 0.6 s at 4 MHz on
-  a Z80, where kit A alone takes 0.3 s. Giving the data register a loop of its own again (the gateway called straight, its
-  port stored once) is about 17 bytes more in `B8SMONP` (about 1,037: five pages), and 2 in `B8SMON`.
+- **Speed, decided (Robb, 2026-12-18):** `G` and `P` keep going through `T` and `C`, so the two programs differ only in `T`,
+  `C` and the base, and both are four pages. A sector takes 0.7 s to read and 0.6 s to write at 4 MHz on a Z80, where kit A
+  alone takes 0.3 s. A loop of its own for the data register would be about 17 bytes more in `B8SMONP` (five pages).
 - **The DRQ wait has no limit.** After the card has answered a command and cleared BSY, `F` waits for DRQ. A card that did
   that and never raised DRQ would hang the monitor; none of the failures above reach it (a missing card ends at the first
   wait). A limit like `M`'s would cost a dozen bytes or more in each program (`B8SMONP` has 2 to spare).

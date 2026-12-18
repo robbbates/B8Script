@@ -128,13 +128,13 @@ def test_ref():
 
 # ---- Z80 and 8080: IN and OUT at the card's ports go to the card -------------
 
-def port_run(build, prog, cpu, card, base=PORTBASE):
+def port_run(build, prog, cpu, card, base=PORTBASE, inp=b''):
     """Run prog on a Z80 or 8080 build (a path without .hex) with the card on
     ports base..base+7. The z80 module gives the whole 16-bit port address
     (the Z80 puts A or B on the high half): only the low byte is decoded, as
     on an RC2014-style module. Returns the run and its output."""
     import harness_z80
-    r = harness_z80.Run(build + '.hex', build + '.lst', prog, b'', cpu=cpu)
+    r = harness_z80.Run(build + '.hex', build + '.lst', prog, inp, cpu=cpu)
 
     def inp(port):
         port &= 0xFF
@@ -152,12 +152,12 @@ def port_run(build, prog, cpu, card, base=PORTBASE):
 
 # ---- 6502 and 6809: reads and writes at the card's addresses go to the card ----
 
-def mem_run(build, prog, cpu, card, base=MEMBASE):
-    """Run prog on a 6502 or 6809 build with the card at base..base+7."""
+def mem_run(build, prog, cpu, card, base=MEMBASE, inp=b''):
+    """Run prog on a 6502 or 6809 build with the card at base..base+7, typing inp."""
     if cpu == '6502':
         import harness_6502
         from py65.memory import ObservableMemory
-        r = harness_6502.Run(build + '.hex', build + '.lst', prog, b'')
+        r = harness_6502.Run(build + '.hex', build + '.lst', prog, inp)
         mem = ObservableMemory(subject=r.m.memory)
         rng = range(base, base + 8)
         mem.subscribe_to_read(rng, lambda a: card.read(a - base))
@@ -165,7 +165,7 @@ def mem_run(build, prog, cpu, card, base=MEMBASE):
         r.m.memory = mem            # the MPU reads and writes through it
     else:
         import harness_6809
-        r = harness_6809.Run(build + '.hex', build + '.lst', prog, b'')
+        r = harness_6809.Run(build + '.hex', build + '.lst', prog, inp)
         r.mem.add_read_byte_callback(lambda cyc, op, a: card.read(a - base), base, base + 7)
         r.mem.add_write_byte_callback(lambda cyc, op, a, v: card.write(a - base, v), base, base + 7)
     out = r.run()

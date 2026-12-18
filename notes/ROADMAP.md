@@ -25,6 +25,10 @@ Nothing planned. See Later.
 
 ## Later
 
+- **B8SMON, what next** (`experiments/mini-os/`, 2026-12-18): the DRQ wait has no limit (a card that never raises
+  DRQ, or a bus reading 00h, hangs it: a dozen bytes to fix); sectors go through `T` and `C`, 0.72 s a read on a
+  4 MHz Z80 (a loop of their own costs about 17 bytes in B8SMONP, a fifth page); the boot sector
+  (`0000<0000`, then `0000G`), not tried.
 - **The mini-OS packaged** (2026-12-18): one Intel HEX file per CPU with the interpreter and B8SMON. B8Script runs its
   program from RAM, so a ROM image needs a build option that copies the embedded program to PROG at reset. A native
   monitor under it was discussed; for now B8SMON is the monitor.
@@ -83,6 +87,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-18: PR 158, **B8SMON**, a minimal OS in B8Script (an experiment, a stage): MON, HEXLOAD and the CF kit in
+  one monitor, with `L`, `XXXX<nnnn`, `XXXX>nnnn` and `XXXXG`. 965 bytes (card in the memory map) and 1,020 (on
+  ports), four pages each. `test_mini.py`, 108 runs on ref.py and the Z80, 8080, 6502 and 6809 builds, all passing.
 - 2026-12-18: PR 158, **B8SMON, a minimal OS in B8Script** (a stage; an experiment in `experiments/mini-os/`): MON,
   HEXLOAD and the CF kit A in one monitor, with `L` (Intel HEX), `XXXX<nnnn` and `XXXX>nnnn` (sectors) and `XXXXG`
   (run B8Script text). B8SMON (card in the memory map) 1,019 bytes, four pages; B8SMONP (ports) 1,142, five.

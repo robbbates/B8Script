@@ -48,7 +48,7 @@ The time printing takes depends on the terminal: MANDEL prints 1,760 bytes, 1.8 
 
 ## MON
 
-MON starts where free memory starts, at the heap top, and says that address. At its `*` prompt, addresses and bytes are typed in hex (upper or lower case):
+MON is small enough for the smallest machines: 501 bytes, so with its ending NUL it fits in two 256-byte pages (MON30 is 433). It starts where free memory starts, at the heap top, and says that address. At its `*` prompt, addresses and bytes are typed in hex (upper or lower case):
 
 | Command | What it does |
 |---|---|
@@ -58,7 +58,7 @@ MON starts where free memory starts, at the heap top, and says that address. At 
 | `XXXX: hh hh …` | Stores bytes from `XXXX`. |
 | `: hh hh …` | Stores more bytes, going on from where the last line stopped. |
 | `XXXXR` | Runs the machine code at `XXXX`. |
-| `?` | Shows a short help. |
+| `?` | Shows a one-line reminder: `XXXX .YYYY :hh R Q` (what may follow an address, and Q). |
 | `Q` | Quits. |
 
 `R` calls the code with B8Script's grave (see the CPU's appendix in [implementing.md](../docs/implementing.md)). The code must end with its CPU's return, or MON won't get control back:

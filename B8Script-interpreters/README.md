@@ -565,6 +565,9 @@ To build the tiers, see [Building](#building).
 
 ## How they were tested
 
+**Not all of them have run on real hardware yet.** The testing below is in emulators. Feedback from anyone who runs
+a build on an actual machine, whether it works or not, is very welcome: an issue or a discussion in this repository.
+
 Every build runs, in an emulator, against a reference interpreter written from the spec (`testing/ref.py`):
 - every example program that was in the spec (now under [Short programs](../programs/README.md#short-programs) in the programs README);
 - edge cases for `/`, compares, number wrap, string escapes, skips over strings, `\`, `[x`, `[ `, `{]` jumps, heap mark and release with a signed `_`, the hex loader, `0?`, `n?`, `n~?` with editing, and deep stacks;

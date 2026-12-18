@@ -52,6 +52,11 @@ the puzzle-like pleasure of writing very compact code.
 
 If you enjoy it, or find a use for it on some small machine, that's the best outcome it could have.
 
+**Tested in emulators; real hardware wanted.** Every interpreter is tested in an emulator against a reference
+interpreter, but not all of them have been run on an actual machine yet. If you run B8Script on real hardware, a
+homebrew computer or a vintage one, whether it works or not, feedback is very welcome: please say how it went in an
+issue or a discussion here.
+
 ## Where things are
 
 | Path | What it is |

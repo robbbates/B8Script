@@ -83,7 +83,7 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
-- 2026-12-18: PR NN, **the Console kit's byte printer** `B` (`[B255&:16/;15&D15&D]`), and `H` by bytes
+- 2026-12-18: PR 157, **the Console kit's byte printer** `B` (`[B255&:16/;15&D15&D]`), and `H` by bytes
   (`[H:256~&256/;BB]`): 36 bytes for both against 45 for the old H. Console and the CP/M kit now share `B` (Robb).
 - 2026-12-18: PR 156, **HEXLOAD**, an Intel HEX loader in 248 bytes: a line at a time through `n~?`, with a delay per
   line of about 0.1 s on a 4 MHz Z80.

@@ -1147,7 +1147,11 @@ pr0:    JSR     tosget
         BCC     pr3
         CMP     #7Fh
         BCC     pesc0           ; 60h-7Eh, and the carry is clear
-pr3:    CMP     #';'
+pr3:    CMP     #'#'            ; /# /$ /% (23h-25h) go to pesc too
+        BCC     pr4
+        CMP     #'%'+1
+        BCC     pesc0           ; (the carry is clear)
+pr4:    CMP     #';'
         BNE     pr2
         LDA     #13             ; /; is CR LF: the CR here, the LF below
         JSR     CONOUT
@@ -2508,16 +2512,18 @@ brkin:  CLC
         ENDIF
 
 
-; pesc: the escapes of '$'. A = the character after the '/', 60h to 7Eh, and
-; the carry is clear. Each returns into the loop.
+; pesc: the escapes of '$'. A = the character after the '/', 60h to 7Eh or
+; 23h to 25h, and the carry is clear. Each returns into the loop.
 ;    /a-/z   print the variable, as '#' does
+;    /# /$ /%  ( n addr -- addr ): print the cell under the string's address
+;            signed, in hex (four digits) or unsigned, and drop it
 ;    /{      clear the screen, the cursor to the top left
 ;    /}      clear from the cursor to the end of the line
 ;    /|  /`  show the cursor, hide it
 ;    /~      ( row col addr -- addr ): the cursor to that row and column,
 ;            from 0. The two cells under the string's address go.
-; A - 7Bh sorts them: { 0, | 1, } 2, ~ 3 with the carry set, and ` E5h, a-z
-; E6h-FFh with it clear.
+; A - 7Bh sorts them: { 0, | 1, } 2, ~ 3 with the carry set, and # A8h,
+; $ A9h, % AAh, ` E5h, a-z E6h-FFh with it clear.
         IF      1-ANSI
 ; With ANSI = 0 the machine's routines do the work.
 pesc:   SBC     #7Ah            ; (the carry is clear: - 7Bh)
@@ -2530,8 +2536,48 @@ pesc:   SBC     #7Ah            ; (the carry is clear: - 7Bh)
 pcls:   JMP     CONCLS
 pe1:    CMP     #0E6h
         BCS     pvar
+        CMP     #0E5h
+        BCC     pnum            ; # $ %
 pcur:   JMP     CONCUR          ; `  hide: the carry is clear
         ENDIF
+; pnum: /# /$ /% (from pesc). A = A8h, A9h or AAh. The cell and the string's
+; address change places; then '#', its unsigned part (pn1) or phex
+; prints the cell and drops it, and TOS is the string's address again.
+pnum:
+        IF      CHECKED
+        CPX     #DSE-3          ; no cell under TOS: s
+        BCC     pnu1
+        JMP     e_sund
+pnu1:
+        ENDIF
+        PHA
+        JSR     h_swap
+        PLA
+        CMP     #0A9h
+        BEQ     phex            ; $
+        BCS     pnu2            ; %
+        JMP     h_num           ; #: signed
+pnu2:   JMP     pn1             ; %: unsigned
+; phex: print TOS as four hex digits, and drop it.
+phex:   LDA     1,X
+        JSR     phb
+        LDA     0,X
+        JSR     phb
+        JMP     pdrop
+; phb: print A as two hex digits. phd: print A (0-15) as one.
+phb:    PHA
+        LSR
+        LSR
+        LSR
+        LSR
+        JSR     phd
+        PLA
+        AND     #0Fh
+phd:    CMP     #0Ah
+        BCC     phd1
+        ADC     #6              ; A-F: + 7 with the carry, then '0' below
+phd1:   ADC     #'0'
+        JMP     CONOUT
 ; a-z: the carry is set. A + 3Ah is the letter - 41h, as step hands it to
 ; lower: that pushes the variable's address, '@' fetches it, and '#' prints
 ; it and drops it: TOS is the string's address again.
@@ -2555,6 +2601,8 @@ pesc:   LDY     #M_CLS-MSG
         BNE     prs             ; always
 pe1:    CMP     #0E6h
         BCS     pvar
+        CMP     #0E5h
+        BCC     pnum            ; # $ %
         LDY     #M_HIDE-MSG     ; `  ESC [ ? 2 5 l, and on into prs
         ENDIF
         IF      FULLR+ANSI

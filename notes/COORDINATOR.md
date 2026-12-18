@@ -65,49 +65,27 @@ records what he decides. **Updated 2026-12-16, at the end of the seventh coordin
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-16, night)
+## Where things stand (2026-12-18)
 
-**B8Script 1.0 is frozen** (PR 146): the spec reads "Version 1.0 · Dec 16, 2026", the README's note says a 1.x only
-adds (a program written for 1.0 runs on every 1.x; anything that would break a program waits for 2.0), and the style
-guide is no longer a draft. 1.0 stays as it is: the repository is public and has been starred by someone else, so a change that
-breaks programs, such as variables by prefix (`experiments/prefix-vars/`), would be 2.0, starting as a 2.0 beta
-(Robb, 2026-12-18). The README ends with an AI content disclaimer in Robb's words (PR 117); don't change its
-wording without him. Robb's coordinate-only rule of 2026-12-15 is lifted (2026-12-16): the coordinator may do small
-work itself again.
+**A new chat starts quietly** (Robb, 2026-12-18): read the repository (this file, `CLAUDE.md`, the ROADMAP), then say
+it is ready, in a line or two. Don't list the work ahead or open the waiting questions; Robb brings up what he wants.
 
-**Released** (2026-12-16): Robb published the `v1.0` tag and release himself (a session can't make tags or
-releases: it pushes only to `claude/...` branches). The files are one zip per CPU with the tier folders inside, no
-listings. The B8SIC coordinator is told and its sync is under way.
+**B8Script 1.0 is frozen and released** (PR 146, the `v1.0` tag Robb published, 2026-12-16), and it stays so: the
+repository is public and someone outside has starred it, so a change that breaks programs would be 2.0, starting as
+a 2.0 beta (Robb, 2026-12-18). The spec changes otherwise only as a 1.x, in its reserved places. The README ends with
+an AI content disclaimer in Robb's words (PR 117); don't change its wording without him. No more squeezing the
+interpreters: the 6502 base checked builds are within a few bytes of 2,048. The coordinator may do small work
+itself.
 
-**After 1.0** (Robb, 2026-12-16): not much, and no more squeezing the interpreters ("we've squeezed all we can out of
-2K"). The spec changes only as a 1.x (additions in reserved places) or a 2.0. Likely:
-- new games, the usual way (`docs/new-program.md`, a stage prompt, Opus medium);
-- exploring the neater emergent behaviours B8Script can show, which Robb enjoys most (simple parts combining into
-  something unguided): cellular automata, small ecosystems and the like;
-- the game built on objects (ROADMAP, Later): many kinds of creature, each acting its own way;
-- the after-1.0 items in the ROADMAP (the old if/else idiom in nine games, the small-screen fits left over).
-A 2.0 idea is in `notes/rethink.md` ("A variable that fetches by default"), left as is for 1.0.
-
-**The next game** (2026-12-17): Robb isn't sure about the ecosystem game below; he is choosing among the options in
-the ROADMAP ("The next emergent game") and will bring it up. Don't press it.
-
-**Was: the game built on objects** (Robb, 2026-12-16). The new chat opens by discussing it with Robb, as
-design talk, not a stage yet. ROADMAP, Later, has the idea: many kinds of thing that each act their own way, such as a
-small ecosystem of creature kinds. It sits next to the emergent-behaviour item (simple parts combining into something
-unguided), which is what Robb enjoys most. Read first:
-- the Objects idiom in `docs/idioms.md` (the 22-byte kit: `G` sends a message, `P` reaches a property of self;
-  sharing is by copy, "has the same properties as", not inheritance);
-- `experiments/objects/README.md` (FORMP against FORMO: same size, about 5% slower, a new kind added without editing
-  an old word);
-- `programs/FORM.TXT`, the idiom's demo.
-Lay out the fundamentals first (what the world is, what a creature is, what one turn does), then the options.
-
-**Waiting on Robb:** the choice of the next game (above). The menu taglines are approved, and B8SCALC's save is
-copied out through the web player's Log (2026-12-17).
-
-Every program is play-tested (2026-12-16).
+**What Robb has been exploring** (2026-12-17/18), all in the ROADMAP: a minimal system for the smallest machines,
+B8SMON (`experiments/mini-os/`: MON, HEXLOAD and the CompactFlash kit in one monitor, an experiment Robb is letting
+sit); the CF kit (`experiments/cf-storage/`); prefix variables (`experiments/prefix-vars/`, kept for a possible 2.0);
+the choice of the next emergent game. Robb's interest is simple parts combining into something unguided.
 
 **Decisions worth knowing** (all built):
+- no number escapes (`/#` `/$` `/%`) in 1.x: no room on the 6502; reverse video, bold and colour wait for 2.0, as
+  many homebrew computers can't show them (Robb, 2026-12-18);
+- MON fits two pages (501 bytes), MON30 too; the Console kit has `B` (a byte in hex), shared with the CP/M kit's `B`;
 - every `.B8S` is one line, with no line breaks, and so is every new one; `b8strip.py --wrap` makes a copy in lines
   for whoever needs it (Robb, 2026-12-17);
 - `,` and `.` move left and right in a game that only moves left and right, where they save space and break no

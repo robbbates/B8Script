@@ -25,6 +25,9 @@ Nothing planned. See Later.
 
 ## Later
 
+- **For 2.0: reverse video, bold and colour** (Robb, 2026-12-18): not in 1.x, because many homebrew computers can't
+  show them (they need special fonts or graphics). Ideas kept for 2.0: reverse on and off, colours on the digit
+  escapes `/0`-`/7` with `/9` to reset, and clear to the end of the screen.
 - **Prefix variables** (`experiments/prefix-vars/`, 2026-12-18): adopt or not, and which style (A `!x`, or B `x!`,
   the base builds' `lowq`). Adopted, it is 2.0, starting as a 2.0 beta: 1.0 stays (Robb). First build it into one Z80
   interpreter and measure the cycles, then the spec, every interpreter, the web player and every program.

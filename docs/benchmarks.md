@@ -157,9 +157,9 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/BATTLE` | 7 | 14 |
 | `games/CONNECT4` | 4 | 13 |
 | `games/G2048` | 5 | 13 |
-| `programs/MON` | 13 | 10 |
+| `programs/MON` | 14 | 10 |
 | `games/KLONDIKE` | 7 | 12 |
-| `programs/small/MON30` | 12 | 8 |
+| `programs/small/MON30` | 13 | 8 |
 | `games/MAZE3D` | 7 | 11 |
 | `games/SUPERTRK` | 6 | 11 |
 | `games/BREAKOUT` | 9 | 10 |

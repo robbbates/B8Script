@@ -9,7 +9,7 @@ ref.py's output is checked against models written here in Python: SIEVE's text,
 from Gilbreath's sieve, PI's digits (themselves checked against Machin's formula), MANDEL's picture
 with the same 16-bit arithmetic (MANDEL31's too), and MON's and MON30's lines. Then
 every build must print what ref.py prints. MON's start-up line names the heap top,
-which differs between builds, so it is left out (MON30's is its second); MON's R command runs one RET of the build's
+which differs between builds, so it is left out (MON30's too); MON's R command runs one RET of the build's
 CPU, which ref.py can't, so that part is checked by the build alone.
 
 EVENTS is played through its stops (EVENTS_CASES), each on a checked and an
@@ -134,7 +134,7 @@ MON_OUT = [b'*C000: 48 49 0D ff 7e 41 00 01 02 03 04 05', b'*: 06 07 08 09 0A 0B
            b'*: 20 21 22 23 24 25 26 27 28 29 2A 2B', b'*C000',
            b'C000: 48 49 0D FF 7E 41 00 01 02 03 04 05 06 07 08 09  HI..~A..........',
            b'*', b'C010: 0A 0B 0C 0D 0E 0F 10 11 20 21 22 23 24 25 26 27  ........ !"#$%&\'',
-           b'*?', b'  XXXX  XXXX.YYYY  XXXX: hh hh  : hh  XXXXR  Return: next 16  Q: quit',
+           b'*?', b'XXXX .YYYY :hh R Q',
            b'*c002.c005', b'C002: 0D FF 7E 41                                      ..~A',
            b'*C000.C021', b'C000: 48 49 0D FF 7E 41 00 01 02 03 04 05 06 07 08 09  HI..~A..........',
            b'C010: 0A 0B 0C 0D 0E 0F 10 11 20 21 22 23 24 25 26 27  ........ !"#$%&\'',
@@ -145,7 +145,7 @@ MON30_IN = (b'C000: 48 49 0D ff 7e 41 00 01\r: 02 03 04 05 06 07 08 09 0A\r'
             b'C000\r\r?\rc002.c005\rC000.C010\r')
 MON30_OUT = [b'*C000: 48 49 0D ff 7e 41 00 01', b'*: 02 03 04 05 06 07 08 09 0A', b'*C000',
              b'C000: 48 49 0D FF 7E 41 00 01 ', b'*', b'C008: 02 03 04 05 06 07 08 09 ',
-             b'*?', b'  XXXX  XXXX.YYYY  XXXXR', b'  XXXX: hh hh  : hh', b'  Return: next 8  Q: quit',
+             b'*?', b'XXXX .YYYY :hh R Q',
              b'*c002.c005', b'C002: 0D FF 7E 41 ',
              b'*C000.C010', b'C000: 48 49 0D FF 7E 41 00 01 ', b'C008: 02 03 04 05 06 07 08 09 ',
              b'C010: 0A ', b'*']
@@ -238,7 +238,7 @@ def check_ref():
         ok(f'MANDEL31 {f}: the picture', Ref(prog('small/' + f), b'').run(100_000_000) == mandel_text(11, 31, 13, 15, 75))
     for f in ('MON30.B8S', 'MON30.TXT'):
         o = Ref(prog('small/' + f), MON30_IN).run(50_000_000).split(b'\r\n')
-        ok(f'MON30  {f}: store, show, help, ranges', o[:1] == [b'MON30: a memory monitor.'] and o[5:] == MON30_OUT)
+        ok(f'MON30  {f}: store, show, help, ranges', o[0].startswith(b'MON30 ') and o[2:] == MON30_OUT)
         o = Ref(prog('small/' + f), b'q\r').run(5_000_000)
         ok(f'MON30  {f}: Q quits', o.endswith(b'*q\r\n'))
     # FORM: every widget changed, then OK (experiments/objects/test_objects.py has the rest)
@@ -308,7 +308,7 @@ def check_builds(out, cpus=('z80', '8080', '6502', '6809', 'win32', 'c')):
                 exp = Ref(prog(p), inp, cpm=cpm).run(400_000_000)
                 got = run(prog(p), inp)
                 if p in ('MON.B8S', 'small/MON30.B8S'):        # (from the line after the heap top's)
-                    k = 1 if p == 'MON.B8S' else 2
+                    k = 1
                     exp, got = exp.split(b'\r\n', k)[k], got.split(b'\r\n', k)[k]
                 if got != exp:
                     fails.append(p)

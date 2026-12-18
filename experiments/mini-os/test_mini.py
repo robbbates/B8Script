@@ -40,7 +40,7 @@ import test_cf
 import test_programs as tp
 from cfmodel import Card, ABRT
 
-REMINDER = b'XXXX .YYYY :hh R G <nnnn >nnnn L Q'      # B8SMON's, in place of MON's
+REMINDER = b'XXXX .YYYY :hh R G <n >n L Q'      # B8SMON's, in place of MON's
 BUF = 0xC000                                           # free memory on every build
 
 
@@ -97,7 +97,7 @@ def sect_check(out, peek, card, ended):
             bad.append('%s read back wrong' % what)
     if out.count(b'Card error 10\r\n') != 2 or out.count(b'Card error') != 2:
         bad.append('the errors: %r' % out[-120:])
-    if b'Records: 65, bad: 0' not in out:
+    if b'65 records, 0 bad' not in out:
         bad.append('the HEX counts: %r' % out[:120])
     if card.faults:
         bad.append('protocol faults: %s' % card.faults[:5])
@@ -110,6 +110,7 @@ TEXT3 = b'4096H"/;"$'                          # the monitor's H, which is still
 G_IN = (b'C100: ' + hexpairs(TEXT1 + b'\0') + b'\r' + b'C100G\r')
 G2_IN = (b'L\r' + ihex(0xC200, TEXT2 + b'\0') + END + b'C200G\r')
 G3_IN = b'C300: ' + hexpairs(TEXT3 + b'\0') + b'\rC300G\r'
+NOCARD_IN = b'C000: 00 01 02\rC000<0000\rC000>0000\rC000.C00F\r'
 G4_IN = b'C400: ' + hexpairs(b'"x"$]\0') + b'\rC400G\rC400\r'
 
 
@@ -132,7 +133,7 @@ def cases(port):
                 bad.append('HEX data at %04X' % a)
         if (peek(0xC030), peek(0xC031)) != (0x55, 0xAA):
             bad.append('HEX bad record not stored')
-        if b'Records: 6, bad: 1\r\n' not in out:
+        if b'6 records, 1 bad\r\n' not in out:
             bad.append('HEX counts: %r' % out[-60:])
         return bad
 
@@ -146,6 +147,19 @@ def cases(port):
             return bad
         return chk
 
+    def nocard(code):
+        """The start and a read and a write each print the error (the wait for BSY
+        gave up), and the monitor still answers."""
+        def chk(out, peek, card, ended):
+            err = b'Card error ' + code + b'\r\n'
+            bad = []
+            if out.count(err) != 3 or not out.split(b'\r\n')[1].startswith(b'XXXX'):
+                bad.append('errors: %r' % out[:200])
+            if b'C000: 00 01' not in out or ended not in (None, 'exit', 'needkey'):
+                bad.append('the monitor did not go on: %r %r' % (out[-80:], ended))
+            return bad
+        return chk
+
     def init(out, peek, card, ended):
         return [] if b'Card error 04\r\n' in out else ['init: %r' % out[:80]]
 
@@ -156,7 +170,24 @@ def cases(port):
             ('G loaded', G2_IN, {}, gcase(b'ok' + b'A')),
             ('G uses H', G3_IN, {}, gcase(b'1000\r\n')),
             ('G returns', G4_IN, {}, gcase(b'x*C400\r\nC400: 22 78 22 24 5D 00 00 00 00 00 00 00 00 00 00 00  "x"$]...........\r\n*', ends=True)),
-            ('INIT', b'', {'refuse': True}, init)]
+            ('INIT', b'', {'refuse': True}, init),
+            ('NO CARD', NOCARD_IN, {'absent': True}, nocard(b'FF')),
+            ('STUCK', NOCARD_IN, {'stuck': True}, nocard(b'80'))]
+
+
+class Absent(Card):
+    """No card: nothing answers, so every read gives FFh (a bus with pull-ups)."""
+    def read(self, r):
+        return 0xFF
+
+    def write(self, r, v):
+        pass
+
+
+class Stuck(Card):
+    """A card that never leaves BSY."""
+    def read_status(self):
+        return 0x80
 
 
 class Refuser(Card):
@@ -168,8 +199,9 @@ class Refuser(Card):
 
 
 def new_card(opts):
-    c = (Refuser if opts.get('refuse') else Card)(sectors=test_cf.SECTORS, fill=test_cf.FILL)
-    return c
+    kind = {'refuse': Refuser, 'absent': Absent, 'stuck': Stuck}
+    cls = next((kind[k] for k in kind if opts.get(k)), Card)
+    return cls(sectors=test_cf.SECTORS, fill=test_cf.FILL)
 
 
 # ---- the targets -----------------------------------------------------------------
@@ -202,13 +234,18 @@ def target_runs(kind):
             yield os.path.basename(b), run
 
 
+SLOW = ('NO CARD', 'STUCK')      # on a CPU build, only the first build (unchecked) plays these
+
+
 def test(kind):
     port = kind in ('z80', '8080')
     name = 'B8SMONP' if port else 'B8SMON'
     prog = strip(name)
     fails = 0
-    for label, run in target_runs(kind):
+    for n, (label, run) in enumerate(target_runs(kind)):
         for case, inp, opts, check in cases(port):
+            if case in SLOW and kind != 'ref' and n:      # the waits that give up take minutes in an emulator
+                continue
             card = new_card(opts)
             out, peek, ended = run(prog, inp, card)
             bad = check(out, peek, card, ended)

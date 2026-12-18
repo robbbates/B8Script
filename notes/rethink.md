@@ -104,6 +104,10 @@ Every printable character already has a job, so a gap closes in one of three way
 
 That would also free `#` (98 uses) for a hex literal, `#1F3A`, with a character literal `#'A` as part of the same look-ahead. **Left as is**, by decision, with the literals.
 
+**Left out of 1.x** (Robb, 2026-12-18), after a trial on the 6502 (branch `claude/num-escapes`): `/%` and `/#` cost
+about 21 and 30 bytes, all three about 64, and the 6502 ANSI base checked builds have 1 and 4 bytes left under 2K,
+already squeezed. If one is ever added, unsigned is `/%` (with `#` and `$` it keeps 23h-25h one range test).
+
 ## Stack
 
 ### Over, rot and pick

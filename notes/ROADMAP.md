@@ -25,6 +25,8 @@ Nothing planned. See Later.
 
 ## Later
 
+- **Prefix variables** (`experiments/prefix-vars/`, 2026-12-18): adopt or not. If adopted: build it into one Z80
+  interpreter and measure the cycles first, then the spec, every interpreter, the web player and every program.
 - **The old copied-flag if/else idiom to `)(`** (Robb, 2026-12-16, after 1.0): in LIGHTS, HANGMAN, SUPERTRK, G2048,
   KLONDIKE, BATTLE, QUBIC, REVERSI and IDOL. A code change in each, with its tests.
 - **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way, such as a small
@@ -67,6 +69,9 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-18: PR NN, **prefix variables, an experiment** (Robb): `x` the value, `!x` store, `^x` add, `@x` the
+  address. TINYBAS 7.9% smaller and 19% fewer commands, the corpus 5.5% smaller, everything printing the same.
+  Kept as an experiment in `experiments/prefix-vars/`; `@X` and `!X` on words set aside.
 - 2026-12-17: PR 150, **`b8strip.py --wrap`** (Robb): a copy of a stripped program in lines for an editor that
   can't take a long one: a line end after each top-level word, and where a line would pass the width; `--width W`
   (79 if not given), `--lf` or `--cr` (CR LF if not given). Every `.B8S` stays one line, and new programs too (Robb).

@@ -69,7 +69,7 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
-- 2026-12-18: PR NN, **prefix variables, an experiment** (Robb): `x` the value, `!x` store, `^x` add, `@x` the
+- 2026-12-18: PR 151, **prefix variables, an experiment** (Robb): `x` the value, `!x` store, `^x` add, `@x` the
   address. TINYBAS 7.9% smaller and 19% fewer commands, the corpus 5.5% smaller, everything printing the same.
   Kept as an experiment in `experiments/prefix-vars/`; `@X` and `!X` on words set aside.
 - 2026-12-17: PR 150, **`b8strip.py --wrap`** (Robb): a copy of a stripped program in lines for an editor that

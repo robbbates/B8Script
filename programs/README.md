@@ -1,6 +1,6 @@
 # B8Script programs
 
-Programs for B8Script that aren't games: a BASIC interpreter, a spreadsheet, a memory monitor, a benchmark, two classic demonstrations of arithmetic, a tour of the events, a settings dialog built with objects, in [`small/`](small/) copies of MANDEL and MON for a 32-column screen, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
+Programs for B8Script that aren't games: a BASIC interpreter, a spreadsheet, a memory monitor, an Intel HEX loader, a benchmark, two classic demonstrations of arithmetic, a tour of the events, a settings dialog built with objects, in [`small/`](small/) copies of MANDEL and MON for a 32-column screen, and in [`cpm/`](cpm/) a file viewer and a line editor for CP/M files. The games are in [`games/`](../games/).
 
 Every `.B8S` file is a complete program. Run it with any B8Script runner, the same way as a game (`B8S PI.B8S`, on Windows or CP/M; see [`games/README.md`](../games/README.md#running-a-game)). Each one also has a `NAME.TXT` with comments that explain how it works. It runs the same as the `.B8S`, which is that file with the comments and spaces stripped out.
 
@@ -9,6 +9,7 @@ Every `.B8S` file is a complete program. Run it with any B8Script runner, the sa
 | `TINYBAS.B8S` | **Tiny BASIC**: a BASIC interpreter written in B8Script, with PRINT, IF, FOR, GOSUB, INPUT and RND. [How it works](../docs/programs/TINYBAS.md). | Type BASIC lines, then `RUN`. Ctrl-C stops a running program (BREAK); `BYE`, or Ctrl-C twice quickly, leaves. |
 | `B8SCALC.B8S` | **B8SCALC**, a spreadsheet whose formulas are B8Script: 8 columns by 20 rows on an 80 × 24 ANSI terminal, recalculated until it settles. A bad formula shows `ERR` and the rest of the sheet carries on. Needs a checked build. [How it works](../docs/programs/B8SCALC.md). | i j k l move, Return edits the cell, `/H` shows the help, `/Q` quits. See [below](#b8scalc). |
 | `MON.B8S` | **MON**, a memory monitor in the manner of the Apple 1's Wozmon: look at memory, change it, run machine code. | See below. |
+| `HEXLOAD.B8S` | **HEXLOAD**, an Intel HEX loader: send a `.hex` file from a PC over the serial line, and its bytes go into memory at the addresses it gives. 248 bytes. | Send the file as text, with a delay after each line: about 0.1 s on a 4 MHz Z80, 0.35 s at 1 MHz. It prints a `.` for each record, `?` for a bad one, then the counts. See [below](#hexload). |
 | `SIEVE.B8S` | **The BYTE sieve**, the benchmark from *BYTE* magazine (1981): find the primes with the Sieve of Eratosthenes, over 8,191 flags. | Type how many iterations to make. As the original does, it prints `10 iterations` (for 10), then the count when they're done, `1899 primes`. Time it with a watch to compare machines. |
 | `PI.B8S` | **The digits of pi**, by the spigot of Rabinowitz and Wagon, which needs nothing bigger than a 16-bit cell. | Type how many digits, 1 to 250. They come out in groups of ten, twenty to a line. 250 digits take a while on an 8-bit machine. |
 | `MANDEL.B8S` | **The Mandelbrot set**, drawn in characters, 78 × 22, with 16-bit fixed-point arithmetic. | Just run it. Denser characters mean the point took longer to escape; `@` is inside the set. |
@@ -45,6 +46,14 @@ How fast the interpreters' tiers run these, in clock cycles, is in [benchmarks.m
 | MANDEL | 22.1 s |
 
 The time printing takes depends on the terminal: MANDEL prints 1,760 bytes, 1.8 s at 9600 baud, though on a serial line most of that overlaps the computing. MANDEL also needs 2 KB of heap for its table.
+
+## HEXLOAD
+
+HEXLOAD reads an Intel HEX file line by line with the build's own line reader, `n~?`, and stores each data record's bytes at its address. Type 00 records are data and type 01 is the end. The others (02 and 04, for addresses past 64 KB) are read and passed over. Anything before a line's `:` is skipped, so CR LF line ends and blank lines do no harm, and lower-case hex is fine.
+
+**Pacing.** The line reader keeps up with the serial line, but the parsing happens after each line's CR. Anything that arrives meanwhile is lost, since a UART holds a byte at most. So set the terminal program's delay per line: 16-byte records take 350,000 clock cycles each on the Z80 base build (88 ms at 4 MHz), so 0.1 s a line at 4 MHz, or 0.35 s at 1 MHz. Every record carries a checksum, so a delay that's too short shows up as `?` marks: raise it and send the file again. A delay per character isn't needed unless the echo can't keep up, and then 1 ms is plenty.
+
+**Where the bytes go** is up to the file. The program, the interpreter and the stacks are memory too, so a file aimed at them will overwrite them. On a checked build, `.` stops with `O` for an address outside the program's space (above the heap limit); load there with an unchecked build.
 
 ## MON
 

@@ -1,0 +1,58 @@
+"HEXLOAD for B8Script: load an Intel HEX file into memory. Send the file from a";
+"PC over the serial line as plain text (a terminal program's send-file or";
+"paste); HEXLOAD stores each data record's bytes at its address.";
+"";
+"A record is one line: ':', then in hex the count LL, the address AAAA, the type";
+"TT, LL data bytes, and a checksum CC that makes all the bytes sum to 0. Type 00";
+"is data; 01 is the end of the file. The others (02 and 04, addresses past 64 KB)";
+"are read and passed over. Anything before the ':' (the LF of a CR LF) is";
+"skipped, and so is a line with no ':'.";
+"";
+"Pacing. A line is taken in by the build's own line reader, n~?, which keeps up";
+"with the serial line. The parsing comes after the line's CR, and anything that";
+"arrives meanwhile is lost (a UART holds one byte at most), so the sender must";
+"wait after each line: set the terminal program's delay per line. It needs about";
+"0.1 s for a 16-byte record on a 4 MHz Z80 (88 ms measured), 0.35 s at 1 MHz;";
+"scale it for your CPU and clock. Too short a delay shows as ? marks: raise it.";
+"No delay per character is needed unless the echo can't keep up: then 1 ms is";
+"plenty.";
+"";
+"It prints a . for each good record, then the count of records and of bad ones.";
+"A bad record (its bytes don't sum to 0) is still stored: load the file again.";
+"The bytes go wherever the file says: the program, the interpreter and the";
+"stacks are memory too. A checked build stops with O for an address outside the";
+"program's space (above the heap limit); use an unchecked build to load there.";
+
+"Variables";
+"  t  the place in the line   s  the checksum   a  the address   c  the count";
+"  y  the type   r  records read   e  bad ones   f  set until the end";
+
+"D: ( -- n )  one hex digit at t, 0 to 15, and t moves on. Made lower case (32|),";
+"   less 48, a digit is 0 to 9; a to f are 49 to 54, less 39 more.";
+[D t@, 32| 48- :9>( 39- 0) 1t^;]
+
+"N: ( -- byte )  two hex digits as a byte (16 times the first, plus the second),";
+"   added to the checksum s.";
+[N D :+:+:+:+ D + :s@+ s!]
+
+"Main program";
+"Speaking first, so the sender starts after this line.";
+"HEXLOAD: send the file./;"$
+0r! 0e! 1f!
+
+"A line a pass, until the end record (f becomes 0). Then it stops.";
+1( 80~? t!
+   "Skip to the ':' or the CR that ends the line.";
+   1( t@, :58= %13= | 0= :( 1t^; 0) )
+   t@,58=(
+      "The record: count, address (high byte first), type.";
+      1t^; 0s! N c! N 256* N + a! N y!
+      "The data: stored if the type is 00, else passed over.";
+      c@ :( 1( N y@0=( a@. 1a^; 0)( ; 0) 1- :) 0) ;
+      "The checksum: with it, the low byte of s must be 0.";
+      N; 1r^;
+      s@255&( 1e^; "?"$ 0)( "."$ 0)
+      y@1=( 0f! 0)
+   0)
+   f@)
+"/;Records: /r, bad: /e/;"$

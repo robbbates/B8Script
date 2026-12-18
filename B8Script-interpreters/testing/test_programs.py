@@ -1,4 +1,4 @@
-"""Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON, EVENTS, FORM,
+"""Tests for the programs in programs/ that are not Tiny BASIC: SIEVE, PI, MANDEL, MON, HEXLOAD, EVENTS, FORM,
 and their small-screen copies in programs/small/: MANDEL31 and MON30.
 
 usage: test_programs.py            check them on ref.py
@@ -150,9 +150,23 @@ MON30_OUT = [b'*C000: 48 49 0D ff 7e 41 00 01', b'*: 02 03 04 05 06 07 08 09 0A'
              b'*C000.C010', b'C000: 48 49 0D FF 7E 41 00 01 ', b'C008: 02 03 04 05 06 07 08 09 ',
              b'C010: 0A ', b'*']
 
+# HEXLOAD: an Intel HEX file with CR LF line ends: data at two places, a type 04
+# record (passed over), a record in lower case, one with a bad checksum (stored,
+# and counted), then the end record.
+def hexrec(addr, typ, data, bad=False):
+    b = [len(data), addr >> 8, addr & 255, typ] + list(data)
+    return (':' + ''.join('%02X' % x for x in b + [((-sum(b)) & 255) ^ bad])).encode()
+
+
+HEX_DATA = {0xC000: bytes(range(16)), 0xC010: bytes(range(0xF0, 0x100)), 0xC020: b'Hi!'}
+HEX_LINES = [hexrec(0xC000, 0, HEX_DATA[0xC000]), hexrec(0xC010, 0, HEX_DATA[0xC010]),
+             hexrec(0, 4, b'\0\0'), hexrec(0xC020, 0, HEX_DATA[0xC020]).lower(),
+             hexrec(0xC030, 0, b'\x55\xAA', bad=True), hexrec(0, 1, b'')]
+HEX_IN = b'\r\n'.join(HEX_LINES) + b'\r\n'
+
 RUNS = [('SIEVE.B8S', b'1\r'), ('PI.B8S', b'60\r'), ('MANDEL.B8S', b''), ('MON.B8S', MON_IN),
         ('small/MANDEL31.B8S', b''), ('small/MON30.B8S', MON30_IN),
-        ('FORM.B8S', b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r')]
+        ('HEXLOAD.B8S', HEX_IN), ('FORM.B8S', b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r')]
 
 
 def prog(name):
@@ -234,6 +248,11 @@ def check_ref():
     ok('MON    store, show, help, ranges', o[2:] == MON_OUT)
     o = Ref(prog('MON.B8S'), b'q\r').run(5_000_000)
     ok('MON    Q quits', o.endswith(b'*q\r\n'))
+    for f in ('HEXLOAD.B8S', 'HEXLOAD.TXT'):
+        r = Ref(prog(f), HEX_IN, checked=True)
+        o = r.run(50_000_000)
+        ok(f'HEXLOAD {f}: the data stored, the counts', all(bytes(r.m[a:a + len(d)]) == d for a, d in HEX_DATA.items())
+           and bytes(r.m[0xC030:0xC032]) == b'\x55\xAA' and o.endswith(b'Records: 6, bad: 1\r\n') and r.error is None)
     for f in ('MANDEL31.B8S', 'MANDEL31.TXT'):
         ok(f'MANDEL31 {f}: the picture', Ref(prog('small/' + f), b'').run(100_000_000) == mandel_text(11, 31, 13, 15, 75))
     for f in ('MON30.B8S', 'MON30.TXT'):

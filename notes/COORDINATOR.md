@@ -69,7 +69,9 @@ records what he decides. **Updated 2026-12-16, at the end of the seventh coordin
 
 **B8Script 1.0 is frozen** (PR 146): the spec reads "Version 1.0 · Dec 16, 2026", the README's note says a 1.x only
 adds (a program written for 1.0 runs on every 1.x; anything that would break a program waits for 2.0), and the style
-guide is no longer a draft. The README ends with an AI content disclaimer in Robb's words (PR 117); don't change its
+guide is no longer a draft. 1.0 stays as it is: the repository is public and has been starred by someone else, so a change that
+breaks programs, such as variables by prefix (`experiments/prefix-vars/`), would be 2.0, starting as a 2.0 beta
+(Robb, 2026-12-18). The README ends with an AI content disclaimer in Robb's words (PR 117); don't change its
 wording without him. Robb's coordinate-only rule of 2026-12-15 is lifted (2026-12-16): the coordinator may do small
 work itself again.
 

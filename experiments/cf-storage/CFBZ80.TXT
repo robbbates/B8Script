@@ -1,0 +1,99 @@
+"CompactFlash kit B, Z80: kit A (CFAPORT.TXT) with the 512 bytes of a sector moved by";
+"machine code. The words, their letters and the protocol are kit A's; only the";
+"two loops in G and P are Z80 code. The design is notes/storage.md;";
+"experiments/cf-storage/README.md has the tests and the measurements.";
+"";
+"  E  ( -- err )         Init: set 8-bit mode. 0, or the card's error register";
+"  G  ( buf n -- err )   Read sector n into the 512 bytes at buf";
+"  P  ( buf n -- err )   Write the 512 bytes at buf into sector n";
+"";
+"Helpers: T reads a register, C writes one, Z runs a command. Variables: b the";
+"base port, i and o the gateways; x and y the sector code; p as scratch. The letters are open: change";
+"them all together.";
+
+"The guard: the version-and-flags cell names a Z80 (CPU 1): 240& keeps the";
+"   CPU field. Anywhere else it says so and ends.";
+0_2+@240& 16= 0=:("Needs a Z80./;"$0)\
+
+"b: the card's base port. Register r is port b+r. Set it for the machine: 10h";
+"   here, as on an RC2014-style CF module.";
+16b!
+
+"i: the In gateway, ( -- byte ). The 8080 has only a fixed port in IN, so T";
+"   stores the port into the code's second byte before each call.";
+"     DB pp     IN A,(pp)     the register";
+"     D1        POP DE        the return address";
+"     6F        LD L,A";
+"     26 00     LD H,0        the byte, as a cell";
+"     E5 D5     PUSH HL, PUSH DE: the byte becomes TOS";
+"     C9        RET           written by the loader";
+9_:i! `DB00D16F2600E5D5 ;
+
+"o: the Out gateway, ( byte -- ). The port is its fifth byte. On return the cell";
+"   on top becomes TOS, so there must be a cell under the byte: C's callers";
+"   always leave one.";
+"     E1        POP HL        the return address";
+"     D1        POP DE        the byte";
+"     7B        LD A,E";
+"     D3 pp     OUT (pp),A";
+"     E9        JP (HL)       return (the loader's C9 after it is not reached)";
+"   Both keep BC, as the contract asks.";
+7_:o! `E1D17BD300E9 ;
+
+"T: ( r -- byte )  read register r: its port into the IN, then the call";
+[T b@+ i@1+. i@` ]
+
+"C: ( byte r -- )  write byte to register r. Needs a cell under the byte.";
+[C b@+ o@4+. o@` ]
+
+"Z: ( n cmd -- status )  run a command for sector n, and wait for the card, as in";
+"   CFAMEM.TXT. Under each C there is a cell: n, or the cell under n.";
+[Z {
+  1( 7T 128& )
+  1:1C 2C
+  :p! 3C  p1+, 4C
+  0 5C  224 6C
+  } 7C
+  0 1( ; 7T :128& ) ]
+
+"E: ( -- err )  Init: command EFh with features 01h, 8-bit mode. 0: is a spare";
+"   cell, the one under Z's writes, and n; the spare goes with the flag, as in G.";
+[E 0: 239Z 1&:( ;; 1T 0) ]
+
+"x: ( buf -- buf+512 )  read the data register 512 times into buf. INIR reads";
+"   port C into (HL), steps HL and counts B down; with B 0 it runs 256 times, so";
+"   two of them make a sector. No jumps, so it runs wherever it is loaded; the";
+"   data register's port is stored into it once, here.";
+"     D1        POP DE        the return address";
+"     E1        POP HL        buf";
+"     C5        PUSH BC       keep BC, as the contract asks";
+"     01 pp 00  LD BC,00pp    C = the port, B = 0: 256 bytes";
+"     ED B2     INIR          the first 256";
+"     ED B2     INIR          the second (B is 0 again)";
+"     C1        POP BC";
+"     E5 D5     PUSH HL, PUSH DE: buf+512 becomes TOS";
+"     C9        RET           written by the loader";
+14_:x! `D1E1C5010000EDB2EDB2C1E5D5 ;
+b@ x@4+.
+
+"y: ( buf -- buf+512 )  the same with OTIR (ED B3): buf to the data register.";
+14_:y! `D1E1C5010000EDB3EDB3C1E5D5 ;
+b@ y@4+.
+
+"G: ( buf n -- err )  read sector n into buf: command 20h; if ERR, the error";
+"   register; else wait for DRQ, then x moves the 512 bytes. It leaves buf+512,";
+"   dropped.";
+[G 32Z 1&:( ;; 1T 0)(
+  ; 1( 7T 8& 0= )
+  x@` ;
+  0 0) ]
+
+"P: ( buf n -- err )  write buf into sector n: command 30h, the same up to DRQ,";
+"   then y moves the 512 bytes; then wait while BSY as the card writes them (the";
+"   buf+512 that y leaves is the wait's first drop). If ERR then, the error";
+"   register.";
+[P 48Z 1&:( ;; 1T 0)(
+  ; 1( 7T 8& 0= )
+  y@`
+  1( ; 7T :128& ) 1&:( ; 1T 0)
+  0) ]

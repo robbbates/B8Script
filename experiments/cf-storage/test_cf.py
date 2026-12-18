@@ -210,15 +210,45 @@ def test_ports(cpu, kits):
     return fails
 
 
+# ---- the guards and the allocations ---------------------------------------------
+
+GUARD = {'CFAPORT': b'Needs a Z80 or an 8080.', 'CFBZ80': b'Needs a Z80.', 'CFB8080': b'Needs an 8080.',
+         'CFB6502': b'Needs a 6502.', 'CFB6809': b'Needs a 6809.'}
+
+
+def test_static():
+    """Each allocation for code holds its bytes and the loader's RET; each
+    guard stops the kit on ref.py (CPU 0) with its message, and the Z80 and
+    8080 kits B on each other's build."""
+    import re
+    fails = 0
+    for kit in ('CFAPORT', 'CFBZ80', 'CFB8080', 'CFB6502', 'CFB6809'):
+        txt = open(os.path.join(HERE, kit + '.TXT')).read()
+        for n, var, hexs in re.findall(r'(\d+)_:(\w)! `([0-9A-F]+) ;', txt):
+            if int(n) != len(hexs) // 2 + 1:
+                print('  FAIL %s: %s_ for %s, which needs %d' % (kit, n, var, len(hexs) // 2 + 1)); fails += 1
+        out = ref.Ref(strip(kit) + b'"no"$').run()
+        if out != GUARD[kit] + b'\r\n':
+            print('  FAIL %s guard on ref.py: %r' % (kit, out)); fails += 1
+    for kit, cpu in (('CFBZ80', '8080'), ('CFB8080', 'z80')):
+        for b in builds(cpu)[:1]:
+            r, out = port_run(b, strip(kit) + b'"no"$', cpu, Card())
+            if out != GUARD[kit] + b'\r\n':
+                print('  FAIL %s guard on %s: %r' % (kit, cpu, out)); fails += 1
+    print(('  ok   ' if not fails else '  FAIL ') + 'the allocations and the guards')
+    return fails
+
+
 if __name__ == '__main__':
     args = sys.argv[1:] or ['ref', 'z80', '8080', '6502', '6809']
     fails = 0
     if 'ref' in args:
         fails += test_ref()
-    for cpu in ('z80', '8080'):
+        fails += test_static()
+    for cpu, kitb in (('z80', 'CFBZ80'), ('8080', 'CFB8080')):
         if cpu in args:
-            fails += test_ports(cpu, ['CFAPORT'])
-    for cpu in ('6502', '6809'):
+            fails += test_ports(cpu, ['CFAPORT', kitb])
+    for cpu, kitb in (('6502', 'CFB6502'), ('6809', 'CFB6809')):
         if cpu in args:
-            fails += test_mem(cpu, ['CFAMEM'])
+            fails += test_mem(cpu, ['CFAMEM', kitb])
     sys.exit(1 if fails else 0)

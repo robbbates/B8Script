@@ -1,0 +1,89 @@
+"CompactFlash kit B, 6502: kit A (CFAMEM.TXT) with the 512 bytes of a sector moved by";
+"machine code. The words, their letters and the protocol are kit A's; only the";
+"two loops in G and P are 6502 code. The design is notes/storage.md;";
+"experiments/cf-storage/README.md has the tests and the measurements.";
+"";
+"  E  ( -- err )         Init: set 8-bit mode. 0, or the card's error register";
+"  G  ( buf n -- err )   Read sector n into the 512 bytes at buf";
+"  P  ( buf n -- err )   Write the 512 bytes at buf into sector n";
+"";
+"Helpers: T reads a register, C writes one, Z runs a command. Variables: b the";
+"base; x and y the sector code; p as scratch. The letters are open: change";
+"them all together.";
+"";
+"On a checked build . stops with O outside the program's space, which ends at";
+"the heap limit: the card's registers must then lie below the limit.";
+
+"The guard: the version-and-flags cell names a 6502 (CPU 3): 240& keeps the";
+"   CPU field. Anywhere else it says so and ends.";
+0_2+@240& 48= 0=:("Needs a 6502./;"$0)\
+
+"b: the card's base address. Register r is at b+r. Set it for the machine:";
+"   D000h here.";
+53248b!
+
+"T: ( r -- byte )  read register r";
+[T b@+,]
+
+"C: ( byte r -- )  write byte to register r";
+[C b@+.]
+
+"Z: ( n cmd -- status )  run a command for sector n, and wait for the card.";
+"   Wait while BSY (status bit 80h): no register may be written until it clears.";
+"   Then features 01h (only EFh reads it), a count of 1, n's two bytes for LBA";
+"   bits 0-15 (read from p's cell, so n's high byte is right whatever its sign),";
+"   0 for bits 16-23, and E0h: LBA mode, drive 0, bits 24-27 zero. Then the";
+"   command, and wait while BSY again; the status that ends the wait is left.";
+[Z {
+  1( 7T 128& )
+  1:1C 2C
+  :p! 3C  p1+, 4C
+  0 5C  224 6C
+  } 7C
+  0 1( ; 7T :128& ) ]
+
+"E: ( -- err )  Init: command EFh, set features, with features 01h: 8-bit mode.";
+"   ERR (status bit 01h) means the card refused: then its error register.";
+[E 0 239Z 1&:( ; 1T 0) ]
+
+"x: ( -- )  read the data register 512 times into buf. A 6502 has no 16-bit";
+"   register, and the two 6502 interpreters keep the data stack differently, so x";
+"   takes nothing from it: the kit stores the addresses into the code itself,";
+"   little-endian as the 6502 reads them. The data register's address goes in";
+"   once, here; G stores buf and buf+256 before each call. Y counts 256 bytes";
+"   (from 0, so INY comes back to 0), and a second loop does the second page.";
+"   The branches are relative, so it runs wherever it is loaded. X, the data";
+"   stack's index, is not touched. Offsets from x on the left.";
+"      0  A0 00     LDY #0";
+"      2  AD dd dd  LDA data      the loop: a byte from the data register";
+"      5  99 bb bb  STA buf,Y     into buf";
+"      8  C8        INY";
+"      9  D0 F7     BNE x+2       the rest of the page";
+"     11  AD dd dd  LDA data      the second page, the same";
+"     14  99 bb bb  STA buf+256,Y";
+"     17  C8        INY";
+"     18  D0 F7     BNE x+11";
+"     20  60        RTS           written by the loader";
+21_:x! `A000AD0000990000C8D0F7AD0000990000C8D0F7 ;
+b@ x@3+!  b@ x@12+!
+
+"y: ( -- )  the same from buf to the data register: LDA buf,Y (B9 bb bb) at";
+"   offsets 2 and 11, STA data (8D dd dd) at 5 and 14.";
+21_:y! `A000B900008D0000C8D0F7B900008D0000C8D0F7 ;
+b@ y@6+!  b@ y@15+!
+
+"G: ( buf n -- err )  read sector n into buf: command 20h; if ERR, the error";
+"   register; else wait for DRQ, then x moves the 512 bytes.";
+[G 32Z 1&:( ;; 1T 0)(
+  ; 1( 7T 8& 0= )
+  :x@6+! 256+x@15+! x@`
+  0 0) ]
+
+"P: ( buf n -- err )  write buf into sector n: command 30h, the same up to DRQ,";
+"   then y moves the 512 bytes; then wait while BSY as the card writes them. If";
+"   ERR then, the error register.";
+[P 48Z 1&:( ;; 1T 0)(
+  ; 1( 7T 8& 0= )
+  :y@3+! 256+y@12+! y@`
+  0 1( ; 7T :128& ) 1&:( ; 1T 0)
+  0) ]

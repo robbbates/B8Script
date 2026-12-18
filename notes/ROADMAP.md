@@ -21,7 +21,9 @@ big enough). Nothing open.
 
 ## Next
 
-Nothing planned. See Later.
+- **A CompactFlash storage kit** (Robb, 2026-12-18): the design is [storage.md](storage.md), the stage prompt
+  [prompts/cf-storage.md](prompts/cf-storage.md). Toward a minimal system for the smallest machines: the interpreter,
+  MON in two pages, and storage. Kit A (B8Script and the hex loader) goes in idioms.md if it is small enough.
 
 ## Later
 

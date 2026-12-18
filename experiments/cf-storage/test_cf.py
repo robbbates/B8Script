@@ -239,9 +239,46 @@ def test_static():
     return fails
 
 
+# ---- the measurements ------------------------------------------------------------
+
+def heap_bytes(kit):
+    """The bytes a kit allocates for its code (each with its RET)."""
+    import re
+    txt = open(os.path.join(HERE, kit + '.TXT')).read()
+    return sum(int(n) for n in re.findall(r'(\d+)_:\w! `', txt))
+
+
+def ticks(build, cpu, prog):
+    card = Card(sectors=SECTORS, fill=FILL, busy=0)
+    r, out = port_run(build, prog, cpu, card)
+    assert r.ended == 'exit' and not card.faults, (r.ended, out, card.faults)
+    return r.now
+
+
+def measure():
+    """Sizes of every kit, and on the unchecked Z80 and 8080 base builds the
+    clock cycles of one sector read and one written: a run that does it, less
+    one that puts the same two cells on the stack and drops them. The card
+    answers at once (busy=0), so each wait reads the status once."""
+    print('  kit        stripped  code on the heap  total')
+    for kit in ('CFAMEM', 'CFAPORT', 'CFBZ80', 'CFB8080', 'CFB6502', 'CFB6809'):
+        n, h = len(strip(kit)), heap_bytes(kit)
+        print('  %-9s  %8d  %16d  %5d' % (kit, n, h, n + h))
+    for cpu, kits in (('z80', ('CFAPORT', 'CFBZ80')), ('8080', ('CFAPORT', 'CFB8080'))):
+        b = os.path.join(OUT, cpu, 'b8s-%s-base-gen' % cpu)
+        for kit in kits:
+            k = strip(kit) + b'1024_u! E; u@5P; '
+            none = ticks(b, cpu, k + b'u@5;;')
+            rd = ticks(b, cpu, k + b'u@5G;') - none
+            wr = ticks(b, cpu, k + b'u@5P;') - none
+            print('  %s %-8s read %9d cycles  write %9d cycles' % (cpu, kit, rd, wr))
+
+
 if __name__ == '__main__':
     args = sys.argv[1:] or ['ref', 'z80', '8080', '6502', '6809']
     fails = 0
+    if 'time' in args:
+        measure()
     if 'ref' in args:
         fails += test_ref()
         fails += test_static()

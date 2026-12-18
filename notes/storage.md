@@ -1,6 +1,6 @@
 # Storage: a CompactFlash kit
 
-A design (Robb, 2026-12-18), not yet built. The aim is a minimal system for the smallest machines: the interpreter,
+A design (Robb, 2026-12-18), built and tested in [experiments/cf-storage](../experiments/cf-storage/README.md). The aim is a minimal system for the smallest machines: the interpreter,
 MON in two pages, and storage, so that programs and data last between power-ups. Storage is the one part missing.
 
 ## The card

@@ -21,12 +21,14 @@ big enough). Nothing open.
 
 ## Next
 
-- **A CompactFlash storage kit** (Robb, 2026-12-18): the design is [storage.md](storage.md), the stage prompt
-  [prompts/cf-storage.md](prompts/cf-storage.md). Toward a minimal system for the smallest machines: the interpreter,
-  MON in two pages, and storage. Kit A (B8Script and the hex loader) goes in idioms.md if it is small enough.
+Nothing planned. See Later.
 
 ## Later
 
+- **The CompactFlash kit, what next** (`experiments/cf-storage/`, 2026-12-18): the letters (`E` init, `G` read, `P`
+  write); whether kit B (machine-code loops, 24 times as fast on the Z80) is worth carrying; idioms.md (kit A is 225
+  bytes memory-mapped, 362 with ports); the boot sector; memory-mapped registers above the heap limit on checked
+  builds. Toward a minimal system for the smallest machines: the interpreter, MON in two pages, and storage.
 - **For 2.0: reverse video, bold and colour** (Robb, 2026-12-18): not in 1.x, because many homebrew computers can't
   show them (they need special fonts or graphics). Ideas kept for 2.0: reverse on and off, colours on the digit
   escapes `/0`-`/7` with `/9` to reset, and clear to the end of the screen.
@@ -75,6 +77,13 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-18: PR 155, **the CompactFlash kit** (a stage, from notes/storage.md): a Python model of the card; kit A
+  (B8Script: memory-mapped 225 bytes, ports 346 + 16 bytes of 8080 code) and kit B (machine-code loops) for every
+  CPU; `test_cf.py`, 22 runs on ref.py and the Z80, 8080, 6502 and 6809 builds, all passing. A sector on the Z80 at
+  4 MHz: 0.32 s with kit A, 13 ms with kit B.
+- 2026-12-18: PR 154, **MON and MON30 in two pages** (501 and 433 bytes, from 635 and 573: `H` by bytes, bit-mask
+  compares, a one-line reminder), a note that real-hardware feedback is wanted, and the storage design.
+- 2026-12-18: PR 153, reverse video, bold and colour flagged for 2.0; the number escapes left out of 1.x (6502 room).
 - 2026-12-18: PR 151, **prefix variables, an experiment** (Robb): `x` the value, `!x` store, `^x` add, `@x` the
   address (A), or `x!` `x^` `x@` (B). TINYBAS about 8% smaller and 19% fewer commands, the corpus 5.6% to 5.7%
   smaller, everything printing the same. Kept as an experiment in `experiments/prefix-vars/`; `@X` and `!X` on words set aside.

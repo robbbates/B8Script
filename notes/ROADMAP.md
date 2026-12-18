@@ -21,10 +21,16 @@ big enough). Nothing open.
 
 ## Next
 
-Nothing planned. See Later.
+- **B8SMON, a minimal OS in B8Script** (Robb, 2026-12-18; an experiment, in `experiments/mini-os/`): MON, HEXLOAD
+  and the CF kit A in one monitor, with `L` (load Intel HEX), `XXXX<nnnn` and `XXXX>nnnn` (read and write a sector)
+  and `XXXXG` (run B8Script text). Two files: B8SMON (card in the memory map) and B8SMONP (on ports). No directory:
+  the user keeps a record of where things are. Stage prompt: [prompts/b8smon.md](prompts/b8smon.md).
 
 ## Later
 
+- **The mini-OS packaged** (2026-12-18): one Intel HEX file per CPU with the interpreter and B8SMON. B8Script runs its
+  program from RAM, so a ROM image needs a build option that copies the embedded program to PROG at reset. A native
+  monitor under it was discussed; for now B8SMON is the monitor.
 - **The CompactFlash kit, what next** (`experiments/cf-storage/`, 2026-12-18): the letters (`E` init, `G` read, `P`
   write); whether kit B (machine-code loops, 24 times as fast on the Z80) is worth carrying; idioms.md (kit A is 225
   bytes memory-mapped, 362 with ports); the boot sector; memory-mapped registers above the heap limit on checked
@@ -77,6 +83,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-18: PR NN, **the Console kit's byte printer** `B` (`[B255&:16/;15&D15&D]`), and `H` by bytes
+  (`[H:256~&256/;BB]`): 36 bytes for both against 45 for the old H. Console and the CP/M kit now share `B` (Robb).
+- 2026-12-18: PR 156, **HEXLOAD**, an Intel HEX loader in 248 bytes: a line at a time through `n~?`, with a delay per
+  line of about 0.1 s on a 4 MHz Z80.
 - 2026-12-18: PR 155, **the CompactFlash kit** (a stage, from notes/storage.md): a Python model of the card; kit A
   (B8Script: memory-mapped 225 bytes, ports 346 + 16 bytes of 8080 code) and kit B (machine-code loops) for every
   CPU; `test_cf.py`, 22 runs on ref.py and the Z80, 8080, 6502 and 6809 builds, all passing. A sector on the Z80 at

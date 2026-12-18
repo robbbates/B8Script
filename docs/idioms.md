@@ -58,6 +58,7 @@ Every kit word has a standard letter, the one most programs already give it, so 
 | --- | --- | --- | --- |
 | `A` | Math | Absolute value | `( n -- |n| )` |
 | `B` | CP/M files | Call the BDOS | `( arg fn -- hl )` |
+| `B` | Console | Print a byte in hex | `( n -- )` |
 | `C` | CP/M files | One part of a file name (used by P) | `( dst n -- )` |
 | `C` | Double | Negate a double | `( l h -- nl nh )` |
 | `D` | Console | Print a hex digit | `( n -- )` |
@@ -92,17 +93,17 @@ Every kit word has a standard letter, the one most programs already give it, so 
 | --- | --- | --- | --- | --- |
 | [Math](#math-kit) | `M` `A` `I` `J` `X` | none | nothing | every kit |
 | [Random](#random-kit) | `K` `R` | `r` | `M` from Math | every kit |
-| [Console](#console-kit) | `L` `Y` `S` `N` `D` `H` | none | nothing (`H` needs `D`) | every kit |
+| [Console](#console-kit) | `L` `Y` `S` `N` `D` `B` `H` | none | nothing (`B` needs `D`, `H` needs `B`) | every kit but CP/M files |
 | [Strings](#strings-kit) | `Q` `W` | none | nothing | every kit but Double |
 | [Tables](#tables-kit) | `F` | none | nothing | every kit but Double |
 | [Stack](#stack-kit) | `U` `O` | `u` | nothing | every kit |
 | [Locals](#locals-kit) | `V` | none | nothing | every kit |
 | [Double](#double-kit) | `P` `C` `T` `Q` `W` `F` | none | nothing (`T` needs `P` and `C`, `Q` and `W` need `C`, `F` needs `T` and `Q`) | Math, Random, Console, Stack, Locals |
-| [CP/M files](#files-under-cpm) | `B` `C` `P` `T` | `b`, and `t` and `c` as scratch | a CP/M build on a Z80 or 8080 | every kit but Double |
+| [CP/M files](#files-under-cpm) | `B` `C` `P` `T` | `b`, and `t` and `c` as scratch | a CP/M build on a Z80 or 8080 | every kit but Double and Console |
 
-**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Math, Random, Console, Strings, Tables, Stack and Locals together take 19, and with the CP/M kit 23. The Double kit's six letters are three of CP/M's, both of Strings' and Tables' one, so it loads with Math, Random, Console, Stack and Locals, 22 letters in all; a game that keeps a score past 32767 needs only its P, C and W. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
+**Letters left for the program.** A typical game loads Random, `M` and Console's `L` and `Y`: five letters, leaving 21. Math, Random, Console, Strings, Tables, Stack and Locals together take 20. Console's `B` is the CP/M kit's too, so a CP/M program that wants both renames one (HEXDUMP and LEDIT have their own hex printers). The Double kit's six letters are three of CP/M's, both of Strings' and Tables' one, so it loads with Math, Random, Console, Stack and Locals, 23 letters in all; a game that keeps a score past 32767 needs only its P, C and W. Take only the words you use: each kit's words stand alone, except where the table says one needs another.
 
-**Where the letters came from.** `M` is modulo in 20 programs, `R` random and `K` the seeding key wait in 19, `L` a new line in 19, and `Y` the cursor word in 12. `A` is absolute value in 4 programs, `I` minimum in IDOL, `X` XOR in LIGHTS, `D` and `H` the hex printers in MON and HEXDUMP, `S` spaces in SKI and COPTER, `B` and `C` the CP/M gateway and name helper in HEXDUMP and LEDIT, and `N` a number reader in 7 programs. The rest are new. HEXDUMP and LEDIT call the CP/M kit's `T` and `P` `A` and `N`, which clashed with absolute value and the number reader; the programs keep their own letters, and the kit has new ones.
+**Where the letters came from.** `M` is modulo in 20 programs, `R` random and `K` the seeding key wait in 19, `L` a new line in 19, and `Y` the cursor word in 12. `A` is absolute value in 4 programs, `I` minimum in IDOL, `X` XOR in LIGHTS, `D`, `B` and `H` the hex printers in MON and HEXDUMP, `S` spaces in SKI and COPTER, `B` and `C` the CP/M gateway and name helper in HEXDUMP and LEDIT, and `N` a number reader in 7 programs. The rest are new. HEXDUMP and LEDIT call the CP/M kit's `T` and `P` `A` and `N`, which clashed with absolute value and the number reader; the programs keep their own letters, and the kit has new ones.
 
 **The kits are not the language.** A kit letter is a convention, not a reserved name: a program that loads no kit, or that needs a letter a kit uses, is free to use it for anything.
 
@@ -149,7 +150,7 @@ Every kit word has a standard letter, the one most programs already give it, so 
 ### Console kit
 
 ```text
-"Console kit: L Y S N D H. Needs nothing.";
+"Console kit: L Y S N D B H. Needs nothing.";
 "L: ( -- )  new line";
 [L"/;"$]
 "Y: ( row col -- )  cursor to a row and column, both from 0";
@@ -160,13 +161,15 @@ Every kit word has a standard letter, the one most programs already give it, so 
 [N0 1(0?:48<{:57>}|\:'48-%10*+1);]
 "D: ( n -- )  print 0-15 as one hex digit";
 [D:9>7&+48+']
-"H: ( n -- )  print a cell as four hex digits. Needs D";
-[H:4096~&4096/;15&D:3840&256/;D:240&16/;D15&D]
+"B: ( n -- )  print n's low byte as two hex digits. Needs D";
+[B255&:16/;15&D15&D]
+"H: ( n -- )  print a cell as four hex digits. Needs B";
+[H:256~&256/;BB]
 ```
 
 - **Y** is one character shorter at each place than writing the escape, `5 10Y"Hi"$` against `5 10"/~Hi"$`, so its eight characters pay off after about eight places. A program with only a few places can write the escape and skip Y.
 - **N** keeps the total on the stack and takes no variable. It has no Backspace; for a number the player can correct, read a line with `n~?` and walk it (see *Number from a typed line* under [Input](#input)).
-- **D has no branch:** `9>` is all ones for 10–15, so `7&` adds the 7 that separates `9` from `A` in ASCII. **H** masks each nibble in place and divides it down; the top one is masked again with `15&`, as it divides to −8…−1 on a negative cell. For a byte in two digits, `:16/;15&D15&D`.
+- **D has no branch:** `9>` is all ones for 10–15, so `7&` adds the 7 that separates `9` from `A` in ASCII. **B** takes the low byte first (`255&`), so its divide by 16 is right for any cell, a negative one too. **H** prints the high byte, then the low one: `256~&` keeps the high byte's bits (FF00h), so the divide by 256 is exact even on a negative cell, where `/` (which truncates toward zero) would round the wrong way. B and H together are 36 bytes, where the older H alone, which masked and divided each nibble, was 45 (MON, 2026-12-18).
 
 ### Strings kit
 
@@ -588,7 +591,8 @@ There are no shift commands and no hex literals; these idioms make them from `:+
 | Rotate left n times | `[R:(%::0<-+%1-:);]` | `( v n -- v' )`. Left 15 is right 1, so this one word rotates both ways |
 | Low byte, high byte | `255&`, `256/;255&` |  |
 | Hex digit | `[D:9>7&+48+']` | Prints a value of 0–15 as one digit |
-| Print a cell in hex | `[H:4096~&4096/;15&D:3840&256/;D:240&16/;D15&D]` | Uses D; always four digits |
+| Print a byte in hex | `[B255&:16/;15&D15&D]` | Uses D; the low byte of any cell, always two digits |
+| Print a cell in hex | `[H:256~&256/;BB]` | Uses B; always four digits |
 | Hex constant from text | `[P0%1(:,32\|48-:9>(39-0):16~&\{%}%:+:+:+:++%1+1);;]` | `"F000"P` pushes F000h |
 | Hex from the keyboard | `8~?P` | Uses P |
 | Hex constant by bytes | `3_h!` once, then ``h@:`3412;@`` | Pushes 1234h with no parsing |

@@ -19,7 +19,7 @@
 "    eaten, its patch is bare, and a bare patch ripens 1 tick in 40.";
 "  The start is the picture in the main program: 3 dwarves, 2 rats, 3 piles of 5,";
 "    5 mushroom patches (3 ripe), and 6 rocks marked to dig.";
-"  At most 31 creatures; a rat born when all 31 are alive is not born.";
+"  At most 31 creatures: a rat born when 31 are alive is not born.";
 
 "The screen. Row 0 the status line, rows 1 to 20 the map (a cell a column), row 21";
 "the latest news, row 22 the keys, and a key to the map on the right. The terminal's";
@@ -46,9 +46,11 @@
 "  The occupancy map (o): which creature came to each cell last, 0 for none.";
 
 "The creatures are objects (the Objects idiom in docs/idioms.md). A creature is a";
-"record of 4 cells in the pool, p: 32 slots of 8 bytes, slot 0 unused. Its slot's";
-"offset in the pool, 8 to 248, fits a byte: that is what the occupancy map holds.";
-"  Properties: 0 kind (0 for a free slot)   1 place, a cell of the map";
+"record of 4 cells in the pool, p: 32 slots of 8 bytes. The live creatures are packed";
+"from slot 1, and slot 0's first cell holds where they end: a birth goes on the end,";
+"and a death moves the last creature into the slot it frees. A creature's offset in";
+"the pool, 8 to 248, fits a byte: that is what the occupancy map holds.";
+"  Properties: 0 kind   1 place, a cell of the map";
 "    2 hunger   3 ticks of work on a rock";
 "  A kind is a table of 5 cells: three methods, then its count and its name.";
 "  Messages: 0 act (a tick of its life)   1 draw   2 hit (by a dwarf next to it)";
@@ -61,7 +63,7 @@
 "  p  the pool of creatures   s  self, the creature a method works on";
 "  y  the kinds: their number, then each kind's table";
 "  b  the food cells: their number, then each cell, the piles and the patches";
-"  l  the marked rocks: a list of cells from l, ending at m";
+"  l  the marked rocks: a list of up to 128 cells from l, ending at m";
 "  h e  the search's list: the cell to take next, and where the next goes";
 "  d  in the search, the steps for a cell's neighbours; in the set-up, a cell";
 "  u  units of food in all   v  maps to rebuild: 1 food, 2 dig, 3 both";
@@ -120,8 +122,10 @@
 "   that have food. The dig map's goals are the rocks still marked; going down the";
 "   list, it keeps those, writing them back from l (i is where the next goes), and";
 "   drops the rest: a rock dug since, a rock unmarked (whose cell is closed again,";
-"   255) and a second copy of a cell already a goal";
-[W v@1&( f@B b@:@:( 1( %2+:@ :a@+,H( f@+I 0)( ; 0) %1-: ) 0);; f@L 0)
+"   255) and a second copy of a cell already a goal. With nothing to rebuild it";
+"   leaves at once, rather than skip both blocks";
+[W v@0=\
+   v@1&( f@B b@:@:( 1( %2+:@ :a@+,H( f@+I 0)( ; 0) %1-: ) 0);; f@L 0)
    v@2&( g@B l@:i! 1( :m@=\ :@ :a@+,
          :42=( ; :g@+,( :i@! 2i^; g@+I 0)( ; 0) 0)(
          :35-\ ; 255%g@+. 0)(
@@ -156,24 +160,27 @@
 "   send it message 2. After the send, s is that creature";
 [K,:( p@+2G 0)()]
 "X: ( -- )  self dies: its cell shows the world again, it leaves the occupancy map";
-"   if it came there last, its kind's count goes down, and its slot is free";
-[X 1P@ :o@+:, s@p@-=( 0%. 0)( ; 0) D 1~s@@6+^; 0s@!]
-"V: ( kind i -- )  a new creature of that kind at cell i, in the first free slot of";
-"   the pool, with no hunger and no work; none if all 31 slots are taken. The search";
-"   for a slot leaves its address, or 0 past the last. Keeps s; uses j and x";
-[V j! x! s@{
-   p@ 1( 8+ :p@256+=:( %;0% 0)\ :@)
-   :( s! x@0P! j@1P! 0 2P! 0 3P! s@p@- j@o@+. 1 x@6+^; 0)()
-   }s!]
+"   if it came there last, and its kind's count goes down. Then the last creature in";
+"   the pool moves into its slot: the end comes down a slot, the last one's 4 cells";
+"   are copied over self's, and the occupancy map follows it if it came last to its";
+"   cell. (Moved during the acts, before its own, it misses that tick's act.)";
+[X 1P@ :o@+:, s@p@-=( 0%. 0)( ; 0) D 1~s@@6+^;
+   8~p@^ :@s@! :2+@s@2+! :4+@s@4+! 6+@s@6+!
+   1P@o@+:, p@@p@-=( s@p@-%. 0)( ; 0)]
+"V: ( kind i -- )  a new creature of that kind at cell i, on the end of the pool,";
+"   with no hunger and no work; none if all 31 slots are taken. Keeps s; uses j and x";
+[V j! x! p@@p@-256<(
+      s@{ p@@s! 8p@^; x@0P! j@1P! 0 2P! 0 3P! s@p@- j@o@+. 1 x@6+^; }s! 0)]
 
 "The tick";
 "U: ( -- )  one tick: every creature acts; a mushroom patch may ripen (one of the";
 "   first 40 food cells is picked at random); every creature is drawn; the status";
-"   line. Each pass over the pool skips the free slots";
+"   line. A pass over the pool goes from slot 1 while it is short of the end, which";
+"   a death can bring down past it: so the test is on their difference";
 [U 1t^;
-   p@ 1( 8+ :@( :0G 0) :p@248+< );
+   p@8+ 1( :p@@-0<0=\ :0G 8+ 1);
    40R :b@@<( 1+:+b@+@ :a@+:,44=( 37%. D 1u^; v@1|v! 0)( ;; 0) 0)( ; 0)
-   p@ 1( 8+ :@( :1G 0) :p@248+< );
+   p@8+ 1( :p@@-0<0=\ :1G 8+ 1);
    S]
 
 "Main program";
@@ -212,8 +219,8 @@ n@_a! 0 1( :a@+35%. 1+:n@<);
 2_; n@_f! n@:+_; f@n@+f@2-!
 2_; n@_g! n@:+_; g@n@+g@2-!
 n@_o! 0 1( :o@+0%. 1+:n@<);
-256_p! 0 1( :p@+0%. 1+:256<);
-n@:+_:l!m!
+256_p! p@8+p@!
+256_:l!m!
 66_b! 0b@!
 0u! 0t! 0z! 0q!
 
@@ -246,20 +253,20 @@ n@:+_:l!m!
 2 w@2+Y"@ dwarf"$ 3 w@2+Y"r rat"$ 4 w@2+Y"# rock"$ 5 w@2+Y"* rock to dig"$
 6 w@2+Y". floor"$ 7 w@2+Y"1-9 food"$ 8 w@2+Y"% mushroom"$ 9 w@2+Y", bare patch"$
 22 0Y"i j k l: cursor   m: mark rock to dig   Space: pause   q: quit"$
-p@ 1( 8+ :@( :1G 0) :p@248+< ); S
+p@8+ 1( :p@@-0<0=\ :1G 8+ 1); S
 9w@*17+c! c@C
 
 "The game: a steady frame of 200 ms that every key in it acts within, then a tick";
 "unless paused, the maps that need it rebuilt, and the cursor put back. Keys: i j k";
 "l move the cursor (not off the map); m marks a rock, or unmarks a marked one, if";
-"there is room on the list; Space pauses or goes on; q quits";
+"there is room on the list (128); Space pauses or goes on; q quits";
 1( 200 1( ? % :(
       :105=( ; c@w@-:0<( ; 0)( c! 0) 0)(
       :107-\ ; c@w@+:n@<( c! 0)( ; 0) 0)(
       :106-\ ; c@w@/%;( 1~c^; 0) 0)(
       :108-\ ; c@w@/%; w@1-<( 1c^; 0) 0)(
       :109-\ ; c@a@+:,
-         :35=m@l@-n@:+<&( ;42%. c@m@! 2m^; v@2|v! 0)(
+         :35=m@l@-256<&( ;42%. c@m@! 2m^; v@2|v! 0)(
          :42-\ ;35%. v@2|v! 0)(
          ;; 0)
          c@D 0)(

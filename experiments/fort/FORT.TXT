@@ -1,0 +1,272 @@
+"FORT for B8Script: a micro fort, a trial. You never steer a dwarf. You mark rock";
+"to dig, and every creature decides for itself, each tick, what to do from its needs";
+"and the jobs open: dwarves eat when hungry and dig marked rock when not, rats eat";
+"and breed, and dwarves squash rats. experiments/fort/README.md measures what it costs.";
+"Keys: i j k l move the cursor, m marks the rock under it to dig (or unmarks it),";
+"  Space pauses and goes on, q quits. Needs an 80 x 24 screen.";
+
+"The rules, and their numbers";
+"  A tick is one steady frame of 200 ms, 5 ticks a second.";
+"  Dwarf: its hunger goes up 1 a tick. Above 60 it is hungry: it goes for the nearest";
+"    food and eats one unit, and its hunger is 0 again. Not hungry, it goes to the";
+"    nearest marked rock, works on it for 5 ticks, and the rock becomes floor. Above";
+"    300 it dies. Each tick, after its own work, it hits whatever is next to it.";
+"  Rat: hunger the same, hungry above 25, dead above 100. Hungry, it goes for food";
+"    and eats a unit; after a meal it breeds 1 time in 2, a new rat on its cell. Not";
+"    hungry, it takes a random step.";
+"  Hit: a rat that is hit is squashed 1 time in 4. A dwarf that is hit doesn't mind.";
+"  Food: piles of 1 to 9 units, and mushroom patches. A ripe mushroom is one unit;";
+"    eaten, its patch is bare, and a bare patch ripens 1 tick in 40.";
+"  The start is the picture in the main program: 3 dwarves, 2 rats, 3 piles of 5,";
+"    5 mushroom patches (3 ripe), and 6 rocks marked to dig.";
+"  At most 31 creatures; a rat born when all 31 are alive is not born.";
+
+"The screen. Row 0 the status line, rows 1 to 20 the map (a cell a column), row 21";
+"the latest news, row 22 the keys, and a key to the map on the right. The terminal's";
+"own cursor is the player's cursor. On the map:";
+"  #  rock     *  rock marked to dig     .  floor     +  the edge of the world";
+"  1-9  a pile of that many units of food    %  a ripe mushroom    ,  a bare patch";
+"  @  a dwarf    r  a rat";
+
+"The maps. Every map is w x 20 bytes, a byte a cell; cell i is row i/w, column i mod w,";
+"and its neighbours are i-1, i+1, i-w and i+w. The edge of the world is a ring of +,";
+"so no creature or search ever steps off the map.";
+"  The world (a): what each cell holds, as the character the screen shows.";
+"  Two distance maps, food (f) and dig (g): each cell holds the steps from it to the";
+"    nearest goal: food for f, marked rock for g. 255 is a cell no one can enter";
+"    (rock, the edge), 254 an open cell no goal can be reached from. A creature steps";
+"    to its lowest neighbour. Dwarves and rats share the food map.";
+"    A map is rebuilt only when its goals or the walls change: f when a cell's last";
+"    unit is eaten or a mushroom ripens, g when a rock is marked or unmarked, both when";
+"    a rock is dug. The rebuild is a breadth-first search: the goals go on a list";
+"    with 0 steps; then each cell taken from the front of the list gives every open,";
+"    unreached neighbour one step more and puts it on the end. The list stays after";
+"    the map, and the cell before the map holds where it ends, so the next rebuild";
+"    clears only the cells this one reached.";
+"  The occupancy map (o): which creature came to each cell last, 0 for none.";
+
+"The creatures are objects (the Objects idiom in docs/idioms.md). A creature is a";
+"record of 4 cells in the pool, p: 32 slots of 8 bytes, slot 0 unused. Its slot's";
+"offset in the pool, 8 to 248, fits a byte: that is what the occupancy map holds.";
+"  Properties: 0 kind (0 for a free slot)   1 place, a cell of the map";
+"    2 hunger   3 ticks of work on a rock";
+"  A kind is a table of 5 cells: three methods, then its count and its name.";
+"  Messages: 0 act (a tick of its life)   1 draw   2 hit (by a dwarf next to it)";
+"  The kinds are listed in y, which the status line reads: a new kind is added to";
+"  the list, and no word needs to change.";
+
+"Variables";
+"  a  the world   f  the food map   g  the dig map   o  the occupancy map";
+"  w  the map's width (64; 32 to measure a narrow map)   n  its cells, w x 20";
+"  p  the pool of creatures   s  self, the creature a method works on";
+"  y  the kinds: their number, then each kind's table";
+"  b  the food cells: their number, then each cell, the piles and the patches";
+"  l  the marked rocks: a list of cells from l, ending at m";
+"  h e  the search's list: the cell to take next, and where the next goes";
+"  d  in the search, the steps for a cell's neighbours; in the set-up, a cell";
+"  u  units of food in all   v  maps to rebuild: 1 food, 2 dig, 3 both";
+"  c  the cursor, a cell   t  ticks   z  1 while paused   q  1 to quit";
+"  k  the key; in the set-up, a character of the picture   r  random state";
+"  i  used by B, W and the set-up   j x  used by V; x by J too";
+
+"Kits";
+"Tables kit: F";
+"F: ( v1 ... vn n -- addr )  n cells on the heap holding the values, v1 in cell 0";
+[F:2*_%:2*{%}+%1({2-:{!}}1-:);]
+"Console kit: Y";
+"Y: ( row col -- )  cursor to a row and column, both from 0";
+[Y"/~"$]
+"Random kit: R, with the remainder written in. Uses r.";
+"R: ( n -- r )  a random number from 0 to n-1 (n from 1 to 256)";
+[Rr@25173*13849+:r!256/;255&%/%;]
+"Objects kit: G P. Uses s.";
+"G: ( args obj n -- results )  send message n to obj: s becomes obj, and its kind's";
+"   method n runs in G's place, so the method's own ] returns to G's caller";
+[G%:s!@%:++@{]
+"P: ( n -- addr )  the address of property n of self, s";
+[P:+s@+]
+
+"The screen";
+"C: ( i -- )  cursor to cell i of the map: screen row i/w + 1, column i mod w";
+[C w@+w@/Y]
+"D: ( i -- )  draw what cell i of the world holds";
+[D:C a@+,']
+"Z: ( text -- )  the news line: the tick, then the text";
+[Z 21 0Y"/t: "$$"/}"$]
+"S: ( -- )  the status line: ticks, food, and each kind's name and count";
+[S 0 0Y"Tick /t   Food /u"$
+   y@:@ 1( %2+:@ "   "$ :8+@$ 32' 6+@# %1-: );;
+   "/}"$]
+
+"The distance maps";
+"B: ( map -- )  start a rebuild: every cell the map reached last time goes back to";
+"   254, and its list is started again, empty: h and e at its start. Uses i";
+[B :2-@i! n@+:h!:e! 1( :i@=\ :@254%. 2+ 1);]
+"I: ( addr -- )  make the map cell at addr a goal: 0 steps, on the end of the list";
+[I 0{:}%. e@! 2e^;]
+"N: ( addr -- )  if the map cell at addr is open and not yet reached, give it d steps";
+"   and put it on the end of the list";
+[N :,254=( :d@%. e@! 2e^; 0)( ; 0)]
+"L: ( map -- )  the search: take each cell from the front of the list, and reach its";
+"   four neighbours with one step more, until the list is used up; then keep where";
+"   it ends in the cell before the map. A cell 253 steps away spreads no further,";
+"   so a step count never reaches 254";
+[L 1( h@e@=\ h@@ 2h^;
+      :,1+:d! 254<( :1+N :1-N :w@+N w@-N 0)( ; 0)
+   1) e@%2-!]
+"H: ( c -- flag )  true if c is food: a ripe mushroom (%) or a pile, 1 to 9";
+[H:37=%:48>%58<&|]
+"W: ( -- )  rebuild the maps that need it. The food map's goals are the food cells";
+"   that have food. The dig map's goals are the rocks still marked; going down the";
+"   list, it keeps those, writing them back from l (i is where the next goes), and";
+"   drops the rest: a rock dug since, a rock unmarked (whose cell is closed again,";
+"   255) and a second copy of a cell already a goal";
+[W v@1&( f@B b@:@:( 1( %2+:@ :a@+,H( f@+I 0)( ; 0) %1-: ) 0);; f@L 0)
+   v@2&( g@B l@:i! 1( :m@=\ :@ :a@+,
+         :42=( ; :g@+,( :i@! 2i^; g@+I 0)( ; 0) 0)(
+         :35-\ ; 255%g@+. 0)(
+         ;; 0)
+      2+ 1); i@m! g@L 0)
+   0v!]
+
+"Moving and acting: words the kinds' methods share. Each works on self, s";
+"T: ( a b -- c )  of two map cells' addresses, the one with fewer steps; a on a tie";
+[T{:}%{:}%,%,<(%0);]
+"Q: ( addr -- addr' )  of the four map cells around addr, the one with fewest steps";
+[Q:1+{:1-{:w@+{w@-}T}T}T]
+"J: ( map -- i )  the cell self should step to, down the map: the neighbour with";
+"   fewest steps, if it has fewer than self's cell; -1 if none has. Uses x";
+[J 1P@+:x! Q :,x@,<( x@-1P@+ 0)( ;1~ 0)]
+"M: ( i -- )  self moves to cell i. The cell it leaves shows what the world holds";
+"   there, and loses self from the occupancy map if self came there last; self";
+"   takes cell i in it. Any work on a rock is lost";
+[M 1P@ :o@+:, s@p@-=( 0%. 0)( ; 0) D :1P! o@+ s@p@-%. 0 3P!]
+"A: ( i -- )  eat a unit of food at cell i: a ripe mushroom goes bare, a pile gets";
+"   one smaller and a pile of 1 becomes floor. A cell left with no food has the";
+"   food map rebuilt";
+[A :a@+:, :37=( ;44 0)( 1- :48=( ;46 0) 0) :{%. }H0=( v@1|v! 0) D 1~u^;]
+"E: ( -- flag )  go for food: on a cell with food, eat a unit and leave true;";
+"   otherwise step down the food map, and leave false";
+[E 1P@ :a@+,H( A 1 0)( ; f@J :0<( ; 0)( M 0) 0 0)]
+"O: ( i -- )  work a tick on the rock at cell i, if it is still marked. The fifth";
+"   tick digs it: floor in the world, open in both maps, and both maps rebuilt";
+[O :a@+,42-( ; 0)(
+     1 3P^ 5<( ; 0)( :46%a@+. :254%f@+. :254%g@+. D 0 3P! v@3|v! 0) 0)]
+"K: ( addr -- )  hit the creature in the occupancy map's cell at addr, if any:";
+"   send it message 2. After the send, s is that creature";
+[K,:( p@+2G 0)()]
+"X: ( -- )  self dies: its cell shows the world again, it leaves the occupancy map";
+"   if it came there last, its kind's count goes down, and its slot is free";
+[X 1P@ :o@+:, s@p@-=( 0%. 0)( ; 0) D 1~s@@6+^; 0s@!]
+"V: ( kind i -- )  a new creature of that kind at cell i, in the first free slot of";
+"   the pool, with no hunger and no work; none if all 31 slots are taken. The search";
+"   for a slot leaves its address, or 0 past the last. Keeps s; uses j and x";
+[V j! x! s@{
+   p@ 1( 8+ :p@256+=:( %;0% 0)\ :@)
+   :( s! x@0P! j@1P! 0 2P! 0 3P! s@p@- j@o@+. 1 x@6+^; 0)()
+   }s!]
+
+"The tick";
+"U: ( -- )  one tick: every creature acts; a mushroom patch may ripen (one of the";
+"   first 40 food cells is picked at random); every creature is drawn; the status";
+"   line. Each pass over the pool skips the free slots";
+[U 1t^;
+   p@ 1( 8+ :@( :0G 0) :p@248+< );
+   40R :b@@<( 1+:+b@+@ :a@+:,44=( 37%. D 1u^; v@1|v! 0)( ;; 0) 0)( ; 0)
+   p@ 1( 8+ :@( :1G 0) :p@248+< );
+   S]
+
+"Main program";
+"The kinds, each its three methods, its count (0) and its name, then the list y";
+"of both, 2 first. The methods are anonymous blocks, run by G";
+2
+"Dwarf. Act: hunger first, and death above 300; then hungry, food; not, a rock to";
+"dig: next to one (the step down the dig map is a goal, 0), work on it, or else";
+"step toward one. Then hit the four cells around. Draw: @. Hit: nothing";
+[ 1 2P^ 300>:( "A dwarf starved."Z X 0)\
+  2P@60>( E( 0 2P! 0) 0)(
+     g@J :0<( ; 0)( :g@+,( M 0)( O 0) 0) 0)
+  1P@o@+ :1+K :1-K :w@+K w@-K]
+[ 1P@C 64']
+[ ]
+0"Dwarves"5F
+"Rat. Act: hunger first, and death above 100; then hungry, food, and after a meal";
+"1 in 2 to breed; not, a random step: 4R picks 1 or w, and + or -, and the step is";
+"taken if the cell is open (the food map has 255 where it is not). Draw: r.";
+"Hit: squashed 1 time in 4";
+[ 1 2P^ 100>:( "A rat starved."Z X 0)\
+  2P@25>( E( 0 2P! 2R( s@@1P@V 0) 0) 0)(
+     4R:1&( w@ 0)( 1 0)%2&(~0) 1P@+ :f@+,255-( M 0)( ; 0) 0)]
+[ 1P@C 114']
+[ 4R0=( "A rat was squashed."Z X 0)]
+0"Rats"5F
+3F y!
+
+"The world, w wide and 20 high: rock, with the edge a ring of +";
+64w! w@20*n!
+n@_a! 0 1( :a@+35%. 1+:n@<);
+0 1( :a@+43%. :n@+w@-a@+43%. 1+:w@<);
+0 1( :a@+43%. :w@+1-a@+43%. w@+:n@<);
+"The maps: each takes 2 bytes for where its list ends, the map, and 2 bytes a cell";
+"for its list, which starts empty";
+2_; n@_f! n@:+_; f@n@+f@2-!
+2_; n@_g! n@:+_; g@n@+g@2-!
+n@_o! 0 1( :o@+0%. 1+:n@<);
+256_p! 0 1( :p@+0%. 1+:256<);
+n@:+_:l!m!
+66_b! 0b@!
+0u! 0t! 0z! 0q!
+
+"The title, and the key that seeds the random numbers";
+"/{"$ 3 4Y"FORT: a micro fort, a trial for B8Script"$
+5 4Y"You don't steer the dwarves. Mark rock with m, and they dig it out when"$
+6 4Y"they aren't hungry. Rats eat the food and breed; dwarves squash them."$
+8 4Y"Press a key."$ 32767?%;r!
+
+"The start, a picture of 20 x 8 cells put at row 5, column 3 of the map. A character";
+"of it goes into the world as it is, but @ and r: each is a creature of that kind";
+"on floor. A * goes on the list of marked rocks; a food cell (food, or a bare patch)";
+"on the list of food cells, and its units into u";
+"########,%,#################%r%##################.############.......r..##########.5..........******##.....@@@....########.5......5...##########################"i!
+0 1( :i@+,k! :20/%5+w@*+3+d!
+      k@ :64=( ; y@2+@d@V 46k! 0)(
+         :114-\ ; y@4+@d@V 46k! 0)(
+         :42-\ ; d@m@! 2m^; 0)(
+         :44-\ ; d@b@:@1+:++! 1b@^; 0)(
+         H( k@37=( 1 0)( k@48- 0)u^; d@b@:@1+:++! 1b@^; 0) 0)
+      k@d@a@+.
+   1+:160<);
+"Both maps from the world: 255 where no one can go (#, * and +), else 254; then";
+"rebuild both";
+0 1( :d! a@+, :35=%:42=%43=|| 1&254+ :d@f@+. d@g@+. d@1+:n@<);
+3v! W
+
+"Draw the screen: the map a row at a time, the key to it, the keys, the creatures";
+"/{"$ 0 1( :w@/%;0=( :C 0) :a@+,' 1+:n@<);
+2 w@2+Y"@ dwarf"$ 3 w@2+Y"r rat"$ 4 w@2+Y"# rock"$ 5 w@2+Y"* rock to dig"$
+6 w@2+Y". floor"$ 7 w@2+Y"1-9 food"$ 8 w@2+Y"% mushroom"$ 9 w@2+Y", bare patch"$
+22 0Y"i j k l: cursor   m: mark rock to dig   Space: pause   q: quit"$
+p@ 1( 8+ :@( :1G 0) :p@248+< ); S
+9w@*17+c! c@C
+
+"The game: a steady frame of 200 ms that every key in it acts within, then a tick";
+"unless paused, the maps that need it rebuilt, and the cursor put back. Keys: i j k";
+"l move the cursor (not off the map); m marks a rock, or unmarks a marked one, if";
+"there is room on the list; Space pauses or goes on; q quits";
+1( 200 1( ? % :(
+      :105=( ; c@w@-:0<( ; 0)( c! 0) 0)(
+      :107-\ ; c@w@+:n@<( c! 0)( ; 0) 0)(
+      :106-\ ; c@w@/%;( 1~c^; 0) 0)(
+      :108-\ ; c@w@/%; w@1-<( 1c^; 0) 0)(
+      :109-\ ; c@a@+:,
+         :35=m@l@-n@:+<&( ;42%. c@m@! 2m^; v@2|v! 0)(
+         :42-\ ;35%. v@2|v! 0)(
+         ;; 0)
+         c@D 0)(
+      :32-\ ; 1z@-z! z@( "Paused."Z 0)( "Going on."Z 0) 0)(
+      :113-\ ; 1q! 0)(
+      ; 0)
+   0)() : ) ;
+   z@0=( U 0) W c@C
+q@0=)
+22 0Y"/}Bye."$

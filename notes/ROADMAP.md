@@ -21,7 +21,9 @@ big enough). Nothing open.
 
 ## Next
 
-Nothing planned. See Later.
+- **FORT, a micro fort trial** ([prompts/fort.md](prompts/fort.md); Robb, 2026-12-19): a tiny Dwarf
+  Fortress-like game in `experiments/fort/`, dwarves and rats as two kinds on the Objects kit, distance maps for
+  pathfinding, 80 × 24, real time. Its main result is the numbers, to decide whether a full game fits. Opus medium.
 
 ## Later
 
@@ -47,8 +49,8 @@ Nothing planned. See Later.
   interpreter and measure the cycles, then the spec, every interpreter, the web player and every program.
 - **The old copied-flag if/else idiom to `)(`** (Robb, 2026-12-16, after 1.0): in LIGHTS, HANGMAN, SUPERTRK, G2048,
   KLONDIKE, BATTLE, QUBIC, REVERSI and IDOL. A code change in each, with its tests.
-- **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way, such as a small
-  ecosystem of creature kinds. Deferred; Robb isn't sure he wants the ecosystem game (2026-12-17).
+- **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way. Robb chose a
+  micro Dwarf Fortress (2026-12-19); FORT, under Next, is its trial.
 - **The next emergent game** (2026-12-17): Robb is choosing, and will bring it up. Options laid out: WIRE
   (Wireworld: draw circuits from 4 cell kinds; gates, clocks, a computer), SAND (a powder toy: sand, water, fire,
   plant, wall), BURN (a forest fire with firebreaks and a score), WALKERS (Lemmings-like crowds steered with a few

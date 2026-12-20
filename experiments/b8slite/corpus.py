@@ -13,10 +13,13 @@ escapes are counted). It sorts each program into:
 
 Prints Markdown tables (CORPUS.md holds them, with notes on the hard ones).
 
-corpus/ is a copy of games/ and programs/, with the programs that can work on
-Lite rewritten for it. --run checks it: each copy must be the same as its
-original, or a rewrite with none of the forms Lite lacks that, run on Lite,
-prints what the original prints on ref.py with the same keys (KEYS).
+corpus/ holds the programs rewritten for Lite, at the same paths as their
+originals. --run checks each: it must have none of the forms Lite lacks and,
+run on Lite, print what the original prints on ref.py with the same keys
+(keys()). Some originals seed their random numbers with 32767?, the ms left
+when a key came; the rewrites count looks at the keyboard instead. ref.py's
+32767? is given that count as its rest (SeedRef), so both draw the same
+numbers.
 """
 import os
 import re
@@ -137,7 +140,10 @@ def table(rows):
 def keys():
     sys.path.insert(0, os.path.join(ROOT, 'B8Script-interpreters', 'testing'))
     from test_programs import HEX_IN, MON_IN, MON30_IN
-    from test_tweets import kingdom
+    from test_tweets import kingdom, blackjack, WW, lightr
+
+    def unseed(t, n):                   # a test_tweets.seeded() run, its seed n looks
+        return seed(n, t.keys[1:])
     return {
         'games/tweet140/LANDER.B8S': [b'0' * 21 + b'99998999996', b'0' * 26, b'0' * 27 + b'9',
                                       b'3456789' * 4 + b'0' * 20],
@@ -151,7 +157,31 @@ def keys():
         'programs/MANDEL.B8S': [b''],
         'programs/MON.B8S': [MON_IN, b'c000: 41 42\rc000\r\x08\x08C000.C003\r?\rq\r'],
         'programs/PI.B8S': [b'60\r', b'0\r', b'1\r', b'x'],
+        'programs/FORM.B8S': [b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r', b'\x1b', b'\t\t\t\t\t\t\t\r',
+                              b'abcdefghijkl\x08\x7f\t\t\t\t\tj j\t ', b'Al\tj\tj \tl\t \t\t ',
+                              b'\tjjjj \t\t\t\t llll \t\r'],
         'programs/SIEVE.B8S': [b'1\r', b'0\r', b'2x'],
+        'games/tweet140/HILO.B8S': [seed(4, b'64\r32\r16\r8\r4\r'), seed(1, b'100\r50\r25\r12\r6\r3\r2\r'),
+                                    b'k0\rk0\r', seed(300, b'99\r'), b'k\x03'],
+        'games/tweet140/HURKLE.B8S': [seed(23, b'32'), seed(23, b'0009952232'), seed(23, b'0009952233'),
+                                      b'k00k00', seed(1234, b'43')],
+        'games/tweet140/NIM.B8S': [seed(4, b'333333'), seed(1, b'333333'), b'k3', seed(1, b'333333') + b'k3',
+                                   seed(6, b'123123123')],
+        'games/tweet280/BLACKJCK.B8S': [unseed(blackjack(1, b'hs' * 8), 1), unseed(blackjack(1, b'h' * 30), 1),
+                                        unseed(blackjack(500, b'shshsh'), 500)],
+        'games/tweet280/HANGMN28.B8S': [seed(1, b'toggle'), seed(1, b'zqxjvw'), seed(1, b'toggle') + b'kTHREAD',
+                                        seed(23, b'aeiouRNST')],
+        'games/tweet280/MASTER28.B8S': [seed(64, b'1122\r3344\r5566\r1234\r4321\r'), seed(64, b'1111\r' * 10) + b'k',
+                                        seed(9, b'12\r1\x08\x0834567\r\x08\r65\x084\r' + b'6543\r' * 7)],
+        'games/tweet280/WORDY.B8S': [seed(16, WW[1].encode() + WW[0].upper().encode(), key=b'x'),
+                                     seed(1, b'sassyabcdeeeeeeqqqqqzzzzzrrrrr', key=b'x') + b'k',
+                                     seed(37, b'ABCDEfghijKLMNOpqrstUVWXYzzzzz')],
+        'games/tweet140/LIGHTS14.B8S': [lightr(k)[0] + lightr(k)[1] for k in (1, 2, 37, 50)] +
+                                       [lightr(23)[0] + b' 0' + lightr(23)[1].upper() + b'0'],
+        'games/tweet280/CHOMP.B8S': [b'34', b'2111', b'1027', b'4711213141'],
+        'games/tweet140/PIG.B8S': [b'r' + b''.join(seed(i % 7, key=b'r') for i in range(40)) + b'h',
+                                   b''.join(seed(5, key=b'r') * 3 + b'h' for _ in range(7)) + b'r',
+                                   b'h' * 3 + seed(12, key=b'r') + seed(7, key=b'h')],
         'programs/small/MANDEL31.B8S': [b''],
         'programs/small/MON30.B8S': [MON30_IN, b'c000: 41 42\rc000\r' + b'x' * 40 + b'\rq\r'],
     }
@@ -163,36 +193,76 @@ def keys():
 SKIP_FIRST_LINE = {'programs/MON.B8S', 'programs/small/MON30.B8S'}
 
 
+def seed(n, after=b'', key=b'k'):
+    """Keys for a seeded program: n looks that find no key, then key: the seed is n."""
+    return b'\0' * n + key + after
+
+
+def seedref():
+    from run import LiteRef
+    from ref import NeedKey
+
+    class SeedRef(LiteRef):
+        """32767? leaves the key and, as its rest, the looks that found none
+        before it, which is what the rewrites' poll loop counts."""
+        def key_cmd(self):
+            if not (self.ds and self.ds[-1] == 32767):
+                return super().key_cmd()
+            self.under = 's'
+            self.ip += 1
+            self.pop()
+            n = 0
+            while self.lk and self.lk[0] == 0:
+                self.lk.pop(0)
+                n += 1
+            if not self.lk:
+                raise NeedKey                   # the keys are used up: it waits
+            k = self.lk.pop(0)
+            if k == 3:
+                self.ctlc()
+            self.push(k)
+            self.push(n if k else 0)
+    return SeedRef
+
+
+def rewrites():
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'corpus')
+    out = []
+    for d, _, fs in sorted(os.walk(here)):
+        for f in sorted(fs):
+            if f.endswith('.B8S'):
+                out.append(os.path.relpath(os.path.join(d, f), here).replace(os.sep, '/'))
+    return out
+
+
 def confirm():
-    from run import run, LiteRef
+    from run import run
+    SeedRef = seedref()
     here = os.path.dirname(os.path.abspath(__file__))
     kk = keys()
-    bad = copies = 0
-    for name, orig in programs():
-        mine = os.path.join(here, 'corpus', name)
-        if not os.path.exists(mine):
-            print(f'{name}: no copy in corpus/')
+    bad = 0
+    names = rewrites()
+    for name in names:
+        lite = open(os.path.join(here, 'corpus', name), 'rb').read()
+        if not os.path.exists(os.path.join(ROOT, name)):
+            print(f'{name}: no original in games/ or programs/')
             bad += 1
             continue
-        lite = open(mine, 'rb').read()
-        if lite == orig:
-            copies += 1
-            continue
+        orig = open(os.path.join(ROOT, name), 'rb').read()
         if classify(scan(lite)) != 'as is' or name not in kk:
-            print(f'{name}: the copy differs, but ' +
-                  ('has forms Lite lacks' if name in kk else 'is not a checked rewrite (KEYS)'))
+            print(f'{name}: ' + ('has forms Lite lacks' if name in kk else 'has no keys to check it with'))
             bad += 1
             continue
         for k in kk[name]:
             o, how, _, _ = run(lite.decode('latin1'), k, limit=20_000_000_000, idle=1000)
-            ro = LiteRef(orig, k).run(maxsteps=100_000_000).decode('latin1')
+            ro = SeedRef(orig, k).run(maxsteps=100_000_000).decode('latin1')
             if name in SKIP_FIRST_LINE:
                 o, ro = o.split('\r\n', 1)[1], ro.split('\r\n', 1)[1]
             same = o == ro
             bad += not same
             print(f'{name} ({len(orig)} -> {len(lite)} bytes): keys {k[:14]!r}: '
                   f'{len(o)} bytes out, ' + ('the same' if same else 'DIFFERENT'))
-    print(f'{copies} copies the same as their originals; bad: {bad}')
+    print(f'{len(names)} rewrites; bad: {bad}')
     return bad
 
 

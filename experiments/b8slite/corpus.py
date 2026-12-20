@@ -7,9 +7,9 @@ escapes are counted). It sorts each program into:
 
   as is   none of them: it should run on Lite unchanged;
   easy    only forms with a direct emulation in Lite (CORPUS.md lists
-          them): ~ | ^ \\ /; /a-/z, _ and n~?;
-  hard    a form with none: / , a timed key read, a console escape, an
-          event, a hex load.
+          them): ~ | ^ \\ /; /a-/z, _, n~? and / ;
+  hard    a form with none: a timed key read, a console escape, an event,
+          a hex load.
 
 Prints Markdown tables (CORPUS.md holds them, with notes on the hard ones).
 
@@ -35,7 +35,7 @@ FORMS = [
     ('/x', '`/a`-`/z`', 'easy'),        # "..."$ x@# "..."$
     ('_', '`_`', 'easy'),               # h@%h@+h!, over a string or past the end
     ('n~?', '`n~?`', 'easy'),           # a line read: a word, into a string
-    ('/', '`/`', 'hard'),               # divide
+    ('/', '`/`', 'easy'),               # a divide word, D
     ('n?', '`n?` n>1', 'hard'),         # a timed key
     ('?', '`?` count not a literal', 'hard'),
     ('esc', '`` /{ /} /\\| /` /~ ``', 'hard'),
@@ -136,15 +136,31 @@ def table(rows):
 # (test_tweets.py, test_programs.py) and a few more.
 def keys():
     sys.path.insert(0, os.path.join(ROOT, 'B8Script-interpreters', 'testing'))
-    from test_programs import HEX_IN
+    from test_programs import HEX_IN, MON_IN, MON30_IN
+    from test_tweets import kingdom
     return {
         'games/tweet140/LANDER.B8S': [b'0' * 21 + b'99998999996', b'0' * 26, b'0' * 27 + b'9',
                                       b'3456789' * 4 + b'0' * 20],
+        'games/tweet140/RPS.B8S': [b'123123123', b'33323', b'33323k3', b'1' * 40 + b'k' + b'2' * 30],
+        'games/tweet280/KINGDOM.B8S': [kingdom(0), kingdom(0.5), b'500\r', b'500\rk',
+                                       b'2000\r' * 10 + b'k' + b'9999\r' * 3],
         'games/tweet280/NIM357.B8S': [b'1121111121212121', b'1121111121212121k', b'11' + b'31' * 6,
                                       b'3322113311'],
+        'games/tweet280/TICTAC.B8S': [b'1739', b'2938', b'5123', b'1234', b'9876', b'3x71'],
         'programs/HEXLOAD.B8S': [HEX_IN, b'abc\x08\x08x:\x08\r' + HEX_IN, b'x' * 100 + b'\r' + HEX_IN],
+        'programs/MANDEL.B8S': [b''],
+        'programs/MON.B8S': [MON_IN, b'c000: 41 42\rc000\r\x08\x08C000.C003\r?\rq\r'],
+        'programs/PI.B8S': [b'60\r', b'0\r', b'1\r', b'x'],
         'programs/SIEVE.B8S': [b'1\r', b'0\r', b'2x'],
+        'programs/small/MANDEL31.B8S': [b''],
+        'programs/small/MON30.B8S': [MON30_IN, b'c000: 41 42\rc000\r' + b'x' * 40 + b'\rq\r'],
     }
+
+
+# MON and MON30 first print where free memory starts, which differs between
+# builds (and on Lite): the comparison starts after that line, as
+# test_programs.py's does.
+SKIP_FIRST_LINE = {'programs/MON.B8S', 'programs/small/MON30.B8S'}
 
 
 def confirm():
@@ -168,8 +184,10 @@ def confirm():
             bad += 1
             continue
         for k in kk[name]:
-            o, how, _, _ = run(lite.decode('latin1'), k, limit=2_000_000_000, idle=1000)
-            ro = LiteRef(orig, k).run(maxsteps=50_000_000).decode('latin1')
+            o, how, _, _ = run(lite.decode('latin1'), k, limit=20_000_000_000, idle=1000)
+            ro = LiteRef(orig, k).run(maxsteps=100_000_000).decode('latin1')
+            if name in SKIP_FIRST_LINE:
+                o, ro = o.split('\r\n', 1)[1], ro.split('\r\n', 1)[1]
             same = o == ro
             bad += not same
             print(f'{name} ({len(orig)} -> {len(lite)} bytes): keys {k[:14]!r}: '

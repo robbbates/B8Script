@@ -33,7 +33,7 @@ Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
   `ref.py` too, which must give the same (known differences are listed at the end of its output).
 - `cpmtest.py` runs a few programs on real CP/M 2.2 in z80pack's cpmsim (see `cpmsim.py`).
 - `corpus.py` counts what each program in `games/` and `programs/` uses that Lite lacks; `CORPUS.md` has the result.
-  `corpus/` is a copy of both folders, with the four programs that can work on Lite rewritten for it;
+  `corpus/` is a copy of both folders, with the twelve programs that can work on Lite rewritten for it;
   `corpus.py --run` checks them against the originals on `ref.py`.
 
 Setup: `npm i -g asm80` and `pip install z80` (add `--break-system-packages` if pip asks).

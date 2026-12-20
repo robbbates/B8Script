@@ -16,8 +16,9 @@ Run on CP/M: `LITE NAME.B8S`
 | `"..."` push the text's address | `$` print it (`/` + c prints c with bit 6 cleared: `/M/J` is a new line) | `#` print signed | `'` print the character c ( c -- ) |
 | `1?` ( 1 -- key 1 ) or ( 1 -- 0 0 ), never waits | `0?` ( 0 -- key ) waits for a key | `` ` `` call machine code ( addr -- ) | |
 
-Not in Lite, and emulated instead: `|` (a+b-(a&b)), `~` (`0 x-`), `^`, `\`.
-Also not in Lite: `/` (divide).
+Not in Lite, and emulated instead: `|` (a+b-(a&b)), `~` (`0 x-`), `^`, `\`, `_` and `n~?`.
+`_` and `n~?` need space set aside: a string run once at the top level, or the memory past the end of the
+program's text (CORPUS.md shows both). Also not in Lite: `/` (divide).
 
 Ctrl-C ends a program, but only where it calls `1?` or `0?`: nothing else looks at the keyboard.
 `?` takes 0 or 1 only.
@@ -32,6 +33,8 @@ Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
   `ref.py` too, which must give the same (known differences are listed at the end of its output).
 - `cpmtest.py` runs a few programs on real CP/M 2.2 in z80pack's cpmsim (see `cpmsim.py`).
 - `corpus.py` counts what each program in `games/` and `programs/` uses that Lite lacks; `CORPUS.md` has the result.
+  `corpus/` is a copy of both folders, with the four programs that can work on Lite rewritten for it;
+  `corpus.py --run` checks them against the originals on `ref.py`.
 
 Setup: `npm i -g asm80` and `pip install z80` (add `--break-system-packages` if pip asks).
 Then: `bash build.sh && python3 tests.py` (prints `bad: 0` when all pass; `-v` lists them).

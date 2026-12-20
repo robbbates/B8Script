@@ -8,6 +8,8 @@ which the NUL at the program's end does) ends the run.
 
 run(text, keys) returns (output, how it ended, TOS, the cell under TOS).
 keys: bytes given out one per key check; a 0 byte means "no key yet".
+idle: once the keys are used up, stop after this many more key checks
+('waits'), as ref.py stops when it needs a key; None: never.
 LiteRef(text, keys) is ref.py (B8Script) given the keys the same way.
 """
 import os
@@ -22,7 +24,7 @@ COM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'),
 BDOS = 0xE406                       # where the jump at 0005h goes
 
 
-def run(text, keys=b'', limit=20_000_000):
+def run(text, keys=b'', limit=20_000_000, idle=None):
     m = z80.Z80Machine()
     mem = bytearray(65536)
     mem[0x100:0x100 + len(COM)] = COM
@@ -52,6 +54,11 @@ def run(text, keys=b'', limit=20_000_000):
             continue                    # end of each frame: carry on
         c = m.c
         if c == 6 and m.e == 0xFF:
+            if not keys and idle is not None:
+                idle -= 1
+                if idle < 0:
+                    how = 'waits'
+                    break
             m.a = keys.pop(0) if keys else 0
         elif c == 6:
             out.append(m.e)

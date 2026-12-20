@@ -6,14 +6,17 @@ text (strings, comments included, are stepped over whole, and only their
 escapes are counted). It sorts each program into:
 
   as is   none of them: it should run on Lite unchanged;
-  easy    only forms with a direct, local emulation in Lite;
-  hard    a form with none: / , a timed or line key read, a console escape,
-          an event, _ (the heap), a hex load.
+  easy    only forms with a direct emulation in Lite (CORPUS.md lists
+          them): ~ | ^ \\ /; /a-/z, _ and n~?;
+  hard    a form with none: / , a timed key read, a console escape, an
+          event, a hex load.
 
 Prints Markdown tables (CORPUS.md holds them, with notes on the hard ones).
---run runs each program found as is, and each easy one rewritten (REWRITES),
-on Lite, and the original on ref.py with the same keys: the outputs must be
-the same.
+
+corpus/ is a copy of games/ and programs/, with the programs that can work on
+Lite rewritten for it. --run checks it: each copy must be the same as its
+original, or a rewrite with none of the forms Lite lacks that, run on Lite,
+prints what the original prints on ref.py with the same keys (KEYS).
 """
 import os
 import re
@@ -30,12 +33,12 @@ FORMS = [
     ('\\', '`\\`', 'easy'),             # a ( ) around the rest of the block
     ('/;', '`/;`', 'easy'),             # /M/J
     ('/x', '`/a`-`/z`', 'easy'),        # "..."$ x@# "..."$
+    ('_', '`_`', 'easy'),               # h@%h@+h!, over a string or past the end
+    ('n~?', '`n~?`', 'easy'),           # a line read: a word, into a string
     ('/', '`/`', 'hard'),               # divide
     ('n?', '`n?` n>1', 'hard'),         # a timed key
     ('?', '`?` count not a literal', 'hard'),
-    ('n~?', '`n~?`', 'hard'),           # a line read: needs a buffer
     ('esc', '`` /{ /} /\\| /` /~ ``', 'hard'),
-    ('_', '`_`', 'hard'),
     ('ev', 'events `[0`-`[3`', 'hard'),
     ('hex', 'hex load', 'hard'),
     ('other', 'other', 'hard'),         # a byte Lite does not take outside strings
@@ -129,47 +132,53 @@ def table(rows):
         print(f'| {h} | {sum(1 for _, _, n, _ in rows if n[k])} | {", ".join(only)} |')
 
 
-# --run: each program found "as is", and each easy one rewritten here, runs
-# on Lite; the original runs on ref.py with the same keys (given as tests.py
-# gives them); the outputs must be the same.
-REWRITES = {
-    'games/tweet140/LANDER.B8S': [('"/;h/h v/v f/f ?"$', '"/M/Jh"$h@#" v"$v@#" f"$f@#" ?"$'),
-                                  ('" v/v"$', '" v"$v@#')],
-}
-KEYS = {
-    'games/tweet140/LANDER.B8S': [b'0' * 28, b'9' * 23, b'3456789' * 4 + b'0' * 20],
-}
+# --run: the keys each rewrite is checked with, from the B8Script test suites
+# (test_tweets.py, test_programs.py) and a few more.
+def keys():
+    sys.path.insert(0, os.path.join(ROOT, 'B8Script-interpreters', 'testing'))
+    from test_programs import HEX_IN
+    return {
+        'games/tweet140/LANDER.B8S': [b'0' * 21 + b'99998999996', b'0' * 26, b'0' * 27 + b'9',
+                                      b'3456789' * 4 + b'0' * 20],
+        'games/tweet280/NIM357.B8S': [b'1121111121212121', b'1121111121212121k', b'11' + b'31' * 6,
+                                      b'3322113311'],
+        'programs/HEXLOAD.B8S': [HEX_IN, b'abc\x08\x08x:\x08\r' + HEX_IN, b'x' * 100 + b'\r' + HEX_IN],
+        'programs/SIEVE.B8S': [b'1\r', b'0\r', b'2x'],
+    }
 
 
-def confirm(rows):
+def confirm():
     from run import run, LiteRef
-    bad = 0
-    for name, _, _, cl in rows:
-        if cl == 'hard' or cl == 'easy' and name not in REWRITES:
-            continue
-        orig = open(os.path.join(ROOT, name), 'rb').read().decode('latin1')
-        text = orig
-        for old, new in REWRITES.get(name, ()):
-            text = text.replace(old, new)
-        if classify(scan(text.encode('latin1'))) != 'as is':
-            print(f'{name}: the rewrite still has forms Lite lacks')
+    here = os.path.dirname(os.path.abspath(__file__))
+    kk = keys()
+    bad = copies = 0
+    for name, orig in programs():
+        mine = os.path.join(here, 'corpus', name)
+        if not os.path.exists(mine):
+            print(f'{name}: no copy in corpus/')
             bad += 1
             continue
-        for keys in KEYS.get(name, [b'']):
-            o, how, _, _ = run(text, keys, limit=1_000_000_000)
-            ro = LiteRef(orig.encode('latin1'), keys).run().decode('latin1')
+        lite = open(mine, 'rb').read()
+        if lite == orig:
+            copies += 1
+            continue
+        if classify(scan(lite)) != 'as is' or name not in kk:
+            print(f'{name}: the copy differs, but ' +
+                  ('has forms Lite lacks' if name in kk else 'is not a checked rewrite (KEYS)'))
+            bad += 1
+            continue
+        for k in kk[name]:
+            o, how, _, _ = run(lite.decode('latin1'), k, limit=2_000_000_000, idle=1000)
+            ro = LiteRef(orig, k).run(maxsteps=50_000_000).decode('latin1')
             same = o == ro
             bad += not same
-            print(f'{name} ({cl}, {len(text)} bytes on Lite): keys {keys[:12]!r}: '
+            print(f'{name} ({len(orig)} -> {len(lite)} bytes): keys {k[:14]!r}: '
                   f'{len(o)} bytes out, ' + ('the same' if same else 'DIFFERENT'))
-    print('bad:', bad)
+    print(f'{copies} copies the same as their originals; bad: {bad}')
     return bad
 
 
 if __name__ == '__main__':
-    rows = [(name, len(t), scan(t), None) for name, t in programs()]
-    rows = [(a, b, n, classify(n)) for a, b, n, _ in rows]
     if '--run' in sys.argv:
-        sys.exit(1 if confirm(rows) else 0)
-    else:
-        table(rows)
+        sys.exit(1 if confirm() else 0)
+    table([(name, len(t), scan(t), classify(scan(t))) for name, t in programs()])

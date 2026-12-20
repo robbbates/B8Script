@@ -1,6 +1,6 @@
 """Run a few B8S Lite programs on real CP/M 2.2, in z80pack's cpmsim.
 
-Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
+The cases are small programs, and the four rewrites in corpus/. Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
 CP/M boot disk, LITE.COM goes on B, the programs on C, and each runs as
 B:LITE Tn.B8S from C>. Keys are typed while it runs. Each output must equal
 run.py's (the model tests.py uses), and the run must end back at C>.
@@ -37,6 +37,19 @@ CASES = [
     ('"?"$ 0 1( ; 1?; :0= ) \'', b'B'),
     ("0?' 0?' 0?' \"no\"$", b'Hi\x03'),
     ('"a"$ 1( 1?;; 1) "no"$', b'\x03'),
+]
+
+
+def lite(name):
+    return open(os.path.join(HERE, 'corpus', name), 'rb').read().decode('latin1')
+
+
+# The rewrites in corpus/. The games never end: a Ctrl-C at their 0? ends them.
+CASES += [
+    (lite('games/tweet140/LANDER.B8S'), b'0' * 21 + b'99998999996\x03'),
+    (lite('games/tweet280/NIM357.B8S'), b'1121111121212121k\x03'),
+    (lite('programs/HEXLOAD.B8S'), b':03C020004869214B\r:00000001FF\r'),
+    (lite('programs/SIEVE.B8S'), b'2\r'),
 ]
 
 

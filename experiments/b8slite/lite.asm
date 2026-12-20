@@ -1,7 +1,7 @@
 ; =============================================================================
 ;  B8S Lite, stage 3
 ;  Z80, CP/M 2.2.   Usage:  LITE NAME.B8S
-;  Commands: 0-9 a-z A-Z [ ]  + - < = > &  : ; % { }  @ ! , .  ( ) )(  1?
+;  Commands: 0-9 a-z A-Z [ ]  + - * < = > &  : ; % { }  @ ! , .  ( ) )(  1?
 ;            " $ # '  `
 ;  Proper code is assumed: nothing is checked, and characters that are not
 ;  commands must not appear outside strings.
@@ -22,9 +22,10 @@
 ;  through TABLE and TABLE itself. The table holds only the low byte of each
 ;  address, so every one of those handlers must START in that page, and the
 ;  table must be whole in it: "next" then sets the page once for both.
-;  That page begins at h_drop, which the code before it ends on exactly at
-;  200h: if that code shrinks, h_drop slips into the page below and build.sh
-;  says so; move a routine (putc, say) up in front of "next" to push it back.
+;  That page begins at h_drop, which must not start below 200h: if the code
+;  before it shrinks too far, h_drop slips into the page below and build.sh
+;  says so. A piece of a TABLE handler that is only jumped to (as the false
+;  branch of ")" is) can be moved up in front of it to push it back.
 ; =============================================================================
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
@@ -39,6 +40,7 @@ start:  LD      SP,(BDOS+1)     ; the data stack starts at the top of memory
         XOR     A
         LD      (FCB+32),A      ; read from its first record
         LD      HL,PROG
+        PUSH    HL              ; (kept for the IP: see the POP BC below)
 ld1:    PUSH    HL
         EX      DE,HL
         LD      C,26            ; BDOS 26: the next record goes to DE
@@ -53,7 +55,8 @@ ld1:    PUSH    HL
         ADD     HL,DE           ; on to the next record's place
         JR      ld1
 ld2:    LD      (HL),0          ; end of file: a NUL ends the program
-        LD      BC,PROG         ; the IP starts at the program's first byte
+        POP     BC              ; the IP starts at the program's first byte:
+                                ; PROG, pushed before the loop
         LD      IY,RTOP         ; the return stack is empty
         LD      IX,next         ; for JP (IX)
         JP      (IX)
@@ -63,26 +66,25 @@ ld2:    LD      (HL),0          ; end of file: a NUL ends the program
 ; =============================================================================
 
 ; skip: the IP is just past an opener, "(" or "[": step past its matching
-; closer. E counts the levels still open; both kinds of bracket count.
+; closer. Both kinds of bracket count. skip calls itself at every opener it
+; meets and returns at every closer, so the closer that ends the first call
+; is the matching one. (Each level still open takes two bytes of the data
+; stack while the skip lasts.) An inner call comes back with a closer in A,
+; which the tests after the call let pass.
 ; Strings are stepped over whole, so a bracket in one is only text.
-skip:   LD      E,1
-sk1:    LD      A,(BC)
+skip:   LD      A,(BC)
         INC     BC
         CP      22h
         CALL    Z,skipstr       ; a string: step past it
-        CP      '('
-        JR      Z,sk2
-        CP      '['
-        JR      Z,sk2
         CP      ')'
-        JR      Z,sk3
+        RET     Z               ; a closer: this level is done
         CP      ']'
-        JR      NZ,sk1
-sk3:    DEC     E               ; a closer: one level closed
-        JR      NZ,sk1
-        RET                     ; the matching one
-sk2:    INC     E               ; an opener: one level deeper
-        JR      sk1
+        RET     Z
+        CP      '('
+        CALL    Z,skip          ; an opener: skip that whole level
+        CP      '['
+        CALL    Z,skip
+        JR      skip
 
 ; skipstr: the IP is just past an opening quote: step past the closing one.
 ; A "/" escapes the next character, so /" does not end the string.
@@ -99,7 +101,20 @@ skipstr:LD      A,(BC)
 ; pdec: print HL as an unsigned number. It divides by 10: the remainder is
 ; the last digit, and the quotient's digits are printed first, by calling
 ; pdec again on it (each call keeps its digit on the stack meanwhile).
-pdec:   CALL    div10           ; HL = HL / 10, A = the last digit
+; The division is long division, one bit at a time: each round shifts the
+; next bit of HL into A; when A reaches 10, 10 comes off it and a 1 goes
+; into the quotient, which fills HL from the bottom as the dividend leaves
+; from the top. Counts in D. It ends with HL = HL / 10, A = the last digit.
+pdec:   XOR     A
+        LD      D,16
+dv1:    ADD     HL,HL           ; the top bit of HL into the carry ...
+        RLA                     ; ... and into A
+        CP      10
+        JR      C,dv2
+        SUB     10
+        INC     L               ; a quotient bit
+dv2:    DEC     D
+        JR      NZ,dv1
         PUSH    AF
         LD      A,H
         OR      L
@@ -115,22 +130,6 @@ putc:   PUSH    BC
         CALL    BDOS
         POP     HL
         POP     BC
-        RET
-
-; div10: HL = HL / 10, A = the remainder. Long division, one bit at a time:
-; each round shifts the next bit of HL into A; when A reaches 10, 10 comes
-; off it and a 1 goes into the quotient, which fills HL from the bottom as
-; the dividend leaves from the top. Counts in D.
-div10:  XOR     A
-        LD      D,16
-dv1:    ADD     HL,HL           ; the top bit of HL into the carry ...
-        RLA                     ; ... and into A
-        CP      10
-        JR      C,dv2
-        SUB     10
-        INC     L               ; a quotient bit
-dv2:    DEC     D
-        JR      NZ,dv1
         RET
 
 ; =============================================================================
@@ -215,14 +214,25 @@ h_def:  PUSH    HL
         CALL    skip            ; past the matching "]"
         JR      h_drop          ; TOS comes back
 
+; The false branch of ")" (see h_close). It is here, and not with h_close,
+; to fill this page: the handlers TABLE points to must start in the next.
+cl1:    INC     IY              ; false: drop the block start
+        INC     IY
+cl2:    LD      A,(BC)
+        CP      '('
+        JR      NZ,op3          ; no else after it: carry on
+        INC     BC              ; an else: skip it, then look again
+        CALL    skip
+        JR      cl2
+
 ; A-Z: call the word: the return address (the IP) goes on the return stack,
 ; and the IP becomes the address in the letter's cell.
 ; The return address is put in HL, with TOS waiting on the data stack; then
 ; the code runs on into "{", which moves HL to the return stack and brings
-; TOS back.
-h_upper:PUSH    HL
-        LD      H,B             ; HL = the return address
-        LD      L,C
+; TOS back. (PUSH BC then EX (SP),HL: the IP goes on the data stack and
+; changes places with TOS, so HL = the IP and TOS waits on the stack.)
+h_upper:PUSH    BC
+        EX      (SP),HL         ; HL = the return address
         ADD     A,A             ; DE = the letter's cell
         LD      E,A
         LD      D,VARS / 256
@@ -256,9 +266,9 @@ h_open: LD      A,H
         OR      L               ; zero: the flag is false
         POP     HL              ; the next cell becomes TOS (POP keeps flags)
         JR      Z,op2
-enter:  PUSH    HL              ; the block start goes on the return stack:
-        LD      H,B             ; TOS waits on the data stack, HL = the IP,
-        LD      L,C             ; and "{" does the rest
+enter:  PUSH    BC              ; the block start goes on the return stack:
+        EX      (SP),HL         ; TOS waits on the data stack, HL = the IP
+                                ; (as in h_upper), and "{" does the rest
         JR      h_tor
 op2:    CALL    skip            ; the IP is now past the matching ")"
         LD      A,(BC)
@@ -274,18 +284,10 @@ op3:    JP      (IX)
 h_close:LD      A,H
         OR      L
         POP     HL
-        JR      Z,cl1
+        JR      Z,cl1           ; false: cl1 is above, before h_upper
         LD      C,(IY+0)        ; true: the IP goes back to the block start
         LD      B,(IY+1)
         JP      (IX)
-cl1:    INC     IY              ; false: drop the block start
-        INC     IY
-cl2:    LD      A,(BC)
-        CP      '('
-        JR      NZ,op3          ; no else after it: carry on
-        INC     BC              ; an else: skip it, then look again
-        CALL    skip
-        JR      cl2
 
 ; "!" ( n addr -- ) stores the cell n; "." ( c addr -- ) stores only the low
 ; byte of c. So "!" stores its high byte itself, steps back, puts n back on
@@ -353,9 +355,8 @@ ky1:    JP      (IX)
 
 ; 22h (a double quote) pushes the address of the text after it and steps past
 ; the closing quote.
-h_str:  PUSH    HL
-        LD      H,B             ; TOS = the text's address
-        LD      L,C
+h_str:  PUSH    BC              ; the IP goes on the stack and changes places
+        EX      (SP),HL         ; with TOS: TOS = the text's address
         CALL    skipstr
         JP      (IX)
 
@@ -368,6 +369,25 @@ h_sub:  POP     DE              ; "-"  DE = a, HL = b
         EX      DE,HL           ; HL = a, DE = b
         OR      A               ; clear the carry
         SBC     HL,DE           ; a - b
+        JP      (IX)
+
+; "*" ( a b -- a*b ): the low 16 bits, the same for signed and unsigned.
+; b's bits are taken from the top down, out of A and C: for each one the
+; sum in HL doubles, and a is added if the bit was 1. HL is not cleared
+; first: it still holds b, but 16 doublings push all of that out of the top.
+; B counts the bits, so the IP waits on the data stack.
+h_mul:  POP     DE              ; DE = a
+        PUSH    BC
+        LD      A,H             ; A and C = b
+        LD      C,L
+        LD      B,16
+mu1:    ADD     HL,HL           ; the sum doubles
+        SLA     C               ; b's top bit into the carry
+        RLA
+        JR      NC,mu2
+        ADD     HL,DE           ; a 1: add a
+mu2:    DJNZ    mu1
+        POP     BC
         JP      (IX)
 
 ; "=" ends in the compares' last step, which turns the carry into -1 or 0.
@@ -383,10 +403,9 @@ h_eq:   POP     DE              ; "="
 
 ; Signed compares. Flipping the sign bit of both numbers turns a signed
 ; compare into an unsigned one; then SBC sets the carry when HL < DE.
-h_lt:   POP     DE              ; "<"  DE = a, HL = b
-        EX      DE,HL           ; a < b: HL = a, DE = b
-        JR      cmp
-h_gt:   POP     DE              ; ">"  a > b is b < a: HL = b, DE = a already
+; ">" has HL = b, DE = a, so the carry is b < a.
+h_lt:   EX      (SP),HL         ; "<"  a < b is b > a: swap them, then as ">"
+h_gt:   POP     DE              ; ">"  HL = the top one, DE = the one under it
 cmp:    LD      A,H
         XOR     80h
         LD      H,A
@@ -454,7 +473,7 @@ NX:     EQU     0
 DG:     EQU     h_digit & 0FFh
 TABLE:  DB      h_store&0FFh, h_str&0FFh, h_num&0FFh, h_print&0FFh ; ! " # $
         DB      h_swap&0FFh, h_and&0FFh, h_emit&0FFh, h_open&0FFh ; % & ' (
-        DB      h_close&0FFh, NX, h_add&0FFh, h_cfetch&0FFh    ; ) * + ,
+        DB      h_close&0FFh, h_mul&0FFh, h_add&0FFh, h_cfetch&0FFh ; ) * + ,
         DB      h_sub&0FFh,  h_cstore&0FFh,  NX                ; - . /
         DB      DG, DG, DG, DG, DG, DG, DG, DG, DG, DG         ; 0-9
         DB      h_dup&0FFh,  h_drop&0FFh,  h_lt&0FFh           ; : ; <

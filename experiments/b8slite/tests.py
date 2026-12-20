@@ -20,6 +20,11 @@ chk('2 3+', tos=5); chk('10 3-', tos=7); chk('3 7-', tos=0xFFFC); chk('65535 1+'
 chk('3 5<', tos=0xFFFF); chk('5 3<', tos=0); chk('0 1- 1<', tos=0xFFFF); chk('0 1- 1>', tos=0)
 chk('1 0 1- >', tos=0xFFFF); chk('32767 1+ 0<', tos=0xFFFF); chk('2 2=', tos=0xFFFF); chk('2 3=', tos=0)
 chk('12 10&', tos=8); chk('65535 255&', tos=255); chk('4660 3855&', tos=0x0204)
+# * gives the low 16 bits, signed or unsigned
+chk('6 7*', tos=42); chk('0 5*', tos=0); chk('5 0*', tos=0); chk('1 12345*', tos=12345)
+chk('300 300*', tos=24464); chk('256 256*', tos=0); chk('255 257*', tos=65535); chk('32767 2*', tos=65534)
+chk('0 3- 4*', tos=0xFFF4); chk('4 0 3- *', tos=0xFFF4); chk('0 3- 0 4- *', tos=12)
+chk('9 6 7*', tos=42, nos=9); chk('2 3* 4* #', '24'); chk('[S:*] 12S#', '144')
 # stack
 chk('5:+', tos=10); chk('5 6;', tos=5); chk('1 2%', tos=1, nos=2); chk('7 8{1+}', tos=8, nos=8)
 # variables, memory

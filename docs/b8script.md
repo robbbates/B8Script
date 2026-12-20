@@ -48,7 +48,7 @@ A program is a byte string read left to right until a NUL byte. Each character a
 
 Operands follow written order: `a b -` is a − b. Effects are written `( before -- after )`, top on the right; `R:` marks the return stack.
 
-**Addresses point into the loaded program.** The interpreter loads the source text into memory and runs it in place, so the reading position is an ordinary memory address. String addresses from `"`, word addresses, block starts and return addresses all point into that loaded text. A program can read its own text with `@` and `,`, and even rewrite it with `!` and `.`.
+**Addresses point into the loaded program.** The interpreter loads the source text into memory and runs it in place, so the reading position is an ordinary memory address. String addresses from `"`, word addresses, block starts and return addresses all point into that loaded text. A program can read its own text with `@` and `,`, and even rewrite it with `!` and `.`, as long as the text it changes is never run or skipped again (see [How skipping works](#how-skipping-works)).
 
 **A program behaves the same everywhere.** The same program gives the same results on every implementation and in every [environment](implementing.md#environments) (runner, prompt or editor), except where this spec says a value is undefined or implementation-defined. The things a program must not rely on are collected under [Don't rely on](#dont-rely-on).
 
@@ -251,7 +251,7 @@ A flowchart of the skipper, and a worked example, are under [The skipper, step b
 
 **Brackets must balance.** Any text that may be skipped must balance by the skipper's count, and each opener must close with its own kind: `(` with `)`, `[` with `]`. Mixed kinds are unsafe. They balance for the skipper but run differently, and nothing useful comes of it. A checked build stops with `N` when a skip from `(` or `[` reaches NUL or reaches a closer of the wrong kind at its own level; an else that is passed over counts as a skip from its own `(`. A `\` that finds no closer still ends the program, as `1\` does.
 
-**A skip may be remembered.** The text of a running program doesn't change, so an implementation may remember where a skip from each place ended, and the next time skip there at once (the base and fast builds of the interpreters here do: see [Speed tiers](implementing.md#speed-tiers)). A program that changes its own text while it runs may then be skipped by the old text: that is unsafe.
+**A skip may be remembered.** Text that is run or skipped doesn't change, so an implementation may remember where a skip from each place ended, and the next time skip there at once (the base and fast builds of the interpreters here do: see [Speed tiers](implementing.md#speed-tiers)). A program that changes text that is run or skipped later may then be skipped by the old text: that is unsafe. Text that is never run or skipped again may be changed. So a string at the top level, run once, can serve as a buffer: once its `"` has run, the program may store into the bytes between its quotes.
 
 The digit after `[` is passed over like any other character: an event's definition is skipped as a word's is.
 
@@ -303,7 +303,7 @@ B8Script comes in two kinds of build. An **unchecked** build checks nothing, for
 |---|---|
 | Required | Everything in this spec, for programs that stay inside it |
 | Implementation-defined | Stack sizes beyond the 64 data cells and 64 return-stack entries every build has, heap start and limit, memory layout, starting values of variables and words, how often the break key is polled, the `n~?` details listed under `?`, system addresses, the machine-code contract, and which environments a build offers |
-| Unsafe (anything may happen in an unchecked build) | Data or return stack underflow or overflow, heap collision, stores outside the program's space, changing the program's own text while it runs, calling an undefined word, unclosed strings, printing an address with no closing quote, `[` not followed by a letter, a space or a digit 0 to 3, reserved bytes outside strings, dividing by zero, unbalanced or mismatched brackets, and anything machine code does |
+| Unsafe (anything may happen in an unchecked build) | Data or return stack underflow or overflow, heap collision, stores outside the program's space, changing program text that is run or skipped later, calling an undefined word, unclosed strings, printing an address with no closing quote, `[` not followed by a letter, a space or a digit 0 to 3, reserved bytes outside strings, dividing by zero, unbalanced or mismatched brackets, and anything machine code does |
 
 ### What a checked build adds
 

@@ -1,0 +1,149 @@
+"FORM for B8S Lite (B8Script's FORM, rewritten for Lite): a settings dialog of";
+"widgets, written with the Objects idiom (docs/idioms.md).";
+"It needs an ANSI console: Lite has no console escapes, so the program sends the";
+"ANSI sequences B8Script's ANSI builds send for /{ and /~ (/[ is ESC in both).";
+"Keys: Tab moves to the next widget, Esc cancels. In the name, type letters and";
+"Backspace deletes. On a number, a choice or a checkbox, l and j change it and Space";
+"steps it round. On a button, Space or Return presses it. Fits a 32 x 24 screen.";
+"How it works: docs/programs/FORM.md";
+
+"Variables";
+"  t  the widget list: each widget object, in Tab order";
+"  f  the widget with the focus, from 0   q  0 while the dialog runs, 1 OK, 2 cancel";
+"  s  self: the object whose method is running (set by G)";
+"  x n c k b v  the kinds: text, number, choice, checkbox, button, slider";
+"  h  the heap top: Lite has no heap, so the heap is the memory past the end of the";
+"     text, and h, set at the end of the program, is its next free byte. The main";
+"     program is a word, M, run after that.";
+
+"An object is a block of cells on the heap (h). Cell 0 is its kind, and the rest are its";
+"properties. A kind is a table of methods, one anonymous block per message. Every";
+"widget has the same properties, by number:";
+"  1 row   2 column   3 label   4 value   5 lowest value   6 highest value";
+"  7 extra: the text's buffer, the choice's names (5 characters each), or the";
+"    button's answer, which goes into q when it is pressed";
+"A text's value is its length, and its highest value the room in its buffer.";
+"The messages, by number: 0 draw ( -- )  1 key ( key -- )  2 show ( -- )";
+
+"Tables kit: F";
+"F: ( v1 ... vn n -- addr )  n cells on the heap holding the values, v1 in cell 0.";
+"   h@%h@+h! takes 2n bytes from the heap, as B8Script's _ does.";
+[F :2* h@%h@+h! % :2*{%}+ % 1( {2- :{!}} 1- :) ;]
+"Console kit: L Y";
+"L: ( -- )  new line";
+[L "/M/J"$]
+"Y: ( row col -- )  cursor to a row and column, both from 0: ESC [ row+1 ; col+1 H,";
+"   as B8Script's /~ sends it (ANSI counts from 1)";
+[Y "/[["$ % 1+# ";"$ 1+# "H"$]
+
+"The Objects idiom: G P. Needs F to make kinds and objects. Uses s.";
+"G: ( obj n -- )  send message n to obj: s becomes obj, and its kind's method n runs";
+"   in G's place, so the method's own ] returns to G's caller";
+[G % :s! @ % :++ @{]
+"P: ( n -- addr )  the address of property n of self, s";
+[P :+ s@+]
+
+"Routines";
+
+"The main program, all that follows, is the word M.";
+[M
+"W: ( i -- w )  widget i in the list";
+[W :+ t@+@]
+"T: ( addr n -- )  print n characters from addr; nothing for 0";
+[T :( 1( {:,' 1+} 1- :) 0) ;;]
+"H: ( c -- )  print c in the focus mark's place, two columns left of widget f";
+[H f@Ws! 1P@2P@2-Y ']
+"D: ( w -- )  draw widget w at its place";
+[D :s! 1P@2P@Y 0G]
+
+"The kinds: each is its methods for draw, key and show, made into a table with F";
+
+"Number: a value from its lowest to its highest. draw: the label and < value >";
+[ 3P@$ "< "$ 4P@# " >"$]
+"key: l and j change the value up to its highest or down to its lowest; Space adds 1,";
+"going round to the lowest. Each test is an if, with the next in its else. :{@+:}!";
+"adds to a property and leaves the new value, as B8Script's ^ does.";
+[ :108=( ; 4P@6P@<( 1 4P:{@+:}!; 0) 0)(
+      :106=( ; 4P@5P@>( 0 1- 4P:{@+:}!; 0) 0)(
+      :32=( ; 1 4P:{@+:}! 6P@>( 5P@4P! 0) 0)(
+      ; 0) 0) 0)]
+"show: the label and the value, on a line";
+[ 3P@$ 4P@# L]
+3F n!
+
+"Choice: a number shown as a name. It has the same properties as a number, and";
+"borrows its key method, cell 1 of the number's table. draw and show print the";
+"name: 5 characters at 5 times the value in the names";
+[ 3P@$ "< "$ 7P@4P@5*+ 5T " >"$]
+n@2+@
+[ 3P@$ 7P@4P@5*+ 5T L]
+3F c!
+
+"Checkbox: a number from 0 to 1, drawn as x or a blank and shown as off or on;";
+"it borrows the number's key too";
+[ "["$ " x"4P@+, ' "] "$ 3P@$]
+n@2+@
+[ 3P@$ "offon "4P@3*+ 3T L]
+3F k!
+
+"Slider: a number from 0 to 8 shown as a bar. It borrows the number's key and show";
+"draw: a # for each step of the value, a . for each step above it";
+[ 3P@$ "["$ "########"4P@T "........"6P@4P@- T "]"$]
+n@2+@
+n@4+@
+3F v!
+
+"Text: a line of up to its highest value in characters. draw: the text, then a .";
+"for each character of room left";
+[ 3P@$ "["$ 7P@4P@T ".........."6P@4P@- T "]"$]
+"key: Backspace (or DEL) deletes the last character, a printable character is added";
+"while there is room, anything else is ignored (below 32 or above 126: the sum of";
+"the two flags is negative if either is true)";
+[ :127=( ; 8 0)
+   :8=( ; 4P@( 0 1- 4P:{@+:}!; 0) 0)(
+      :32< {:126>} +0< 0=( 4P@6P@<( 7P@4P@+. 1 4P:{@+:}!; 0)( ; 0) 0)(
+      ; 0) 0)]
+"show: the label and the text, on a line";
+[ 3P@$ 7P@4P@T L]
+3F x!
+
+"Button: drawn as [ label ]. Space or Return puts its answer in q; it shows nothing";
+[ "[ "$ 3P@$ " ]"$]
+[ :32= % 13= +0<( 7P@q! 0)]
+[ ]
+3F b!
+
+"Main program";
+"The widgets: kind row column label value lowest highest extra, 8F each, then the list";
+x@ 3 4"Name   "0 0 10 10 h@%h@+h! 8F
+n@ 4 4"Level  "3 1 9 0 8F
+c@ 5 4"Colour "1 0 2"Red  GreenBlue "8F
+k@ 6 4"Sound  "1 0 1 0 8F
+k@ 7 4"Hints  "0 0 1 0 8F
+v@ 8 4"Volume "5 0 8 0 8F
+b@ 10 4"OK"0 0 0 1 8F
+b@ 10 12"Cancel"0 0 0 2 8F
+8F t!
+
+0q! 0f!
+"/[[H/[[J"$ 1 2Y "Game settings"$
+12 2Y "Tab: next   j l Space: change"$
+13 2Y "Return: press   Esc: cancel"$
+0 1( :W D 1+ :8<) ;
+62H
+
+"Each key: Tab moves the focus mark on, Esc cancels, any other is sent to the widget";
+"with the focus, which is then drawn again";
+1( 0?
+   :9=( ; 32H f@1+ :8=( ; 0 0) f! 62H 0)(
+      :27=( ; 2q! 0)(
+      f@W 1G f@W D 0) 0)
+   q@0=)
+
+"/[[H/[[J"$
+q@1=( 0 1( :W 2G 1+ :8<) ; 0)( "Cancelled."$ L 0)]
+
+"The heap: past the end of the text. The last string's address, plus 160, is past";
+"the rest of the text, the ^Z that pads CP/M's last record (127 at most) and the";
+"NUL that ends the program. Then the main program.";
+""160+ h! M

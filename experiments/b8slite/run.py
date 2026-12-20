@@ -8,14 +8,24 @@ which the NUL at the program's end does) ends the run.
 
 run(text, keys) returns (output, how it ended, TOS, the cell under TOS).
 keys: bytes given out one per key check; a 0 byte means "no key yet".
+idle: once the keys are used up, stop after this many more key checks
+('waits'), as ref.py stops when it needs a key; None: never.
+LiteRef(text, keys) is ref.py (B8Script) given the keys the same way.
 """
+import os
+import sys
 import z80
 
-COM = open('LITE.COM', 'rb').read()
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                '..', '..', 'B8Script-interpreters', 'testing'))
+from ref import Ref  # noqa: E402
+
+COM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'), 'rb').read()
 BDOS = 0xE406                       # where the jump at 0005h goes
+LAST = {}                           # the last run's clock cycles, in 'ticks'
 
 
-def run(text, keys=b'', limit=20_000_000):
+def run(text, keys=b'', limit=20_000_000, idle=None):
     m = z80.Z80Machine()
     mem = bytearray(65536)
     mem[0x100:0x100 + len(COM)] = COM
@@ -32,17 +42,25 @@ def run(text, keys=b'', limit=20_000_000):
     m.sp, m.pc = 0xE400, 0x100
     dma, rec, out, ticks = 0x80, 0, bytearray(), 0
     while True:
-        m.ticks_to_stop = limit
+        chunk = min(limit - ticks, 1 << 30)     # (the emulator's count is 32 bits)
+        m.ticks_to_stop = chunk
         m.run()
-        ticks += limit - m.ticks_to_stop
+        ticks += chunk - m.ticks_to_stop
         if ticks >= limit:
             how = 'timeout'
             break
         if m.pc == 0:
             how = 'end'
             break
+        if m.pc != BDOS:                # the emulator's run also stops at the
+            continue                    # end of each frame: carry on
         c = m.c
         if c == 6 and m.e == 0xFF:
+            if not keys and idle is not None:
+                idle -= 1
+                if idle < 0:
+                    how = 'waits'
+                    break
             m.a = keys.pop(0) if keys else 0
         elif c == 6:
             out.append(m.e)
@@ -65,4 +83,37 @@ def run(text, keys=b'', limit=20_000_000):
         m.pc = m.memory[sp] | m.memory[sp + 1] << 8
         m.sp = sp + 2
     sp = m.sp + 2                   # (RST 0 pushed a return address)
+    LAST['ticks'] = ticks
     return out.decode('latin1'), how, m.hl, m.memory[sp] | m.memory[sp + 1] << 8
+
+
+class LiteRef(Ref):
+    """ref.py with the keys given as Lite takes them, and the peak depth of
+    the return stack kept."""
+
+    def __init__(self, prog, keys):
+        super().__init__(prog, filepad=True)       # a CP/M file: ^Z-padded
+        self.lk = list(keys)
+        self.wait0 = False
+        self.peak = 0
+
+    def look(self):
+        return 0                                    # the break polls
+
+    def key_cmd(self):
+        self.wait0 = bool(self.ds) and self.ds[-1] == 0
+        return super().key_cmd()
+
+    def getk(self, typed=True):
+        while self.lk:
+            k = self.lk.pop(0)
+            if k == 3:
+                self.ctlc()                         # ends the run: [1 is unset
+                return None
+            if k or not self.wait0:
+                return k
+        return 0                                    # no more keys
+
+    def step(self):
+        super().step()
+        self.peak = max(self.peak, len(self.rs))

@@ -1,0 +1,101 @@
+"TIC-TAC-TOE for B8S Lite (B8Script's tweet, rewritten for Lite). An opponent that can't be beaten: the";
+"computer is O and opens in the centre; you are X. Press 1 to 9 for the cells,";
+"row by row from the top left. The best you can do is a draw. At the end it says";
+"draw or I win. A key that is not 1 to 9 passes your turn.";
+
+"Variables";
+"  m  the board of the player to move, e  the other's: each is 9 bits, one a cell";
+"     (cell 1 is bit 0 with value 1, up to cell 9 with value 256). In play m is";
+"     the computer's (O) and e is yours (X).";
+"  w  the board W is testing   v  a search's best score, worked out by N";
+"  Scores: -1 a win for the player to move, 0 a draw, 1 a loss; lower is better.";
+
+"Routines";
+
+"O: ( a b -- a|b )  OR, as a + b - (a&b). {:}%{:}% copies the pair.";
+[O {:}%{:}% & {+}-]
+
+"V: ( acc line -- acc' )  the flag acc, or (the line is wholly in w). Both are";
+"   flags, 0 or -1, so their OR is their sum below 0.";
+[V :w@&= +0<]
+
+"W: ( board -- flag )  true if the board holds any of the 8 lines: the three rows";
+"   (7, 56, 448), the three columns (73, 146, 292) and the two diagonals (273, 84).";
+[W w! 0 7V 56V 448V 73V 146V 292V 273V 84V]
+
+"T: ( -- )  swap the two boards, to look at the position from the other side.";
+[T m@e@ m!e!]
+
+"N: ( -- move )  the search, negamax, for the player to move (the board m). It";
+"   leaves the best move, a cell's value, on the stack, and its score in v.";
+"   f is the free cells: 511 less the cells taken (m | e). The stack under the";
+"   loop is: best move, f. The loop runs only while f has a cell left, and";
+"   never looks at a taken one (a test per cell would cost a block, and so a";
+"   return cell, at every level of the search):";
+"     - c, the lowest free cell, is f & -f (::0%-&). f less c goes back under it";
+"       (:{-}), so the stack is: best move, f', c.";
+"     - add c to m; W tests the new m. If it is a win, the move scores the flag,";
+"       -1, with no search.";
+"     - otherwise v is parked on the return stack, T swaps the players, N is";
+"       called (the child's best move is dropped), the score is the child's v";
+"       negated (0v@-), T swaps back and the old v is stored again.";
+"     - take c off m. If the score is below v, it is stored in v and c replaces";
+"       the best move (%{%;} drops the old one from under f'); else (the )( )";
+"       the score and c are dropped.";
+"   The loop goes on while f' still has cells and v is not -1: it stops at the";
+"   first winning move. v starts at 2, beyond any score. After the loop f' is";
+"   dropped, and if v is still 2 (no free cell: a draw) it becomes 0. The";
+"   expression v & (v < 2) does that.";
+[N 2v! 0 511 m@e@O - :(
+      ::0%-& :{-}
+      :m@O :m! W
+      :0=( ; v@{ T N; 0v@- T }v! 0)
+      % :m@%- m! %
+      :v@<( v! %{%;} 0)( ;; 0)
+      :v@ 0 1- > &);
+   v@ :2< & v!]
+
+"D: ( -- )  draw the board. For each cell, c = 1 to 256: before cells 1, 4 and 7";
+"   (c & 73) print a new line. The character is 46 (.), plus 33 if the cell is in";
+"   m (79, O), plus 42 if it is in e (88, X).";
+[D 1:(
+      :73&( "/M/J"$ 0)
+      : :m@& 0> 33& % e@& 0> 42& + 46+ '
+      :+ :512<) ;]
+
+"Q: ( a b -- q r )  B8Script's / (Lite has none): a divided by b, the quotient";
+"   rounded toward 0, and the remainder, which has a's sign, on top. The signs";
+"   come off, an unsigned divide runs, and they go back: the quotient is negated";
+"   if a and b differ in sign, the remainder if a is negative. The unsigned";
+"   divide is long division, one bit a step: S, 16 times, on ( d q r ), with q";
+"   starting as the dividend and r as 0. About 136,000 Z80 cycles.";
+"S: ( d q r -- d q r )  one step: the top bit of q moves into r (r doubles, plus 1";
+"   if q is negative) and q doubles; then if r >= d, unsigned, d comes off r and 1";
+"   goes into q. An unsigned compare is a signed one with 32768 added to both,";
+"   which flips their top bits. {%:{%}}% copies d to the top.";
+[S :+%:0<{:+%}- {%:{%}}%{:32768+}32768+< 0=( {%:{%}}%- %1+% 0)]
+[Q %:0<{ %:0<}:{ =0={ :0<(0%-0) %:0<(0%-0) 0SSSSSSSSSSSSSSSS {%;} }(%0%-%0) }(0%-0)]
+
+"Main program";
+
+"The start: you have no cells; the computer has the centre, cell 5 (value 16).";
+0e! 16m!
+
+"The game is one loop, a round a pass: four rounds, the count (4) on the stack.";
+"  Each round:";
+"  1. Draw the board.";
+"  2. Your move: a key, less 48, is a digit d. If it is 0, the move is 0, and";
+"     nothing is added. Otherwise a loop doubles 1 d times and halves the";
+"     result: 2^(d-1), the cell's value. It is added to e. (You may take a";
+"     cell that is not free; the game does not stop you.)";
+"  3. The computer's move: N, then add its result to m. If W says it has a line,";
+"     the loop ends: its flag 0, with the count (not 0) left under it.";
+"  4. Else the count goes down by 1. The loop goes on while it is not 0.";
+4:( D
+   1 0? 48- :( % :+ % 1- :) ; 2Q; e@O e!
+   N m@O :m! W 0=(
+   1- : 0)( 0 0) )
+
+"The end: draw the board. A loop ended by a win leaves the count (not 0) on the stack:";
+"  then print I win; else print draw. The word is chosen, then printed.";
+D " draw" %( ; " I win" 0) $

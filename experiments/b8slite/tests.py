@@ -58,6 +58,16 @@ chk('[W 5i! 1( i@# i@1-:i! ) ] W', '54321')
 # 1?: a key leaves ( key 1 ), none leaves ( 0 0 ); a loop waits
 chk('1?', tos=1, nos=65, keys=b'A'); chk('1?', tos=0, nos=0)
 chk('0 1( ; 1?; :0= )', tos=66, keys=b'\0\0\0B')
+# 0? waits for a key and leaves only the key
+chk('7 0?', tos=65, nos=7, keys=b'A'); chk('7 0?', tos=66, nos=7, keys=b'\0\0\0B'); chk("0?' 0?'", 'Hi', keys=b'H\0i')
+# Ctrl-C (03h) at 1? or 0? ends the program, with nothing more printed
+chk('"a"$ 1( 1?;; "b"$ 1) "c"$', 'abb', keys=b'\0\0\3')
+chk('"a"$ 1?;; "c"$', 'a', keys=b'\3'); chk('"a"$ 0?; "c"$', 'a', keys=b'\0\3')
+chk("1?;' 1?;' 1?;'", 'AB', keys=b'AB\3')
+# [ and a space pushes the body's address (an anonymous block) and skips it;
+# stored in a word's cell (A's is 64 below a's), it can be called
+chk('7 [ "no"$] ;', '', tos=7); chk('[ "in"$] a64-! A A', 'inin'); chk('5 [ 1+] a64-! A A', tos=7)
+chk('[ [ "x"$] ( ) ] ; "ok"$', 'ok'); chk('9 [ ] [ ]%-', tos=4, nos=9)
 # `: call machine code. The code here adds 1 to the cell under its return
 # address: POP DE / POP HL / INC HL / PUSH HL / PUSH DE / RET, poked as cells.
 chk('"xxxxxx"m! 57809 m@! 58659 m@2+! 51669 m@4+! 5 m@` ', tos=6)

@@ -10,21 +10,24 @@ Run on CP/M: `LITE NAME.B8S`
 
 | | | | |
 |---|---|---|---|
-| `0`-`9` number | `a`-`z` variable's address | `A`-`Z` call word | `[X ... ]` define word X (`[x` stores the body's address in variable x) |
+| `0`-`9` number | `a`-`z` variable's address | `A`-`Z` call word | `[X ... ]` define word X (`[x` stores the body's address in variable x; `[` and a space pushes it) |
 | `+ - * &` | `< = >` signed, true is -1 | `: ; %` dup, drop, swap | `{ }` to / from the return stack |
 | `@ !` fetch, store a cell | `, .` fetch (0-255), store a byte | `( )` enter if true, repeat if true | `)(` else |
 | `"..."` push the text's address | `$` print it (`/` + c prints c with bit 6 cleared: `/M/J` is a new line) | `#` print signed | `'` print the character c ( c -- ) |
-| `1?` ( 1 -- key 1 ) or ( 1 -- 0 0 ), never waits | `` ` `` call machine code ( addr -- ) | | |
+| `1?` ( 1 -- key 1 ) or ( 1 -- 0 0 ), never waits | `0?` ( 0 -- key ) waits for a key | `` ` `` call machine code ( addr -- ) | |
 
-Not in Lite, and emulated instead: `0?` (loop on `1?`), `|` (a+b-(a&b)), `~` (`0 x-`), `^`, `\`.
+Not in Lite, and emulated instead: `|` (a+b-(a&b)), `~` (`0 x-`), `^`, `\`.
 Also not in Lite: `/` (divide).
+
+Ctrl-C ends a program, but only where it calls `1?` or `0?`: nothing else looks at the keyboard.
+`?` takes 0 or 1 only.
 Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
 
 ## Files
 
 - `lite.asm` the source (asm80 syntax); `build.sh` assembles it to `LITE.COM` and
   checks the two layout rules (every handler TABLE points to starts in one page;
-  TABLE is whole in that same page).
+  TABLE is at 21h in that same page).
 - `run.py` a small CP/M model on the `z80` emulator package; `tests.py` the tests.
 
 Setup: `npm i -g asm80` and `pip install z80` (add `--break-system-packages` if pip asks).
@@ -32,4 +35,4 @@ Then: `bash build.sh && python3 tests.py` (prints `bad: 0` when all pass; `-v` l
 
 ## Size
 
-511 bytes. **512 is a hard limit.**
+512 bytes: the hard limit, with none to spare.

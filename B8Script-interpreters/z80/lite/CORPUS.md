@@ -79,12 +79,12 @@ and in a random state `255&` and `3&` give the same for 128 and −128.
 | games/FIFTEEN.B8S | 955 | hard | 3 | 7 |  | 13 | 2 | 1 |  | 4 |  |  |  | 9 | 2 |  |
 | games/G2048.B8S | 1401 | hard | 5 | 23 | 6 | 10 |  | 3 |  | 3 |  |  |  | 6 | 1 |  |
 | games/GREED.B8S | 1124 | hard |  | 10 | 1 | 14 | 1 | 1 |  | 3 |  |  |  | 5 | 1 |  |
-| games/HANGMAN.B8S | 1214 | hard |  | 8 |  | 8 | 1 | 1 |  | 3 |  |  |  | 2 | 1 |  |
-| games/IDOL.B8S | 13513 | hard | 41 | 43 | 74 | 7 | 1 | 7 | 2 | 7 | 77 |  |  | 11 | 4 |  |
+| games/HANGMAN.B8S | 1212 | hard |  | 8 |  | 8 | 1 | 1 |  | 3 |  |  |  | 2 | 1 |  |
+| games/IDOL.B8S | 13503 | hard | 41 | 43 | 74 | 7 | 1 | 7 | 2 | 7 | 77 |  |  | 11 | 4 |  |
 | games/INVADERS.B8S | 2369 | hard | 8 | 28 | 12 | 5 | 3 | 7 |  | 3 |  | 3 | 1 | 26 | 2 |  |
-| games/KLONDIKE.B8S | 2263 | hard | 7 | 18 | 11 | 26 | 2 | 8 |  | 5 |  |  |  | 10 | 1 |  |
+| games/KLONDIKE.B8S | 2261 | hard | 7 | 18 | 11 | 26 | 2 | 8 |  | 5 |  |  |  | 10 | 1 |  |
 | games/LIFE.B8S | 325 | hard |  | 6 |  | 1 | 1 | 2 |  | 1 |  |  |  | 4 | 2 |  |
-| games/LIGHTS.B8S | 1117 | hard | 2 | 13 | 1 | 13 | 4 | 2 |  | 3 |  |  |  | 10 | 1 |  |
+| games/LIGHTS.B8S | 1115 | hard | 2 | 13 | 1 | 13 | 4 | 2 |  | 3 |  |  |  | 10 | 1 |  |
 | games/MASTER.B8S | 594 | hard |  | 11 |  | 9 | 3 | 2 |  | 3 |  |  |  | 1 | 1 |  |
 | games/MAZE3D.B8S | 2202 | hard | 5 | 11 | 6 | 9 | 7 | 11 |  | 3 |  |  |  | 23 | 2 |  |
 | games/MERCHANT.B8S | 1826 | hard | 7 | 16 | 7 | 7 | 4 | 4 |  | 6 |  |  |  | 3 | 1 |  |
@@ -119,7 +119,7 @@ and in a random state `255&` and `3&` give the same for 128 and −128.
 | programs/B8SCALC.B8S | 5732 | hard | 16 | 54 | 33 | 24 | 2 | 10 |  | 13 |  | 2 |  | 27 | 2 |  |
 | programs/EVENTS.B8S | 2397 | hard |  | 4 | 1 | 74 | 4 | 1 |  | 3 |  |  |  | 28 | 6 |  |
 | programs/FORM.B8S | 1049 | hard | 2 | 5 | 5 | 1 |  | 2 |  | 1 | 14 |  |  | 3 |  |  |
-| programs/TINYBAS.B8S | 3764 | hard | 17 | 62 | 15 | 5 |  | 4 |  | 1 | 1 |  |  |  | 1 | 1 |
+| programs/TINYBAS.B8S | 3760 | hard | 17 | 62 | 15 | 5 |  | 4 |  | 1 | 1 |  |  |  | 1 | 1 |
 | programs/cpm/HEXDUMP.B8S | 885 | hard | 2 | 6 | 4 | 6 | 2 | 4 | 1 | 1 |  |  |  | 5 |  | 1 |
 | programs/cpm/LEDIT.B8S | 1949 | hard | 3 | 8 | 20 | 14 |  | 7 | 3 | 1 |  |  |  |  | 1 | 7 |
 

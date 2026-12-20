@@ -458,6 +458,8 @@ The version is the high byte of the [version-and-flags cell](#memory-heap-and-ma
 
 This spec is version 1.0, and it is frozen.
 
+- Dec 19, 2026: changing program text is unsafe only for text that is run or skipped later, so a string at the top level, run once, may serve as a buffer. This only allows more programs; no interpreter changed, and the version byte stays 0.
+
 **A 1.x only adds.** A later 1.x gives new meanings only to what this spec calls unsafe (a reserved byte, a reserved escape, `[` and a character it doesn't take, an event digit kept for later), so a program written for any earlier 1.x still runs on it. Anything that would change what a correct program does waits for 2.0. A program that needs a later 1.x checks that the version is at least the one it needs: `0_2+@256/; 1<( "Needs 1.1"$ 0)( ... 0)` runs the program in the second block only from version 1 on.
 
 [↑ Back to top](#b8script-spec)

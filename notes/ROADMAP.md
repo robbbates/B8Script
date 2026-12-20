@@ -104,7 +104,8 @@ Under discussion, nothing decided unless the note says so:
   return-stack entries; `1?` never waits. 23 corpus programs in `lite/` (the originals untouched), with `corpus.py --run`
   as Lite's own check; a section in implementing.md, README mentions, a web player menu group. Decided: Lite stays
   experimental and stands alone, outside every B8Script test and check (Robb). The spec (Robb): changing program text is unsafe only for text run or skipped later, so a string at
-  the top level, run once, is a safe buffer; no interpreter changed.
+  the top level, run once, is a safe buffer; no interpreter changed; a dated note under the spec's Versions (Robb).
+  The web player shows "Running" while a program polls `1?`: left as built (Robb).
 - 2026-12-19: PR 161, **FORT, a micro fort trial** (`experiments/fort/`): dwarves and rats on the Objects kit,
   distance maps, 80 × 24, real time. 2,855 bytes; heap 10,848 at 64 wide, 5,728 at 32. A creature's tick about
   66,000 cycles on the Z80 base build; a map rebuild 25,600 a cell reached. A third kind (a cat, 117 bytes) went in

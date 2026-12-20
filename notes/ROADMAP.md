@@ -12,7 +12,8 @@ Nothing.
 Robb wants to try every program the Duet stages build (2026-12-15). The coordinator adds each one here when it lands,
 reminds him, and takes it off when he has played it.
 
-Nothing: Robb has played every program (2026-12-16).
+- **FORT** (`experiments/fort/`, PR 161): a trial, 80 × 24; `i j k l` cursor, `m` marks rock, Space pauses, `q` quits.
+  Expect it to stall on the map rebuilds once the dwarves dig wide (the trial's main finding).
 
 ## To review with Robb
 
@@ -21,9 +22,7 @@ big enough). Nothing open.
 
 ## Next
 
-- **FORT, a micro fort trial** ([prompts/fort.md](prompts/fort.md); Robb, 2026-12-19): a tiny Dwarf
-  Fortress-like game in `experiments/fort/`, dwarves and rats as two kinds on the Objects kit, distance maps for
-  pathfinding, 80 × 24, real time. Its main result is the numbers, to decide whether a full game fits. Opus medium.
+Nothing planned. See Later.
 
 ## Later
 
@@ -49,8 +48,15 @@ big enough). Nothing open.
   interpreter and measure the cycles, then the spec, every interpreter, the web player and every program.
 - **The old copied-flag if/else idiom to `)(`** (Robb, 2026-12-16, after 1.0): in LIGHTS, HANGMAN, SUPERTRK, G2048,
   KLONDIKE, BATTLE, QUBIC, REVERSI and IDOL. A code change in each, with its tests.
-- **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way. Robb chose a
-  micro Dwarf Fortress (2026-12-19); FORT, under Next, is its trial.
+- **FORT, what next** (`experiments/fort/README.md`, 2026-12-19): the trial (a micro Dwarf Fortress, Robb's choice
+  for the game built on objects) found the creatures affordable (about 11 a 200 ms frame on the Z80 base build) and
+  the distance maps not: 25,600 cycles a cell reached, so seconds on a map dug open. Its options to make them
+  cheaper: A a tighter search, B a rebuild spread over frames, C a new goal added in place, D a step cap, E fewer
+  triggers, F a built-in search (a language change). The stage recommends A and B as the next measurement, then C.
+  At 64 wide the fuller game's heap doesn't fit beside its program; at 32 it does. Every word and variable letter
+  is in use.
+- **B8S Lite, what's open** (2026-12-19): a Lite mode for the web player, stopping on commands Lite lacks (deferred,
+  Robb); a VTL-style editor for Lite, about 100 bytes (Robb is thinking about it, not decided).
 - **The next emergent game** (2026-12-17): Robb is choosing, and will bring it up. Options laid out: WIRE
   (Wireworld: draw circuits from 4 cell kinds; gates, clocks, a computer), SAND (a powder toy: sand, water, fire,
   plant, wall), BURN (a forest fire with firebreaks and a score), WALKERS (Lemmings-like crowds steered with a few
@@ -65,6 +71,7 @@ Small items, none of them language changes.
 
 | Item | Where it stands |
 |---|---|
+| **Programs with a Lite version** | A change to a program in `games/` or `programs/` that has a version in `lite/` updates that version too, or `corpus.py --run` flags it (Robb, 2026-12-19). The Lite versions: 15 tweets, FORM, HEXLOAD, MANDEL, MON, PI, SIEVE, MANDEL31, MON30 |
 | **Speed ratios** | Not re-measured since PR 54 (`^`/`~`) and PR 53 (case ladder); [benchmarks.md](../docs/benchmarks.md) says so. Re-measure when convenient |
 | **6809 fast build size** | Fusing `^` with each variable (PR 54) added about 702 bytes to the 6809 fast builds (the 6502 fast +260, the Windows fast .EXEs +512 to +1024). Decide whether the fusion is worth it there, or fuse less |
 | **Storage in implementing.md** | Docs only: a Storage section. Every build can load by paste and save by printing; optional storage routines a porter supplies, used by ^R and ^W when present |
@@ -89,13 +96,23 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-19: PRs 162-167, **B8S Lite (experimental)**, built outside the coordinator (Robb): a 508-byte Z80 CP/M
+  interpreter for a subset of B8Script, in `B8Script-interpreters/z80/lite/`, with 379 tests against `ref.py`, a CP/M
+  model and `cpmtest.py`. The rule: every Lite program runs unchanged on B8Script, not the other way round; nothing
+  is checked. Lite has `0-9 a-z A-Z [X ] + - * / & < = > : ; % { } @ ! , . ( ) )( 1? ' " $ #` and `` ` ``, Ctrl-C at
+  `?`; it leaves out `~ | ^ \ _ 0?`, `[` + space, `n?` above 1, `n~?`, hex loads, events and the escapes beyond the
+  bit-6 clears, each with an emulation in its README. `/` is unsigned (0-32767; a signed `D` in the README); 64
+  return-stack entries; `1?` never waits. 23 corpus programs in `lite/` (the originals untouched), checked by
+  `corpus.py --run`; a section in implementing.md, README mentions, a web player menu group. Decided: Lite stays
+  experimental. The spec (Robb): changing program text is unsafe only for text run or skipped later, so a string at
+  the top level, run once, is a safe buffer; no interpreter changed.
+- 2026-12-19: PR 161, **FORT, a micro fort trial** (`experiments/fort/`): dwarves and rats on the Objects kit,
+  distance maps, 80 × 24, real time. 2,855 bytes; heap 10,848 at 64 wide, 5,728 at 32. A creature's tick about
+  66,000 cycles on the Z80 base build; a map rebuild 25,600 a cell reached. A third kind (a cat, 117 bytes) went in
+  with no edit to an existing word; the kit costs about 18% of a creature's time. Stacks: data 11, return 14.
 - 2026-12-18: PR 158, **B8SMON**, a minimal OS in B8Script (an experiment, a stage): MON, HEXLOAD and the CF kit in
   one monitor, with `L`, `XXXX<nnnn`, `XXXX>nnnn` and `XXXXG`. 965 bytes (card in the memory map) and 1,020 (on
   ports), four pages each. `test_mini.py`, 108 runs on ref.py and the Z80, 8080, 6502 and 6809 builds, all passing.
-- 2026-12-18: PR 158, **B8SMON, a minimal OS in B8Script** (a stage; an experiment in `experiments/mini-os/`): MON,
-  HEXLOAD and the CF kit A in one monitor, with `L` (Intel HEX), `XXXX<nnnn` and `XXXX>nnnn` (sectors) and `XXXXG`
-  (run B8Script text). B8SMON (card in the memory map) 1,019 bytes, four pages; B8SMONP (ports) 1,142, five.
-  `test_mini.py`: 96 runs on ref.py and the Z80, 8080, 6502 and 6809 builds, all passing.
 - 2026-12-18: PR 157, **the Console kit's byte printer** `B` (`[B255&:16/;15&D15&D]`), and `H` by bytes
   (`[H:256~&256/;BB]`): 36 bytes for both against 45 for the old H. Console and the CP/M kit now share `B` (Robb).
 - 2026-12-18: PR 156, **HEXLOAD**, an Intel HEX loader in 248 bytes: a line at a time through `n~?`, with a delay per

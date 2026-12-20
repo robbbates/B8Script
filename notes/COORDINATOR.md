@@ -65,7 +65,7 @@ records what he decides. **Updated 2026-12-16, at the end of the seventh coordin
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-18)
+## Where things stand (2026-12-19)
 
 **A new chat starts quietly** (Robb, 2026-12-18): read the repository (this file, `CLAUDE.md`, the ROADMAP), then say
 it is ready, in a line or two. Don't list the work ahead or open the waiting questions; Robb brings up what he wants.
@@ -80,7 +80,8 @@ itself.
 **What Robb has been exploring** (2026-12-17/18), all in the ROADMAP: a minimal system for the smallest machines,
 B8SMON (`experiments/mini-os/`: MON, HEXLOAD and the CompactFlash kit in one monitor, an experiment Robb is letting
 sit); the CF kit (`experiments/cf-storage/`); prefix variables (`experiments/prefix-vars/`, kept for a possible 2.0);
-the choice of the next emergent game. Robb's interest is simple parts combining into something unguided.
+the choice of the next emergent game; FORT, a micro Dwarf Fortress trial (`experiments/fort/`, its README the
+numbers); B8S Lite (2026-12-19, built outside the coordinator: `B8Script-interpreters/z80/lite/`, `lite/`). Robb's interest is simple parts combining into something unguided.
 
 **Decisions worth knowing** (all built):
 - no number escapes (`/#` `/$` `/%`) in 1.x: no room on the 6502; reverse video, bold and colour wait for 2.0, as
@@ -98,4 +99,9 @@ the choice of the next emergent game. Robb's interest is simple parts combining 
 - the heap limit and the version-and-flags cell are the first two heap cells (`0_@`, `0_2+@`); version byte 0 is 1.0;
 - events and `/;` are in every build; every checked small and base runner fits 2,048 bytes (the fast tier, Windows
   and the editor builds are outside the rule); all unchecked builds stay;
+- B8S Lite stays experimental; every Lite program runs unchanged on B8Script, not the other way round; the
+  originals in `games/` and `programs/` stay untouched, and a change to one with a Lite version updates that version
+  too (`corpus.py --run` checks); a Lite mode for the web player is deferred (Robb, 2026-12-19);
+- changing program text is unsafe only for text run or skipped later: a top-level string, run once, is a safe
+  buffer (the spec, Robb, 2026-12-19);
 - the C interpreter is ported; kit letters may overlap between kits unlikely to be loaded together.

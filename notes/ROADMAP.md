@@ -21,7 +21,9 @@ big enough). Nothing open.
 
 ## Next
 
-Nothing planned. See Later.
+- **The old if/else idiom to `)(`** ([prompts/else-idiom.md](prompts/else-idiom.md); Robb, 2026-12-16):
+  the copied-flag and parked-flag forms in LIGHTS, HANGMAN, SUPERTRK, G2048, KLONDIKE, BATTLE, QUBIC, REVERSI and
+  IDOL, and any found elsewhere; a site whose then-part can leave with `\` is checked first. Opus medium.
 
 ## Later
 
@@ -45,8 +47,6 @@ Nothing planned. See Later.
 - **Prefix variables** (`experiments/prefix-vars/`, 2026-12-18): adopt or not, and which style (A `!x`, or B `x!`,
   the base builds' `lowq`). Adopted, it is 2.0, starting as a 2.0 beta: 1.0 stays (Robb). First build it into one Z80
   interpreter and measure the cycles, then the spec, every interpreter, the web player and every program.
-- **The old copied-flag if/else idiom to `)(`** (Robb, 2026-12-16, after 1.0): in LIGHTS, HANGMAN, SUPERTRK, G2048,
-  KLONDIKE, BATTLE, QUBIC, REVERSI and IDOL. A code change in each, with its tests.
 - **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way. The FORT trial
   (a micro Dwarf Fortress, PR 161) stays an experiment in `experiments/fort/`: Robb played it and won't make it a
   full game (2026-12-20). Its README keeps the numbers and the options for cheaper distance maps.

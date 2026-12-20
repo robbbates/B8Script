@@ -13,12 +13,22 @@ Run on CP/M: `LITE NAME.B8S`
 | `0`-`9` number | `a`-`z` variable's address | `A`-`Z` call word | `[X ... ]` define word X (`[x` stores the body's address in variable x; `[` and a space pushes it) |
 | `+ - * &` | `< = >` signed, true is -1 | `: ; %` dup, drop, swap | `{ }` to / from the return stack |
 | `@ !` fetch, store a cell | `, .` fetch (0-255), store a byte | `( )` enter if true, repeat if true | `)(` else |
-| `"..."` push the text's address | `$` print it (`/` + c prints c with bit 6 cleared: `/M/J` is a new line) | `#` print signed | `'` print the character c ( c -- ) |
+| `"..."` push the text's address | `$` print it (escapes below) | `#` print signed | `'` print the character c ( c -- ) |
 | `1?` ( 1 -- key 1 ) or ( 1 -- 0 0 ), never waits | `0?` ( 0 -- key ) waits for a key | `` ` `` call machine code ( addr -- ) | |
 
 Not in Lite, and emulated instead: `|` (a+b-(a&b)), `~` (`0 x-`), `^`, `\`, `_` and `n~?`.
 `_` and `n~?` need space set aside: a string run once at the top level, or the memory past the end of the
 program's text (CORPUS.md shows both). Also not in Lite: `/` (divide).
+
+**Escapes.** In a string, `/` + c prints c with bit 6 cleared. Use only `/@` to `/_` (00h to 1Fh: `/M/J` is a
+new line, `/[` is ESC), `//` (a slash) and `/"` (a quote). Every other `/` form runs differently on B8Script:
+`/;` is a new line there, `/a` to `/z` print a variable, and `` /{ /} /| /` /~ `` are console escapes.
+
+**Don't print FEh or FFh** with `'` or `$`: Lite prints with BDOS 6, which reads them as key calls, as B8Script's
+CP/M builds do. On CP/M 2.2 only FFh is a key call; CP/M 3 also takes FDh and FEh.
+
+**The return stack holds 64 entries.** A block entered, a word call and a value parked with `{` take one each.
+Nothing checks it: a 65th entry overwrites Lite's own code and the program hangs.
 
 Ctrl-C ends a program, but only where it calls `1?` or `0?`: nothing else looks at the keyboard.
 `?` takes 0 or 1 only.
@@ -33,8 +43,8 @@ Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
   `ref.py` too, which must give the same (known differences are listed at the end of its output).
 - `cpmtest.py` runs a few programs on real CP/M 2.2 in z80pack's cpmsim (see `cpmsim.py`).
 - `corpus.py` counts what each program in `games/` and `programs/` uses that Lite lacks; `CORPUS.md` has the result.
-  `corpus/` is a copy of both folders, with the twelve programs that can work on Lite rewritten for it;
-  `corpus.py --run` checks them against the originals on `ref.py`.
+  `corpus/` holds the programs rewritten for Lite, at the same paths; `corpus.py --run` checks each
+  against its original on `ref.py`.
 
 Setup: `npm i -g asm80` and `pip install z80` (add `--break-system-packages` if pip asks).
 Then: `bash build.sh && python3 tests.py` (prints `bad: 0` when all pass; `-v` lists them).

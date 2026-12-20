@@ -117,7 +117,8 @@ for B8Script's own `/`.
 | programs/cpm/HEXDUMP.B8S | 890 | hard | 2 | 7 | 6 | 4 | 6 | 2 | 4 | 1 | 5 |  |  | 5 |  | 1 |
 | programs/cpm/LEDIT.B8S | 1954 | hard | 3 | 3 | 8 | 20 | 14 |  | 7 | 3 |  |  |  |  | 1 | 7 |
 
-63 programs: 0 as is, 12 easy, 51 hard.
+63 programs: 0 as is, 12 easy, 51 hard, by the forms they use. Of the hard ones, 11 are rewritten anyway (see The
+rewrites), so 23 of the 63 run on Lite.
 
 | Hard form | Programs using it | Hard only because of it |
 |---|--:|---|
@@ -129,10 +130,11 @@ for B8Script's own `/`.
 
 ## The rewrites
 
-In `corpus/`, the 12 easy programs are rewritten: the `.TXT` by hand, the `.B8S` from it with `b8strip.py`. The other
-51 copies are the originals, unchanged. `python3 corpus.py --run` checks every copy. An unchanged one must still match
-its original. A rewrite must have none of the forms Lite lacks and, run on Lite, print what the original prints on
-`ref.py` with the same keys (the B8Script test suites' keys, and a few more). All 12 do. MON and MON30 first print
+`corpus/` holds 23 programs rewritten for Lite: the 12 easy ones and 11 of the hard ones. Each `.TXT` is by hand, each
+`.B8S` from it with `b8strip.py`. `python3 corpus.py --run` checks them: a rewrite must have none of the forms Lite
+lacks and, run on Lite, print what the original prints on `ref.py` with the same keys (the B8Script test suites' keys,
+and a few more). All 23 do. The eight seeded tweets can't match plain `ref.py`, as their seed differs: there `ref.py`'s
+`32767?` is given Lite's count as its rest (`SeedRef`), and everything else is compared exactly. MON and MON30 first print
 where free memory starts, which differs from build to build, so their comparison starts after that line, as B8Script's
 own test of them does.
 
@@ -148,6 +150,9 @@ own test of them does.
 | MANDEL, MANDEL31 | 290 → 459, 294 → 452 | `/` as D; the 2048-byte table past the end of the text, the main program as M; `\` |
 | MON, MON30 | 501 → 869, 433 → 755 | `72~?`/`30~?` as K over a string; free memory past the end of the text; `/` as G; `\|` as O |
 | PI | 649 → 832 | `/` as D, 12 places; the array past the end of the text, the main program as P; `\|`, `\` in N |
+| HILO, HURKLE, NIM, PIG | 140 → 156, 140 → 183, 137 → 148, 140 → 182 | the `32767?` seed as a count of `1?` looks until a key; small divides as loops (HURKLE), modulo 6 counted directly (PIG) |
+| BLACKJCK, HANGMN28, MASTER28, WORDY | 280 → 448, 277 → 311, 279 → 552, 278 → 323 | the same seed; BLACKJCK's `999?;;` pause as a count of 5600 then `1?;;`; `/` as the kit in BLACKJCK (as Q and W) and MASTER28; modulo 12 counted directly (HANGMN28) |
+| LIGHTS14, CHOMP, FORM | 138 → 198, 277 → 376, 1049 → 1155 | the console escapes as the ANSI bytes B8Script's ANSI builds send (`/[` is ESC); small divides as loops |
 
 **Speed.** Lite's dispatch is faster than B8Script's, so a program without divides runs faster: SIEVE, one
 iteration, takes 74.5 M Z80 cycles on Lite against 109.4 M on B8Script's small Z80 build. D is about 90 times slower
@@ -159,12 +164,14 @@ minutes at 4 MHz), and MANDEL 1,556 M (9.6 times; about 6.5 minutes).
 With `/` easy, one form alone keeps 14 programs off Lite (the table above).
 
 - **Timed keys: `n?` with n > 1, and a count from the stack (22 programs).** Frame timing and random seeds. Lite's
-  `1?` never waits, so a loop's speed would depend on the CPU. Eight tweets need only `n?`, and all eight use it to
-  seed their random numbers with the time a key took: `32767?`.
+  `1?` never waits, so a loop's speed would depend on the CPU. Eight tweets need only `n?`, and all use it to seed
+  their random numbers with the time a key took (`32767?`); BLACKJCK also pauses with `999?;;`. All eight are
+  rewritten. On Lite the seed's wait never times out, where B8Script's gives up after about 32 seconds.
 - **Console escapes (37 programs).** On an ANSI terminal Lite can send the same bytes itself (`"/[[H/[[J"$` for
   `/{`; `/~` with `#` for the numbers), but that runs the same on B8Script only where its console is ANSI; a build
   that calls the machine's own routines would print the codes as text. CHESS, LIGHTS14, CHOMP and FORM need only
-  these.
+  these. LIGHTS14, CHOMP and FORM are rewritten this way. CHESS can't be: it uses all 26 words and all 26 variables,
+  so no cell is left for the heap top its `_` needs.
 - **Events (33 programs).** Mostly `[3` (idle, 29 uses: animation while `0?` waits), then `[2` (end: put the screen
   back, 12), `[1` (break, 6) and `[0` (error, 3). The `[3` games could poll with `1?` in a loop instead; the others
   have no equivalent. REVERSE needs only events.

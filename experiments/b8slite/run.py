@@ -41,6 +41,8 @@ def run(text, keys=b'', limit=20_000_000):
         if m.pc == 0:
             how = 'end'
             break
+        if m.pc != BDOS:                # the emulator's run also stops at the
+            continue                    # end of each frame: carry on
         c = m.c
         if c == 6 and m.e == 0xFF:
             m.a = keys.pop(0) if keys else 0

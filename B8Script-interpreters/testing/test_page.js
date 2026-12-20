@@ -64,8 +64,9 @@ async function runSrc(page, src) {
   await page.goto(URL);
   const n = await page.$$eval('#prog option', o => o.length);
   const count = d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.B8S')).length;
-  const all = count('programs') + count('programs/small') + count('games') + count('games/tweet140') + count('games/tweet280');
-  ok(`the menu holds every program (${n} of ${all})`, n === all);                // programs, games, the tiny games
+  const lite = fs.readdirSync(path.join(ROOT, 'lite'), { recursive: true }).filter(f => f.endsWith('.B8S')).length;
+  const all = count('programs') + count('programs/small') + count('games') + count('games/tweet140') + count('games/tweet280') + lite;
+  ok(`the menu holds every program (${n} of ${all})`, n === all);                // programs, games, the tiny games, B8S Lite
 
   await page.selectOption('#prog', 'programs/MANDEL.B8S');
   await page.click('#run');

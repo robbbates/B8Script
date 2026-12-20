@@ -80,8 +80,8 @@ itself.
 **What Robb has been exploring** (2026-12-17/18), all in the ROADMAP: a minimal system for the smallest machines,
 B8SMON (`experiments/mini-os/`: MON, HEXLOAD and the CompactFlash kit in one monitor, an experiment Robb is letting
 sit); the CF kit (`experiments/cf-storage/`); prefix variables (`experiments/prefix-vars/`, kept for a possible 2.0);
-the choice of the next emergent game; FORT, a micro Dwarf Fortress trial (`experiments/fort/`, its README the
-numbers); B8S Lite (2026-12-19, built outside the coordinator: `B8Script-interpreters/z80/lite/`, `lite/`). Robb's interest is simple parts combining into something unguided.
+the choice of the next emergent game; FORT, a micro Dwarf Fortress trial (`experiments/fort/`), not to become a full
+game (Robb, 2026-12-20); B8S Lite (2026-12-19, built outside the coordinator: `B8Script-interpreters/z80/lite/`, `lite/`). Robb's interest is simple parts combining into something unguided.
 
 **Decisions worth knowing** (all built):
 - no number escapes (`/#` `/$` `/%`) in 1.x: no room on the 6502; reverse video, bold and colour wait for 2.0, as

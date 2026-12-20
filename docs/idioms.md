@@ -371,7 +371,7 @@ B8Script has no file commands. On a CP/M build the grave is the way in: one mach
 14_:b! `E1D1E3C54BEBCD0500C1D1E5D5 ;
 [B b@` ]
 "C: ( dst n -- )  for P: copy one part of the name from t, in capitals, up to n characters";
-[C 1( t@,:33<{:}%46=|:{(;0)}\ :96>{:}%123<&32&- %:0>:{(1-{{:}%.1+}0)}0=(%;0) 1t^; 1);;]
+[C 1( t@,:33<{:}%46=|:{(;0)}\ :96>{:}%123<&32&- %:0>(1-{{:}%.1+}0)(%;0) 1t^; 1);;]
 "P: ( text fcb -- )  put the file name at text into the 36-byte FCB at fcb";
 [P c! t!
   36 1(1-:c@+0%.:);
@@ -523,7 +523,7 @@ Min and max work by copying both values, comparing, swapping when needed, and dr
 | Not equal, ANDed with a −1/0 flag | `h@0> c@113-&` | −1 AND d is d, so the result is nonzero exactly when both hold (DUNGEON, TINYBAS) |
 | None of several | `a@32=a@58=\|0=` | NOT a AND NOT b is NOT (a OR b): one `0=` for all of them (TINYBAS, DUNGEON, WUMPUS) |
 | Not above | `1<` for NOT `0>` | On whole numbers, x ≤ 0 is x < 1 (TINYBAS) |
-| Else | `flag( then 0)( else 0)` | Not `:( then 0)0=( else 0)`: `)(` needs no second flag (DUNGEON, SUPERTRK, TETRIS, TINYBAS, HEXDUMP) |
+| Else | `flag( then 0)( else 0)` | Not `:( then 0)0=( else 0)`: `)(` needs no second flag (B8SCALC, NIBBLE, REVERSI, CHESS, TINYBAS, HEXDUMP) |
 | Clear bits | `:m&-` | x − (x AND m) can't borrow; `m~1-&` does the same with NOT |
 
 **Store true as 1 when it is only tested.** `(`, `)`, `\` and `0=` take any nonzero value as true, so a flag that is only ever tested can be stored as 1: `1o!` is a byte shorter than `1~o!`, and `1f@-f!` toggles it. Keep −1 where the flag is masked (`flag n&`), compared with `=`, added, or used as a number, and wherever a sign is tested: a −1 that means "none" or a direction of −1 is a number, not a flag.
@@ -678,7 +678,7 @@ r@:( 0<5~*78+' 0)()
 
 Here r holds a difference, d. If d is not 0, the first block runs and turns it into S or N (here −1 × −5 + 78 is 83, `S`, and 0 + 78 is 78, `N`); its `0)` completes the block and passes over the empty one. If d is 0, the first block is skipped with that 0 still on the stack, the empty else runs, and its `)` takes the 0 as its loop flag. Either way d is gone. Without the trick it takes a drop that runs only on the zero path, `:( ... 0)(; 0)`, 2 bytes longer. Written the other way round, `:0=()( ... 0)`, it works the same and is also 2 bytes longer (GitHub Copilot found that form for HURKLE, which now uses the shorter one). Only a value of exactly 0 is dropped this way, since a nonzero flag at `)` would go round again.
 
-*The way before `)(`.* Programs written before the else keep the flag for a second test, which still works anywhere:
+*The way before `)(`.* Before the else, an if-else kept the flag for a second test. It still works anywhere, but no program here uses it now:
 
 | Old form | Code | Cost |
 | --- | --- | --- |
@@ -777,7 +777,6 @@ v 1(
 | Guard that returns a value | `:a!,13=:(n@%0)\` | Puts the result under the flag inside the block, then leaves (IDOL) |
 | Message, then leave the loop | `1<:(" you lose"$0)\` | The same shape at the top level (NIM) |
 | Priority ladder | `q@1~>:( q@m! 0)\ k@1~>:( k@m! 0)\` | Take a win, else a block, else fall through (QUBIC) |
-| If-else on a copied flag | `:( then 0)0=( else 0)` | The way before `)(`: the flag stays on the data stack, so the then-part must leave the stack as it found it (KLONDIKE, LIGHTS). Now `( then 0)( else 0)` |
 | Choose, then act once | `" CRASH"v@5<(;" LANDED"0)$` | Push one string; if the test holds, drop it and push the other; print once (LANDER) |
 | Choose one of three, print once | `" WIN"p@(;" LOSE"0)q@p@&(;" DRAW"0)$` | Each test that holds drops the message on the stack and pushes its own; one `$` prints what is left (DUEL in tweet280) |
 | Last case takes the selector | `:1=( ... 0) :2=( ... 0) 5=( ... 0)` | Every case copies but the last, so nothing is left to drop (BATTLE, QUBIC) |
@@ -970,7 +969,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | A buffer as a string | `34b@6+.`, then `b@$` | Store a quote after the text and `$` prints it (HANGMN28, MAZE, IDOL) |
 | Rub out the last character | `8'32'8'` | BS, space, BS (TINYBAS) |
 | Messages a fixed distance apart | `[ "WHAT?""SORRY""BREAK""HOW?"]x@7*6-+$` | Prints message x, 1 to 4: `[ ` pushes the address of the first quote, and each message takes 7 bytes with its quotes, so the shortest goes last. 21 bytes fewer than four tests (TBSIZE) |
-| Grid lines by parity | `j@2M( cell line 0) j@2M0=( border line 0)` | One modulo picks the line (FIFTEEN, G2048) |
+| Grid lines by parity | `j@2M( cell line 0)( border line 0)` | One modulo picks the line (FIFTEEN, G2048) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 

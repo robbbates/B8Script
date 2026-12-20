@@ -57,7 +57,7 @@ HEXLOAD reads an Intel HEX file line by line with the build's own line reader, `
 
 ## MON
 
-MON is small enough for the smallest machines: 501 bytes, so with its ending NUL it fits in two 256-byte pages (MON30 is 433). It starts where free memory starts, at the heap top, and says that address. At its `*` prompt, addresses and bytes are typed in hex (upper or lower case):
+MON is small enough for the smallest machines: 491 bytes, so with its ending NUL it fits in two 256-byte pages (MON30 is 428). It starts where free memory starts, at the heap top, and says that address. At its `*` prompt, addresses and bytes are typed in hex (upper or lower case):
 
 | Command | What it does |
 |---|---|
@@ -142,7 +142,7 @@ Short programs, once the spec's examples, to type in or paste into the web playe
 | Factorial of 7 | 21 | `[F :1>( :1-F* 0)] 7F#` |
 | Fibonacci to 28657 | 39 | `0a!1b!1(a@#" "$b@20000>\b@:a@+b!a!1)b@#` |
 | Sierpinski, 32 × 32 | 55 | `0y!1(0x!1(x@y@&0=("*"$0)x@y@&(" "$0)1x^32<)"/;"$1y^32<)` |
-| Collatz from 27 | 59 | `[M/%;]27n!1(n@#" "$n@2M:{(n@3*1+n!0)}0=(n@2/;n!0)n@1=0=)n@#` |
+| Collatz from 27 | 54 | `[M/%;]27n!1(n@#" "$n@2M(n@3*1+n!0)(n@2/;n!0)n@1=0=)n@#` |
 | 10 × 10 times table | 62 | `1r!1(1c!1(r@c@*:10<(" "$0):100<(" "$0)#" "$1c^11<)"/;"$1r^11<)` |
 | Primes under 1000 | 67 | `[M/%;]2n!1(1p!2d!1(d@:*n@>\n@d@M0=(0p!0)1d^;1)p@(n@#" "$0)1n^1000<)` |
 | FizzBuzz 1–100 | 74 | `[M/%;]1i!1(0f!i@3M0=("Fizz"$1f!0)i@5M0=("Buzz"$1f!0)f@0=(i@#0)" "$1i^101<)` |

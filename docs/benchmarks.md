@@ -144,7 +144,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | Program | Data stack | Return stack |
 |---|---|---|
 | `programs/B8SCALC` | full (7) | 15 |
-| `games/CHESS` | 29 | 36 |
+| `games/CHESS` | 29 | 35 |
 | `games/TETRIS` | 30 | 13 |
 | `games/tweet280/TICTAC` | 26 | 30 |
 | `games/REVERSI` | 9 | 28 |
@@ -157,18 +157,17 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/BATTLE` | 7 | 14 |
 | `games/CONNECT4` | 4 | 13 |
 | `games/G2048` | 5 | 13 |
-| `programs/MON` | 14 | 10 |
+| `programs/MON` | 14 | 9 |
 | `programs/HEXLOAD` | 5 | 7 |
 | `games/KLONDIKE` | 7 | 12 |
 | `programs/small/MON30` | 13 | 8 |
-| `games/MAZE3D` | 7 | 11 |
+| `games/MAZE3D` | 6 | 11 |
 | `games/SUPERTRK` | 6 | 11 |
 | `games/BREAKOUT` | 9 | 10 |
 | `games/DUNGEON` | 7 | 10 |
 | `games/LIGHTS` | 7 | 10 |
 | `games/WUMPUS` | 5 | 10 |
 | `games/tweet280/CHOMP` | 10 | 7 |
-| `programs/PI` | 4 | 10 |
 | `games/GREED` | 5 | 9 |
 | `games/MERCHANT` | 4 | 9 |
 | `games/MINES` | 6 | 9 |
@@ -178,6 +177,7 @@ Every build holds at least 64 cells on each stack (see [Execution model](b8scrip
 | `games/LIFE` | 5 | 8 |
 | `games/tweet280/MASTER28` | 8 | 5 |
 | `programs/EVENTS` | 5 | 8 |
+| `programs/PI` | 4 | 8 |
 | `games/MASTER` | 4 | 7 |
 | `games/tweet280/BLACKJCK` | 6 | 8 |
 | `games/tweet280/BRKOUT28` | 7 | 4 |

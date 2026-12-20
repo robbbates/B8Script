@@ -50,7 +50,7 @@ from the string `"054332"`, one digit per ship (the 0 fills place 0).
 `Q` picks a side, and the words that draw and fire then work on that side:
 
 ```
-[Q :w! :( v@b! f@h! 0)0=( u@b! e@h! 0)]
+[Q :w!( v@b! f@h! 0)( u@b! e@h! 0)]
 ```
 
 `P` turns a cell number into a screen position, and needs no multiply. (cell + 36) ÷ 12 gives the row 4 + y as the

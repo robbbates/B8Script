@@ -90,6 +90,21 @@ chk('32767 65535>', tos=0xFFFF); chk('65535 32767<', tos=0xFFFF); chk('32768 327
 chk('32767 32767>', tos=0); chk('0 0<', tos=0); chk('0 0>', tos=0); chk('65535 0<', tos=0xFFFF)
 chk('5 5 5<', tos=0, nos=5); chk('9 1 2=', tos=0, nos=9)
 chk('32768 65535&', tos=0x8000); chk('43690 21845&', tos=0); chk('0 65535&', tos=0)
+# | ( a b -- a OR b ): Lite works it out as (a + b) - (a AND b), so every bit
+# pattern and the cell under the two are checked, and & beside it (they share
+# the AND routine)
+chk('12 10|', tos=14); chk('0 0|', tos=0); chk('43690 21845|', tos=65535); chk('65535 65535|', tos=65535)
+chk('32768 1|', tos=0x8001); chk('4660 3855|', tos=0x1F3F); chk('7 0|#', '7'); chk('0 7|#', '7')
+chk('9 1 2|', tos=3, nos=9); chk('9 12 10&', tos=8, nos=9); chk('1 2|4|8|#', '15'); chk('3 5| 6&#', '6')
+chk('[O|] 3 5O#', '7'); chk('9{ 5 2| }+#', '16'); chk('2 3< 2 3>|#', '-1'); chk('2 3> 3 2<|#', '0')
+chk('3i! 1( i@ 8|#" "$ i@1-:i! )', '11 10 9 ')                   # in a loop: the IP is kept
+chk('[O{:}%{:}%&{+}-] 4660 3855O 4660 3855|=', tos=0xFFFF)       # the word Lite programs wrote for |
+rnd = random.Random(2)
+BITS = [0, 1, 2, 255, 256, 21845, 32767, 32768, 43690, 65535] + [rnd.randint(0, 65535) for _ in range(14)]
+for a in BITS:
+    chk(''.join(f'{a} {b}|#" "$' for b in BITS), ''.join(f'{(a | b) - 65536 * ((a | b) > 32767)} ' for b in BITS))
+    chk(''.join(f'{a} {b}&#" "$' for b in BITS), ''.join(f'{(a & b) - 65536 * ((a & b) > 32767)} ' for b in BITS))
+    chk(f'5 {a} 255|', tos=a | 255, nos=5)
 # * gives the low 16 bits, signed or unsigned
 chk('6 7*', tos=42); chk('0 5*', tos=0); chk('5 0*', tos=0); chk('1 12345*', tos=12345)
 chk('300 300*', tos=24464); chk('256 256*', tos=0); chk('255 257*', tos=65535); chk('32767 2*', tos=65534)

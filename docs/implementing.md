@@ -305,7 +305,7 @@ A screen editor is free to use the WordStar keys CP/M users know: ^E ^X ^S ^D to
 
 ## B8S Lite (experimental)
 
-[B8S Lite](../B8Script-interpreters/z80/lite/README.md) is an experimental interpreter for a subset of B8Script: 508
+[B8S Lite](../B8Script-interpreters/z80/lite/README.md) is an experimental interpreter for a subset of B8Script: 512
 bytes, for the Z80 under CP/M. It shows how small an interpreter can be when it checks nothing and leaves out
 everything a program can write another way. Its programs are in [`lite/`](../lite/).
 
@@ -317,7 +317,6 @@ What it leaves out, and what a Lite program writes instead:
 | B8Script | In Lite |
 |---|---|
 | `x~` | `0 x-` |
-| `a b\|` | `a+b-(a&b)`, as a word: `[O{:}%{:}%&{+}-]` |
 | `n a^` | `:{@+:}!`, or `a@n+a!` when the sum is dropped |
 | `f\` | the rest of the block goes into `f0=( ... 0)( ... 0)`, each branch leaving the loop's flag |
 | `0?` | the word K, `[K0 1(;1?;:0=)]` |
@@ -333,7 +332,7 @@ written for Lite.
 Its limits, which a Lite program must keep to, as nothing checks them:
 
 - **`/` is unsigned.** Its operands must be 0 to 32767, where unsigned and signed divides agree.
-- **The return stack holds 64 entries.** A 65th overwrites Lite's own code.
+- **The return stack holds 64 entries.** Entries past the 64th run down into the variables.
 - **`?` takes 1 only.** `1?` looks at the keyboard and never waits.
 
 [↑ Back to top](#implementing-b8script)

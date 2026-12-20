@@ -16,11 +16,14 @@
 ;  The letter cells: each letter's cell is at VARS + 2 * the letter's code,
 ;  so a-z are variables and A-Z hold words' addresses, in one page.
 ;
-;  Layout: the loader; the handlers reached through TABLE (every one must
-;  START in the same page, as the table holds only the low byte of each
-;  address: the longest goes last, as only its start counts); the dispatch
-;  loop and the other handlers; the table (which must not cross a page);
-;  the routines.
+;  Layout: the loader; the routines; the dispatch loop and the handlers it
+;  reaches without TABLE; then one page that holds the handlers reached
+;  through TABLE and TABLE itself. The table holds only the low byte of each
+;  address, so every one of those handlers must START in that page, and the
+;  table must be whole in it: "next" then sets the page once for both.
+;  That page begins at h_drop, which the code before it ends on exactly at
+;  200h: if that code shrinks, h_drop slips into the page below and build.sh
+;  says so; move a routine (putc, say) up in front of "next" to push it back.
 ; =============================================================================
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
@@ -55,316 +58,8 @@ ld2:    LD      (HL),0          ; end of file: a NUL ends the program
         JP      (IX)
 
 ; =============================================================================
-;  Handlers reached through TABLE. On entry HL = TOS; A, DE are free.
-; =============================================================================
-
-; ---- arithmetic and compares: ( a b -- result ), a under b -------------------
-h_add:  POP     DE              ; "+"  DE = a, HL = b
-        ADD     HL,DE
-        JP      (IX)
-
-h_sub:  POP     DE              ; "-"  DE = a, HL = b
-        EX      DE,HL           ; HL = a, DE = b
-        OR      A               ; clear the carry
-        SBC     HL,DE           ; a - b
-        JP      (IX)
-
-h_eq:   POP     DE              ; "="
-        OR      A
-        SBC     HL,DE           ; zero if a = b
-        LD      HL,0            ; (LD keeps the flags)
-        JR      NZ,eq1          ; not equal: 0
-        DEC     HL              ; equal: -1
-eq1:    JP      (IX)
-
-; Signed compares. Flipping the sign bit of both numbers turns a signed
-; compare into an unsigned one; then SBC sets the carry when HL < DE.
-h_lt:   POP     DE              ; "<"  DE = a, HL = b
-        EX      DE,HL           ; a < b: HL = a, DE = b
-        JR      cmp
-h_gt:   POP     DE              ; ">"  a > b is b < a: HL = b, DE = a already
-cmp:    LD      A,H
-        XOR     80h
-        LD      H,A
-        LD      A,D
-        XOR     80h             ; (XOR also clears the carry, for SBC)
-        LD      D,A
-        SBC     HL,DE           ; carry if HL < DE
-        SBC     HL,HL           ; HL - HL - carry: -1 if carry, else 0
-        JP      (IX)
-
-; ---- stack and memory: a cell is two bytes, low byte first -------------------
-h_dup:  PUSH    HL              ; ":"
-        JP      (IX)
-
-h_swap: EX      (SP),HL         ; "%"  TOS and the cell under it change places
-        JP      (IX)
-
-h_and:  POP     DE              ; "&"  ( a b -- a AND b )
-        LD      A,H
-        AND     D
-        LD      H,A
-        LD      A,L
-        AND     E
-        LD      L,A
-        JP      (IX)
-
-h_fetch:LD      E,(HL)          ; "@"  ( addr -- n )
-        INC     HL
-        LD      D,(HL)
-        EX      DE,HL
-        JP      (IX)
-
-h_store:POP     DE              ; "!"  ( n addr -- )  DE = n
-        LD      (HL),E
-        INC     HL
-        LD      (HL),D
-        JR      h_drop          ; the next cell becomes TOS
-
-; ---- blocks -------------------------------------------------------------------
-; "(" ( flag -- ): true enters the block: its start (the IP) goes on the
-; return stack. False skips to the matching ")"; if a "(" follows that ")"
-; at once, it is an else, and is entered as a true "(" would be.
-h_open: LD      A,H
-        OR      L               ; zero: the flag is false
-        POP     HL              ; the next cell becomes TOS (POP keeps flags)
-        JR      Z,op2
-enter:  CALL    rpush           ; the block start goes on the return stack
-        JP      (IX)
-op2:    CALL    skip            ; the IP is now past the matching ")"
-        LD      A,(BC)
-        CP      '('
-        JR      NZ,op3          ; no else: carry on
-        INC     BC              ; an else: step into it ...
-        JR      enter           ; ... and enter it
-op3:    JP      (IX)
-
-; ")" ( flag -- ): true goes back to the block start, which stays on the
-; return stack. False ends the block: its start is dropped, and any blocks
-; written right after it, "(" at once after ")", are elses: skipped.
-h_close:LD      A,H
-        OR      L
-        POP     HL
-        JR      Z,cl1
-        LD      C,(IY+0)        ; true: the IP goes back to the block start
-        LD      B,(IY+1)
-        JP      (IX)
-cl1:    INC     IY              ; false: drop the block start
-        INC     IY
-cl2:    LD      A,(BC)
-        CP      '('
-        JR      NZ,op3          ; no else after it: carry on
-        INC     BC              ; an else: skip it, then look again
-        CALL    skip
-        JR      cl2
-
-; ---- keyboard and screen ------------------------------------------------------
-; "?" here is only 1?  ( 1 -- key rest ): look once for a key, without
-; waiting. A key leaves the key and 1; none leaves 0 and 0. (B8Script's 1?
-; waits up to 1 ms and leaves the same two cells.) No echo. To wait for a
-; key, loop:  0 1( ; 1?; :0= )  leaves the key.
-h_key:  PUSH    BC              ; (BDOS may change BC)
-        LD      C,6             ; BDOS 6 with E = FFh: a key, or 0 if none
-        LD      E,0FFh
-        CALL    BDOS
-        POP     BC
-        LD      L,A             ; the key, or 0, goes under ...
-        LD      H,0
-        PUSH    HL
-        OR      A
-        JR      Z,ky1           ; ... no key: rest = 0 (HL is 0 already)
-        LD      L,1             ; a key: rest = 1
-ky1:    JP      (IX)
-
-; 22h (a double quote) pushes the address of the text after it and steps past
-; the closing quote.
-h_str:  PUSH    HL
-        LD      H,B             ; TOS = the text's address
-        LD      L,C
-        CALL    skipstr
-        JP      (IX)
-
-; "$" prints the string at TOS, up to its closing quote. "/" plus a character
-; prints that character with bit 6 cleared: /M is CR, /J is LF; //, /" give
-; themselves (neither "/" nor the quote has a bit 6 to clear).
-h_print:LD      A,(HL)
-        INC     HL
-        CP      22h
-        JR      Z,h_drop        ; the closing quote: done; drop the address
-        CP      '/'
-        JR      NZ,pr1
-        LD      A,(HL)          ; the escaped character
-        INC     HL
-        AND     0BFh            ; clear bit 6
-pr1:    CALL    putc
-        JR      h_print
-
-h_drop: POP     HL              ; ";"  (also the end of "$", "#" and "!")
-        JP      (IX)
-
-; "#" prints TOS as a signed decimal number.
-h_num:  BIT     7,H
-        JR      Z,hn1           ; not negative
-        LD      A,'-'
-        CALL    putc
-        XOR     A               ; HL = 0 - HL
-        SUB     L
-        LD      L,A
-        SBC     A,A
-        SUB     H
-        LD      H,A
-hn1:    CALL    pdec
-        JR      h_drop          ; drop the number
-
-; ---- digits: read the whole number (last: only its start must be in the page)
-h_digit:DEC     BC              ; back onto the first digit
-        PUSH    HL              ; the old TOS goes down
-        LD      HL,0
-dg1:    LD      A,(BC)
-        SUB     '0'
-        CP      10
-        JR      NC,next         ; not a digit: the number is done
-        INC     BC
-        LD      D,H             ; HL = HL * 10 ...
-        LD      E,L
-        ADD     HL,HL           ;   x2
-        ADD     HL,HL           ;   x4
-        ADD     HL,DE           ;   x5
-        ADD     HL,HL           ;   x10
-        LD      E,A             ; ... + the digit
-        LD      D,0
-        ADD     HL,DE
-        JR      dg1             ; (next follows: see below)
-
-HPAGE:  EQU     h_add / 256     ; the page every TABLE handler starts in
-                                ; (asm80 rounds it down where it is used)
-
-; =============================================================================
-;  The dispatch loop: read a character, sort it by range, and jump.
-;    00h          the end of the program
-;    01h-20h      ignored (control characters, space)
-;    21h-40h      ! to @, digits included: jump through TABLE
-;    41h-5Ah      A-Z: call the word       5Bh [  define    5Dh ]  return
-;    61h-7Ah      a-z: push the variable   7Bh {            7Dh }
-; =============================================================================
-next:   LD      A,(BC)
-        INC     BC
-        CP      'a'
-        JR      NC,nx61         ; a-z, { }
-        CP      'A'
-        JR      NC,nx41         ; A-Z, [ ]
-        SUB     21h             ; ! to @: places 0-31 in TABLE
-        JR      C,nx0           ; below "!"
-        ADD     A,TABLE & 0FFh  ; (TABLE never crosses a page)
-        LD      E,A
-        LD      D,TABLE / 256
-        LD      A,(DE)          ; the handler's low byte
-        LD      E,A
-        LD      D,HPAGE         ; and its page
-        PUSH    DE
-        RET                     ; "return" to the handler: a jump to DE
-nx0:    CP      0-21h           ; A = the character - 21h: was it NUL?
-        JR      NZ,next         ; control characters, space: ignored
-        RST     0               ; NUL: the end; RST 0 calls address 0, the
-                                ; warm boot: back to CP/M
-nx41:   CP      '['
-        JR      C,h_upper       ; A-Z
-        JR      Z,h_def         ; [
-        CP      '`'
-        JR      Z,h_exec        ; `
-                                ; ] (proper code: \ ^ _ never appear)
-; "]" returns: pop the return address into the IP.
-h_ret:  LD      C,(IY+0)
-        LD      B,(IY+1)
-        INC     IY
-        INC     IY
-        JP      (IX)
-
-nx61:   CP      '{'
-        JR      C,h_lower       ; a-z
-        JR      Z,h_tor         ; {
-                                ; } (proper code: | and ~ never appear)
-h_fromr:PUSH    HL              ; "}"  the return stack's top to TOS
-        LD      L,(IY+0)
-        LD      H,(IY+1)
-        INC     IY
-        INC     IY
-        JP      (IX)
-
-h_tor:  DEC     IY              ; "{"  TOS to the return stack
-        DEC     IY
-        LD      (IY+0),L
-        LD      (IY+1),H
-        POP     HL              ; the next cell becomes TOS
-        JP      (IX)
-
-; "`" ( addr -- ) calls the machine code at addr. The data stack is above
-; the return address; on return the top cell becomes TOS. The code must keep
-; BC, IX and IY. (In B8Script a hex digit after ` loads hex instead: always
-; follow ` with a space or another non-hex character.)
-h_exec: CALL    jphl            ; CALL to HL
-        POP     HL              ; the next cell becomes TOS
-        JP      (IX)
-jphl:   JP      (HL)
-
-; a-z: push the address of that letter's cell (A holds the letter)
-h_lower:PUSH    HL
-        ADD     A,A             ; the cell: VARS + 2 * the letter
-        LD      L,A
-        LD      H,VARS / 256
-        JP      (IX)
-
-; A-Z: call the word: the return address (the IP) goes on the return stack,
-; and the IP becomes the address in the letter's cell.
-h_upper:CALL    rpush
-        ADD     A,A             ; DE = the letter's cell
-        LD      E,A
-        LD      D,VARS / 256
-        LD      A,(DE)          ; the IP = the word's body
-        LD      C,A
-        INC     E
-        LD      A,(DE)
-        LD      B,A
-        JP      (IX)
-
-; "[" plus a letter: the body's address (the IP, past the letter) goes in
-; that letter's cell (A-Z: a word; a-z: a variable); then skip to the "]".
-h_def:  LD      A,(BC)          ; the letter
-        INC     BC
-        ADD     A,A             ; DE = its cell
-        LD      E,A
-        LD      D,VARS / 256
-        LD      A,C             ; store the IP there
-        LD      (DE),A
-        INC     E
-        LD      A,B
-        LD      (DE),A
-        CALL    skip            ; past the matching "]"
-        JP      (IX)
-
-; ---- the dispatch table: 21h to 40h, the low byte of each handler ------------
-; NX marks characters that are not commands: proper code never reaches them.
-NX:     EQU     0
-DG:     EQU     h_digit & 0FFh
-TABLE:  DB      h_store&0FFh, h_str&0FFh, h_num&0FFh, h_print&0FFh ; ! " # $
-        DB      h_swap&0FFh, h_and&0FFh, NX, h_open&0FFh       ; % & ' (
-        DB      h_close&0FFh, NX, h_add&0FFh, NX               ; ) * + ,
-        DB      h_sub&0FFh,  NX,  NX                           ; - . /
-        DB      DG, DG, DG, DG, DG, DG, DG, DG, DG, DG         ; 0-9
-        DB      h_dup&0FFh,  h_drop&0FFh,  h_lt&0FFh           ; : ; <
-        DB      h_eq&0FFh,  h_gt&0FFh,  h_key&0FFh             ; = > ?
-        DB      h_fetch&0FFh                                   ; @
-
-; =============================================================================
 ;  Routines
 ; =============================================================================
-
-; rpush: push the IP (BC) on the return stack.
-rpush:  DEC     IY
-        DEC     IY
-        LD      (IY+0),C
-        LD      (IY+1),B
-        RET
 
 ; skip: the IP is just past an opener, "(" or "[": step past its matching
 ; closer. E counts the levels still open; both kinds of bracket count.
@@ -436,6 +131,315 @@ dv1:    ADD     HL,HL           ; the top bit of HL into the carry ...
 dv2:    DEC     D
         JR      NZ,dv1
         RET
+
+; =============================================================================
+;  The dispatch loop: read a character, sort it by range, and jump.
+;    00h          the end of the program
+;    01h-20h      ignored (control characters, space)
+;    21h-40h      ! to @, digits included: jump through TABLE
+;    41h-5Ah      A-Z: call the word       5Bh [  define    5Dh ]  return
+;    61h-7Ah      a-z: push the variable   7Bh {            7Dh }
+; =============================================================================
+next:   LD      A,(BC)
+        INC     BC
+        CP      'a'
+        JR      NC,nx61         ; a-z, { }
+        CP      'A'
+        JR      NC,nx41         ; A-Z, [ ]
+        SUB     21h             ; ! to @: places 0-31 in TABLE
+        JR      C,nx0           ; below "!"
+        ADD     A,TABLE & 0FFh  ; (TABLE never crosses a page)
+        LD      E,A
+        LD      D,HPAGE         ; TABLE's page ...
+        LD      A,(DE)          ; the handler's low byte
+        LD      E,A             ; ... is the handlers' page too, so D is
+        PUSH    DE              ; already right: DE = the handler
+        RET                     ; "return" to the handler: a jump to DE
+nx0:    CP      0-21h           ; A = the character - 21h: was it NUL?
+        JR      NZ,next         ; control characters, space: ignored
+        RST     0               ; NUL: the end; RST 0 calls address 0, the
+                                ; warm boot: back to CP/M
+nx41:   CP      '['
+        JR      C,h_upper       ; A-Z
+        JR      Z,h_def         ; [
+        CP      '`'
+        JR      Z,h_exec        ; `
+                                ; ] (proper code: \ ^ _ never appear)
+; "]" returns: pop the return address into the IP.
+h_ret:  LD      C,(IY+0)
+        LD      B,(IY+1)
+        JR      rdrop           ; "}" ends the same way: the cell is dropped
+
+nx61:   CP      '{'
+        JR      C,h_lower       ; a-z
+        JR      Z,h_tor         ; {
+                                ; } (proper code: | and ~ never appear)
+h_fromr:PUSH    HL              ; "}"  the return stack's top to TOS
+        LD      L,(IY+0)
+        LD      H,(IY+1)
+rdrop:  INC     IY              ; drop the return stack's top cell
+        INC     IY
+        JP      (IX)
+
+; "`" ( addr -- ) calls the machine code at addr. The data stack is above
+; the return address; on return the top cell becomes TOS. The code must keep
+; BC, IX and IY. (In B8Script a hex digit after ` loads hex instead: always
+; follow ` with a space or another non-hex character.)
+; The return address pushed is h_drop, so the code's RET lands there, and
+; h_drop does what must follow: the next cell becomes TOS, then next.
+h_exec: LD      DE,h_drop
+        PUSH    DE
+        JP      (HL)
+
+; a-z: push the address of that letter's cell (A holds the letter)
+h_lower:PUSH    HL
+        ADD     A,A             ; the cell: VARS + 2 * the letter
+        LD      L,A
+        LD      H,VARS / 256
+        JP      (IX)
+
+; "[" plus a letter: the body's address (the IP, past the letter) goes in
+; that letter's cell (A-Z: a word; a-z: a variable); then skip to the "]".
+; HL is borrowed to point at the cell: TOS waits on the data stack, and
+; ending in h_drop brings it back.
+h_def:  PUSH    HL
+        LD      A,(BC)          ; the letter
+        INC     BC
+        ADD     A,A             ; HL = its cell
+        LD      L,A
+        LD      H,VARS / 256
+        LD      (HL),C          ; store the IP there
+        INC     L
+        LD      (HL),B
+        CALL    skip            ; past the matching "]"
+        JR      h_drop          ; TOS comes back
+
+; A-Z: call the word: the return address (the IP) goes on the return stack,
+; and the IP becomes the address in the letter's cell.
+; The return address is put in HL, with TOS waiting on the data stack; then
+; the code runs on into "{", which moves HL to the return stack and brings
+; TOS back.
+h_upper:PUSH    HL
+        LD      H,B             ; HL = the return address
+        LD      L,C
+        ADD     A,A             ; DE = the letter's cell
+        LD      E,A
+        LD      D,VARS / 256
+        LD      A,(DE)          ; the IP = the word's body
+        LD      C,A
+        INC     E
+        LD      A,(DE)
+        LD      B,A
+                                ; (on into h_tor)
+; "{"  TOS to the return stack. This is also the one place that pushes on
+; the return stack: words (above) and blocks ("enter") come here with the
+; IP in HL and the real TOS on the data stack.
+h_tor:  DEC     IY
+        DEC     IY
+        LD      (IY+0),L
+        LD      (IY+1),H
+                                ; (on into h_drop: the next cell becomes TOS)
+
+; =============================================================================
+;  Handlers reached through TABLE. On entry HL = TOS; A, DE are free.
+;  Every one starts in this page, and TABLE is in it too.
+; =============================================================================
+h_drop: POP     HL              ; ";"  (also the end of "{", "$", "#", "!",
+        JP      (IX)            ; "[" and "`")
+
+; ---- blocks -------------------------------------------------------------------
+; "(" ( flag -- ): true enters the block: its start (the IP) goes on the
+; return stack. False skips to the matching ")"; if a "(" follows that ")"
+; at once, it is an else, and is entered as a true "(" would be.
+h_open: LD      A,H
+        OR      L               ; zero: the flag is false
+        POP     HL              ; the next cell becomes TOS (POP keeps flags)
+        JR      Z,op2
+enter:  PUSH    HL              ; the block start goes on the return stack:
+        LD      H,B             ; TOS waits on the data stack, HL = the IP,
+        LD      L,C             ; and "{" does the rest
+        JR      h_tor
+op2:    CALL    skip            ; the IP is now past the matching ")"
+        LD      A,(BC)
+        CP      '('
+        JR      NZ,op3          ; no else: carry on
+        INC     BC              ; an else: step into it ...
+        JR      enter           ; ... and enter it
+op3:    JP      (IX)
+
+; ")" ( flag -- ): true goes back to the block start, which stays on the
+; return stack. False ends the block: its start is dropped, and any blocks
+; written right after it, "(" at once after ")", are elses: skipped.
+h_close:LD      A,H
+        OR      L
+        POP     HL
+        JR      Z,cl1
+        LD      C,(IY+0)        ; true: the IP goes back to the block start
+        LD      B,(IY+1)
+        JP      (IX)
+cl1:    INC     IY              ; false: drop the block start
+        INC     IY
+cl2:    LD      A,(BC)
+        CP      '('
+        JR      NZ,op3          ; no else after it: carry on
+        INC     BC              ; an else: skip it, then look again
+        CALL    skip
+        JR      cl2
+
+h_store:POP     DE              ; "!"  ( n addr -- )  DE = n
+        LD      (HL),E
+        INC     HL
+        LD      (HL),D
+        JR      h_drop          ; the next cell becomes TOS
+
+; ---- screen and keyboard ------------------------------------------------------
+; "$" prints the string at TOS, up to its closing quote. "/" plus a character
+; prints that character with bit 6 cleared: /M is CR, /J is LF; //, /" give
+; themselves (neither "/" nor the quote has a bit 6 to clear).
+h_print:LD      A,(HL)
+        INC     HL
+        CP      22h
+        JR      Z,h_drop        ; the closing quote: done; drop the address
+        CP      '/'
+        JR      NZ,pr1
+        LD      A,(HL)          ; the escaped character
+        INC     HL
+        AND     0BFh            ; clear bit 6
+pr1:    CALL    putc
+        JR      h_print
+
+; "#" prints TOS as a signed decimal number.
+h_num:  BIT     7,H
+        JR      Z,hn1           ; not negative
+        LD      A,'-'
+        CALL    putc
+        XOR     A               ; HL = 0 - HL
+        SUB     L
+        LD      L,A
+        SBC     A,A
+        SUB     H
+        LD      H,A
+hn1:    CALL    pdec
+        JR      h_drop          ; drop the number
+
+; "?" here is only 1?  ( 1 -- key rest ): look once for a key, without
+; waiting. A key leaves the key and 1; none leaves 0 and 0. (B8Script's 1?
+; waits up to 1 ms and leaves the same two cells.) No echo. To wait for a
+; key, loop:  0 1( ; 1?; :0= )  leaves the key.
+; BDOS 6 reads a key when E = FFh, and putc is a BDOS 6 call with E = A that
+; keeps BC: so "print FFh" is the key read, and BDOS's answer comes back in A.
+h_key:  LD      A,0FFh
+        CALL    putc            ; A = a key, or 0 if none
+        LD      L,A             ; the key, or 0, goes under ...
+        LD      H,0
+        PUSH    HL
+        OR      A
+        JR      Z,ky1           ; ... no key: rest = 0 (HL is 0 already)
+        LD      L,1             ; a key: rest = 1
+ky1:    JP      (IX)
+
+; 22h (a double quote) pushes the address of the text after it and steps past
+; the closing quote.
+h_str:  PUSH    HL
+        LD      H,B             ; TOS = the text's address
+        LD      L,C
+        CALL    skipstr
+        JP      (IX)
+
+; ---- arithmetic and compares: ( a b -- result ), a under b -------------------
+h_add:  POP     DE              ; "+"  DE = a, HL = b
+        ADD     HL,DE
+        JP      (IX)
+
+h_sub:  POP     DE              ; "-"  DE = a, HL = b
+        EX      DE,HL           ; HL = a, DE = b
+        OR      A               ; clear the carry
+        SBC     HL,DE           ; a - b
+        JP      (IX)
+
+h_eq:   POP     DE              ; "="
+        OR      A
+        SBC     HL,DE           ; zero if a = b
+        LD      HL,0            ; (LD keeps the flags)
+        JR      NZ,eq1          ; not equal: 0
+        DEC     HL              ; equal: -1
+eq1:    JP      (IX)
+
+; Signed compares. Flipping the sign bit of both numbers turns a signed
+; compare into an unsigned one; then SBC sets the carry when HL < DE.
+h_lt:   POP     DE              ; "<"  DE = a, HL = b
+        EX      DE,HL           ; a < b: HL = a, DE = b
+        JR      cmp
+h_gt:   POP     DE              ; ">"  a > b is b < a: HL = b, DE = a already
+cmp:    LD      A,H
+        XOR     80h
+        LD      H,A
+        LD      A,D
+        XOR     80h             ; (XOR also clears the carry, for SBC)
+        LD      D,A
+        SBC     HL,DE           ; carry if HL < DE
+        SBC     HL,HL           ; HL - HL - carry: -1 if carry, else 0
+        JP      (IX)
+
+; ---- stack and memory: a cell is two bytes, low byte first -------------------
+h_dup:  PUSH    HL              ; ":"
+        JP      (IX)
+
+h_swap: EX      (SP),HL         ; "%"  TOS and the cell under it change places
+        JP      (IX)
+
+h_and:  POP     DE              ; "&"  ( a b -- a AND b )
+        LD      A,H
+        AND     D
+        LD      H,A
+        LD      A,L
+        AND     E
+        LD      L,A
+        JP      (IX)
+
+h_fetch:LD      E,(HL)          ; "@"  ( addr -- n )
+        INC     HL
+        LD      D,(HL)
+        EX      DE,HL
+fe1:    JP      (IX)
+
+; ---- digits: read the whole number --------------------------
+h_digit:DEC     BC              ; back onto the first digit
+        PUSH    HL              ; the old TOS goes down
+        LD      HL,0
+dg1:    LD      A,(BC)
+        SUB     '0'
+        CP      10
+        JR      NC,fe1          ; not a digit: the number is done (next is
+                                ; too far for a JR; any JP (IX) will do)
+        INC     BC
+        LD      D,H             ; HL = HL * 10 ...
+        LD      E,L
+        ADD     HL,HL           ;   x2
+        ADD     HL,HL           ;   x4
+        ADD     HL,DE           ;   x5
+        ADD     HL,HL           ;   x10
+        LD      E,A             ; ... + the digit
+        LD      D,0
+        ADD     HL,DE
+        JR      dg1
+
+
+HPAGE:  EQU     h_add / 256     ; the page every TABLE handler starts in
+                                ; (asm80 rounds it down where it is used)
+
+; ---- the dispatch table: 21h to 40h, the low byte of each handler ------------
+; NX marks characters that are not commands: proper code never reaches them.
+NX:     EQU     0
+DG:     EQU     h_digit & 0FFh
+TABLE:  DB      h_store&0FFh, h_str&0FFh, h_num&0FFh, h_print&0FFh ; ! " # $
+        DB      h_swap&0FFh, h_and&0FFh, NX, h_open&0FFh       ; % & ' (
+        DB      h_close&0FFh, NX, h_add&0FFh, NX               ; ) * + ,
+        DB      h_sub&0FFh,  NX,  NX                           ; - . /
+        DB      DG, DG, DG, DG, DG, DG, DG, DG, DG, DG         ; 0-9
+        DB      h_dup&0FFh,  h_drop&0FFh,  h_lt&0FFh           ; : ; <
+        DB      h_eq&0FFh,  h_gt&0FFh,  h_key&0FFh             ; = > ?
+        DB      h_fetch&0FFh                                   ; @
 
 IMGEND:
 

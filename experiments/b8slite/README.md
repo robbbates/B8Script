@@ -23,7 +23,7 @@ Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
 
 - `lite.asm` the source (asm80 syntax); `build.sh` assembles it to `LITE.COM` and
   checks the two layout rules (every handler TABLE points to starts in one page;
-  TABLE does not cross a page).
+  TABLE is whole in that same page).
 - `run.py` a small CP/M model on the `z80` emulator package; `tests.py` the tests.
 
 Setup: `npm i -g asm80` and `pip install z80` (add `--break-system-packages` if pip asks).
@@ -31,4 +31,4 @@ Then: `bash build.sh && python3 tests.py` (prints `bad: 0` when all pass; `-v` l
 
 ## Size
 
-528 bytes as handed over. The goal is **512 or less** (a hard limit).
+499 bytes. **512 is a hard limit.**

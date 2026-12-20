@@ -21,9 +21,7 @@ big enough). Nothing open.
 
 ## Next
 
-- **The old if/else idiom to `)(`** ([prompts/else-idiom.md](prompts/else-idiom.md); Robb, 2026-12-16):
-  the copied-flag and parked-flag forms in LIGHTS, HANGMAN, SUPERTRK, G2048, KLONDIKE, BATTLE, QUBIC, REVERSI and
-  IDOL, and any found elsewhere; a site whose then-part can leave with `\` is checked first. Opus medium.
+Nothing planned. See Later.
 
 ## Later
 
@@ -91,6 +89,11 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-20: PR 173, **the old if/else idiom to `)(`** (a stage): the copied-flag and parked-flag forms, 50 sites in
+  22 programs (195 bytes), and then the if/elses that computed their test twice, 37 sites (188 bytes); a site was
+  converted only where a `\` or the then-part's own writes couldn't change what runs. Left: one CHESS site (a byte
+  longer as `)(`) and IDOL's X (Robb). REVERSI.TXT, too big for a checked `ref.py` since Dec 16, trimmed to 18,961
+  bytes and held to 19,250 in style.md. Four stack peaks went down (benchmarks.md).
 - 2026-12-20: PRs 169-170, **B8S Lite has `|`** (still 512 bytes, 469 tests). Its memory map moved: the return
   stack at 400h-47Fh, program text from 480h, so a program has 128 bytes less, and an overflowing return stack runs
   into the variables rather than Lite's code. The `lite/` programs use `|`.

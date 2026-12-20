@@ -17,7 +17,6 @@ passes the time left from one wait to the next.
 | B8Script | In Lite |
 |---|---|
 | `x~` | `0 x-` |
-| `a b\|` | `a+b-(a&b)`: `[O{:}%{:}%&{+}-]`, or `+0=` for "neither" of two flags |
 | `n a^` | `:{@+:}!`, or `a@n+a!` when the sum is dropped |
 | `f\` | the rest of the block moves into `f0=( ... 0)( ... 0)`, each branch leaving the loop's flag |
 | `/;` | `/M/J` |
@@ -58,71 +57,71 @@ D gives B8Script's `/` for every pair on Lite, −32768 included, as Lite's `/` 
 differs for −32768. Here that changes nothing: MANDEL never divides −32768 (its run on `ref.py` matches the original),
 and in a random state `255&` and `3&` give the same for 128 and −128.
 
-| Program | Bytes | Class | `~` | `\|` | `^` | `\` | `/;` | `/a`-`/z` | `_` | `n~?` | `0?` | `[` and a space | `n?` n>1 | `?` count not a literal | `` /{ /} /\| /` /~ `` | events `[0`-`[3` | hex load |
-|---|--:|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| games/tweet140/LANDER.B8S | 137 | easy |  |  |  |  | 1 | 4 |  |  | 2 |  |  |  |  |  |  |
-| games/tweet140/RPS.B8S | 138 | easy | 1 |  | 1 |  | 1 |  | 2 |  | 2 |  |  |  |  |  |  |
-| games/tweet280/KINGDOM.B8S | 270 | easy |  |  | 4 | 2 | 2 | 4 |  |  | 2 |  |  |  |  |  |  |
-| games/tweet280/NIM357.B8S | 276 | easy |  | 1 | 1 | 2 | 2 |  | 1 |  | 3 |  |  |  |  |  |  |
-| games/tweet280/TICTAC.B8S | 277 | easy | 3 | 5 |  | 1 | 1 |  |  |  | 1 |  |  |  |  |  |  |
-| programs/HEXLOAD.B8S | 248 | easy |  | 2 | 6 |  | 3 | 2 |  | 1 |  |  |  |  |  |  |  |
-| programs/MANDEL.B8S | 290 | easy | 1 |  | 3 | 1 | 1 |  | 1 |  |  |  |  |  |  |  |  |
-| programs/MON.B8S | 501 | easy | 5 | 4 | 9 | 1 | 4 |  | 1 | 1 |  |  |  |  |  |  |  |
-| programs/PI.B8S | 649 | easy | 10 | 1 | 12 | 1 | 4 |  | 1 |  | 1 |  |  |  |  |  |  |
-| programs/SIEVE.B8S | 227 | easy | 1 | 1 | 1 | 1 | 5 | 1 | 1 |  | 1 |  |  |  |  |  |  |
-| programs/small/MANDEL31.B8S | 294 | easy | 1 |  | 3 | 1 | 1 |  | 1 |  |  |  |  |  |  |  |  |
-| programs/small/MON30.B8S | 433 | easy | 5 | 3 | 8 | 1 | 4 |  | 1 | 1 |  |  |  |  |  |  |  |
-| games/BATTLE.B8S | 2853 | hard | 7 | 5 | 27 | 2 | 8 | 3 | 4 |  | 4 |  |  |  | 12 | 1 |  |
-| games/BREAKOUT.B8S | 1190 | hard | 7 | 3 | 7 | 2 | 6 | 3 | 1 |  | 2 |  |  | 1 | 18 | 2 |  |
-| games/CHESS.B8S | 9595 | hard | 24 | 39 | 33 | 116 | 12 |  | 79 |  | 4 | 4 |  |  | 40 |  |  |
-| games/CONNECT4.B8S | 744 | hard | 1 |  | 11 |  | 4 | 1 | 1 |  | 2 |  |  |  | 1 | 1 |  |
-| games/DUNGEON.B8S | 1922 | hard | 7 | 5 | 14 | 6 | 8 | 6 | 3 |  | 3 |  |  |  | 12 | 2 |  |
-| games/FIFTEEN.B8S | 961 | hard | 3 | 1 | 7 |  | 13 | 2 | 1 |  | 4 |  |  |  | 9 | 2 |  |
-| games/G2048.B8S | 1418 | hard | 5 | 2 | 23 | 6 | 10 |  | 3 |  | 3 |  |  |  | 6 | 1 |  |
-| games/GREED.B8S | 1127 | hard |  | 2 | 10 | 1 | 14 | 1 | 1 |  | 3 |  |  |  | 5 | 1 |  |
-| games/HANGMAN.B8S | 1219 | hard |  | 1 | 8 |  | 8 | 1 | 1 |  | 3 |  |  |  | 2 | 1 |  |
-| games/IDOL.B8S | 13607 | hard | 41 | 14 | 43 | 74 | 7 | 1 | 7 | 2 | 7 | 77 |  |  | 11 | 4 |  |
-| games/INVADERS.B8S | 2369 | hard | 8 | 4 | 28 | 12 | 5 | 3 | 7 |  | 3 |  | 3 | 1 | 26 | 2 |  |
-| games/KLONDIKE.B8S | 2275 | hard | 7 | 4 | 18 | 11 | 26 | 2 | 8 |  | 5 |  |  |  | 10 | 1 |  |
-| games/LIFE.B8S | 325 | hard |  | 1 | 6 |  | 1 | 1 | 2 |  | 1 |  |  |  | 4 | 2 |  |
-| games/LIGHTS.B8S | 1124 | hard | 2 | 3 | 13 | 1 | 13 | 4 | 2 |  | 3 |  |  |  | 10 | 1 |  |
-| games/MASTER.B8S | 594 | hard |  |  | 11 |  | 9 | 3 | 2 |  | 3 |  |  |  | 1 | 1 |  |
-| games/MAZE3D.B8S | 2208 | hard | 5 | 3 | 11 | 6 | 9 | 7 | 11 |  | 3 |  |  |  | 23 | 2 |  |
-| games/MERCHANT.B8S | 1826 | hard | 7 | 4 | 16 | 7 | 7 | 4 | 4 |  | 6 |  |  |  | 3 | 1 |  |
-| games/MINES.B8S | 1293 | hard | 4 | 5 | 15 | 3 | 14 |  | 3 |  | 3 |  |  |  | 5 | 1 |  |
-| games/NIBBLE.B8S | 2520 | hard | 9 | 3 | 22 | 10 | 4 | 3 | 1 |  | 3 |  | 3 | 1 | 16 | 2 |  |
-| games/QUBIC.B8S | 1673 | hard | 6 | 6 | 17 | 2 | 13 |  | 3 | 1 | 2 |  |  |  | 9 | 1 |  |
-| games/REVERSI.B8S | 3720 | hard | 22 | 7 | 32 |  | 9 | 5 | 3 |  | 4 |  |  |  | 14 | 1 |  |
-| games/ROBOTS.B8S | 1464 | hard | 13 | 2 | 14 | 4 | 7 | 5 | 2 |  | 3 |  |  |  | 19 | 1 |  |
-| games/SUPERTRK.B8S | 3856 | hard | 13 | 7 | 25 | 10 | 40 | 7 | 4 |  | 6 |  |  |  | 4 | 1 |  |
-| games/TETRIS.B8S | 1274 | hard | 5 | 2 | 15 |  | 7 | 2 | 2 |  | 2 |  |  | 1 | 10 | 2 |  |
-| games/WUMPUS.B8S | 2498 | hard | 6 | 10 | 9 | 1 | 41 |  | 2 | 1 | 4 |  |  |  | 3 | 1 |  |
-| games/tweet140/HILO.B8S | 140 | hard |  |  |  | 1 | 2 | 1 |  |  | 1 |  | 1 |  |  |  |  |
-| games/tweet140/HURKLE.B8S | 140 | hard | 2 | 1 |  | 1 | 3 | 2 |  |  | 2 |  | 1 |  |  |  |  |
-| games/tweet140/LIGHTS14.B8S | 138 | hard |  |  | 1 | 1 |  |  |  |  | 1 |  |  |  | 2 |  |  |
-| games/tweet140/NIM.B8S | 137 | hard |  |  |  | 1 | 2 |  |  |  | 1 |  | 1 |  |  |  |  |
-| games/tweet140/PIG.B8S | 140 | hard |  | 1 | 2 |  | 2 | 2 |  |  |  |  | 1 |  |  |  |  |
-| games/tweet140/REFLEX.B8S | 140 | hard |  |  | 2 |  | 2 | 1 |  |  | 2 |  |  | 1 |  | 1 |  |
-| games/tweet140/SIMON.B8S | 139 | hard | 1 |  | 1 |  | 1 |  |  |  | 1 |  | 2 |  | 2 |  |  |
-| games/tweet140/SKI.B8S | 135 | hard | 2 |  | 4 | 2 | 1 |  |  |  |  |  |  | 1 |  |  |  |
-| games/tweet280/BLACKJCK.B8S | 280 | hard | 1 | 1 | 1 |  | 4 | 1 |  |  | 1 |  | 2 |  |  |  |  |
-| games/tweet280/BRKOUT28.B8S | 279 | hard | 4 |  | 2 |  |  | 1 | 2 |  | 1 |  | 1 | 1 | 8 |  |  |
-| games/tweet280/CHOMP.B8S | 277 | hard | 1 | 2 | 2 | 1 | 1 |  | 1 |  | 2 |  |  |  | 2 |  |  |
-| games/tweet280/COPTER.B8S | 260 | hard | 1 |  | 4 | 2 | 3 | 1 |  |  | 1 |  | 1 | 1 |  |  |  |
-| games/tweet280/DUEL.B8S | 272 | hard |  | 1 | 3 |  |  |  | 2 |  |  |  |  | 1 | 7 | 1 |  |
-| games/tweet280/HANGMN28.B8S | 277 | hard | 1 |  | 2 |  | 3 | 1 | 1 |  | 1 |  | 1 |  |  |  |  |
-| games/tweet280/HOPPER.B8S | 280 | hard | 1 |  | 5 |  |  |  | 3 |  |  |  | 1 | 1 | 6 | 1 |  |
-| games/tweet280/MASTER28.B8S | 279 | hard |  |  |  | 1 | 3 | 1 | 2 | 1 |  |  | 1 |  |  |  |  |
-| games/tweet280/MAZE.B8S | 271 | hard |  |  | 1 |  |  |  | 4 |  | 1 |  | 1 |  | 4 |  |  |
-| games/tweet280/REVERSE.B8S | 275 | hard | 1 |  | 6 | 1 | 2 |  | 1 |  | 2 |  |  |  |  | 1 |  |
-| games/tweet280/SNAKE.B8S | 271 | hard |  |  | 2 | 1 |  | 1 | 2 |  |  |  |  | 1 | 5 | 1 |  |
-| games/tweet280/WORDY.B8S | 278 | hard | 1 | 1 | 6 |  | 2 |  | 1 |  | 1 |  | 1 |  |  |  |  |
-| programs/B8SCALC.B8S | 5732 | hard | 16 | 12 | 54 | 33 | 24 | 2 | 10 |  | 13 |  | 2 |  | 27 | 2 |  |
-| programs/EVENTS.B8S | 2397 | hard |  | 2 | 4 | 1 | 74 | 4 | 1 |  | 3 |  |  |  | 28 | 6 |  |
-| programs/FORM.B8S | 1049 | hard | 2 | 1 | 5 | 5 | 1 |  | 2 |  | 1 | 14 |  |  | 3 |  |  |
-| programs/TINYBAS.B8S | 3772 | hard | 17 | 19 | 62 | 15 | 5 |  | 4 |  | 1 | 1 |  |  |  | 1 | 1 |
-| programs/cpm/HEXDUMP.B8S | 890 | hard | 2 | 7 | 6 | 4 | 6 | 2 | 4 | 1 | 1 |  |  |  | 5 |  | 1 |
-| programs/cpm/LEDIT.B8S | 1954 | hard | 3 | 3 | 8 | 20 | 14 |  | 7 | 3 | 1 |  |  |  |  | 1 | 7 |
+| Program | Bytes | Class | `~` | `^` | `\` | `/;` | `/a`-`/z` | `_` | `n~?` | `0?` | `[` and a space | `n?` n>1 | `?` count not a literal | `` /{ /} /\| /` /~ `` | events `[0`-`[3` | hex load |
+|---|--:|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| games/tweet140/LANDER.B8S | 137 | easy |  |  |  | 1 | 4 |  |  | 2 |  |  |  |  |  |  |
+| games/tweet140/RPS.B8S | 138 | easy | 1 | 1 |  | 1 |  | 2 |  | 2 |  |  |  |  |  |  |
+| games/tweet280/KINGDOM.B8S | 270 | easy |  | 4 | 2 | 2 | 4 |  |  | 2 |  |  |  |  |  |  |
+| games/tweet280/NIM357.B8S | 276 | easy |  | 1 | 2 | 2 |  | 1 |  | 3 |  |  |  |  |  |  |
+| games/tweet280/TICTAC.B8S | 277 | easy | 3 |  | 1 | 1 |  |  |  | 1 |  |  |  |  |  |  |
+| programs/HEXLOAD.B8S | 248 | easy |  | 6 |  | 3 | 2 |  | 1 |  |  |  |  |  |  |  |
+| programs/MANDEL.B8S | 290 | easy | 1 | 3 | 1 | 1 |  | 1 |  |  |  |  |  |  |  |  |
+| programs/MON.B8S | 501 | easy | 5 | 9 | 1 | 4 |  | 1 | 1 |  |  |  |  |  |  |  |
+| programs/PI.B8S | 649 | easy | 10 | 12 | 1 | 4 |  | 1 |  | 1 |  |  |  |  |  |  |
+| programs/SIEVE.B8S | 227 | easy | 1 | 1 | 1 | 5 | 1 | 1 |  | 1 |  |  |  |  |  |  |
+| programs/small/MANDEL31.B8S | 294 | easy | 1 | 3 | 1 | 1 |  | 1 |  |  |  |  |  |  |  |  |
+| programs/small/MON30.B8S | 433 | easy | 5 | 8 | 1 | 4 |  | 1 | 1 |  |  |  |  |  |  |  |
+| games/BATTLE.B8S | 2853 | hard | 7 | 27 | 2 | 8 | 3 | 4 |  | 4 |  |  |  | 12 | 1 |  |
+| games/BREAKOUT.B8S | 1190 | hard | 7 | 7 | 2 | 6 | 3 | 1 |  | 2 |  |  | 1 | 18 | 2 |  |
+| games/CHESS.B8S | 9595 | hard | 24 | 33 | 116 | 12 |  | 79 |  | 4 | 4 |  |  | 40 |  |  |
+| games/CONNECT4.B8S | 744 | hard | 1 | 11 |  | 4 | 1 | 1 |  | 2 |  |  |  | 1 | 1 |  |
+| games/DUNGEON.B8S | 1922 | hard | 7 | 14 | 6 | 8 | 6 | 3 |  | 3 |  |  |  | 12 | 2 |  |
+| games/FIFTEEN.B8S | 961 | hard | 3 | 7 |  | 13 | 2 | 1 |  | 4 |  |  |  | 9 | 2 |  |
+| games/G2048.B8S | 1418 | hard | 5 | 23 | 6 | 10 |  | 3 |  | 3 |  |  |  | 6 | 1 |  |
+| games/GREED.B8S | 1127 | hard |  | 10 | 1 | 14 | 1 | 1 |  | 3 |  |  |  | 5 | 1 |  |
+| games/HANGMAN.B8S | 1219 | hard |  | 8 |  | 8 | 1 | 1 |  | 3 |  |  |  | 2 | 1 |  |
+| games/IDOL.B8S | 13607 | hard | 41 | 43 | 74 | 7 | 1 | 7 | 2 | 7 | 77 |  |  | 11 | 4 |  |
+| games/INVADERS.B8S | 2369 | hard | 8 | 28 | 12 | 5 | 3 | 7 |  | 3 |  | 3 | 1 | 26 | 2 |  |
+| games/KLONDIKE.B8S | 2275 | hard | 7 | 18 | 11 | 26 | 2 | 8 |  | 5 |  |  |  | 10 | 1 |  |
+| games/LIFE.B8S | 325 | hard |  | 6 |  | 1 | 1 | 2 |  | 1 |  |  |  | 4 | 2 |  |
+| games/LIGHTS.B8S | 1124 | hard | 2 | 13 | 1 | 13 | 4 | 2 |  | 3 |  |  |  | 10 | 1 |  |
+| games/MASTER.B8S | 594 | hard |  | 11 |  | 9 | 3 | 2 |  | 3 |  |  |  | 1 | 1 |  |
+| games/MAZE3D.B8S | 2208 | hard | 5 | 11 | 6 | 9 | 7 | 11 |  | 3 |  |  |  | 23 | 2 |  |
+| games/MERCHANT.B8S | 1826 | hard | 7 | 16 | 7 | 7 | 4 | 4 |  | 6 |  |  |  | 3 | 1 |  |
+| games/MINES.B8S | 1293 | hard | 4 | 15 | 3 | 14 |  | 3 |  | 3 |  |  |  | 5 | 1 |  |
+| games/NIBBLE.B8S | 2520 | hard | 9 | 22 | 10 | 4 | 3 | 1 |  | 3 |  | 3 | 1 | 16 | 2 |  |
+| games/QUBIC.B8S | 1673 | hard | 6 | 17 | 2 | 13 |  | 3 | 1 | 2 |  |  |  | 9 | 1 |  |
+| games/REVERSI.B8S | 3720 | hard | 22 | 32 |  | 9 | 5 | 3 |  | 4 |  |  |  | 14 | 1 |  |
+| games/ROBOTS.B8S | 1464 | hard | 13 | 14 | 4 | 7 | 5 | 2 |  | 3 |  |  |  | 19 | 1 |  |
+| games/SUPERTRK.B8S | 3856 | hard | 13 | 25 | 10 | 40 | 7 | 4 |  | 6 |  |  |  | 4 | 1 |  |
+| games/TETRIS.B8S | 1274 | hard | 5 | 15 |  | 7 | 2 | 2 |  | 2 |  |  | 1 | 10 | 2 |  |
+| games/WUMPUS.B8S | 2498 | hard | 6 | 9 | 1 | 41 |  | 2 | 1 | 4 |  |  |  | 3 | 1 |  |
+| games/tweet140/HILO.B8S | 140 | hard |  |  | 1 | 2 | 1 |  |  | 1 |  | 1 |  |  |  |  |
+| games/tweet140/HURKLE.B8S | 140 | hard | 2 |  | 1 | 3 | 2 |  |  | 2 |  | 1 |  |  |  |  |
+| games/tweet140/LIGHTS14.B8S | 138 | hard |  | 1 | 1 |  |  |  |  | 1 |  |  |  | 2 |  |  |
+| games/tweet140/NIM.B8S | 137 | hard |  |  | 1 | 2 |  |  |  | 1 |  | 1 |  |  |  |  |
+| games/tweet140/PIG.B8S | 140 | hard |  | 2 |  | 2 | 2 |  |  |  |  | 1 |  |  |  |  |
+| games/tweet140/REFLEX.B8S | 140 | hard |  | 2 |  | 2 | 1 |  |  | 2 |  |  | 1 |  | 1 |  |
+| games/tweet140/SIMON.B8S | 139 | hard | 1 | 1 |  | 1 |  |  |  | 1 |  | 2 |  | 2 |  |  |
+| games/tweet140/SKI.B8S | 135 | hard | 2 | 4 | 2 | 1 |  |  |  |  |  |  | 1 |  |  |  |
+| games/tweet280/BLACKJCK.B8S | 280 | hard | 1 | 1 |  | 4 | 1 |  |  | 1 |  | 2 |  |  |  |  |
+| games/tweet280/BRKOUT28.B8S | 279 | hard | 4 | 2 |  |  | 1 | 2 |  | 1 |  | 1 | 1 | 8 |  |  |
+| games/tweet280/CHOMP.B8S | 277 | hard | 1 | 2 | 1 | 1 |  | 1 |  | 2 |  |  |  | 2 |  |  |
+| games/tweet280/COPTER.B8S | 260 | hard | 1 | 4 | 2 | 3 | 1 |  |  | 1 |  | 1 | 1 |  |  |  |
+| games/tweet280/DUEL.B8S | 272 | hard |  | 3 |  |  |  | 2 |  |  |  |  | 1 | 7 | 1 |  |
+| games/tweet280/HANGMN28.B8S | 277 | hard | 1 | 2 |  | 3 | 1 | 1 |  | 1 |  | 1 |  |  |  |  |
+| games/tweet280/HOPPER.B8S | 280 | hard | 1 | 5 |  |  |  | 3 |  |  |  | 1 | 1 | 6 | 1 |  |
+| games/tweet280/MASTER28.B8S | 279 | hard |  |  | 1 | 3 | 1 | 2 | 1 |  |  | 1 |  |  |  |  |
+| games/tweet280/MAZE.B8S | 271 | hard |  | 1 |  |  |  | 4 |  | 1 |  | 1 |  | 4 |  |  |
+| games/tweet280/REVERSE.B8S | 275 | hard | 1 | 6 | 1 | 2 |  | 1 |  | 2 |  |  |  |  | 1 |  |
+| games/tweet280/SNAKE.B8S | 271 | hard |  | 2 | 1 |  | 1 | 2 |  |  |  |  | 1 | 5 | 1 |  |
+| games/tweet280/WORDY.B8S | 278 | hard | 1 | 6 |  | 2 |  | 1 |  | 1 |  | 1 |  |  |  |  |
+| programs/B8SCALC.B8S | 5732 | hard | 16 | 54 | 33 | 24 | 2 | 10 |  | 13 |  | 2 |  | 27 | 2 |  |
+| programs/EVENTS.B8S | 2397 | hard |  | 4 | 1 | 74 | 4 | 1 |  | 3 |  |  |  | 28 | 6 |  |
+| programs/FORM.B8S | 1049 | hard | 2 | 5 | 5 | 1 |  | 2 |  | 1 | 14 |  |  | 3 |  |  |
+| programs/TINYBAS.B8S | 3772 | hard | 17 | 62 | 15 | 5 |  | 4 |  | 1 | 1 |  |  |  | 1 | 1 |
+| programs/cpm/HEXDUMP.B8S | 890 | hard | 2 | 6 | 4 | 6 | 2 | 4 | 1 | 1 |  |  |  | 5 |  | 1 |
+| programs/cpm/LEDIT.B8S | 1954 | hard | 3 | 8 | 20 | 14 |  | 7 | 3 | 1 |  |  |  |  | 1 | 7 |
 
 63 programs: 0 as is, 12 easy, 51 hard, by the forms they use. Of the hard ones, 11 are rewritten anyway (see The
 rewrites), so 23 of the 63 run on Lite.

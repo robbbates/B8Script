@@ -7,7 +7,7 @@ escapes are counted). It sorts each program into:
 
   as is   none of them: it should run on Lite unchanged;
   easy    only forms with a direct emulation in Lite (CORPUS.md lists
-          them): ~ | ^ \\ /; /a-/z, _, n~?, 0? and [ and a space;
+          them): ~ ^ \\ /; /a-/z, _, n~?, 0? and [ and a space;
   hard    a form with none: a timed key read, a console escape, an event,
           a hex load.
 
@@ -32,7 +32,6 @@ HEX = set(b'0123456789ABCDEFabcdef')
 # (key, heading, class): the columns, in order
 FORMS = [
     ('~', '`~`', 'easy'),               # 0 x-
-    ('|', '`\\|`', 'easy'),             # a b: { & } + % - ... : a+b-(a&b)
     ('^', '`^`', 'easy'),               # n a: :{ @ + :} !  ... ( n addr -- new )
     ('\\', '`\\`', 'easy'),             # a ( ) around the rest of the block
     ('/;', '`/;`', 'easy'),             # /M/J
@@ -49,7 +48,7 @@ FORMS = [
     ('other', 'other', 'hard'),         # a byte Lite does not take outside strings
 ]
 LITE = set(b'0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
-           b'[]+-*<=>&:;%{}@!,.()"$#\'?`/')
+           b'[]+-*<=>&|:;%{}@!,.()"$#\'?`/')
 
 
 def scan(t):
@@ -96,7 +95,7 @@ def scan(t):
             n['[ '] += 1
         elif c == 0x60 and i < len(t) and t[i] in HEX:
             n['hex'] += 1
-        elif chr(c) in '~|^\\_':
+        elif chr(c) in '~^\\_':
             n[chr(c)] += 1
         elif c > 0x20 and c not in LITE:
             n['other'] += 1

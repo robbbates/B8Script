@@ -29,14 +29,14 @@ a game's random numbers from the time a key took: in Lite it counts the looks at
 | `games/tweet280/HANGMN28.B8S` | The seed, and its value modulo 12 counted directly. |
 | `games/tweet280/KINGDOM.B8S` | Signed divides by the word D; the year loop and N without `\`; `^` and the escapes written out; `0?` as K. |
 | `games/tweet280/MASTER28.B8S` | The seed; the random state's high byte divided by D. |
-| `games/tweet280/NIM357.B8S` | XOR without `\|`; the two `\` exits as flags; the 4-byte heap as a string; `0?` as K. |
-| `games/tweet280/TICTAC.B8S` | `\|` as the word O; `~` written out; the win's `\` as the loop's flag; the halving of −32768 done by hand. |
+| `games/tweet280/NIM357.B8S` | XOR from `\|` and `&`; the two `\` exits as flags; the 4-byte heap as a string; `0?` as K. |
+| `games/tweet280/TICTAC.B8S` | `~` written out; the win's `\` as the loop's flag; the halving of −32768 done by hand. |
 | `games/tweet280/WORDY.B8S` | The seed. |
 | `programs/FORM.B8S` | The console escapes as ANSI bytes; the 14 anonymous blocks as named ones. |
-| `programs/HEXLOAD.B8S` | The line read (`80~?`) as the word L over an 81-byte string; `\|` as O; `^` and the escapes written out. |
+| `programs/HEXLOAD.B8S` | The line read (`80~?`) as the word L over an 81-byte string; `^` and the escapes written out. |
 | `programs/MANDEL.B8S` | The signed divide by D; the 2048-byte table past the end of the text, with the main program as a word; `\` as a flag. |
-| `programs/MON.B8S` | The line read (`72~?`) as a word over a string; free memory past the end of the text; the high byte read from the cell; `\|` as O. |
-| `programs/PI.B8S` | The array past the end of the text, with the main program as a word; `\|` and `\` in N written out. |
-| `programs/SIEVE.B8S` | The 8191 flags past the end of the text, with the main program as a word; N without `\|` and `\`. |
+| `programs/MON.B8S` | The line read (`72~?`) as a word over a string; free memory past the end of the text; the high byte read from the cell. |
+| `programs/PI.B8S` | The array past the end of the text, with the main program as a word; `\` in N written out. |
+| `programs/SIEVE.B8S` | The 8191 flags past the end of the text, with the main program as a word; N without `\`. |
 | `programs/small/MANDEL31.B8S` | As MANDEL. |
 | `programs/small/MON30.B8S` | As MON, with `30~?`. |

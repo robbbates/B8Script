@@ -1,7 +1,7 @@
 ; =============================================================================
 ;  B8S Lite, stage 3
 ;  Z80, CP/M 2.2.   Usage:  LITE NAME.B8S
-;  Commands: 0-9 a-z A-Z [ ]  + - < = > &  : ; % { }  @ ! .  ( ) )(  1?
+;  Commands: 0-9 a-z A-Z [ ]  + - < = > &  : ; % { }  @ ! , .  ( ) )(  1?
 ;            " $ # '  `
 ;  Proper code is assumed: nothing is checked, and characters that are not
 ;  commands must not appear outside strings.
@@ -419,6 +419,10 @@ h_fetch:LD      E,(HL)          ; "@"  ( addr -- n )
         EX      DE,HL
 fe1:    JP      (IX)
 
+h_cfetch:LD     L,(HL)          ; ","  ( addr -- c )  the byte there, 0-255
+        LD      H,0
+        JP      (IX)
+
 ; ---- digits: read the whole number --------------------------
 h_digit:DEC     BC              ; back onto the first digit
         PUSH    HL              ; the old TOS goes down
@@ -450,7 +454,7 @@ NX:     EQU     0
 DG:     EQU     h_digit & 0FFh
 TABLE:  DB      h_store&0FFh, h_str&0FFh, h_num&0FFh, h_print&0FFh ; ! " # $
         DB      h_swap&0FFh, h_and&0FFh, h_emit&0FFh, h_open&0FFh ; % & ' (
-        DB      h_close&0FFh, NX, h_add&0FFh, NX               ; ) * + ,
+        DB      h_close&0FFh, NX, h_add&0FFh, h_cfetch&0FFh    ; ) * + ,
         DB      h_sub&0FFh,  h_cstore&0FFh,  NX                ; - . /
         DB      DG, DG, DG, DG, DG, DG, DG, DG, DG, DG         ; 0-9
         DB      h_dup&0FFh,  h_drop&0FFh,  h_lt&0FFh           ; : ; <

@@ -27,6 +27,9 @@ chk('1234 x! x@', tos=1234); chk('5 a! 7 b! a@ b@ -', tos=0xFFFE); chk('65535 b!
 # . stores the low byte only, and leaves the next byte alone
 chk('4660 x! 0 x. x@', tos=0x1200); chk('0 x! 65535 x. x@', tos=0x00FF); chk('"xy"m! 321 m@. m@$', 'Ay')
 chk('9 8 7 x.', tos=8, nos=9); chk('4660 x! 86 x1+. x@', tos=0x5634)
+# , fetches one byte, 0-255
+chk('4660 x! x,', tos=0x34); chk('4660 x! x1+,', tos=0x12); chk('65535 x! x,', tos=255)
+chk('7 "AB",', tos=65, nos=7); chk('200 x. x,', tos=200)
 # strings
 chk('"a/"b//c/M/J"$', 'a"b/c\r\n'); chk('"' + 'x' * 300 + '"$ "end"$', 'x' * 300 + 'end')
 chk('"comment"; "ok"$', 'ok')

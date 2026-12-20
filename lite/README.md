@@ -1,6 +1,6 @@
 # Programs for B8S Lite (experimental)
 
-[B8S Lite](../B8Script-interpreters/z80/lite/README.md) is an experimental 508-byte interpreter for a subset of
+[B8S Lite](../B8Script-interpreters/z80/lite/README.md) is an experimental 512-byte interpreter for a subset of
 B8Script, for the Z80 under CP/M. Every Lite program also runs unchanged on B8Script.
 
 These are Lite versions of programs in [`games/`](../games/) and [`programs/`](../programs/), at the same paths as

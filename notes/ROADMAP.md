@@ -71,7 +71,6 @@ Small items, none of them language changes.
 
 | Item | Where it stands |
 |---|---|
-| **Programs with a Lite version** | A change to a program in `games/` or `programs/` that has a version in `lite/` updates that version too, or `corpus.py --run` flags it (Robb, 2026-12-19). The Lite versions: 15 tweets, FORM, HEXLOAD, MANDEL, MON, PI, SIEVE, MANDEL31, MON30 |
 | **Speed ratios** | Not re-measured since PR 54 (`^`/`~`) and PR 53 (case ladder); [benchmarks.md](../docs/benchmarks.md) says so. Re-measure when convenient |
 | **6809 fast build size** | Fusing `^` with each variable (PR 54) added about 702 bytes to the 6809 fast builds (the 6502 fast +260, the Windows fast .EXEs +512 to +1024). Decide whether the fusion is worth it there, or fuse less |
 | **Storage in implementing.md** | Docs only: a Storage section. Every build can load by paste and save by printing; optional storage routines a porter supplies, used by ^R and ^W when present |
@@ -102,9 +101,9 @@ Under discussion, nothing decided unless the note says so:
   is checked. Lite has `0-9 a-z A-Z [X ] + - * / & < = > : ; % { } @ ! , . ( ) )( 1? ' " $ #` and `` ` ``, Ctrl-C at
   `?`; it leaves out `~ | ^ \ _ 0?`, `[` + space, `n?` above 1, `n~?`, hex loads, events and the escapes beyond the
   bit-6 clears, each with an emulation in its README. `/` is unsigned (0-32767; a signed `D` in the README); 64
-  return-stack entries; `1?` never waits. 23 corpus programs in `lite/` (the originals untouched), checked by
-  `corpus.py --run`; a section in implementing.md, README mentions, a web player menu group. Decided: Lite stays
-  experimental. The spec (Robb): changing program text is unsafe only for text run or skipped later, so a string at
+  return-stack entries; `1?` never waits. 23 corpus programs in `lite/` (the originals untouched), with `corpus.py --run`
+  as Lite's own check; a section in implementing.md, README mentions, a web player menu group. Decided: Lite stays
+  experimental and stands alone, outside every B8Script test and check (Robb). The spec (Robb): changing program text is unsafe only for text run or skipped later, so a string at
   the top level, run once, is a safe buffer; no interpreter changed.
 - 2026-12-19: PR 161, **FORT, a micro fort trial** (`experiments/fort/`): dwarves and rats on the Objects kit,
   distance maps, 80 × 24, real time. 2,855 bytes; heap 10,848 at 64 wide, 5,728 at 32. A creature's tick about

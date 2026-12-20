@@ -99,9 +99,9 @@ numbers); B8S Lite (2026-12-19, built outside the coordinator: `B8Script-interpr
 - the heap limit and the version-and-flags cell are the first two heap cells (`0_@`, `0_2+@`); version byte 0 is 1.0;
 - events and `/;` are in every build; every checked small and base runner fits 2,048 bytes (the fast tier, Windows
   and the editor builds are outside the rule); all unchecked builds stay;
-- B8S Lite stays experimental; every Lite program runs unchanged on B8Script, not the other way round; the
-  originals in `games/` and `programs/` stay untouched, and a change to one with a Lite version updates that version
-  too (`corpus.py --run` checks); a Lite mode for the web player is deferred (Robb, 2026-12-19);
+- B8S Lite is an experiment that stands alone: outside every B8Script test and check, and a change to a program in
+  `games/` or `programs/` needn't touch its Lite version; the originals stay untouched; a Lite mode for the web
+  player is deferred (Robb, 2026-12-19);
 - changing program text is unsafe only for text run or skipped later: a top-level string, run once, is a safe
   buffer (the spec, Robb, 2026-12-19);
 - the C interpreter is ported; kit letters may overlap between kits unlikely to be loaded together.

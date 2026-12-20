@@ -152,13 +152,13 @@ word.
 | LANDER | 137 → 165 | `/;` and `/h /v /f`; `0?` as K. It no longer fits its 140-byte tweet |
 | RPS | 138 → 170 | the 9-byte table as a string; `^`, `~`; `0?` as K |
 | KINGDOM | 270 → 398 | `/` as D, but for a halving of a surplus above 0; N and the year loop without `\`; `^`; escapes; `0?` as K |
-| NIM357 | 276 → 318 | XOR without `\|`; the two `\` exits as flags; the 4-byte heap as a string; `0?` as K |
-| TICTAC | 277 → 338 | `\|` as O, exact for a cell taken twice; `~`; the win's `\` as the loop's flag; the halving's −32768 by hand |
-| HEXLOAD | 248 → 469 | `80~?` as the word L over an 81-byte string; `\|` as O and as a flag sum; `^`; escapes |
-| SIEVE | 227 → 272 | the 8191 flags past the end of the text, the main program as M; N without `\|` and `\` |
+| NIM357 | 276 → 316 | XOR from `\|` and `&`; the two `\` exits as flags; the 4-byte heap as a string; `0?` as K |
+| TICTAC | 277 → 320 | `~`; the win's `\` as the loop's flag; the halving's −32768 by hand |
+| HEXLOAD | 248 → 453 | `80~?` as the word L over an 81-byte string; `^`; escapes |
+| SIEVE | 227 → 272 | the 8191 flags past the end of the text, the main program as M; N without `\` |
 | MANDEL, MANDEL31 | 290 → 385, 294 → 389 | x y / 64 as D; the 2048-byte table past the end of the text, the main program as M; `\` |
-| MON, MON30 | 501 → 742, 433 → 628 | `72~?`/`30~?` as the word K over a string; free memory past the end of the text; the high byte from the cell; `\|` as O |
-| PI | 649 → 710 | the array past the end of the text, the main program as P; `\|`, `\` in N |
+| MON, MON30 | 501 → 726, 433 → 612 | `72~?`/`30~?` as the word K over a string; free memory past the end of the text; the high byte from the cell |
+| PI | 649 → 710 | the array past the end of the text, the main program as P; `\` in N |
 | HILO, HURKLE, NIM, PIG | 140 → 166, 140 → 196, 137 → 158, 140 → 182 | the `32767?` seed as a count of `1?` looks until a key; its digits (HURKLE) and its modulo 6 (PIG) counted directly; `0?` as K (HURKLE) |
 | BLACKJCK, HANGMN28, MASTER28, WORDY | 280 → 395, 277 → 321, 279 → 499, 278 → 333 | the same seed; BLACKJCK's `999?;;` pause as a count of 5600 then `1?;;`; the random state's high byte by D (as Q in BLACKJCK); modulo 12 counted directly (HANGMN28) |
 | LIGHTS14, CHOMP, FORM | 138 → 185, 277 → 320, 1049 → 1193 | the console escapes as the ANSI bytes B8Script's ANSI builds send (`/[` is ESC); `0?` as K (CHOMP); FORM's 14 anonymous blocks as `[a ... ] a@` |

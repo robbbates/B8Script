@@ -22,6 +22,7 @@ from ref import Ref  # noqa: E402
 
 COM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'), 'rb').read()
 BDOS = 0xE406                       # where the jump at 0005h goes
+LAST = {}                           # the last run's clock cycles, in 'ticks'
 
 
 def run(text, keys=b'', limit=20_000_000, idle=None):
@@ -41,9 +42,10 @@ def run(text, keys=b'', limit=20_000_000, idle=None):
     m.sp, m.pc = 0xE400, 0x100
     dma, rec, out, ticks = 0x80, 0, bytearray(), 0
     while True:
-        m.ticks_to_stop = limit
+        chunk = min(limit - ticks, 1 << 30)     # (the emulator's count is 32 bits)
+        m.ticks_to_stop = chunk
         m.run()
-        ticks += limit - m.ticks_to_stop
+        ticks += chunk - m.ticks_to_stop
         if ticks >= limit:
             how = 'timeout'
             break
@@ -81,6 +83,7 @@ def run(text, keys=b'', limit=20_000_000, idle=None):
         m.pc = m.memory[sp] | m.memory[sp + 1] << 8
         m.sp = sp + 2
     sp = m.sp + 2                   # (RST 0 pushed a return address)
+    LAST['ticks'] = ticks
     return out.decode('latin1'), how, m.hl, m.memory[sp] | m.memory[sp + 1] << 8
 
 

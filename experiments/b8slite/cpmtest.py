@@ -1,6 +1,6 @@
 """Run a few B8S Lite programs on real CP/M 2.2, in z80pack's cpmsim.
 
-The cases are small programs, and the four rewrites in corpus/. Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
+The cases are small programs, and rewrites from corpus/. Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
 CP/M boot disk, LITE.COM goes on B, the programs on C, and each runs as
 B:LITE Tn.B8S from C>. Keys are typed while it runs. Each output must equal
 run.py's (the model tests.py uses), and the run must end back at C>.
@@ -50,6 +50,13 @@ CASES += [
     (lite('games/tweet280/NIM357.B8S'), b'1121111121212121k\x03'),
     (lite('programs/HEXLOAD.B8S'), b':03C020004869214B\r:00000001FF\r'),
     (lite('programs/SIEVE.B8S'), b'2\r'),
+    (lite('games/tweet140/RPS.B8S'), b'33323\x03'),
+    (lite('games/tweet280/KINGDOM.B8S'), b'500\r\x03'),
+    (lite('games/tweet280/TICTAC.B8S'), b'173'),
+    (lite('programs/small/MANDEL31.B8S'), b''),
+    (lite('programs/PI.B8S'), b'30\r'),
+    # MON30 dumps only bytes it wrote: real CP/M RAM is not zeroed as the model's is
+    (lite('programs/small/MON30.B8S'), b'c000: 41 42 43 44 45 46 47 48\rc000\rq\r'),
 ]
 
 
@@ -72,14 +79,14 @@ def main():
             time.sleep(0.3)
             sim.pump(0.05)
             sim.type(bytes([k]))
-        ended = sim.until(b'\r\nC>', 60, start) or sim.until(b'C>', 1, start)
+        ended = sim.until(b'\r\nC>', 600, start) or sim.until(b'C>', 1, start)
         got = bytes(sim.out[start:])
         got = got[:got.rfind(b'C>')] if ended else got
-        want = run(text, keys, limit=500_000_000)[0].encode('latin1')
+        want = run(text, keys, limit=20_000_000_000)[0].encode('latin1')
         # the CCP starts its prompt on a new line: CR LF, unless the output ended with one
         ok = ended and got in (want, want + b'\r\n')
         bad += not ok
-        print(('ok  ' if ok else 'BAD ') + f'T{i} {text[:40]!r:44} {got[:50]!r}')
+        print(('ok  ' if ok else 'BAD ') + f'T{i} {text[:40]!r:44} {got[-50:]!r}')
     sim.close()
     print('bad:', bad)
     return bad

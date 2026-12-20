@@ -8,11 +8,12 @@ diff= is a known difference, and the text says why.
 
 Keys: Lite looks at the keyboard only in ?, and `keys` gives one byte per
 look (0: no key yet). ref.py is given the same keys the same way (LiteRef):
-each look by ? takes the next byte, and 0? looks until one is not 0. Its break
-polls see no keys, since on Lite nothing but ? looks. So a Ctrl-C reaches both
-at the same ?. (On B8Script a Ctrl-C pressed while no ? runs stops the program
-at the next poll instead, which Lite cannot do: no case tests that.)
+each look by 1? takes the next byte. Its break polls see no keys, since on
+Lite nothing but 1? looks. So a Ctrl-C reaches both at the same 1?. (On
+B8Script a Ctrl-C pressed while no 1? runs stops the program at the next poll
+instead, which Lite cannot do: no case tests that.)
 """
+import random
 import sys
 from run import run, LiteRef
 
@@ -58,6 +59,16 @@ def nest(n, inner):
     return '1(' * n + inner + '0)' * n
 
 
+def lit(n):
+    """n as Lite writes it: there are no negative literals."""
+    return str(n) if n >= 0 else f'0 {-n}-'
+
+
+def divs(pairs, op='/'):
+    """A program that divides each pair and prints "r q " for it."""
+    return ''.join(f'{lit(a)} {lit(b)}{op}#" "$#" "$' for a, b in pairs)
+
+
 # ---- numbers, arithmetic, compares (signed; true is -1) -----------------------
 chk('2 3+', tos=5); chk('10 3-', tos=7); chk('3 7-', tos=0xFFFC); chk('65535 1+', tos=0)
 chk('3 5<', tos=0xFFFF); chk('5 3<', tos=0); chk('0 1- 1<', tos=0xFFFF); chk('0 1- 1>', tos=0)
@@ -89,6 +100,36 @@ chk('181 181*#', '32761'); chk('182 182*#', '-32412'); chk('0 7- 9*#', '-63')
 chk('0 7- 0 9- *#', '63'); chk('1000 1000*#', '16960'); chk('0 1000- 1000*#', '-16960')
 chk('65535 32768*#', '-32768'); chk('32767 32767*#', '1'); chk('32768 32768*#', '0')
 chk('0 1- 32767*#', '-32767'); chk('256 255*#', '-256'); chk('65535 0*#', '0')
+# / ( a b -- q r ) is unsigned, the remainder on top. For operands 0-32767 it
+# is B8Script's /, and a Lite program gives it no others
+chk('7 2/', tos=1, nos=3); chk('100 7/', tos=2, nos=14); chk('1234 10/', tos=4, nos=123)
+chk('32767 1/', tos=0, nos=32767); chk('32767 2/', tos=1, nos=16383); chk('32767 32767/', tos=0, nos=1)
+chk('3 5/', tos=3, nos=0); chk('32766 32767/', tos=32766, nos=0); chk('0 9/', tos=0, nos=0)   # a quotient of 0
+chk('1 1/', tos=0, nos=1); chk('10000 100/', tos=0, nos=100); chk('32767 256/', tos=255, nos=127)
+chk('9 7 2/++', tos=13); chk('8 5 100 7/++', tos=21, nos=8)      # the cells under a and b stay
+chk('20 6/;#', '3'); chk('20 6/%;#', '2'); chk('[M/%;] 17 5M#', '2'); chk('1234 10/#" "$#', '4 123')
+chk('3i! 1( 100 i@/#" "$#" "$ i@1-:i! )', '1 33 0 50 0 100 ')    # in a loop: the IP is kept
+EDGE = [0, 1, 2, 3, 7, 9, 10, 11, 99, 100, 255, 256, 257, 1000, 9999, 10000, 16383, 16384, 32766, 32767]
+for b in EDGE[1:]:
+    chk(divs((a, b) for a in EDGE), ''.join(f'{a % b} {a // b} ' for a in EDGE))
+rnd = random.Random(1)
+for _ in range(10):
+    pairs = [(rnd.randint(0, 32767), rnd.choice([rnd.randint(1, 32767), rnd.randint(1, 300)])) for _ in range(25)]
+    chk(divs(pairs), ''.join(f'{a % b} {a // b} ' for a, b in pairs))
+chk('40000 3/#" "$#', '1 13333', diff='/ is signed on B8Script: 40000 is -25536 there')
+# the README's signed divide word, D ( a b -- q r ): for every a and b but
+# -32768 it must print what B8Script's own / prints
+SDIV = '[D b!a! a@0<s! b@0<t! s@(0a@-a! 0) t@(0b@-b! 0) a@b@/ s@(0%- 0) % s@t@=0=(0%- 0) %] '
+SIGNED = [0, 1, 2, 3, 7, 10, 100, 255, 256, 9999, 32767]
+SIGNED += [-v for v in SIGNED if v]
+for b in SIGNED[1:]:
+    pairs = [(a, b) for a in SIGNED]
+    chk(SDIV + divs(pairs, 'D'), LiteRef(divs(pairs).encode('latin1'), b'').run().decode('latin1'))
+for _ in range(10):
+    pairs = [(rnd.randint(-32767, 32767), rnd.choice([1, -1]) * rnd.choice([rnd.randint(1, 32767), rnd.randint(1, 300)]))
+             for _ in range(25)]
+    chk(SDIV + divs(pairs, 'D'), LiteRef(divs(pairs).encode('latin1'), b'').run().decode('latin1'))
+chk(SDIV + '9 0 7- 2D++', tos=5)                                 # 9 + -3 + -1: the cell under stays
 # stack
 chk('5:+', tos=10); chk('5 6;', tos=5); chk('1 2%', tos=1, nos=2); chk('7 8{1+}', tos=8, nos=8)
 chk('1 2 3%', tos=2, nos=3); chk('4::++', tos=12); chk('1 2 3{%}', tos=3, nos=1)
@@ -124,11 +165,11 @@ chk('"x" "y"$$', 'yx'); chk('"a" :$$', 'aa')
 chk('"/;"$', ';', diff='/; is CR LF on B8Script')
 chk('5 a! "/a"$', '!', diff='/a prints variable a on B8Script')
 chk('"/{/}"$', ';=', diff='/{ /} are clear screen and clear line on B8Script')
-# brackets inside strings: inside skipped blocks, words, [ and a space, elses
+# brackets inside strings: inside skipped blocks, words, [x, elses
 chk('0("("$ 0)"ok"$', 'ok'); chk('0(")"$ 0)"ok"$', 'ok'); chk('0("]"$ "["$ 0)"ok"$', 'ok')
 chk('0( 1( ")]" 0) "((" 0)"ok"$', 'ok'); chk('0( "/")" "/"(" 0)"ok"$', 'ok')
 chk('0( "//" ")" 0)"ok"$', 'ok'); chk('[F"(]"$] F', '(]'); chk('[G"]"$ "/"]"$] G', ']"]')
-chk('[H"[A"$ 0("])"$0)] H', '[A'); chk('[ ")" "]" ] ; "ok"$', 'ok')
+chk('[H"[A"$ 0("])"$0)] H', '[A'); chk('[x ")" "]" ] "ok"$', 'ok')
 chk('0("a"$0)(")("$0)"."$', ')(.'); chk('1("a"$0)(")"$ "]"$ 0)"."$', 'a.')
 chk('[K "(" ; "[" ; "]" ;] K "ok"$', 'ok'); chk('0( [Z"]"$] 0) "ok"$', 'ok')
 chk('0( "comment ) ]" ; 0)"ok"$', 'ok')
@@ -136,7 +177,7 @@ chk('0( "comment ) ]" ; 0)"ok"$', 'ok')
 chk("65'", 'A'); chk("34'", '"'); chk("47'", '/'); chk("321'", 'A'); chk("72'105'13'10'", 'Hi\r\n')
 chk("7 65'", 'A', tos=7); chk("34' \"a\"$ 47'", '"a/'); chk("47'47'34'34'", '//""')
 chk("0'", '\x00'); chk("200'", '\xc8'); chk("65535 1- '", '\xfe'); chk("512 47+'", '/')
-chk("255' 0?'", 'B', keys=b'AB', diff="255' is a key read on Lite (BDOS 6): it prints nothing and eats a key")
+chk("255' 1?;'", 'B', keys=b'AB', diff="255' is a key read on Lite (BDOS 6): it prints nothing and eats a key")
 # numbers out
 for n, s in [(0, '0'), (7, '7'), (10, '10'), (1234, '1234'), (32767, '32767'),
              (65535, '-1'), (32768, '-32768'), (65526, '-10'), (10000, '10000'), (9999, '9999'),
@@ -187,24 +228,26 @@ chk('[F:2<(0)(:1-F%2-F+0)] 10F#', '55')
 chk('1?', tos=1, nos=65, keys=b'A'); chk('1?', tos=0, nos=0)
 chk('0 1( ; 1?; :0= )', tos=66, keys=b'\0\0\0B'); chk('9 1? 1?', tos=1, nos=66, keys=b'\0B')
 chk('1?;# 1?;# 1?;#', '06567', keys=b'\0AC')
-# 0? waits for a key and leaves only the key
-chk('7 0?', tos=65, nos=7, keys=b'A'); chk('7 0?', tos=66, nos=7, keys=b'\0\0\0B'); chk("0?' 0?'", 'Hi', keys=b'H\0i')
-chk("0?# 0?#", '1310', keys=b'\r\n'); chk("0?#", '255', keys=b'\xff'); chk("0?#", '1', keys=b'\1')
-# Ctrl-C (03h) at 1? or 0? ends the program, with nothing more printed
+# the README's word that waits for a key, K ( -- key ): 1? in a loop
+WAIT = '[K0 1(;1?;:0=)] '
+chk(WAIT + '7 K', tos=65, nos=7, keys=b'A'); chk(WAIT + '7 K', tos=66, nos=7, keys=b'\0\0\0B')
+chk(WAIT + "K' K'", 'Hi', keys=b'H\0i'); chk(WAIT + 'K# K#', '1310', keys=b'\r\n')
+chk(WAIT + 'K#', '255', keys=b'\xff'); chk(WAIT + 'K#', '1', keys=b'\1')
+# Ctrl-C (03h) at 1? ends the program, with nothing more printed
 chk('"a"$ 1( 1?;; "b"$ 1) "c"$', 'abb', keys=b'\0\0\3')
-chk('"a"$ 1?;; "c"$', 'a', keys=b'\3'); chk('"a"$ 0?; "c"$', 'a', keys=b'\0\3')
+chk('"a"$ 1?;; "c"$', 'a', keys=b'\3'); chk(WAIT + '"a"$ K; "c"$', 'a', keys=b'\0\3')
 chk("1?;' 1?;' 1?;'", 'AB', keys=b'AB\3')
-chk("0?' 0?' 0?'", 'AB', keys=b'A\0\0B\0\3C')             # at 0?, after waiting
-chk('[K 0?\' K] K', 'xy', keys=b'xy\3')                   # in a word, with calls open
+chk(WAIT + "K' K' K'", 'AB', keys=b'A\0\0B\0\3C')         # while K waits
+chk('[W 1?;\' W] W', 'xy', keys=b'xy\3')                  # in a word, with calls open
 chk('[K 1( 1?(\'0)("."$;0) 1) ] K', '..a.', keys=b'\0\0a\0\3')
-chk(nest(20, '0?;"no"$'), '', keys=b'\3')
-chk('1?;; "a"$ 0?\'', 'ab', keys=b'\0b')                  # 0 is no key, not Ctrl-C
-# [ and a space pushes the body's address (an anonymous block) and skips it;
-# stored in a word's cell (A's is 64 below a's), it can be called
-chk('7 [ "no"$] ;', '', tos=7); chk('[ "in"$] a64-! A A', 'inin'); chk('5 [ 1+] a64-! A A', tos=7)
-chk('[ [ "x"$] ( ) ] ; "ok"$', 'ok'); chk('9 [ ] [ ]%-', tos=4, nos=9)
-chk('[ "(]" ] 1+$', '(]')
-# [x: the body's address goes in variable x
+chk(nest(20, '1?;;"no"$'), '', keys=b'\3')
+chk('1?;; "a"$ 1?;\'', 'ab', keys=b'\0b')                 # 0 is no key, not Ctrl-C
+# [x: the body's address goes in variable x, and the body is skipped. x@ then
+# gives the address; stored in a word's cell (A's is 64 below a's), it can be
+# called
+chk('7 [x "no"$] x@;', '', tos=7); chk('[x "in"$] x@ a64-! A A', 'inin'); chk('5 [x 1+] x@ a64-! A A', tos=7)
+chk('[x [y "x"$] ( ) ] "ok"$', 'ok'); chk('9 [x ] [y ] y@ x@-', tos=5, nos=9)
+chk('[x "(]" ] x@2+$', '(]')
 chk('[x"hi"$] x@1+$', 'hi'); chk('[x 5 6+] x@ a64-! A#', '11'); chk('7 [x] x@,', tos=0x5D, nos=7)
 chk('[x"a"$] [y"b"$] y@ a64-! x@ b64-! A B', 'ba'); chk('3 [z 1 ]', tos=3)
 # `: call machine code. The code here adds 1 to the cell under its return

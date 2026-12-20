@@ -1,6 +1,6 @@
 """Run a few B8S Lite programs on real CP/M 2.2, in z80pack's cpmsim.
 
-The cases are small programs, and rewrites from corpus/. Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
+The cases are small programs, and rewrites from lite/ (top level). Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
 CP/M boot disk, LITE.COM goes on B, the programs on C, and each runs as
 B:LITE Tn.B8S from C>. Keys are typed while it runs. Each output must equal
 run.py's (the model tests.py uses), and the run must end back at C>.
@@ -14,7 +14,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'B8Script-interpreters', 'testing'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'testing'))
 import cpmsim  # noqa: E402
 from run import run  # noqa: E402
 
@@ -42,10 +42,10 @@ CASES = [
 
 
 def lite(name):
-    return open(os.path.join(HERE, 'corpus', name), 'rb').read().decode('latin1')
+    return open(os.path.join(HERE, '..', '..', '..', 'lite', name), 'rb').read().decode('latin1')
 
 
-# The rewrites in corpus/. The games never end: a Ctrl-C while they wait for a key ends them.
+# The rewrites in lite/. The games never end: a Ctrl-C while they wait for a key ends them.
 CASES += [
     (lite('games/tweet140/LANDER.B8S'), b'0' * 21 + b'99998999996\x03'),
     (lite('games/tweet280/NIM357.B8S'), b'1121111121212121k\x03'),

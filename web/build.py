@@ -8,7 +8,11 @@ usage: build.py            write b8script.html
 Each program's line of help comes from the tables in games/README.md and
 programs/README.md: the bold name, what it is, and how to play. Each program's
 NAME.TXT, its commented source, goes in too, for the Source button. The CP/M
-programs in programs/cpm/ are left out, as machine code can't run here."""
+programs in programs/cpm/ are left out, as machine code can't run here.
+
+The last group is B8S Lite (experimental): the programs in lite/, Lite versions of
+programs in games/ and programs/ at the same paths. They run on the normal player.
+Each one's help is its original's, then its line from the table in lite/README.md."""
 import os, re, sys, json, html
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +27,7 @@ GROUPS = [
     ('Tiny games: 140 characters', 'games/tweet140', ('games/README.md', '### `tweet140/`')),
     ('Tiny games: 280 characters', 'games/tweet280', ('games/README.md', '### `tweet280/`')),
 ]
+LITE = ('B8S Lite (experimental)', 'lite')
 # The menu lists each group's programs in alphabetical order, these first
 FIRST = ['programs/TINYBAS.B8S']
 # where the README says more than a line can
@@ -192,7 +197,63 @@ TAG = {
     'games/tweet280/SNAKE.B8S': "grow; don't bite yourself",
     'games/tweet280/TICTAC.B8S': 'noughts and crosses, unbeatable',
     'games/tweet280/WORDY.B8S': 'guess the 5-letter word',
+    # B8S Lite: the original's tagline and (Lite), shortened where that would pass 32 characters
+    'lite/games/tweet140/HILO.B8S': 'guess a number (Lite)',
+    'lite/games/tweet140/HURKLE.B8S': 'find the Hurkle (Lite)',
+    'lite/games/tweet140/LANDER.B8S': 'land on the moon (Lite)',
+    'lite/games/tweet140/LIGHTS14.B8S': 'Lights Out (Lite)',
+    'lite/games/tweet140/NIM.B8S': "don't take the last stick (Lite)",
+    'lite/games/tweet140/PIG.B8S': 'dice to 100 (Lite)',
+    'lite/games/tweet140/RPS.B8S': 'rock paper scissors (Lite)',
+    'lite/games/tweet280/BLACKJCK.B8S': 'beat the dealer to 21 (Lite)',
+    'lite/games/tweet280/CHOMP.B8S': "don't eat the poison (Lite)",
+    'lite/games/tweet280/HANGMN28.B8S': 'hangman, computer words (Lite)',
+    'lite/games/tweet280/KINGDOM.B8S': 'rule for ten years (Lite)',
+    'lite/games/tweet280/MASTER28.B8S': 'Mastermind with pegs (Lite)',
+    'lite/games/tweet280/NIM357.B8S': 'take the last stick (Lite)',
+    'lite/games/tweet280/TICTAC.B8S': 'tic-tac-toe, unbeatable (Lite)',
+    'lite/games/tweet280/WORDY.B8S': 'guess the 5-letter word (Lite)',
+    'lite/programs/FORM.B8S': 'a settings dialog (Lite)',
+    'lite/programs/HEXLOAD.B8S': 'an Intel HEX loader (Lite)',
+    'lite/programs/MANDEL.B8S': 'the Mandelbrot set (Lite)',
+    'lite/programs/MON.B8S': 'a memory monitor (Lite)',
+    'lite/programs/PI.B8S': 'the digits of pi (Lite)',
+    'lite/programs/SIEVE.B8S': "BYTE's prime sieve (Lite)",
+    'lite/programs/small/MANDEL31.B8S': 'the Mandelbrot set, 31x11 (Lite)',
+    'lite/programs/small/MON30.B8S': 'MON, 8 bytes a line (Lite)',
 }
+
+
+def item(folder, f, rows, orig=None, note=''):
+    """The menu entry for folder/f. A Lite program (orig, its original's id) takes its original's help and keys."""
+    pid = f'{folder}/{f}'
+    title, what, how = rows.get(f, ('', '', ''))
+    how = HOW.get(orig or pid, how)
+    info = (md(what) + (' <i>' + md(how) + '</i>' if how else '')) if what else ''
+    if note:
+        info += ' <b>B8S Lite:</b> ' + md(note.replace('\\|', '|'))
+    src = open(os.path.join(ROOT, folder, f), 'rb').read().decode('latin-1')
+    t = os.path.join(ROOT, folder, f[:-4] + '.TXT')         # the commented source, for Source
+    txt = open(t, 'rb').read().decode('latin-1') if os.path.exists(t) else ''
+    return dict(id=pid, name=f[:-4] + ' — ' + TAG.get(pid, title or ''), file=f, info=info, src=src, txt=txt,
+                keys=KEYS.get(orig or pid, ([], [])))
+
+
+def lite():
+    """The B8S Lite group: every .B8S under lite/, each with its line from lite/README.md's table."""
+    name, top = LITE
+    notes = dict(re.findall(r'^\| `(.+?\.B8S)` \| (.*) \|$', open(os.path.join(ROOT, top, 'README.md'),
+                                                                 encoding='utf-8').read(), re.M))
+    tables = {folder: table(readme, heading) for _, folder, (readme, heading) in GROUPS}
+    items = []
+    for d, _, fs in sorted(os.walk(os.path.join(ROOT, top))):
+        folder = os.path.relpath(d, ROOT).replace(os.sep, '/')
+        for f in sorted(fs):
+            if f.endswith('.B8S'):
+                orig = folder[len(top) + 1:] + '/' + f
+                assert orig in notes, ('give this a line in lite/README.md:', orig)
+                items.append(item(folder, f, tables.get(orig.rsplit('/', 1)[0], {}), orig, notes[orig]))
+    return dict(group=name, items=items)
 
 
 def build():
@@ -202,18 +263,9 @@ def build():
         files = sorted(f for f in os.listdir(os.path.join(ROOT, folder)) if f.endswith('.B8S'))
         first = [p.split('/')[-1] for p in FIRST if p.rsplit('/', 1)[0] == folder]
         order = [f for f in first if f in files] + [f for f in files if f not in first]
-        items = []
-        for f in order:
-            pid = f'{folder}/{f}'
-            title, what, how = rows.get(f, ('', '', ''))
-            how = HOW.get(pid, how)
-            info = (md(what) + (' <i>' + md(how) + '</i>' if how else '')) if what else ''
-            src = open(os.path.join(ROOT, folder, f), 'rb').read().decode('latin-1')
-            t = os.path.join(ROOT, folder, f[:-4] + '.TXT')         # the commented source, for Source
-            txt = open(t, 'rb').read().decode('latin-1') if os.path.exists(t) else ''
-            items.append(dict(id=pid, name=f[:-4] + ' — ' + TAG.get(pid, title or ''), file=f, info=info, src=src, txt=txt,
-                              keys=KEYS.get(pid, ([], []))))
+        items = [item(folder, f, rows) for f in order]
         groups.append(dict(group=name, items=items))
+    groups.append(lite())
     page = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
     core = open(os.path.join(HERE, 'b8s.js'), encoding='utf-8').read()
     progs = json.dumps(groups, ensure_ascii=True, separators=(',', ':')).replace('</', '<\\/')

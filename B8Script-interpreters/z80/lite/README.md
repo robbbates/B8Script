@@ -1,7 +1,9 @@
-# B8S Lite
+# B8S Lite (experimental)
 
-A tiny interpreter for a subset of B8Script, for the Z80 under CP/M 2.2.
+**B8S Lite is experimental**: a 508-byte interpreter for a subset of B8Script, for the Z80 under CP/M 2.2.
 **Rule: every B8S Lite program runs unchanged on B8Script (not the other way round).**
+It is not one of the five B8Script builds: it is not part of the full interpreter test run, and the spec doesn't cover
+it beyond the rule above. Its programs are in the top-level [`lite/`](../../../lite/).
 Proper code is assumed: nothing is checked.
 
 Run on CP/M: `LITE NAME.B8S`
@@ -55,8 +57,8 @@ Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
   `ref.py` too, which must give the same (known differences are listed at the end of its output).
 - `cpmtest.py` runs a few programs on real CP/M 2.2 in z80pack's cpmsim (see `cpmsim.py`).
 - `corpus.py` counts what each program in `games/` and `programs/` uses that Lite lacks; `CORPUS.md` has the result.
-  `corpus/` holds the programs rewritten for Lite, at the same paths; `corpus.py --run` checks each
-  against its original on `ref.py`.
+  The programs rewritten for Lite are in the top-level [`lite/`](../../../lite/), at the same paths as their originals;
+  `corpus.py --run` checks each against its original on `ref.py`.
 
 Setup: `npm i -g asm80` and `pip install z80` (add `--break-system-packages` if pip asks).
 Then: `bash build.sh && python3 tests.py` (prints `bad: 0` when all pass; `-v` lists them).

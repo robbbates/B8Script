@@ -1,7 +1,8 @@
 # The corpus on B8S Lite
 
 What B8S Lite lacks, for every `.B8S` in `games/` and `programs/`. The tables are `corpus.py`'s output.
-`corpus/` holds a copy of both folders, with the programs that can work on Lite rewritten for it.
+The top-level [`lite/`](../../../lite/) holds the programs that can work on Lite, rewritten for it, at the same paths
+as their originals.
 
 - **as is**: none of the forms Lite lacks; it should run on Lite unchanged.
 - **easy**: only forms with a direct emulation in Lite (below).
@@ -136,7 +137,7 @@ rewrites), so 23 of the 63 run on Lite.
 
 ## The rewrites
 
-`corpus/` holds 23 programs rewritten for Lite: the 12 easy ones and 11 of the hard ones. Each `.TXT` is by hand, each
+[`lite/`](../../../lite/) holds 23 programs rewritten for Lite: the 12 easy ones and 11 of the hard ones. Each `.TXT` is by hand, each
 `.B8S` from it with `b8strip.py`. `python3 corpus.py --run` checks them: a rewrite must have none of the forms Lite
 lacks and print what the original prints on `ref.py` with the same keys (the B8Script test suites' keys, and a few
 more), both run on Lite and run on `ref.py` itself, so that it runs on B8Script too. All 23 do. The eight seeded

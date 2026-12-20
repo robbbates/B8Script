@@ -40,6 +40,7 @@ The 6502 has two sources: `b8s-6502.asm` keeps the data stack in pages 2 and 3, 
 - [The two 6502 interpreters](#the-two-6502-interpreters)
 - [Speed](#speed)
 - [How they were tested](#how-they-were-tested)
+- [B8S Lite (experimental)](#b8s-lite-experimental)
 
 ## Sizes (bytes, measured)
 
@@ -588,3 +589,16 @@ The C interpreter runs the same suite, games and programs on its own test host (
 Every full-size game, and every program in `programs/` but MON, is also run on every build against the reference, for as far as a short run gets (`testing/gamecheck.py`); SIEVE, PI, MANDEL and MON are run in full, and MON's R with each CPU's own return instruction (`testing/test_programs.py`). Each full-size game is in two files, `NAME.TXT` with comments that explain it and `NAME.B8S` stripped from it (`testing/b8strip.py`), and both are run (IDOL's `.TXT` is documentation only, so only its `.B8S` is). The reference plays scripted games of all 23 full-size games to a win, a loss or a known message (`testing/test_games.py`), and of the 21 tiny ones (`testing/test_tweets.py`). The test setup is in `testing/` (see its README).
 
 [↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
+
+## B8S Lite (experimental)
+
+[`z80/lite/`](z80/lite/) holds B8S Lite, an experimental interpreter for a subset of B8Script: 508 bytes, for the Z80
+under CP/M (`LITE NAME.B8S`). Every Lite program also runs unchanged on B8Script. It checks nothing and leaves out
+the commands a program can write another way; its README lists them and how to write each. Its programs are in the
+top-level [`lite/`](../lite/).
+
+It is not one of the builds above: it has its own tests (`tests.py` against `ref.py`, and `corpus.py --run` for its
+programs) and is not part of the full test run.
+
+[↑ Back to top](#b8script-interpreters-z80-8080-6502-6809-windows-and-c)
+

@@ -7,19 +7,19 @@ escapes are counted). It sorts each program into:
 
   as is   none of them: it should run on Lite unchanged;
   easy    only forms with a direct emulation in Lite (CORPUS.md lists
-          them): ~ | ^ \\ /; /a-/z, _, n~? and / ;
+          them): ~ | ^ \\ /; /a-/z, _, n~?, 0? and [ and a space;
   hard    a form with none: a timed key read, a console escape, an event,
           a hex load.
 
 Prints Markdown tables (CORPUS.md holds them, with notes on the hard ones).
 
 corpus/ holds the programs rewritten for Lite, at the same paths as their
-originals. --run checks each: it must have none of the forms Lite lacks and,
-run on Lite, print what the original prints on ref.py with the same keys
-(keys()). Some originals seed their random numbers with 32767?, the ms left
-when a key came; the rewrites count looks at the keyboard instead. ref.py's
-32767? is given that count as its rest (SeedRef), so both draw the same
-numbers.
+originals. --run checks each: it must have none of the forms Lite lacks and
+print what the original prints on ref.py with the same keys (keys()), both
+run on Lite and run on ref.py itself (it must run on B8Script too). Some
+originals seed their random numbers with 32767?, the ms left when a key came;
+the rewrites count looks at the keyboard instead. ref.py's 32767? is given
+that count as its rest (SeedRef), so both draw the same numbers.
 """
 import os
 import re
@@ -38,7 +38,8 @@ FORMS = [
     ('/x', '`/a`-`/z`', 'easy'),        # "..."$ x@# "..."$
     ('_', '`_`', 'easy'),               # h@%h@+h!, over a string or past the end
     ('n~?', '`n~?`', 'easy'),           # a line read: a word, into a string
-    ('/', '`/`', 'easy'),               # a divide word, D
+    ('0?', '`0?`', 'easy'),             # K: 1? in a loop until a key
+    ('[ ', '`[` and a space', 'easy'),  # [x ... ] then x@
     ('n?', '`n?` n>1', 'hard'),         # a timed key
     ('?', '`?` count not a literal', 'hard'),
     ('esc', '`` /{ /} /\\| /` /~ ``', 'hard'),
@@ -47,7 +48,7 @@ FORMS = [
     ('other', 'other', 'hard'),         # a byte Lite does not take outside strings
 ]
 LITE = set(b'0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
-           b'[]+-*<=>&:;%{}@!,.()"$#\'?`')
+           b'[]+-*<=>&:;%{}@!,.()"$#\'?`/')
 
 
 def scan(t):
@@ -84,13 +85,17 @@ def scan(t):
             elif neg:
                 n['n~?'] += 1
                 n['~'] -= 1                             # that ~ is the n~?'s own
+            elif int(t[k:j]) == 0:
+                n['0?'] += 1
             elif int(t[k:j]) > 1:
                 n['n?'] += 1
         elif c == 0x5B and i < len(t) and 0x30 <= t[i] <= 0x33:
             n['ev'] += 1
+        elif c == 0x5B and i < len(t) and t[i] <= 0x20:
+            n['[ '] += 1
         elif c == 0x60 and i < len(t) and t[i] in HEX:
             n['hex'] += 1
-        elif chr(c) in '~|^\\/_':
+        elif chr(c) in '~|^\\_':
             n[chr(c)] += 1
         elif c > 0x20 and c not in LITE:
             n['other'] += 1
@@ -149,10 +154,12 @@ def keys():
                                       b'3456789' * 4 + b'0' * 20],
         'games/tweet140/RPS.B8S': [b'123123123', b'33323', b'33323k3', b'1' * 40 + b'k' + b'2' * 30],
         'games/tweet280/KINGDOM.B8S': [kingdom(0), kingdom(0.5), b'500\r', b'500\rk',
-                                       b'2000\r' * 10 + b'k' + b'9999\r' * 3],
+                                       b'2000\r' * 10 + b'k' + b'9999\r' * 3,
+                                       b'40000\r' + b'2000\r' * 9],     # wraps negative: D
         'games/tweet280/NIM357.B8S': [b'1121111121212121', b'1121111121212121k', b'11' + b'31' * 6,
                                       b'3322113311'],
-        'games/tweet280/TICTAC.B8S': [b'1739', b'2938', b'5123', b'1234', b'9876', b'3x71'],
+        'games/tweet280/TICTAC.B8S': [b'1739', b'2938', b'5123', b'1234', b'9876', b'3x71',
+                                      b'7?39'],                  # ? doubles to -32768
         'programs/HEXLOAD.B8S': [HEX_IN, b'abc\x08\x08x:\x08\r' + HEX_IN, b'x' * 100 + b'\r' + HEX_IN],
         'programs/MANDEL.B8S': [b''],
         'programs/MON.B8S': [MON_IN, b'c000: 41 42\rc000\r\x08\x08C000.C003\r?\rq\r'],
@@ -204,7 +211,18 @@ def seedref():
 
     class SeedRef(LiteRef):
         """32767? leaves the key and, as its rest, the looks that found none
-        before it, which is what the rewrites' poll loop counts."""
+        before it, which is what the rewrites' poll loop counts. Once the keys
+        are used up, 1000 more looks end the run (it waits), as run()'s idle
+        does: a rewrite waits for a key with 1? in a loop."""
+        idle = 1000
+
+        def getk(self, typed=True):
+            if not self.lk:
+                self.idle -= 1
+                if self.idle < 0:
+                    raise NeedKey
+            return super().getk(typed)
+
         def key_cmd(self):
             if not (self.ds and self.ds[-1] == 32767):
                 return super().key_cmd()
@@ -256,12 +274,14 @@ def confirm():
         for k in kk[name]:
             o, how, _, _ = run(lite.decode('latin1'), k, limit=20_000_000_000, idle=1000)
             ro = SeedRef(orig, k).run(maxsteps=100_000_000).decode('latin1')
+            rl = SeedRef(lite, k).run(maxsteps=100_000_000).decode('latin1')
             if name in SKIP_FIRST_LINE:
-                o, ro = o.split('\r\n', 1)[1], ro.split('\r\n', 1)[1]
-            same = o == ro
+                o, ro, rl = (x.split('\r\n', 1)[1] for x in (o, ro, rl))
+            same = o == ro and rl == ro
             bad += not same
             print(f'{name} ({len(orig)} -> {len(lite)} bytes): keys {k[:14]!r}: '
-                  f'{len(o)} bytes out, ' + ('the same' if same else 'DIFFERENT'))
+                  f'{len(o)} bytes out, ' + ('the same' if same else
+                                             'DIFFERENT' + ' on Lite' * (o != ro) + ' on ref.py' * (rl != ro)))
     print(f'{len(names)} rewrites; bad: {bad}')
     return bad
 

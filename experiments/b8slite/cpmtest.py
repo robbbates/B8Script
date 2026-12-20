@@ -45,7 +45,7 @@ def lite(name):
     return open(os.path.join(HERE, 'corpus', name), 'rb').read().decode('latin1')
 
 
-# The rewrites in corpus/. The games never end: a Ctrl-C at their 0? ends them.
+# The rewrites in corpus/. The games never end: a Ctrl-C while they wait for a key ends them.
 CASES += [
     (lite('games/tweet140/LANDER.B8S'), b'0' * 21 + b'99998999996\x03'),
     (lite('games/tweet280/NIM357.B8S'), b'1121111121212121k\x03'),
@@ -58,6 +58,9 @@ CASES += [
     (lite('programs/PI.B8S'), b'30\r'),
     # MON30 dumps only bytes it wrote: real CP/M RAM is not zeroed as the model's is
     (lite('programs/small/MON30.B8S'), b'c000: 41 42 43 44 45 46 47 48\rc000\rq\r'),
+    (lite('programs/MON.B8S'), b'c000: 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50\rc000\rq\r'),
+    (lite('programs/FORM.B8S'), b'Robb\tlll\tj\t \t\t\t\r'),
+    (lite('games/tweet280/CHOMP.B8S'), b'4711213141'),
 ]
 
 

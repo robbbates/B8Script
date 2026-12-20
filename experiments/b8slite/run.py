@@ -89,7 +89,9 @@ def run(text, keys=b'', limit=20_000_000, idle=None):
 
 class LiteRef(Ref):
     """ref.py with the keys given as Lite takes them, and the peak depth of
-    the return stack kept."""
+    the return stack kept. 0? looks until a key that is not 0 comes, as the
+    README's K word does on Lite: Lite has no 0?, but the originals that
+    corpus.py --run checks the rewrites against use it."""
 
     def __init__(self, prog, keys):
         super().__init__(prog, filepad=True)       # a CP/M file: ^Z-padded

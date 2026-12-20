@@ -10,15 +10,27 @@ Run on CP/M: `LITE NAME.B8S`
 
 | | | | |
 |---|---|---|---|
-| `0`-`9` number | `a`-`z` variable's address | `A`-`Z` call word | `[X ... ]` define word X (`[x` stores the body's address in variable x; `[` and a space pushes it) |
+| `0`-`9` number | `a`-`z` variable's address | `A`-`Z` call word | `[X ... ]` define word X (`[x` stores the body's address in variable x) |
 | `+ - * &` | `< = >` signed, true is -1 | `: ; %` dup, drop, swap | `{ }` to / from the return stack |
 | `@ !` fetch, store a cell | `, .` fetch (0-255), store a byte | `( )` enter if true, repeat if true | `)(` else |
 | `"..."` push the text's address | `$` print it (escapes below) | `#` print signed | `'` print the character c ( c -- ) |
-| `1?` ( 1 -- key 1 ) or ( 1 -- 0 0 ), never waits | `0?` ( 0 -- key ) waits for a key | `` ` `` call machine code ( addr -- ) | |
+| `/` divide ( a b -- q r ), operands 0 to 32767 only | `1?` ( 1 -- key 1 ) or ( 1 -- 0 0 ), never waits | `` ` `` call machine code ( addr -- ) | |
 
-Not in Lite, and emulated instead: `|` (a+b-(a&b)), `~` (`0 x-`), `^`, `\`, `_` and `n~?`.
-`_` and `n~?` need space set aside: a string run once at the top level, or the memory past the end of the
-program's text (CORPUS.md shows both). Also not in Lite: `/` (divide).
+**`/` takes operands 0 to 32767 only.** Lite's divide is unsigned and B8Script's is signed; they agree only when
+neither operand is negative. The remainder is left on top. Dividing by 0 is unsafe, as in B8Script.
+
+To divide negative numbers, use this word, `D` ( a b -- q r ). It matches B8Script's `/` (truncates toward zero,
+the remainder takes a's sign) except for −32768, which proper code doesn't divide. It uses variables a, b, s and t.
+
+    [D b!a! a@0<s! b@0<t! s@(0a@-a! 0) t@(0b@-b! 0) a@b@/ s@(0%- 0) % s@t@=0=(0%- 0) %]
+
+Not in Lite, and emulated instead:
+
+- `0?` (wait for a key): define `[K0 1(;1?;:0=)]` and write `K` ( -- key ) where B8Script has `0?`.
+- `[` and a space (anonymous block): write `[x` ... `]` then `x@`, with a variable x that is free.
+  A letter must follow every `[`.
+- `|` (a+b-(a&b)), `~` (`0 x-`), `^`, `\`, `_` and `n~?`. `_` and `n~?` need space set aside: a string run once at
+  the top level, or the memory past the end of the program's text (CORPUS.md shows both).
 
 **Escapes.** In a string, `/` + c prints c with bit 6 cleared. Use only `/@` to `/_` (00h to 1Fh: `/M/J` is a
 new line, `/[` is ESC), `//` (a slash) and `/"` (a quote). Every other `/` form runs differently on B8Script:
@@ -30,8 +42,8 @@ CP/M builds do. On CP/M 2.2 only FFh is a key call; CP/M 3 also takes FDh and FE
 **The return stack holds 64 entries.** A block entered, a word call and a value parked with `{` take one each.
 Nothing checks it: a 65th entry overwrites Lite's own code and the program hangs.
 
-Ctrl-C ends a program, but only where it calls `1?` or `0?`: nothing else looks at the keyboard.
-`?` takes 0 or 1 only.
+Ctrl-C ends a program, but only where it calls `1?`: nothing else looks at the keyboard.
+`?` takes 1 only.
 Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
 
 ## Files
@@ -51,4 +63,5 @@ Then: `bash build.sh && python3 tests.py` (prints `bad: 0` when all pass; `-v` l
 
 ## Size
 
-512 bytes: the hard limit, with none to spare.
+506 bytes of code, in a 508-byte `LITE.COM`. The hard limit is 512: 6 bytes are spare, 2 of them as a gap inside
+the file (the layout needs it) and 4 at the end.

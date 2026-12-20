@@ -8,10 +8,17 @@ which the NUL at the program's end does) ends the run.
 
 run(text, keys) returns (output, how it ended, TOS, the cell under TOS).
 keys: bytes given out one per key check; a 0 byte means "no key yet".
+LiteRef(text, keys) is ref.py (B8Script) given the keys the same way.
 """
+import os
+import sys
 import z80
 
-COM = open('LITE.COM', 'rb').read()
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                '..', '..', 'B8Script-interpreters', 'testing'))
+from ref import Ref  # noqa: E402
+
+COM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'), 'rb').read()
 BDOS = 0xE406                       # where the jump at 0005h goes
 
 
@@ -68,3 +75,35 @@ def run(text, keys=b'', limit=20_000_000):
         m.sp = sp + 2
     sp = m.sp + 2                   # (RST 0 pushed a return address)
     return out.decode('latin1'), how, m.hl, m.memory[sp] | m.memory[sp + 1] << 8
+
+
+class LiteRef(Ref):
+    """ref.py with the keys given as Lite takes them, and the peak depth of
+    the return stack kept."""
+
+    def __init__(self, prog, keys):
+        super().__init__(prog, filepad=True)       # a CP/M file: ^Z-padded
+        self.lk = list(keys)
+        self.wait0 = False
+        self.peak = 0
+
+    def look(self):
+        return 0                                    # the break polls
+
+    def key_cmd(self):
+        self.wait0 = bool(self.ds) and self.ds[-1] == 0
+        return super().key_cmd()
+
+    def getk(self, typed=True):
+        while self.lk:
+            k = self.lk.pop(0)
+            if k == 3:
+                self.ctlc()                         # ends the run: [1 is unset
+                return None
+            if k or not self.wait0:
+                return k
+        return 0                                    # no more keys
+
+    def step(self):
+        super().step()
+        self.peak = max(self.peak, len(self.rs))

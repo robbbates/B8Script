@@ -13,46 +13,8 @@ polls see no keys, since on Lite nothing but ? looks. So a Ctrl-C reaches both
 at the same ?. (On B8Script a Ctrl-C pressed while no ? runs stops the program
 at the next poll instead, which Lite cannot do: no case tests that.)
 """
-import os
 import sys
-from run import run
-
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                '..', '..', 'B8Script-interpreters', 'testing'))
-from ref import Ref  # noqa: E402
-
-
-class LiteRef(Ref):
-    """ref.py with the keys given as Lite takes them, and the peak depth of
-    the return stack kept."""
-
-    def __init__(self, prog, keys):
-        super().__init__(prog, filepad=True)       # a CP/M file: ^Z-padded
-        self.lk = list(keys)
-        self.wait0 = False
-        self.peak = 0
-
-    def look(self):
-        return 0                                    # the break polls
-
-    def key_cmd(self):
-        self.wait0 = bool(self.ds) and self.ds[-1] == 0
-        return super().key_cmd()
-
-    def getk(self, typed=True):
-        while self.lk:
-            k = self.lk.pop(0)
-            if k == 3:
-                self.ctlc()                         # ends the run: [1 is unset
-                return None
-            if k or not self.wait0:
-                return k
-        return 0                                    # no more keys
-
-    def step(self):
-        super().step()
-        self.peak = max(self.peak, len(self.rs))
-
+from run import run, LiteRef
 
 bad = nref = cases = 0
 diffs = []

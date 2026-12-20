@@ -11,20 +11,20 @@ The files are in `games/` (at the root of the repository): [`tweet140/`](../game
 
 | Game | 140 | Kind | You press |
 |---|---|---|---|
-| [Hi-Lo](#hi-lo) | 140 | Guessing | Digits, Return |
+| [Hi-Lo](#hi-lo) | 137 | Guessing | Digits, Return |
 | [Hurkle](#hurkle) | 140 | Guessing | Key, two digits (column, row) |
 | [Lander](#lander) | 137 | Physics, turn by turn | 0–9 |
 | [Nim](#nim) | 137 | Strategy against a perfect opponent | 1–3 |
-| [Reflex](#reflex) | 140 | Reaction time | Any key |
+| [Reflex](#reflex) | 135 | Reaction time | Any key |
 | [Ski](#ski) | 135 | Real-time scroller | `,` and `.` |
 | [Rock Paper Scissors](#rock-paper-scissors) | 138 | Against an AI that learns | 1–3 |
 | [Simon](#simon) | 139 | Memory | Digits |
-| [Pig](#pig) | 140 | Push your luck | h, any key |
+| [Pig](#pig) | 135 | Push your luck | h, any key |
 | [Lights Out](#lights-out) | 138 | Puzzle | Any key, then a–y |
 
 | Game | 280 | Kind | You press |
 |---|---|---|---|
-| [Snake](#snake) | 271 | Real-time, 2D | `,` and `.` |
+| [Snake](#snake) | 268 | Real-time, 2D | `,` and `.` |
 | [Mastermind](#mastermind) | 279 | Deduction | Four digits, Return |
 | [Nim 3-5-7](#nim-3-5-7) | 276 | Strategy against a perfect opponent | Heap, then count |
 | [Duel](#duel) | 272 | Real-time, against the computer | `,` and `.` |
@@ -76,7 +76,7 @@ Ten games of at most 140 characters. Each title is just a name and the keys; the
 ### Hi-Lo
 
 ```text
-[N0 1(0?:13=\:'48-%10*+1);]1("/;0-127, 7 tries. Key"$32767?%;127&s!7 1("/;"$N:g!s@-:0<%0>-61+'1-:0>g@s@-&);g@s@-:(" was /s"$0)0=(" WIN"$0)1)
+[N0 1(0?:13=\:'48-%10*+1);]1("/;0-127, 7 tries. Key"$32767?%;127&s!7 1("/;"$N:g!s@-:0<%0>-61+'1-:0>g@s@-&);g@s@-(" was /s"$0)(" WIN"$0)1)
 ```
 
 Press a key to start, then type guesses and press Return. The number is 0–127 and you get 7 tries, and 2⁷ = 128, so a perfect binary search always wins and one wasted guess can lose. That makes it a game rather than a quiz. Each guess is answered with a symbol: `<` is too low, `>` too high and `=` right, so `64>` means 64 is more than the number. If you lose, it shows the number. Then the title comes back, and a key starts the next game.
@@ -129,7 +129,7 @@ Press a key to start: there are 20 to 27 sticks. You and the computer take 1–3
 ### Reflex
 
 ```text
-[31t^;]1("/;REFLEX: key at GO. Key"$0t!0?;0s!5 1("/;wait.."$t@2047&999+?;:{(" early"$999 0)}0=(" GO! "$0t!0?;t@:#0):t!s^;1-:);" total /s"$1)
+[31t^;]1("/;REFLEX: key at GO. Key"$0t!0?;0s!5 1("/;wait.."$t@2047&999+?;(" early"$999 0)(" GO! "$0t!0?;t@:#0):t!s^;1-:);" total /s"$1)
 ```
 
 Five rounds. After a random pause it says GO!, and you hit a key as fast as you can. Pressing during the pause costs 999. Lowest total wins. After the total the title comes back, and a key starts the next game.
@@ -183,14 +183,14 @@ It stores no sequence at all. The digits are generator output from a fixed seed,
 ### Pig
 
 ```text
-1("/;PIG to 100, h=hold"$0y!0s!0 1("/;bank /y turn /s roll "$32767?6/%;1+d!104=:0=(d@#0):s@&y^;d@1=|:(0s!%1+%0)0=(d@s^;0)y@100<)#" turns"$1)
+1("/;PIG to 100, h=hold"$0y!0s!0 1("/;bank /y turn /s roll "$32767?6/%;1+d!104=:0=(d@#0):s@&y^;d@1=|(0s!1+0)(d@s^;0)y@100<)#" turns"$1)
 ```
 
 The dice game Pig, solo: reach 100 in as few turns as you can. Each line shows your banked score and the points riding on this turn, then the roll, each with its label: `bank 20 turn 8 roll 2`. Any key rolls the die; a 1 loses the turn's points. Press h to bank them and end the turn. The number of turns is shown at the end, and the next game starts at once: its first key rolls. A common rule of thumb is to bank at about 20, but the end game is subtler.
 
 - The die is the key wait itself: the time left when the key comes, mod 6, so each roll depends on your timing to the millisecond. Wait 32 seconds with no key and the roll is a 1.
 - Holding banks the turn with `s@&`, a branchless "add s if h was pressed". Holding and rolling a 1 share one end-of-turn branch.
-- The turn count lives on the stack, under the end-of-turn flag: `%1+%` adds one to it.
+- The turn count lives on the stack, and the end-of-turn branch adds one to it. The else, `)(`, adds the roll on any other turn.
 
 ### Lights Out
 
@@ -220,7 +220,7 @@ Fifteen games that need more than 140 characters.
 ### Snake
 
 ```text
-[2"/|"$]"/{/`"$0_g!512 1(0 1_.1-:);511m![P32/"/~"$][Rr@75*74+:r!64/;m@&][Q17 0"/~score /l"$][F0 1(;R:g@+,):g@+128%.P"*"$Q][D:1&31*1+%2&1%-*]0r!0i!0j!0d!0l!F1(99 1(?%:44=%46=-d^;:);R;d@3&1+i@g@+.d@Di@+m@&:i!g@+,:7&\:(1l^;F0)0=(j@:P32':g@+:,1-D%0%.+m@&j!0)i@:g@+1%.P79'1);Q
+[2"/|"$]"/{/`"$0_g!512 1(0 1_.1-:);511m![P32/"/~"$][Rr@75*74+:r!64/;m@&][Q17 0"/~score /l"$][F0 1(;R:g@+,):g@+128%.P"*"$Q][D:1&31*1+%2&1%-*]0r!0i!0j!0d!0l!F1(99 1(?%:44=%46=-d^;:);R;d@3&1+i@g@+.d@Di@+m@&:i!g@+,:7&\(1l^;F0)(j@:P32':g@+:,1-D%0%.+m@&j!0)i@:g@+1%.P79'1);Q
 ```
 
 Steer with `,` and `.`, eat the `*`, and don't bite yourself. The board is 32 × 16 and wraps at the edges, like Duel's. The score, shown below the board, is how many you have eaten.

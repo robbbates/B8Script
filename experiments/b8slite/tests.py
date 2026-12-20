@@ -24,9 +24,15 @@ chk('12 10&', tos=8); chk('65535 255&', tos=255); chk('4660 3855&', tos=0x0204)
 chk('5:+', tos=10); chk('5 6;', tos=5); chk('1 2%', tos=1, nos=2); chk('7 8{1+}', tos=8, nos=8)
 # variables, memory
 chk('1234 x! x@', tos=1234); chk('5 a! 7 b! a@ b@ -', tos=0xFFFE); chk('65535 b! b@ 1+', tos=0)
+# . stores the low byte only, and leaves the next byte alone
+chk('4660 x! 0 x. x@', tos=0x1200); chk('0 x! 65535 x. x@', tos=0x00FF); chk('"xy"m! 321 m@. m@$', 'Ay')
+chk('9 8 7 x.', tos=8, nos=9); chk('4660 x! 86 x1+. x@', tos=0x5634)
 # strings
 chk('"a/"b//c/M/J"$', 'a"b/c\r\n'); chk('"' + 'x' * 300 + '"$ "end"$', 'x' * 300 + 'end')
 chk('"comment"; "ok"$', 'ok')
+# ' prints one character: the low byte
+chk("65'", 'A'); chk("34'", '"'); chk("47'", '/'); chk("321'", 'A'); chk("72'105'13'10'", 'Hi\r\n')
+chk("7 65'", 'A', tos=7)
 # blocks, loops, else
 chk('1("yes"$0)', 'yes'); chk('0("no"$0)"after"$', 'after'); chk('5i! 1( "x"$ i@1-:i! )', 'xxxxx')
 chk('3i! 1( 2j! 1( "."$ j@1-:j! ) "|"$ i@1-:i! )', '..|..|..|'); chk('0(")("$0)"ok"$', 'ok')

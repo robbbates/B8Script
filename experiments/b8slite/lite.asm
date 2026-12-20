@@ -1,7 +1,8 @@
 ; =============================================================================
 ;  B8S Lite, stage 3
 ;  Z80, CP/M 2.2.   Usage:  LITE NAME.B8S
-;  Commands: 0-9 a-z A-Z [ ]  + - < = > &  : ; % { }  @ !  ( ) )(  1?  " $ #  `
+;  Commands: 0-9 a-z A-Z [ ]  + - < = > &  : ; % { }  @ ! .  ( ) )(  1?
+;            " $ # '  `
 ;  Proper code is assumed: nothing is checked, and characters that are not
 ;  commands must not appear outside strings.
 ;
@@ -286,10 +287,16 @@ cl2:    LD      A,(BC)
         CALL    skip
         JR      cl2
 
-h_store:POP     DE              ; "!"  ( n addr -- )  DE = n
-        LD      (HL),E
+; "!" ( n addr -- ) stores the cell n; "." ( c addr -- ) stores only the low
+; byte of c. So "!" stores its high byte itself, steps back, puts n back on
+; the data stack, and runs on into ".", which stores the low byte.
+h_store:POP     DE              ; "!"  DE = n
         INC     HL
-        LD      (HL),D
+        LD      (HL),D          ; the high byte, at addr + 1
+        DEC     HL
+        PUSH    DE              ; n goes back, for "." to take
+h_cstore:POP    DE              ; "."  E = the byte
+        LD      (HL),E
         JR      h_drop          ; the next cell becomes TOS
 
 ; ---- screen and keyboard ------------------------------------------------------
@@ -321,6 +328,12 @@ h_num:  BIT     7,H
         LD      H,A
 hn1:    CALL    pdec
         JR      h_drop          ; drop the number
+
+; "'" ( c -- ) prints the character c: its low byte. (BDOS 6 takes FFh as
+; "read a key", so FFh prints nothing.)
+h_emit: LD      A,L
+        CALL    putc
+        JR      h_drop          ; drop c
 
 ; "?" here is only 1?  ( 1 -- key rest ): look once for a key, without
 ; waiting. A key leaves the key and 1; none leaves 0 and 0. (B8Script's 1?
@@ -357,13 +370,16 @@ h_sub:  POP     DE              ; "-"  DE = a, HL = b
         SBC     HL,DE           ; a - b
         JP      (IX)
 
+; "=" ends in the compares' last step, which turns the carry into -1 or 0.
+; H OR L is zero only if a = b, and taking 1 from zero is the one case that
+; sets the carry.
 h_eq:   POP     DE              ; "="
         OR      A
-        SBC     HL,DE           ; zero if a = b
-        LD      HL,0            ; (LD keeps the flags)
-        JR      NZ,eq1          ; not equal: 0
-        DEC     HL              ; equal: -1
-eq1:    JP      (IX)
+        SBC     HL,DE           ; HL = 0 if a = b
+        LD      A,H
+        OR      L               ; A = 0 if a = b
+        SUB     1               ; carry if a = b
+        JR      cm1             ; -1 if carry, else 0
 
 ; Signed compares. Flipping the sign bit of both numbers turns a signed
 ; compare into an unsigned one; then SBC sets the carry when HL < DE.
@@ -378,7 +394,7 @@ cmp:    LD      A,H
         XOR     80h             ; (XOR also clears the carry, for SBC)
         LD      D,A
         SBC     HL,DE           ; carry if HL < DE
-        SBC     HL,HL           ; HL - HL - carry: -1 if carry, else 0
+cm1:    SBC     HL,HL           ; HL - HL - carry: -1 if carry, else 0
         JP      (IX)
 
 ; ---- stack and memory: a cell is two bytes, low byte first -------------------
@@ -433,9 +449,9 @@ HPAGE:  EQU     h_add / 256     ; the page every TABLE handler starts in
 NX:     EQU     0
 DG:     EQU     h_digit & 0FFh
 TABLE:  DB      h_store&0FFh, h_str&0FFh, h_num&0FFh, h_print&0FFh ; ! " # $
-        DB      h_swap&0FFh, h_and&0FFh, NX, h_open&0FFh       ; % & ' (
+        DB      h_swap&0FFh, h_and&0FFh, h_emit&0FFh, h_open&0FFh ; % & ' (
         DB      h_close&0FFh, NX, h_add&0FFh, NX               ; ) * + ,
-        DB      h_sub&0FFh,  NX,  NX                           ; - . /
+        DB      h_sub&0FFh,  h_cstore&0FFh,  NX                ; - . /
         DB      DG, DG, DG, DG, DG, DG, DG, DG, DG, DG         ; 0-9
         DB      h_dup&0FFh,  h_drop&0FFh,  h_lt&0FFh           ; : ; <
         DB      h_eq&0FFh,  h_gt&0FFh,  h_key&0FFh             ; = > ?

@@ -969,7 +969,7 @@ A string stays where it is in the program text: `"` pushes its address and `$` p
 | A buffer as a string | `34b@6+.`, then `b@$` | Store a quote after the text and `$` prints it (HANGMN28, MAZE, IDOL) |
 | Rub out the last character | `8'32'8'` | BS, space, BS (TINYBAS) |
 | Messages a fixed distance apart | `[ "WHAT?""SORRY""BREAK""HOW?"]x@7*6-+$` | Prints message x, 1 to 4: `[ ` pushes the address of the first quote, and each message takes 7 bytes with its quotes, so the shortest goes last. 21 bytes fewer than four tests (TBSIZE) |
-| Grid lines by parity | `j@2M( cell line 0) j@2M0=( border line 0)` | One modulo picks the line (FIFTEEN, G2048) |
+| Grid lines by parity | `j@2M( cell line 0)( border line 0)` | One modulo picks the line (FIFTEEN, G2048) |
 
 [↑ Back to top](#b8script-idioms-tips-and-tricks)
 

@@ -13,7 +13,7 @@ escapes are counted). It sorts each program into:
 
 Prints Markdown tables (CORPUS.md holds them, with notes on the hard ones).
 
-corpus/ holds the programs rewritten for Lite, at the same paths as their
+lite/ (top level) holds the programs rewritten for Lite, at the same paths as their
 originals. --run checks each: it must have none of the forms Lite lacks and
 print what the original prints on ref.py with the same keys (keys()), both
 run on Lite and run on ref.py itself (it must run on B8Script too). Some
@@ -25,7 +25,8 @@ import os
 import re
 import sys
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
+LITEDIR = os.path.join(ROOT, 'lite')
 HEX = set(b'0123456789ABCDEFabcdef')
 
 # (key, heading, class): the columns, in order
@@ -244,7 +245,7 @@ def seedref():
 
 
 def rewrites():
-    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'corpus')
+    here = LITEDIR
     out = []
     for d, _, fs in sorted(os.walk(here)):
         for f in sorted(fs):
@@ -256,12 +257,11 @@ def rewrites():
 def confirm():
     from run import run
     SeedRef = seedref()
-    here = os.path.dirname(os.path.abspath(__file__))
     kk = keys()
     bad = 0
     names = rewrites()
     for name in names:
-        lite = open(os.path.join(here, 'corpus', name), 'rb').read()
+        lite = open(os.path.join(LITEDIR, name), 'rb').read()
         if not os.path.exists(os.path.join(ROOT, name)):
             print(f'{name}: no original in games/ or programs/')
             bad += 1

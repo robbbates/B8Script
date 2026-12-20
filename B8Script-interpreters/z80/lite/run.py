@@ -17,7 +17,7 @@ import sys
 import z80
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                '..', '..', 'B8Script-interpreters', 'testing'))
+                                '..', '..', 'testing'))
 from ref import Ref  # noqa: E402
 
 COM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'), 'rb').read()

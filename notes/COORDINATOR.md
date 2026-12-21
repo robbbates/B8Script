@@ -87,7 +87,7 @@ simple parts combining into something unguided.
 **Lately** (2026-12-20/21): every program's if/else uses `)(` now (PR 173); `docs/implementing.md` was rewritten as a
 how-to: needs, flow, the skipper and skip cache, a plain build, each command's requirements linked to the spec, then
 the tricks (PR 175); `/~` is described as taking its pair from the top of the stack once `$` has the address (PR 176).
-The skip cache's shape in the spec is under Next, its prompt written and not yet run.
+The skip cache's shape in the spec is parked under Later (Robb, 2026-12-21).
 
 **Decisions worth knowing** (all built):
 - no number escapes (`/#` `/$` `/%`) in 1.x: no room on the 6502; reverse video, bold and colour wait for 2.0, as

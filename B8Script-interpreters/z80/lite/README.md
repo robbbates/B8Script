@@ -2,6 +2,9 @@
 
 **B8S Lite is experimental**: a 512-byte interpreter for a subset of B8Script, for the Z80 under CP/M 2.2.
 **Rule: every B8S Lite program runs unchanged on B8Script (not the other way round).**
+So Lite may leave a command out, but a command it keeps must do what the spec says, for every value a Lite program
+may give it. Lite shows how small an interpreter can be when it checks nothing and leaves out everything a program can
+write another way.
 It is not one of the five B8Script builds: it is not part of the full interpreter test run, and the spec doesn't cover
 it beyond the rule above. Its programs are in the top-level [`lite/`](../../../lite/).
 Proper code is assumed: nothing is checked.
@@ -26,13 +29,28 @@ the remainder takes a's sign) except for −32768, which proper code doesn't div
 
     [D b!a! a@0<s! b@0<t! s@(0a@-a! 0) t@(0b@-b! 0) a@b@/ s@(0%- 0) % s@t@=0=(0%- 0) %]
 
-Not in Lite, and emulated instead:
+## What Lite leaves out
 
-- `0?` (wait for a key): define `[K0 1(;1?;:0=)]` and write `K` ( -- key ) where B8Script has `0?`.
-- `[` and a space (anonymous block): write `[x` ... `]` then `x@`, with a variable x that is free.
-  A letter must follow every `[`.
-- `~` (`0 x-`), `^`, `\`, `_` and `n~?`. `_` and `n~?` need space set aside: a string run once at
-  the top level, or the memory past the end of the program's text (CORPUS.md shows both).
+What a Lite program writes in place of each B8Script command that Lite lacks:
+
+| B8Script | In Lite |
+|---|---|
+| `x~` | `0 x-` |
+| `n a^` | `:{@+:}!`, or `a@n+a!` when the sum is dropped |
+| `f\` | the rest of the block goes into `f0=( ... 0)( ... 0)`, each branch leaving the loop's flag |
+| `0?` | the word K: define `[K0 1(;1?;:0=)]` and write `K` ( -- key ) |
+| `[` and a space | `[x ... ]` then `x@`, with a variable x that is free. A letter must follow every `[` |
+| `/;` and `/a` to `/z` in a string | `/M/J`, and the string split around `x@#` |
+| `n_` | `h@%h@+h!`, over a space the program sets aside: a string run once at the top level, or the memory past the end of its text (CORPUS.md shows both) |
+| `n~?` | a word that reads a line a key at a time into such a space |
+| `/` with a negative operand | the word D, above |
+
+Lite has no events, no console escapes, no hex load and no timed key read; a program that needs one of them can't be
+written for Lite.
+
+## Its limits
+
+A Lite program keeps to these, as nothing checks them.
 
 **Escapes.** In a string, `/` + c prints c with bit 6 cleared. Use only `/@` to `/_` (00h to 1Fh: `/M/J` is a
 new line, `/[` is ESC), `//` (a slash) and `/"` (a quote). Every other `/` form runs differently on B8Script:

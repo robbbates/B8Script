@@ -21,7 +21,10 @@ big enough). Nothing open.
 
 ## Next
 
-Nothing planned. See Later.
+- **implementing.md as a how-to** ([prompts/implementing.md](prompts/implementing.md); Robb, 2026-12-21): what an
+  interpreter needs, how a program flows, a plain build in prose and pseudocode, each command's requirements (linked
+  to the spec for meaning), then the tricks for size and speed; appendices kept; the Lite section to Lite's README.
+  Opus high.
 
 ## Later
 

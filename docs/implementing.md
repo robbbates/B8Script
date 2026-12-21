@@ -781,7 +781,7 @@ case '[':
 
 - Print from the address on top to the closing quote, decoding escapes, then drop the address.
 - After a `/`, a character from 60h to 7Eh is one of the escapes in the spec's table: `/a` to `/z` print that variable as `#` does, reading it then; the five console escapes do as [The console](b8script.md#the-console) says, `/~` taking its two cells. `/;` prints CR and then LF; it costs 9 to 11 bytes in the existing builds. Any other character after the `/` (below 60h, DEL, or 80h–FFh) is printed with bit 6 cleared (AND BFh), with no further tests, so `//` and `/"` give themselves because they have no bit 6.
-- Each `/~` takes a row and a column from under the address, the first pair nearest it, and the address stays on top. One string can hold many.
+- `$` takes the address off the stack first. Each `/~` then takes a column (the top cell) and a row (the one under it) from the top of the stack as it is reached; the first `/~` takes the top pair. One string can hold many.
 - Checked: `Q`, with the `$` as the place, if it runs into a NUL; `s` if a `/~` finds its two cells missing. Test before each `/~`, not once per character: a string can hold many.
 
 ```text

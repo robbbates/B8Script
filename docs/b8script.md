@@ -80,7 +80,7 @@ Inside a string, `/` and the character after it are an escape. Escapes are decod
 | `/}` | Clear from the cursor to the end of the line | |
 | `/\|` | Show the cursor | |
 | `` /` `` | Hide the cursor | |
-| `/~` | Move the cursor to a row and column, both counted from 0, taken from the data stack under the string's address: `r c"/~*"$` is `( row col addr -- )` | `5 10"/~*"$` |
+| `/~` | Move the cursor to a row and column, both counted from 0: `( row col -- )`, taken from the top of the data stack when `$` reaches it. `$` has already taken the string's address, so `r c"/~*"$` needs `row col addr` on the stack beforehand | `5 10"/~*"$` |
 | `/` before 80h–FFh | That character with bit 6 cleared | |
 
 **Reserved escapes.** `/` before a space, a digit or the punctuation from 20h to 3Fh (all but `/`, `"` and `;`) prints that character in this version, but a later 1.x may give it a meaning, so don't rely on it: write the character without the slash. In a comment, which is never printed, they do no harm.
@@ -165,7 +165,7 @@ Characters marked **†** have a catch, explained under *Marked characters* belo
 - `[` **Looks at the next character.** An uppercase letter defines that word; a lowercase letter stores the body's address in that variable; a space pushes the body's address (an anonymous block); a digit 0 to 3 gives the body to that event (see [Events](#events)). Either way it then skips to the matching `]`. Any other character is unsafe, the digits 4 to 9 included (they are kept for machine events): a checked build stops with `W`. Executing `]` jumps to whatever address is on top of the return stack.
 - `A`–`Z` **Start undefined.** Calling a word that was never defined is unsafe: a checked build stops with `U`.
 - `"` **The address points into the program text.** An unclosed string runs on into memory (a checked build stops with `Q`).
-- `$` **Can take more than the address.** Each `/~` in the string takes a row and a column from under it: `r c"/~text"$` is `( row col addr -- )`. With too few cells that is a data stack underflow (a checked build stops with `s`). The `/a` to `/z` escapes read their variables as the string is printed, not when it was written.
+- `$` **Can take more than the address.** `$` is `( addr -- )`, and each `/~` in the string takes two more cells, a row and a column, from the top of the stack as `$` reaches it. So `r c"/~text"$` needs `row col addr` on the stack beforehand. With too few cells that is a data stack underflow (a checked build stops with `s`). The `/a` to `/z` escapes read their variables as the string is printed, not when it was written.
 - `?` **Takes a count.** n? (n > 0) waits up to about n ms for a key and returns as soon as one comes. It leaves two values, `( key rest )`: the key, or 0 if none came, and on top of it about how many of the n milliseconds were left, 0 if the time ran out. rest is as approximate as the wait itself, but it is never above n, and it is 0 whenever key is 0. So `1?;` is a quick check for real-time programs, and a loop can wait out the rest of a frame (see *A key ends a wait early* under [Traps](#traps)). Like `/`, which leaves `( q r )`, `n?` is one of the few commands that leave two values. `0?` leaves one, the key: it waits with no limit, so it has no time to give back. `n~?` leaves one too, an address. The timing need only be approximate. `n~?` (a negative count) reads a line of at most n characters with echo (from the keyboard; redirected input is not echoed, see below) and returns its address. Every implementation guarantees:
   - the text ends with CR (13), which is stored;
   - at most n characters are stored before the CR; an implementation may cap n, but at no less than 127;
@@ -432,7 +432,7 @@ What the other control codes do (TAB and ESC among them) is implementation-defin
 |---|---|
 | `/{` | Clear the screen and put the cursor at the top left, row 0, column 0 |
 | `/}` | Clear from the cursor to the end of its line. The cursor stays where it is |
-| `/~` | `( row col addr -- )` Move the cursor to that row and column, counted from 0 |
+| `/~` | `( row col -- )` Move the cursor to that row and column, counted from 0, taken from the top of the stack when `$` reaches it |
 | `/\|` | Show the cursor |
 | `` /` `` | Hide the cursor |
 
@@ -479,7 +479,7 @@ This spec is version 1.0, and it is frozen.
 - **`#` prints signed.** An address above 7FFFh prints as a negative number: F000h prints as −4096. A decimal literal wraps, so `61440` and `4096~` are the same address.
 - **A slash in a string is an escape.** Write `//` for a slash. A slash before a lowercase letter prints a variable, so `"Again (y/n)? "` prints `y` and then variable n's value: write `"Again (y//n)? "`. A string or comment that ends in a slash must end in `//`, or the slash escapes the closing quote.
 - **The variable escape is for plain variables, read when printed.** `/x` prints the cell of variable x at the moment the string is printed, the same as `x@#`. It can't print an expression, a cell of an array or a value on the stack. A string printed later than it is built, or copied elsewhere and printed from there, prints the variable's value at that later time.
-- **Several `/~` in one string** each take a row and a column from under the string's address, in that order, the first pair nearest the address.
+- **Several `/~` in one string** each take a row and a column from the top of the stack as `$` reaches them: the first `/~` takes the top pair, the next the pair below.
 - **A key ends a wait early.** `n?` returns as soon as a key comes, so a loop timed by a single `n?` runs faster while keys are pressed. For a steady pace, wait again for the rest that `n?` leaves, until it is 0: see *A steady frame* in [the idioms](idioms.md).
 - **System addresses live in the appendices.** They are per build (see [implementing.md](implementing.md)), and a program that uses them is tied to that build. Two values are on every build, in the first two heap cells at the start of a run: the heap limit (`0_@`) and the version-and-flags cell (`0_2+@`).
 - **A checked run is not proof.** A checked build zeros variables, and an unchecked build does not. A program that reads a variable before storing to it can work on one and fail on the other. Test once on an unchecked build too.

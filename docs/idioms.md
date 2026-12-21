@@ -1049,7 +1049,7 @@ B8Script's screen commands are five escapes inside the strings that `$` prints. 
 | Cursor word | `[Y"/~"$]` | `( row col -- )`; `5 10Y"Hi"$` is one character shorter than `5 10"/~Hi"$`, so the word's 8 characters pay off after about eight places |
 
 - **Counted from 0.** Row 0 is the top line and column 0 the left edge; on an 80 × 24 screen the last cell is row 23, column 79.
-- **Order of the pairs.** `/~` takes the column from just under the string's address and the row from under that; a second `/~` takes the pair below those. So push the pairs for a string's places last first.
+- **Order of the pairs.** `$` takes the string's address first; then `/~` takes the column from the top of the stack and the row from under it, and a second `/~` takes the pair below those. So push the pairs for a string's places last first.
 - **A program that hides the cursor must show it again** before it ends. `[2 "/|"$]` at the top does it on every ending, including a stop by Ctrl-C or an error.
 - **Draw to the edge with care.** What happens after the last column is implementation-defined; place the cursor yourself.
 - **More than the escapes.** Colours and the like need a terminal's own sequences, sent with `/[` or `27'`; they work only on that kind of terminal.

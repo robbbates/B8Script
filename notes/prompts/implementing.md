@@ -17,6 +17,9 @@ build it plainly, then the tricks for size and speed.
 3. **The skipper**, its own focused section, since it is the trickiest part to get right: what it must do (both
    bracket kinds counted together, strings stepped over whole, `)(`, where it stops), in prose with pseudocode, and
    the traps an implementer meets. Short traces of a skip or two can show it working.
+   Then, in the same section, the skip cache for the builds that have one: what it remembers (a skip's start and
+   where it ended), how an entry is found and replaced, when it is used and when it isn't, why a program changing
+   its own text doesn't break it (the spec's rule on changing program text), and what it gains, from benchmarks.md.
 4. **Building it plainly.** The straightforward interpreter, in prose with pseudocode: the loop, the dispatch, then
    each command. Simple and correct first; no tricks here.
 5. **The commands.** One entry per command (or per family where they share everything, such as `0`-`9` or `a`-`z`).

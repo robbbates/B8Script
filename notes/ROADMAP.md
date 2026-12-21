@@ -21,10 +21,9 @@ big enough). Nothing open.
 
 ## Next
 
-- **implementing.md as a how-to** ([prompts/implementing.md](prompts/implementing.md); Robb, 2026-12-21): what an
-  interpreter needs, how a program flows, a plain build in prose and pseudocode, each command's requirements (linked
-  to the spec for meaning), then the tricks for size and speed; appendices kept; the Lite section to Lite's README.
-  Opus high.
+- **The skip cache's shape, in the spec** ([prompts/skip-cache.md](prompts/skip-cache.md); Robb, 2026-12-21): at
+  most 64 entries by the start's low 6 bits, and every skip leaves its entry holding it or empty, so 64 skips forget
+  the cache portably (B8SCALC's `q`). The C interpreter changes; every assembly build is checked. Opus high.
 
 ## Later
 
@@ -92,6 +91,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-21: PR 175, **implementing.md as a how-to** (a stage): what an interpreter needs, how a program flows, the
+  skipper (with the skip cache; the Mermaid flowchart gone), a plain build in prose and pseudocode, 28 command entries
+  with requirements linked to the spec, then the tricks, builds and environments; appendices kept. The Lite section
+  moved to Lite's README.
 - 2026-12-20: PR 173, **the old if/else idiom to `)(`** (a stage): the copied-flag and parked-flag forms, 50 sites in
   22 programs (195 bytes), and then the if/elses that computed their test twice, 37 sites (188 bytes); a site was
   converted only where a `\` or the then-part's own writes couldn't change what runs. Left: one CHESS site (a byte

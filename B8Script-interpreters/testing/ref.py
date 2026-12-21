@@ -389,9 +389,10 @@ class Ref:
 
     def escape(self, c):
         """$ met / and a character from 60h to 7Eh. a-z print that variable
-        as # does, read now; the rest are the console escapes. /~ takes the
-        row and the column from under the string's address: a stack too
-        shallow for them is a data-stack underflow (s)."""
+        as # does, read now; the rest are the console escapes. $ has already
+        taken the address, so /~ takes the column and the row from the top
+        of the stack: a stack too shallow for them is a data-stack
+        underflow (s)."""
         if 0x61 <= c <= 0x7A:
             self.pnum(self.r(self.cell(c)))
         elif c == 0x7E:

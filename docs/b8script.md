@@ -12,7 +12,7 @@ This spec says what every implementation must do. The other documents:
 | [cheatsheet.md](cheatsheet.md) | One printable page: every character, the escapes, the error letters, the common idioms |
 | [idioms.md](idioms.md) | Idioms, tips and ready-to-paste kits of words, grouped by job |
 | [style.md](style.md) | How to lay out B8Script so it reads well |
-| [implementing.md](implementing.md) | For interpreter writers: techniques, environments and an appendix per CPU |
+| [implementing.md](implementing.md) | How to write an interpreter: what it needs, the skipper, what each command must do, the tricks for size and speed, and an appendix per CPU |
 | [benchmarks.md](benchmarks.md) | The interpreters' speed and size, and how they were measured |
 
 **Contents**
@@ -247,11 +247,11 @@ Two consequences are worth remembering:
 - **The two kinds are counted together.** For the skipper `(` and `[` are both "open", and `)` and `]` both "close". It never checks that they pair up by kind; that is the programmer's job (see the next paragraph).
 - **Only brackets and quotes matter.** Numbers, letters, other punctuation, and the digits read by the hex loader are passed over, and a hex load never contains a bracket or quote, so the skipper can never be misled by them. Brackets inside strings never count, which is why `"("` and `")"` are safe in skipped code. A `/` just before the closing quote escapes it, so the string goes on: write `//` to end a string with a slash.
 
-A flowchart of the skipper, and a worked example, are under [The skipper, step by step](implementing.md#the-skipper-step-by-step) in implementing.md.
+Pseudocode for the skipper, its traps and two worked examples are under [The skipper, step by step](implementing.md#the-skipper-step-by-step) in implementing.md.
 
 **Brackets must balance.** Any text that may be skipped must balance by the skipper's count, and each opener must close with its own kind: `(` with `)`, `[` with `]`. Mixed kinds are unsafe. They balance for the skipper but run differently, and nothing useful comes of it. A checked build stops with `N` when a skip from `(` or `[` reaches NUL or reaches a closer of the wrong kind at its own level; an else that is passed over counts as a skip from its own `(`. A `\` that finds no closer still ends the program, as `1\` does.
 
-**A skip may be remembered.** Text that is run or skipped doesn't change, so an implementation may remember where a skip from each place ended, and the next time skip there at once (the base and fast builds of the interpreters here do: see [Speed tiers](implementing.md#speed-tiers)). A program that changes text that is run or skipped later may then be skipped by the old text: that is unsafe. Text that is never run or skipped again may be changed. So a string at the top level, run once, can serve as a buffer: once its `"` has run, the program may store into the bytes between its quotes.
+**A skip may be remembered.** Text that is run or skipped doesn't change, so an implementation may remember where a skip from each place ended, and the next time skip there at once (the base and fast builds of the interpreters here do: see [The skip cache](implementing.md#the-skip-cache)). A program that changes text that is run or skipped later may then be skipped by the old text: that is unsafe. Text that is never run or skipped again may be changed. So a string at the top level, run once, can serve as a buffer: once its `"` has run, the program may store into the bytes between its quotes.
 
 The digit after `[` is passed over like any other character: an event's definition is skipped as a word's is.
 

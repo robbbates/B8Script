@@ -336,7 +336,7 @@ It prints AD.
 - **Running out.** A true `\` with no closer ends the program, which is how `1\` halts at the top level. For every other caller it is `N` in a checked build.
 - **The wrong kind.** A checked build tests the kind of the closer only at the skip's own level: a skip from `(` that ends at `]`, or from `[` that ends at `)`, is `N`. Inside, the two kinds are counted together and never matched, as the spec says. `\` takes either closer.
 - **The opener for a report.** Keep the address where the skip started, so that `N` reports the opener, not the closer it tripped on.
-- **A failed skip leaves no trace** in the skip cache (below).
+- **A skip that runs out leaves no trace** in the skip cache (below).
 
 ### The skip cache
 
@@ -368,7 +368,7 @@ skip(p):                             -- p is just after the opener
 - Every skip goes through it: a false `(`, a `[`, a true `\` and a passed-over else.
 - Only skips that start in the program text are kept. Text typed at a prompt, or read by `n~?` and then run, sits in the line buffer, which changes from line to line. The Z80 keeps every skip that starts at or above the program text's page; the C interpreter only those that start inside the program text.
 - A skip that runs out is never kept: a program may carry on after `[0` or `[2` and skip from the same place again. The Z80 and the C interpreter write an entry only after a scan succeeds. The 6502 builds write the start into its entry on a miss, before the scan, so they clear it when the scan fails; the 6809 builds clear the key too.
-- An entry is stored only after the scan has passed a checked build's test of the closer's kind, and a start fixes its opener (the byte before it), so a hit needs no test.
+- The closer's kind. In the Z80's checked builds an entry is stored only after the scan has passed the test of the closer's kind, and a start fixes its opener (the byte before it), so a hit needs no test. The C interpreter stores every skip that finds a closer, of either kind, and `skipto()` tests the kind after the lookup, hit or miss, so a wrong-kind skip gives `N` both times.
 - The cache is emptied whenever a run starts, since an editor may have changed the text.
 - A checked build's `[0` test finds the end of `[0`'s own text by a skip from the body's start: the assembly base and fast builds usually find it in the cache, where the definition's own skip left it.
 
@@ -586,7 +586,7 @@ case '0'..'9':
 
 **Spec:** [Flow control](b8script.md#character-reference), *Definitions* under [Control flow](b8script.md#control-flow).
 
-- Push the address just after the letter onto the return stack, and set the IP to the word's cell.
+- Push the address just after the letter onto the return stack, and set the IP to the address in the word's cell.
 - A break poll point.
 - Checked: `U`, with the call letter as the place, for a word never defined. The C interpreter tests the cell for 0 at the call; the assembly builds point every word cell at an internal stop at start-up (see [Default word cells](#checked-builds-cheaply)).
 
@@ -1310,7 +1310,7 @@ Source: `B8Script-interpreters/c/`. The core is `src/b8s.c` and `src/b8s.h`, in 
 
 `make` in `c/` builds the two runners with `cc`; on Windows, MinGW's gcc builds them from the same files. The folder is also an Arduino library (`library.properties`): the Arduino tools compile only `src/`.
 
-**Switches.** One, set when `b8s.c` is compiled: `CHECKED` (`-DCHECKED=1`, the default, or `0`). A checked build stops on every error in the spec's table with the full report; an unchecked one has no checks. There is one speed tier. Its dispatch is a `switch` on the character, which measured as fast as a table of 37 handler functions (0.90 to 1.03 times the table's time on the benchmark set), and it has a skip cache, which pays: 1.0 to 1.2 times fewer instructions (figures in [benchmarks.md](benchmarks.md#c)). The cache has 256 entries, found by the skip's start address (its two bytes XORed together), and is in the `b8s` struct, outside the 64 KB. Only skips that start in the program text are kept, so the line buffer never needs it emptied.
+**Switches.** One, set when `b8s.c` is compiled: `CHECKED` (`-DCHECKED=1`, the default, or `0`). A checked build stops on every error in the spec's table with the full report; an unchecked one has no checks. There is one speed tier. Its dispatch is a `switch` on the character, which measured as fast as a table of 37 handler functions (0.90 to 1.03 times the table's time on the benchmark set), and it has a skip cache, which pays: 1.00 to 1.51 times fewer instructions (figures in [benchmarks.md](benchmarks.md#c)). The cache has 256 entries, found by the skip's start address (its two bytes XORed together), and is in the `b8s` struct, outside the 64 KB. Only skips that start in the program text are kept, so the line buffer never needs it emptied.
 
 **Memory map.** The machine is the 64 KB one of this spec, the array `m` in the `b8s` struct; a B8Script address is an index into it. The map is the Windows build's (Appendix E), with the constants in `b8s.h`:
 

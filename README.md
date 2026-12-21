@@ -70,7 +70,7 @@ issue or a discussion here.
 | [`docs/b8script.md`](docs/b8script.md) | The spec: what every implementation must do, the traps, and how B8Script compares with its family |
 | [`docs/idioms.md`](docs/idioms.md) | Idioms, tips and ready-to-paste kits of words with standard letters, grouped by job, each idiom with the game it came from |
 | [`docs/style.md`](docs/style.md) | A style guide for readable B8Script: comments, stack effects, naming, indentation and control flow |
-| [`docs/implementing.md`](docs/implementing.md) | For interpreter writers: the fixed requirements, techniques, speed tiers, environments, an appendix per CPU and one for C |
+| [`docs/implementing.md`](docs/implementing.md) | How to write an interpreter: what it needs, how a program flows, the skipper, what each command must do, the tricks for size and speed, environments, an appendix per CPU and one for C |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | How fast and how big each tier of the interpreters is, and how it was measured |
 | [`docs/new-program.md`](docs/new-program.md) | Writing a new game or program: what to read, the usual mistakes, where the files go, testing, and what else to update. It doubles as a prompt for an AI coding session |
 | [`B8Script-interpreters/`](B8Script-interpreters/) | Interpreters for the Z80, 8080, 6502 and 6809 (generic ROM images and CP/M .COM files) and for the Windows command shell (32-bit .EXE files), checked and unchecked, with and without a line editor, in three tiers for every CPU: small, base and fast (about twice as fast as small). In `c/`, a portable interpreter in C for Linux, macOS and Windows terminals and microcontrollers such as the Raspberry Pi Pico. Its README covers sizes, speed and building |

@@ -1,21 +1,29 @@
 # Implementing B8Script
 
-Dec 8, 2026 · @ROB8S
+Dec 21, 2026 · @ROB8S
 
-This is the companion to the [spec](b8script.md) for anyone writing or porting an interpreter: what the spec demands of an implementation, the techniques the existing interpreters use, the environments around an interpreter, and an appendix per CPU, and one for the portable C interpreter. The speed measurements are in [benchmarks.md](benchmarks.md).
+This is a how-to for writing a B8Script interpreter. The [spec](b8script.md) says what a program sees; this document says how to build something that gives it. It goes in the order you would build one: what an interpreter needs, how a program flows through it, the skipper, a plain interpreter, the requirements of each command, then the tricks the existing interpreters use for size and speed, the builds and environments around them, and an appendix per CPU and one for the portable C interpreter. The speed measurements are in [benchmarks.md](benchmarks.md).
+
+The spec is the only description of the language. This document doesn't restate what a character means: each command's entry links to the spec for that, and says what an implementation must do to get it right. None of the tricks are required: an implementation may get there any way it likes.
+
+The pseudocode follows the C interpreter, `B8Script-interpreters/c/src/b8s.c` ([Appendix G](#appendix-g-c)), the plainest real one.
 
 **Contents**
 
-- [Fixed requirements](#fixed-requirements)
-- [How programs get in](#how-programs-get-in)
+- [What an interpreter needs](#what-an-interpreter-needs)
+  - [The parts](#the-parts) · [Fixed requirements](#fixed-requirements) · [What a build chooses](#what-a-build-chooses)
+- [How a program flows](#how-a-program-flows)
+  - [Loading](#loading) · [Start-up](#start-up) · [The main loop](#the-main-loop) · [Word calls and returns](#word-calls-and-returns) · [Blocks and the else](#blocks-and-the-else) · [When the skipper runs](#when-the-skipper-runs) · [Events](#events-in-the-flow) · [The end](#the-end)
 - [The skipper, step by step](#the-skipper-step-by-step)
-- [Host stacks](#host-stacks)
-- [Techniques](#techniques)
-- [Events, `/;` and the system cells](#events--and-the-system-cells)
-- [Speed tiers](#speed-tiers)
-- [Build options](#build-options)
-- [Environments](#environments)
-- [B8S Lite (experimental)](#b8s-lite-experimental)
+  - [What it must do](#what-it-must-do) · [Its callers](#its-callers) · [Two traces](#two-traces) · [Traps](#traps) · [The skip cache](#the-skip-cache)
+- [Building it plainly](#building-it-plainly)
+  - [Notation](#notation) · [The loop](#the-loop) · [Stack checks](#stack-checks) · [The break poll](#the-break-poll) · [Events](#events) · [Endings and errors](#endings-and-errors)
+- [The commands](#the-commands)
+  - [Text, numbers and letters](#text-numbers-and-letters) · [Arithmetic and logic](#arithmetic-and-logic) · [Stack](#stack) · [Storage](#storage) · [Flow control](#flow-control) · [Console](#console) · [Machine code](#machine-code)
+- [Tricks for size and speed](#tricks-for-size-and-speed)
+  - [The inner loop](#the-inner-loop) · [Dispatch tables](#dispatch-tables) · [Handlers](#handlers) · [The escapes](#the-escapes) · [Checked builds, cheaply](#checked-builds-cheaply) · [Small speed-ups](#small-speed-ups) · [Host stacks](#host-stacks) · [Speed tiers](#speed-tiers)
+- [Builds and environments](#builds-and-environments)
+  - [Build options](#build-options) · [Checked builds](#checked-builds) · [Environments](#environments) · [B8S Lite](#b8s-lite)
 - [Appendix A: Z80](#appendix-a-z80)
 - [Appendix B: 8080](#appendix-b-8080)
 - [Appendix C: 6502](#appendix-c-6502)
@@ -23,56 +31,264 @@ This is the companion to the [spec](b8script.md) for anyone writing or porting a
 - [Appendix E: Windows (32-bit x86)](#appendix-e-windows-32-bit-x86)
 - [Appendix G: C](#appendix-g-c)
 
-None of the techniques here are required: the spec says what a program sees, and an implementation may get there any way it likes.
+## What an interpreter needs
 
-## Fixed requirements
+### The parts
 
-- **Characters.** Every character in the [Character reference](b8script.md#character-reference), with exactly the effects given, including the look-ahead of `"`, `[` and `` ` ``.
-- **Else.** A `(` directly after `)`, as under *Else* in [Control flow](b8script.md#control-flow): a false `(` that skips to `)(`, and a true `\` that finds `)` (after popping the block start), enter the block after it; a false `)` passes over every block written directly after it; a true `)` never looks ahead. Nothing is stored: the way the IP reached the `)(` decides.
+An interpreter is a loop that reads one character at a time from memory and acts on it, with a little state around it. This is all of it:
+
+| Part | What it is | Fixed, or the build's choice |
+|---|---|---|
+| Memory | 64 KB, byte-addressed. Cells are 16 bits, little-endian, unaligned | Fixed. Where each part sits is the build's |
+| The program text | Loaded into memory and run in place, ending in a NUL. The end of a loaded file counts as NUL, so the loader writes one after it. Every address a program sees (a string from `"`, a word's body, a block start, a return address) points into this text | Fixed |
+| The IP | The address of the next character to read. It is an ordinary memory address | Fixed. A register or a variable |
+| The data stack | Operands and results: at least 64 cells | 64 is fixed; more is the build's |
+| The return stack | Return addresses, block starts and values parked with `{`, one entry each: at least 64 entries. They are plain 16-bit values, since a program reads and writes them with `{` and `}` | 64 is fixed; more is the build's |
+| The letter page | 26 word cells (`A`–`Z`) and 26 variable cells (`a`–`z`). They must lie in the program's space, since a program stores into them | Where they are is the build's. The builds here put A–Z at +00h and a–z at +40h of one page, with the interpreter's own cells in the gaps |
+| The event cells | Four cells, one each for `[0` to `[3`, holding a body's address or nothing | Fixed in number. Where they are is the build's |
+| The heap pointer | The heap top. It starts just after the program's NUL and moves with `_` | Fixed |
+| The heap limit | The first address the heap may not reach | The build's |
+| The system cells | Two cells written at the heap top at the start of every run: the heap limit, then the version-and-flags cell | Fixed |
+| The held key | One byte: a key that the break poll read and that wasn't Ctrl-C, kept for the next `?` | Fixed |
+| The line buffer | Where `n~?` keeps its line: at least 127 characters and the CR. A line lasts until the next `n~?` | 127 is the least; more is the build's |
+| The console | A byte stream out, raw keys in, four control codes and five console escapes | Fixed. How the escapes reach the screen is the build's |
+| The break-poll count | Counts the poll points, so that the keyboard is looked at only one time in 256 | The build's: it may look every time |
+| A checked build's extras | The address of the character being run (the place an error reports), and the program's end (for `H`) | Only in checked builds |
+| The skip cache | Where recent skips ended | Optional: see [The skip cache](#the-skip-cache) |
+
+### Fixed requirements
+
+Every interpreter must do all of these. Each links to where this document says how.
+
+- **Characters.** Every character in the spec's [Character reference](b8script.md#character-reference), with exactly the effects given, including the look-ahead of `"`, `[` and `` ` ``. See [The commands](#the-commands).
+- **Else.** A `(` directly after `)`, as under *Else* in [Control flow](b8script.md#control-flow): a false `(` that skips to `)(`, and a true `\` that finds `)` (after popping the block start), enter the block after it; a false `)` passes over every block written directly after it; a true `)` never looks ahead. Nothing is stored: the way the IP reached the `)(` decides. See [Blocks and the else](#blocks-and-the-else).
 - **Cells.** 16-bit, little-endian in memory, unaligned; arithmetic wraps.
-- **Numbers.** Decimal only, wrapping at 16 bits. There is no negative literal: `5~` is a number and a negate.
-- **Strings.** The `/` escape is decoded only by `$`. A character from 60h to 7Eh after the `/` is one of the escapes in the table under [Literals](b8script.md#literals): `/a` to `/z` print the variable as `#` does, reading it then, and the five console escapes do as [The console](b8script.md#the-console) says, `/~` taking its two cells. Any other character after the `/` (below 60h, DEL, or 80h–FFh) is printed with bit 6 cleared (AND BFh), with no further tests, so `//` and `/"` give themselves because they have no bit 6. Skips step over `/` and the next character, whatever it is.
-- **Skipping.** The skipper as described under [How skipping works](b8script.md#how-skipping-works): both bracket kinds counted together, strings stepped over whole.
-- **`/`.** Truncates toward zero, remainder on top with the dividend's sign; fast for 2 and −2.
-- **`_`.** Signed count; `0_` reads the top.
-- **`?`.** The guarantees listed under `?` in the [marked characters](b8script.md#marked-characters), and an `n~?` cap of at least 127.
-- **The hex loader.** Mixed case, an odd last digit dropped, the platform's RET byte written, its address left.
-- **The break key.** Ctrl-C stops every build, polled as described under [The break key](b8script.md#the-break-key).
+- **Numbers.** Decimal only, wrapping at 16 bits. There is no negative literal: `5~` is a number and a negate. See [`0`–`9`](#0-9).
+- **Strings.** The `/` escape is decoded only by `$`; skips step over `/` and the next character, whatever it is. See [`"`](#quote) and [`$`](#dollar).
+- **Skipping.** The skipper as described under [How skipping works](b8script.md#how-skipping-works): both bracket kinds counted together, strings stepped over whole. See [The skipper, step by step](#the-skipper-step-by-step).
+- **`/`.** Truncates toward zero, remainder on top with the dividend's sign; fast for 2 and −2. See [`/`](#slash).
+- **`_`.** Signed count; `0_` reads the top. See [`_`](#underscore).
+- **`?`.** The guarantees listed under `?` in the [marked characters](b8script.md#marked-characters), and an `n~?` cap of at least 127. See [`?`](#question).
+- **The hex loader.** Mixed case, an odd last digit dropped, the platform's RET byte written, its address left. See [`` ` ``](#grave).
+- **The break key.** Ctrl-C stops every build, polled as described under [The break key](b8script.md#the-break-key). See [The break poll](#the-break-poll).
+- **Events.** `[0` to `[3` as under [Events](b8script.md#events) in the spec. See [Events](#events).
 - **Reserved bytes.** Ignored by unchecked builds, `X` in checked builds.
 - **The console.** The control codes CR, LF, BS and BEL, and the five console escapes, in every environment (see [The console](b8script.md#the-console)). An appendix says how its build does the escapes, and gives the screen size.
-- **Checked builds.** The startup state, the error codes, the report (the short form at least) and the behaviour after an error, as in [Errors and checked builds](b8script.md#errors-and-checked-builds).
+- **The system cells.** The heap limit and the version-and-flags cell, written at the heap top at the start of every run. See [Start-up](#start-up).
+- **Checked builds.** The startup state, the error codes, the report (the short form at least) and the behaviour after an error, as in [Errors and checked builds](b8script.md#errors-and-checked-builds). See [Checked builds](#checked-builds).
 - **Stacks.** A data stack of at least 64 cells and a return stack of at least 64 entries. More is allowed; a program can't count on it.
-- **An appendix.** Each implementation documents its memory map, stack sizes, heap limit, machine-code contract, RET byte, system addresses (in hex, unsigned and signed decimal) and build options.
+- **An appendix.** Each implementation documents its memory map, stack sizes, heap limit, machine-code contract, RET byte, system addresses (in hex, unsigned and signed decimal) and build options; and also which form of error report it gives, how it does the console escapes, its screen size, and whether its input can be redirected.
 
-## How programs get in
+### What a build chooses
+
+The spec leaves these to the build (its *Implementation-defined* row, under [Errors and checked builds](b8script.md#errors-and-checked-builds)):
+
+- stack sizes beyond 64 data cells and 64 return-stack entries;
+- the memory layout, the heap's start and its limit, and the system addresses;
+- the starting values of variables and words in an unchecked build;
+- how often the break key is polled, as long as it is at least once every 256 poll points;
+- the details of `n~?` that the spec leaves open (how Backspace is echoed, what other control keys do, whether a full line ends by itself, whether the CR is echoed);
+- the machine-code contract;
+- which environments a build offers;
+- the error report's form (the short form at least), how the console escapes reach the screen, and the screen size.
+
+[↑ Back to top](#implementing-b8script)
+
+## How a program flows
+
+### Loading
 
 The text must sit in memory, ending in NUL, before it runs; the heap starts after the NUL. How it gets there is up to the build: a runner loads a file named on the command line, a ROM build expects a monitor or loader to place it, and an editor build keeps it in its edit buffer. See [Environments](#environments).
 
+The program, its NUL and the two system cells must fit below the heap limit, so a loader that checks a program's size leaves 4 bytes for the cells: the C core's `b8s_load` refuses a longer text, and the Windows builds refuse a longer file as if there were none. The CP/M loaders (the runners' and the editors') read a record at a time; once a record ends in the BDOS's page or above, there is no room left for the NUL and the cells (and an editor's CR LF), and the file loads as no program. A record starts at 00h or 80h in its page, so the test is only that the next record would start below the BDOS's page. The generic editors' ^R paste has no check.
+
+### Start-up
+
+At the start of every run (a run from a prompt or an editor too):
+
+1. The heap pointer is set to the first byte after the NUL.
+2. The two system cells are written there, without moving the heap pointer: the heap limit in the first, and the [version-and-flags cell](b8script.md#memory-heap-and-machine-code) in the second. The second is a constant of the build, `VFLAGS` in each assembly source: the version in its high byte, then the CPU in bits 4–7, the sub ID in bits 1–3, and bit 0 set in a checked build. Under CP/M the limit is the BDOS page, read from 0007h.
+3. The four event cells are cleared: a run starts with no event set. An editor clears them before every run it starts.
+4. The skip cache, if there is one, is emptied.
+5. A checked build points every word cell at an internal stop (so calling an undefined word reports `U`), sets every variable to 0, and starts both stacks empty.
+6. The IP is set to the program's first byte.
+
+```text
+start():
+    heap = progend                       -- the first byte after the NUL
+    wr(heap, HEAPLIM)                    -- the first system cell
+    wr(heap + 2, VFLAGS)                 -- the second
+    clear the four event cells
+    empty the skip cache
+    if checked: every word cell -> the U stop; every variable = 0; both stacks empty
+    ip = PROG
+```
+
+### The main loop
+
+The loop does three things, over and over: fetch the character at the IP and step the IP past it, dispatch on the character, and run its command. A command may move the IP (a call, a block, a skip, a string) or leave it where the fetch put it.
+
+```text
+   ┌──────────────────────────────────────────────────────┐
+   ▼                                                      │
+ fetch c = m[ip], ip = ip + 1 ──▶ dispatch on c ──▶ run its command
+                                       │
+                                       └── NUL ──▶ the end
+```
+
+Most commands are one fetch. A number reads all its digits in its one step, and a few commands read on past themselves: `"` steps over its string, `[` reads the next character, `` ` `` reads hex digits, and a skip reads on to its closer. Control characters, space and DEL do nothing, and so, in an unchecked build, do the reserved bytes 80h–FFh.
+
+A trace of `3:( :# 1- :)`, which prints 321. L is the address just after the `(`:
+
+| Character | What it does | Data stack | Return stack |
+|---|---|---|---|
+| `3` | Pushes 3 | 3 | |
+| `:` | Dup | 3 3 | |
+| `(` | Pops 3: true. Pushes L and enters | 3 | L |
+| `:` `#` | Prints 3 | 3 | L |
+| `1` `-` | 3 − 1 | 2 | L |
+| `:` | Dup | 2 2 | L |
+| `)` | Pops 2: true. Jumps to L, keeping it | 2 | L |
+| … | Prints 2, then 1 | 0 0 | L |
+| `)` | Pops 0: false. Pops L and carries on after the `)` | 0 | |
+| NUL | The end | | |
+
+### Word calls and returns
+
+`[D :+]` stores the address just after the `D` in word D's cell, then skips to the matching `]`. A call `D` pushes the address just after the letter onto the return stack and sets the IP to the cell's value. `]` pops an address and jumps to it. That is all: `]` doesn't know whether it ends a word, an event's body or an eval, so `x@{]` runs whatever address x holds.
+
+A trace of `[D :+] 5D#`, which prints 10. B is D's body, the address just after the `D` of `[D`, and K is the address just after the call `D`:
+
+| Character | What it does | Data stack | Return stack |
+|---|---|---|---|
+| `[` | Reads `D`: stores B in D's cell, skips past `]` | | |
+| `5` | Pushes 5 | 5 | |
+| `D` | Pushes K, jumps to B | 5 | K |
+| `:` `+` | 5 + 5 | 10 | K |
+| `]` | Pops K, jumps there | 10 | |
+| `#` | Prints 10 | | |
+
+A word call is a break poll point (see [The break poll](#the-break-poll)).
+
+### Blocks and the else
+
+A true `(` pushes the address just after itself and enters. A true `)` jumps to the address on top of the return stack and keeps it there; a false `)` pops it and carries on. A false `(` skips to its `)`. The else, `)(`, needs nothing stored: what happens at a `)(` depends only on how the IP got there.
+
+Two runs of `f( "A"$ 0)( "B"$ 0)`:
+
+| f | What happens | Prints |
+|---|---|---|
+| 1 | `(` is true: it pushes and enters. `"A"$` prints A. `0)` is false: it pops, and the block has completed. A `(` follows directly, so that block is skipped too, from just after its `(` to its `)`. No `(` follows that one: carry on | A |
+| 0 | `(` is false: it skips to the `)`. A `(` follows directly: step past it, push the address after it, enter. `"B"$` prints B. `0)` pops; nothing follows | B |
+
+A true `\` leaves its block at the `)` it finds, as a false `(` arrives there: it pops the block start, and enters a `(` that follows directly. At a `]` it returns. With no closer at all, the program ends.
+
+### When the skipper runs
+
+Four things skip text without running it, and all four call the one skipper:
+
+- a false `(`, from just after itself to its `)`;
+- a `[`, from just after the character it reads, to its `]`;
+- a true `\`, to the next `)` or `]` at its level;
+- an else passed over after a block completes, from just after its `(` to its `)`.
+
+See [The skipper, step by step](#the-skipper-step-by-step).
+
+### Events in the flow
+
+An event's body runs between commands, never in the middle of one: at a break poll, when a waiting `?` is abandoned, or at an ending. The interpreter starts a body by pushing return entries and setting the IP to it; the body's `]` then returns to a stub, a NUL byte that the interpreter recognises by its address. See [Events](#events).
+
+### The end
+
+Every ending reaches one routine: the NUL at the end of the text, `\` at the top level, a stop by Ctrl-C, and a checked build's error. In a checked build an error first runs `[0` if it may, or gives the report. Then, if `[2` is set, the routine runs it, with both stacks cleared. When `[2` comes back, or if it wasn't set, a one-shot build returns to the OS or monitor, and a build with a prompt or an editor returns there, with both stacks cleared and words and variables kept. A program that ends normally prints nothing extra. See [Endings and errors](#endings-and-errors).
+
+A build that uses the CPU's own stack for a B8Script stack restores the host's stack pointer on the way out: see [Host stacks](#host-stacks).
 
 [↑ Back to top](#implementing-b8script)
 
 ## The skipper, step by step
 
-The spec defines the skipper under [How skipping works](b8script.md#how-skipping-works). As a flowchart:
+The spec defines the skipper under [How skipping works](b8script.md#how-skipping-works). It is the trickiest part to get right, and every bracket, every definition and every else depends on it.
 
-```mermaid
-flowchart TD
-    S(["called by a false (, a [, a true \ or a passed-over else"]) --> D0["depth = 0"]
-    D0 --> R["read next character"]
-    R --> Q{"#quot; ?"}
-    Q -- yes --> STR["step over the string:<br>read to the closing #quot;,<br>stepping over / and the next character"] --> R
-    Q -- no --> O{"( or [ ?"}
-    O -- yes --> INC["depth + 1"] --> R
-    O -- no --> C{") or ] ?"}
-    C -- yes --> Z{"depth = 0 ?"}
-    Z -- yes --> STOP(["stop after this closer:<br>the caller acts on its kind"])
-    Z -- no --> DEC["depth - 1"] --> R
-    C -- no --> N{"NUL ?"}
-    N -- yes --> EOT(["out of text"])
-    N -- no --> R
+### What it must do
+
+The skipper reads forward from where it was called and stops just after the first closer at the level it started at. It runs nothing, and it looks at only five characters, and the NUL:
+
+- `(` and `[` are both "open": one level deeper;
+- `)` and `]` are both "close": at depth 0 this is the closer, otherwise one level back up;
+- `"` starts a string, which is stepped over whole: read on to the closing `"`, stepping over `/` and the character after it each time;
+- NUL means the text has run out.
+
+Everything else is passed over. It gives back which closer it found, or that the text ran out, and leaves the IP just after the closer.
+
+```text
+skipstr(p):                          -- p is just after an opening quote
+    loop:
+        c = m[p]; p = p + 1
+        if c == '/':
+            c = m[p]; p = p + 1      -- the escaped character, whatever it is,
+            if c != NUL: continue    --   but never a NUL
+        if c == NUL: return RAN_OUT
+        if c == '"': return FOUND    -- p is just after the closing quote
+
+skipscan(p):                         -- p is just after the opener
+    depth = 0
+    loop:
+        c = m[p]; p = p + 1
+        if c == '"':
+            if skipstr(p) == RAN_OUT: return RAN_OUT
+        elif c == '(' or c == '[':
+            depth = depth + 1
+        elif c == ')' or c == ']':
+            if depth == 0: return c  -- p is just after the closer
+            depth = depth - 1
+        elif c == NUL:
+            return RAN_OUT
 ```
 
-An example. Here a false `(` skips from just after itself:
+### Its callers
+
+What each caller does with the result is the spec's table under [How skipping works](b8script.md#how-skipping-works). In pseudocode, `skip()` is `skipscan()` behind the [skip cache](#the-skip-cache), where a build has one, and `at` is the address of the character being run:
+
+```text
+skipto(closer):                      -- a skip from the opener at `at`, which must end at closer
+    c = skip(ip)
+    if c == RAN_OUT:
+        checked: stop with N, the place `at`
+        unchecked: the program ends
+    if c != closer:
+        checked: stop with N, the place `at`     -- an unchecked build doesn't look
+
+false (:
+    skipto(')')
+    if m[ip] == '(':                 -- ")(": the else runs
+        ip = ip + 1; rpush(ip)
+
+false ):
+    rpop()
+    skipelse()
+
+skipelse():                          -- the block completed: pass over every else after it
+    while m[ip] == '(':
+        at = ip; ip = ip + 1         -- an N is reported at this (
+        skipto(')')
+
+true \:
+    c = skip(ip)
+    if c == RAN_OUT: the program ends            -- this is how 1\ halts at the top level
+    if c == ')':
+        rpop()                       -- leave the block without completing it
+        if m[ip] == '(': ip = ip + 1; rpush(ip)
+    else:                            -- ']'
+        ip = rpop()
+
+[ (after reading the character that follows it, and storing or pushing):
+    skipto(']')
+```
+
+### Two traces
+
+A false `(` skips from just after itself:
 
 ```text
 0( "(" [A 1#] 2# ")/"" ) 3#
@@ -90,19 +306,598 @@ An example. Here a false `(` skips from just after itself:
 
 Then `3#` runs and prints 3. Nothing else printed, and word A was never defined, because a skip runs nothing.
 
+A block that completes passes over two elses:
+
+```text
+1( "A"$ 0)( "B"$ 0)( "(C)"$ 0) "D"$
+```
+
+| Where | What happens |
+|---|---|
+| `1(` | True: enters |
+| `"A"$` | Prints A |
+| `0)` | False: pops the block start. The block completed |
+| `(` after it | An else: step past it, skip from there. The skipper passes over `"B"$ 0` and stops after the `)` at depth 0 |
+| `(` after that | Another else: skip it too. The `(` and `)` inside the string `"(C)"` don't count |
+| ` "D"$` | A space, not a `(`: the passing over stops. Prints D |
+
+It prints AD.
+
+### Traps
+
+- **Strings.** Forget to step over strings, and `"("` in a skipped block throws the count out.
+- **The escape before the closing quote.** Don't test "is the character before this quote a `/`": `"a//"` ends at its last quote, because `//` is one escape. Step over `/` and the next character as a pair, as the pseudocode does. A comment is a string, so the same holds for comments.
+- **A NUL after `/`.** The escape steps over the next character, but never over a NUL. A checked build must stop there, to report `Q` or `N`. An unchecked build needn't test (an unclosed string is unsafe), and the Z80's doesn't.
+- **The character after `[`.** The skipper doesn't look at it: `[A`, `[x`, `[ ` and `[0` are all just an opener. An event's definition is skipped as a word's is.
+- **`\` is nothing to the skipper.** Only a running `\` skips; a skipped one is passed over.
+- **Hex loads.** A load never holds a bracket or a quote, so its digits are passed over like any other characters.
+- **The else is the caller's.** The skipper stops just after the `)` and never looks past it. The caller looks at the very next byte: `)(` is an else, `) (` is not.
+- **Where an else's skip starts.** A passed-over else is skipped from just after its `(`, exactly as a false `(` skips, and an `N` from it is reported at that `(`.
+- **Running out.** A true `\` with no closer ends the program, which is how `1\` halts at the top level. For every other caller it is `N` in a checked build.
+- **The wrong kind.** A checked build tests the kind of the closer only at the skip's own level: a skip from `(` that ends at `]`, or from `[` that ends at `)`, is `N`. Inside, the two kinds are counted together and never matched, as the spec says. `\` takes either closer.
+- **The opener for a report.** Keep the address where the skip started, so that `N` reports the opener, not the closer it tripped on.
+- **A skip that runs out leaves no trace** in the skip cache (below).
+
+### The skip cache
+
+Nearly every skip has happened before: a loop skips the same false block on every pass, and a word with an if-else is called again and again. So the base and fast builds of every assembly interpreter, and the C interpreter, remember where a skip ended, and the next skip from the same place is one lookup. The spec allows it, under *A skip may be remembered* in [How skipping works](b8script.md#how-skipping-works).
+
+**What an entry holds.** A skip's start (the address just after the opener) and its end (just after the closer), and so which closer it found. The Z80's entries are 4 bytes, the start and the end, and the closer is read back from the byte before the end; the C interpreter's hold the closer too.
+
+**How an entry is found and replaced.** The cache is direct-mapped: the start picks one entry, and a hit needs the whole start to match. On a miss the skipper scans, and the new skip overwrites whatever that entry held; there is no search and no choice of what to throw out.
+
+| Build | Entries | Found by | Where |
+|---|---|---|---|
+| Z80, 8080, 6502, 6809 and Windows, base and fast | 64, each a start and an end (both 6502 interpreters keep the closer's address in place of the end) | The start's low byte, times 4: its low 6 bits pick the entry | One page of RAM, at the heap limit in most builds (each appendix says); Windows keeps its 512 bytes outside the 64 KB |
+| C | 256, each a start, an end and the closer | The start's two bytes XORed together | In the `b8s` struct, outside the 64 KB |
+
+```text
+skip(p):                             -- p is just after the opener
+    from = p
+    e = the entry for from
+    if from is in the program text and e.from == from:
+        p = e.to; return e.closer   -- a hit
+    c = skipscan(p)
+    if c != RAN_OUT and from is in the program text:
+        e.from = from; e.to = p; e.closer = c
+    return c
+```
+
+**When it is used, and when it isn't.**
+
+- Every skip goes through it: a false `(`, a `[`, a true `\` and a passed-over else.
+- Only skips that start in the program text are kept. Text typed at a prompt, or read by `n~?` and then run, sits in the line buffer, which changes from line to line. The Z80 keeps every skip that starts at or above the program text's page; the C interpreter only those that start inside the program text.
+- A skip that runs out is never kept: a program may carry on after `[0` or `[2` and skip from the same place again. The Z80 and the C interpreter write an entry only after a scan succeeds. The 6502 builds write the start into its entry on a miss, before the scan, so they clear it when the scan fails; the 6809 builds clear the key too.
+- The closer's kind. In the Z80's checked builds an entry is stored only after the scan has passed the test of the closer's kind, and a start fixes its opener (the byte before it), so a hit needs no test. The C interpreter stores every skip that finds a closer, of either kind, and `skipto()` tests the kind after the lookup, hit or miss, so a wrong-kind skip gives `N` both times.
+- The cache is emptied whenever a run starts, since an editor may have changed the text.
+- A checked build's `[0` test finds the end of `[0`'s own text by a skip from the body's start: the assembly base and fast builds usually find it in the cache, where the definition's own skip left it.
+
+**Why a program that changes its own text doesn't break it.** The spec makes it unsafe to change text that is run or skipped later (see [How skipping works](b8script.md#how-skipping-works)). So text the cache knows is text that never changes, and an entry stays true. Text that is never run or skipped again may be changed: a string at the top level, run once, can serve as a buffer after its `"` has run, and no skip will start in it again.
+
+**What it gains.** On the Z80 the cache and a faster scan together give up to 1.5 times the speed on programs full of skipped blocks, for about 100 bytes and a page of RAM. In the C interpreter it runs 1.00 to 1.51 times fewer instructions on the benchmark set: most on the games (Reversi 1.51, Robots 1.34), nothing on PI. See [benchmarks.md](benchmarks.md#c).
+
 [↑ Back to top](#implementing-b8script)
 
-## Host stacks
+## Building it plainly
 
-Where a B8Script stack is the CPU's own stack (the data stack on the Z80 and 8080, page 1 on the 6502), the interpreter saves the host's stack pointer on entry and restores it on every stop (normal end, error or break) before returning, or leaves by a path that doesn't need it, such as CP/M's warm boot. Polls and checks happen between characters, so a stop never cuts into an OS or monitor call. Interrupt handlers that push onto the same stack need headroom below the deepest point the data stack can reach; the guard band used by the stack checks provides it.
+This section builds the straightforward interpreter: simple and correct, with no tricks. The tricks come [later](#tricks-for-size-and-speed).
+
+### Notation
+
+The pseudocode works on 16-bit values, and all arithmetic on them wraps.
+
+| Name | Means |
+|---|---|
+| `m[a]` | The byte at address a. Addresses wrap at 64 KB |
+| `rd(a)`, `wr(a, v)` | The cell at a: `m[a]` is its low byte, `m[a + 1]` its high byte |
+| `ip`, `at` | The IP, and the address of the character being run |
+| `push(v)`, `pop()`, `TOS`, `NOS` | The data stack: its top and the cell below |
+| `rpush(v)`, `rpop()`, `rtop` | The return stack |
+| `signed(v)` | v read as −32768 to 32767 |
+| `cell(c)` | The address of letter c's cell |
+| `PROG`, `progend` | The program text's first byte, and the first byte after its NUL |
+| `need(n)` | In a checked build: stop with `s` unless the data stack holds n cells. Nothing in an unchecked build |
+| `rneed()` | In a checked build: stop with `r` if the return stack is empty |
+
+### The loop
+
+```text
+run():
+    start()
+    loop:
+        r = step()
+        if checked and r == OK:
+            if the data stack is past its limit:   r = 'S', the place `at`
+            if the return stack is past its limit: r = 'R', the place `at`
+        if r != OK: finish(r); if the program is over: return
+
+step():
+    at = ip
+    c = m[ip]; ip = ip + 1
+    switch c:
+        ...                          -- one case per command: see The commands
+        default:                     -- control characters, space, DEL, 80h–FFh
+            if checked and c >= 80h: return 'X'
+            return OK
+```
+
+The C interpreter's dispatch is a `switch` on the character, which gcc makes into a jump table. The assembly builds sort the character by range and jump through a table (see [The inner loop](#the-inner-loop)).
+
+### Stack checks
+
+A checked build tests underflow in each command, before it uses its operands: `need(2)` before `+`, `rneed()` before `]`. Where a command has an error of its own that depends on an operand (`Z` for `/`, `O` for a store, `H` for `_`), the C interpreter tests it only when the operand is there, so a missing operand gives `s`.
+
+Overflow is tested once per character, after the command, as in the loop above. So a stack needs spare room past its limit for what one command can push before the test sees it: a cell or two on the data stack, and on the return stack an entry, plus the three that starting an event's body pushes. The spec allows the place to be one character late for this. The ways to make the test cheap are under [Checked builds, cheaply](#checked-builds-cheaply).
+
+### The break poll
+
+The break key is polled at every word call and true `)`, the points the spec names. Most builds here poll at a block entered (a true `(`, or an else entered) and at `{` too; each appendix says where its build polls. A build may look at the keyboard only one time in 256 poll points.
+
+```text
+poll():
+    count = count - 1                -- a byte: it wraps every 256
+    if count != 0: return
+    k = key()                        -- a key, or 0; never waits
+    if k == 03h: seenbreak()
+    elif k != 0: held = k            -- a newer key replaces an older one
+
+seenbreak():
+    if [1 is not set: stop the program: a break
+    wait up to about 250 ms for a second key:
+        another Ctrl-C: stop the program: a break
+        any other key: held = k
+        none: (the Ctrl-C goes)
+    start [1's body, coming back to ip
+```
+
+The assembly builds see Ctrl-C as a 03h from the keyboard. The C core leaves the key to its host, which calls `b8s_break()` from wherever the key arrives; the core checks for it at every poll point, and still looks at the keyboard one time in 256 for a key to hold ([Appendix G](#appendix-g-c)).
+
+`?` reads the keyboard itself while it waits, so Ctrl-C there goes to `seenbreak()` too, and a `?` it interrupts runs again (see [`?`](#question)). The break check never reads redirected input: when the input is a file or a pipe, the break comes only from the terminal. A checked build reports `B` with the place; what an unchecked build prints is the build's choice (the builds here print nothing).
+
+### Events
+
+Every interpreter here does the [events](b8script.md#events) the same way. Each appendix says where its cells are.
+
+**The cells.** Four 16-bit cells, one per event, in the gaps of the letter page. A body never starts in page zero, so a cell is set when its high byte isn't 0, and clearing it can clear that byte alone.
+
+**`[` and a digit.** The definition code already looks at the character after `[`. A digit 0 to 3 stores the body's address in that event's cell (0 for `[d]`, with nothing in it) and skips to the `]` as any definition does. A checked build stops with `W` on 4 to 9; an unchecked one takes them as `[` and a space. The skipper needs nothing: it never looks at the character after `[`.
+
+**How a body is run.** Three NUL bytes in the image are the stubs: one for break, one for idle, one for error and end. They are consecutive and in one page, and the layout checks see to it. (`b8s-6502.asm` has four, one for each event number: see [Appendix C](#appendix-c-6502). The C interpreter uses three addresses in the unused bottom of its 64 KB.) A body that comes back (`[1`, `[3`) is started with three entries on the return stack:
+
+1. where to carry on;
+2. the body, to put back in its cell;
+3. a stub, on top.
+
+The body's `]` returns to the stub. The inner loop reads the NUL there and goes to the end routine, as for any NUL, and the end routine tells a stub from the real end by the IP. The break stub puts `[1` back and takes the flag (0 ends the program); the idle stub puts `[3` back. Both then carry on. `[0` and `[2` push only the end stub: they never come back. While `[1` or `[3` runs, its cell is clear, which is all the re-entry rule needs.
+
+```text
+callevent(n, resume, stub):          -- [1 or [3
+    body = rd(cell of n); wr(cell of n, 0)
+    rpush(resume); rpush(body); rpush(stub)
+    ip = body
+
+at a NUL, where at == the break or idle stub:
+    rneed(); wr(cell of [1 or [3, rpop())      -- put the body back
+    if it is the break stub:
+        need(1); if pop() == 0: the program ends
+    rneed(); ip = rpop()                        -- carry on
+```
+
+**Only from the inner loop.** A body starts only where the inner loop would read the next character: at the break poll (the same poll as the break key, one time in 256), at an ending, or after a `?` has been abandoned. When Ctrl-C or the idle event comes while `?` waits, the native routine is left first: the IP goes back onto the `?`, and the count it started with is put back on the stack (saved at the start of `?` where the routine counts in place), so the `?` runs again from the start when the body returns. Nothing is called from inside a native routine.
+
+**The break key.** Ctrl-C with `[1` set waits about 250 ms for a second key. A second Ctrl-C stops the program; any other key is held, and with none the Ctrl-C a poll held goes. Then `[1` runs. The routine that finds the key tells a poll from a `?` by its return address.
+
+**Every ending goes to one routine.** The NUL at the end, `\` at the top, a stop by Ctrl-C, and the end of an error report all reach it. If `[2` is set, it clears `[2` and `[1`, empties both stacks, and runs `[2` with the end stub. When that returns, `[2` is clear, and the program ends.
+
+**`[0`, in checked builds.** The test sits at the head of the error routine: the error is not `B`, `[0` is set, and the place lies outside `[0`'s own text. To find the end of that text, the routine runs the skipper from the body's start (in base and fast builds the skip cache usually has it). If all three hold, it empties both stacks, pushes the place and the letter, and runs `[0` with the end stub. `[0` stays set.
+
+**Two things the events change elsewhere.**
+
+- A program can now carry on after an error. So a skip that fails must leave nothing in the skip cache that could match: the program may skip from the same place again.
+- Starting a body pushes three return entries before the next stack check. The guard band below the return stack must take them: a full return stack, plus what a handler pushes, plus those 3, must stay inside it and be caught as `R` at the next check. Where the return stack fills its page (the Z80 and the 8080), the guard is the page's bottom bytes: a checked build reports `R` once fewer than 8 bytes are left. The guard test in `test_events.py` fills the return stack and sets off each event.
+
+**Adding an event.** `[4` to `[9` are for events a machine adds, such as a timer, a frame, a byte on a serial port or a hardware line. A build that adds one:
+
+- takes the next free digit from 4, and gives it a cell like the others, in the letter page's gaps or beside them;
+- stops giving `W` on that digit, and stores the body as `[` and a digit does for 0 to 3;
+- never runs the body from an interrupt or a native routine. The hardware or the host sets a flag, and the body starts at the next break poll, or when a waiting `?` is abandoned, as `[1` and `[3` do. A body that comes back uses a stub like `[3`'s, which puts its cell back; one that ends the program uses the end stub, like `[0`;
+- keeps the re-entry rule: its cell is clear while its body runs;
+- says in its appendix the event's digit, when it fires, what its body gets and must leave on the stack, how any setting is given (a timer's period, for example), and whether it comes back.
+
+Its three return entries are covered by the guard band, as for every event.
+
+### Endings and errors
+
+A step gives back OK, an ending (the NUL, `\` with no closer, `[1` leaving 0), a break, or an error's letter. All but OK go to one routine:
+
+```text
+finish(r):
+    if r is an error's letter:                  -- checked builds only
+        if fireerror(r): return                 -- [0 runs; the program goes on
+        report r and its place
+    elif r is a break:
+        checked: report B, the place `at`
+    if [2 is set:                               -- every ending
+        clear [1 and [2; empty both stacks
+        rpush(the end stub); ip = [2's body
+        return                                  -- the program goes on, in [2
+    the program is over
+
+fireerror(r):
+    body = [0's cell
+    if body == 0: return no
+    end = body
+    if skipscan(end) != ']': return no          -- the end of [0's own text
+    if body <= the place < end: return no
+    empty both stacks; push(the place); push(r)
+    rpush(the end stub); ip = body
+    return yes
+```
+
+When `[0` or `[2` reaches its `]`, it returns to the end stub, whose NUL is an ending like any other, so `[2` runs after `[0`, and after `[2` (now clear) the program is over. What a report holds, and where each error's place is, is under [Checked builds](#checked-builds).
 
 [↑ Back to top](#implementing-b8script)
 
-## Techniques
+## The commands
 
-These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are collected here so that a new interpreter can pick the ones that suit its CPU.
+One entry per command, or per family where they share everything. Each gives what an implementation must do: the state it reads and changes, its edge cases, what a checked build stops with, and any speed duty. What the command means is in the spec, linked from each entry. In a checked build, every command that takes cells stops with `s` when they aren't there, and every command that pushes may be caught as `S` or `R` at the end of its character (see [Stack checks](#stack-checks)); the entries don't repeat it.
 
-**The inner loop**
+### Text, numbers and letters
+
+#### NUL
+
+**Spec:** [Execution model](b8script.md#execution-model).
+
+- The end of the program: go to the ending routine (see [Endings and errors](#endings-and-errors)).
+- Unless the IP is at an event stub: then a body is returning (see [Events](#events)).
+
+#### Ignored and reserved bytes
+
+**Spec:** [Execution model](b8script.md#execution-model).
+
+- Control characters (01h–1Fh), space and DEL (7Fh) do nothing.
+- 80h–FFh do nothing in an unchecked build, and stop a checked build with `X`. Inside a string they are only text, and `$` prints them as they are.
+
+<a id="0-9"></a>
+#### `0`–`9`
+
+**Spec:** [Literals](b8script.md#literals).
+
+- Read the digit and every digit after it, then push the value. Leave the IP on the first non-digit.
+- The value wraps at 16 bits: multiply by 10 and add, keeping the low 16 bits each time. 40000 gives −25536.
+- Read the whole number in one step. A reader that took one digit per dispatch would need state that survives between characters.
+
+```text
+case '0'..'9':
+    v = c - '0'
+    while m[ip] is a digit:
+        v = v * 10 + (m[ip] - '0'); ip = ip + 1
+    push(v)
+```
+
+#### `a`–`z`
+
+**Spec:** [Storage](b8script.md#character-reference), [Memory, heap and machine code](b8script.md#memory-heap-and-machine-code).
+
+- Push the address of that variable's cell.
+- The cells start undefined in an unchecked build, and 0 in a checked one.
+
+#### `A`–`Z`
+
+**Spec:** [Flow control](b8script.md#character-reference), *Definitions* under [Control flow](b8script.md#control-flow).
+
+- Push the address just after the letter onto the return stack, and set the IP to the address in the word's cell.
+- A break poll point.
+- Checked: `U`, with the call letter as the place, for a word never defined. The C interpreter tests the cell for 0 at the call; the assembly builds point every word cell at an internal stop at start-up (see [Default word cells](#checked-builds-cheaply)).
+
+```text
+case 'A'..'Z':
+    a = rd(cell(c))
+    if checked and a is the U stop: stop with U, the place `at`
+    rpush(ip); ip = a
+    poll()
+```
+
+### Arithmetic and logic
+
+#### `+` `-` `*` `&` `|`
+
+**Spec:** [Arithmetic and logic](b8script.md#character-reference).
+
+- Pop b, then replace the top, a, with a op b, in 16 bits. `-` is a − b: the cell below minus the top.
+- `*` keeps the low 16 bits of the product, which are the same for signed and unsigned operands.
+
+#### `~`
+
+**Spec:** [Arithmetic and logic](b8script.md#character-reference).
+
+- Replace the top with its two's complement, 0 − n. It is not a bitwise NOT. −32768 stays −32768.
+
+#### `<` `=` `>`
+
+**Spec:** [Arithmetic and logic](b8script.md#character-reference).
+
+- Pop b, then replace a with −1 (FFFFh) if the test holds, else 0.
+- `<` and `>` compare signed: 8000h is below 7FFFh.
+
+<a id="slash"></a>
+#### `/`
+
+**Spec:** [Arithmetic and logic](b8script.md#character-reference), and `/` under [Marked characters](b8script.md#marked-characters).
+
+- Replace a and b with the quotient and the remainder, the remainder on top.
+- The quotient truncates toward zero; the remainder takes the dividend's sign. `7~ 2/` leaves −3 and −1.
+- **Speed duty:** dividing by 2 or −2 must be fast, a shift inside the interpreter, with these sign rules still holding (a plain arithmetic shift right rounds −7 to −4, not −3).
+- Dividing by 0: an unchecked build leaves two cells of no meaning, with the stack balanced. Checked: `Z`.
+
+```text
+case '/':
+    if checked and the stack holds 2 cells and TOS == 0: stop with Z
+    need(2)
+    y = signed(TOS); x = signed(NOS)
+    q = (y != 0) ? x / y : 0        -- truncating toward zero
+    NOS = q
+    TOS = x - q * y                  -- the remainder, with x's sign
+```
+
+### Stack
+
+#### `:` `;` `%`
+
+**Spec:** [Stack](b8script.md#character-reference).
+
+- Dup, drop and swap, on the data stack.
+
+#### `{` `}`
+
+**Spec:** [Stack](b8script.md#character-reference), and `{` `}` under [Marked characters](b8script.md#marked-characters).
+
+- `{` pops the data stack and pushes the value onto the return stack; `}` does the reverse.
+- The return stack holds plain values: nothing marks an entry as a block start or a return address, and `{` and `}` need not be balanced.
+- The Z80, 8080, Windows and C builds poll the break key at `{` too (it is not one of the spec's points).
+- Checked: `}` with the return stack empty stops with `r`.
+
+### Storage
+
+#### `@` `,`
+
+**Spec:** [Storage](b8script.md#character-reference).
+
+- `@` replaces the address with the cell there, little-endian and unaligned; the second byte's address wraps at 64 KB. `,` replaces it with the byte, 0 to 255.
+- Never checked, even in a checked build: programs read ROM and I/O.
+
+#### `!` `.`
+
+**Spec:** [Storage](b8script.md#character-reference).
+
+- `( n addr -- )`: the address is on top. `!` writes the cell little-endian; `.` writes the low byte.
+- Checked: `O` if the bytes written fall outside the program's space (see [Error codes](b8script.md#error-codes)). The C interpreter allows from the letter page up to the heap limit.
+
+#### `^`
+
+**Spec:** [Storage](b8script.md#character-reference).
+
+- `( n addr -- new )`: add n to the cell at addr, wrapping, store the sum there and leave it.
+- Checked: `O`, as for `!`.
+
+<a id="underscore"></a>
+#### `_`
+
+**Spec:** [Storage](b8script.md#character-reference), and `_` under [Marked characters](b8script.md#marked-characters), and *Heap* under [Memory, heap and machine code](b8script.md#memory-heap-and-machine-code).
+
+- Add the count to the heap pointer, signed, and replace the count with the old top. `0_` reads the top.
+- The count is signed, so one call moves the top by at most 32767 bytes. Nothing negates it.
+- Checked: `H` if the new top would be below the program's end (the first byte after its NUL) or at or above the heap limit.
+
+```text
+case '_':
+    h = heap
+    if checked and the stack holds a cell:
+        t = h + signed(TOS)          -- not wrapped
+        if t < progend or t >= HEAPLIM: stop with H
+    need(1)
+    heap = h + TOS
+    TOS = h
+```
+
+### Flow control
+
+#### `(`
+
+**Spec:** [Control flow](b8script.md#control-flow).
+
+- Pop the flag. True: push the address just after the `(` and enter.
+- False: skip to the matching `)`. If a `(` follows directly, step past it, push the address after it and enter: the else.
+- Every build here but the 6809's polls the break key when it enters a block (it is not one of the spec's points).
+- Checked: `N` from the skip, at the `(`.
+
+```text
+case '(':
+    need(1)
+    if pop(): rpush(ip); poll(); return
+    skipto(')')
+    if m[ip] == '(': ip = ip + 1; rpush(ip); poll()
+```
+
+#### `)`
+
+**Spec:** [Control flow](b8script.md#control-flow).
+
+- Pop the flag. True: set the IP to the address on top of the return stack, and keep it there. It never looks past itself. A break poll point.
+- False: pop the return stack, then pass over every block written directly after: `skipelse()` (see [Its callers](#its-callers)).
+- Checked: `r` if the return stack is empty; `N` from a passed-over else, at its `(`.
+
+#### `\`
+
+**Spec:** [Control flow](b8script.md#control-flow), and `\` under [Marked characters](b8script.md#marked-characters).
+
+- Pop the flag. False: nothing.
+- True: skip to the next `)` or `]` at this level. At `)`: pop the block start, and if a `(` follows directly, step past it, push the address after it and enter. At `]`: pop an address and jump to it. With no closer: the program ends.
+- Checked: `r` if a closer is found with the return stack empty.
+
+#### `[`
+
+**Spec:** *Definitions* under [Control flow](b8script.md#control-flow), and `[` under [Marked characters](b8script.md#marked-characters), and [Events](b8script.md#events).
+
+- Read the next character and step past it:
+  - a letter: store the address after it in that letter's cell (a word or a variable);
+  - a space: push the address after it;
+  - a digit 0 to 3: store the address after it in that event's cell, or 0 if `]` follows directly (`[2]` clears the end event);
+  - anything else: unsafe. Checked: `W`, with the character after the `[` as the place. The builds here take any other character as a space when unchecked.
+- Then skip to the matching `]`. It never looks past that `]` for an else.
+- Checked: `N` from the skip, at the `[`.
+
+```text
+case '[':
+    c = m[ip]; ip = ip + 1
+    if c is a letter:          wr(cell(c), ip)
+    elif c is '0'..'3':        wr(event cell of c, m[ip] == ']' ? 0 : ip)
+    elif c == ' ' or not checked: push(ip)
+    else: stop with W, the place ip - 1
+    skipto(']')
+```
+
+#### `]`
+
+**Spec:** *Definitions* under [Control flow](b8script.md#control-flow).
+
+- Pop the return stack and set the IP to it. Nothing else: the same `]` ends a word, an event's body and an eval.
+- Checked: `r` if the return stack is empty.
+
+### Console
+
+<a id="quote"></a>
+#### `"`
+
+**Spec:** *Strings* under [Literals](b8script.md#literals).
+
+- Push the address just after the `"`, then step over the string to just after its closing quote, as the skipper does (`skipstr()` under [What it must do](#what-it-must-do)). Nothing is copied.
+- Checked: `Q`, with the opening quote as the place, if the text runs out first.
+
+<a id="dollar"></a>
+#### `$`
+
+**Spec:** *Strings* under [Literals](b8script.md#literals), [The console](b8script.md#the-console), and `$` under [Marked characters](b8script.md#marked-characters).
+
+- Print from the address on top to the closing quote, decoding escapes, then drop the address.
+- After a `/`, a character from 60h to 7Eh is one of the escapes in the spec's table: `/a` to `/z` print that variable as `#` does, reading it then; the five console escapes do as [The console](b8script.md#the-console) says, `/~` taking its two cells. `/;` prints CR and then LF; it costs 9 to 11 bytes in the existing builds. Any other character after the `/` (below 60h, DEL, or 80h–FFh) is printed with bit 6 cleared (AND BFh), with no further tests, so `//` and `/"` give themselves because they have no bit 6.
+- Each `/~` takes a row and a column from under the address, the first pair nearest it, and the address stays on top. One string can hold many.
+- Checked: `Q`, with the `$` as the place, if it runs into a NUL; `s` if a `/~` finds its two cells missing. Test before each `/~`, not once per character: a string can hold many.
+
+```text
+case '$':
+    need(1)
+    a = TOS
+    loop:
+        c = m[a]; a = a + 1
+        if c == '"': break
+        if c == '/':
+            c = m[a]; a = a + 1
+            if 60h <= c <= 7Eh:
+                if c is 'a'..'z': print rd(cell(c)) as # does
+                elif c == '~':
+                    need(3)
+                    col = NOS; row = the cell below NOS
+                    remove those two cells, keeping the address on top
+                    cursor to row, col
+                elif c == '{': clear the screen
+                elif c == '}': clear to the end of the line
+                else: show the cursor for '|', hide it for '`'
+                continue
+            if c == ';': print CR; c = LF
+            c = c AND BFh
+        elif checked and c == NUL: stop with Q, the place `at`
+        print c
+    pop()
+```
+
+#### `'`
+
+**Spec:** [Console](b8script.md#character-reference).
+
+- Pop a cell and print its low byte.
+
+#### `#`
+
+**Spec:** [Console](b8script.md#character-reference).
+
+- Pop a cell and print it in signed decimal, with no space after it.
+- −32768 too: its negation doesn't fit in a signed cell, so print the magnitude as unsigned.
+
+<a id="question"></a>
+#### `?`
+
+**Spec:** [Console](b8script.md#character-reference), `?` under [Marked characters](b8script.md#marked-characters) (both entries), and [The break key](b8script.md#the-break-key).
+
+- Pop the count, keep it and the place of the `?`, so that the `?` can run again.
+- Every read takes the held key first, and clears it.
+- **n > 0.** Wait up to about n ms for a key, returning as soon as one comes. Push the key, or 0, and then the rest: about how many of the n ms were left, never above n, and 0 whenever the key is 0.
+- **0.** Wait with no limit. Push the key alone. While it waits with no key, run `[3` if it is set (not for `n?` or `n~?`): with the count put back on the stack, coming back to the `?` itself.
+- **n < 0.** Read a line of at most −n characters, capped at no less than 127, with echo. Backspace removes the last character; CR ends the line and is stored after it. Push the line's address. The line lasts until the next `n~?`. A held key comes first in the line.
+- **Ctrl-C while it waits** goes to `seenbreak()` (see [The break poll](#the-break-poll)). With `[1` set, the `?` is left first: the IP goes back onto the `?` and the count back on the stack, so that it runs again from the start (a line starts again, empty) when the body comes back.
+- **Redirected input**, in a build that offers it (its appendix says): `?` reads the input's bytes, every one data, 03h too. At its end, and on every read after it, `0?` and `n?` give 0 (`n?`'s rest too) and `n~?` gives 0 in place of an address. A 00h byte is the end. `n?` doesn't wait: it gives the next byte at once with a rest of 0. `n~?` doesn't echo, and a last line with no CR is still a line. `[3` never runs in the builds here, since `0?` never waits.
+- The timing need only be approximate.
+
+```text
+case '?':
+    count = pop(); n = signed(count); qat = at
+    if n < 0:                                    -- n~?: a line
+        len = 0; max = min(-n, 127)
+        loop:
+            k = nextkey()                        -- the held key first; waits
+            if k == CR: break
+            if k == BS: if len > 0: len = len - 1; echo BS
+            elif len < max: buf[len] = k; len = len + 1; echo k
+        buf[len] = CR
+        push(address of buf)
+    elif n == 0:                                 -- 0?: no limit
+        loop:
+            k = nextkey(1 ms)
+            if k != 0: push(k); break
+            if [3 is set: push(count); callevent(3, qat, the idle stub); break
+    else:                                        -- n?: up to about n ms
+        t0 = now()
+        loop:
+            k = nextkey(1 ms)
+            if k != 0: push(k); push(max(n - (now() - t0), 0)); break
+            if now() - t0 >= n: push(0); push(0); break
+```
+
+The C interpreter makes the wait a state of the interpreter, with each look at the keyboard one step, so that a host with its own main loop keeps control while a program waits (see [Appendix G](#appendix-g-c)). The assembly builds loop inside `?`.
+
+### Machine code
+
+<a id="grave"></a>
+#### `` ` ``
+
+**Spec:** [Memory, heap and machine code](b8script.md#memory-heap-and-machine-code), and `` ` `` under [Marked characters](b8script.md#marked-characters).
+
+- Look at the next character. A hex digit (`0`–`9`, `A`–`F`, `a`–`f`) loads; anything else executes, and consumes nothing after the grave.
+- **Load.** Read digit pairs, mixed case freely, until a non-hex character, storing them as bytes from the address on top. An odd last digit is consumed and dropped. Then write the platform's RET byte and replace the address with the RET's address, so the next load overwrites it.
+- **Execute.** Pop the address and call it as a subroutine, as the build's machine-code contract says (its appendix).
+- Never checked: not the loader's stores, nor what the code does.
+
+```text
+case '`':
+    if m[ip] is a hex digit:
+        need(1); a = TOS
+        while m[ip] is a hex digit:
+            h = m[ip]; ip = ip + 1
+            if m[ip] is not a hex digit: break   -- an odd last digit is dropped
+            m[a] = h * 16 + m[ip]; ip = ip + 1; a = a + 1
+        m[a] = RET
+        TOS = a
+    else:
+        need(1); call the code at pop()
+```
+
+[↑ Back to top](#implementing-b8script)
+
+## Tricks for size and speed
+
+These are the tricks the Z80, 8080, 6502 and 6809 interpreters use, and some of the Windows ones. They are collected here so that a new interpreter can pick the ones that suit its CPU. What each tier is worth, measured, is in [benchmarks.md](benchmarks.md).
+
+### The inner loop
 
 - **Sort by range, not by table.** Subtract the start of each range in turn from the character: below 21h is control (zero is NUL), 21h–2Fh punctuation, 30h–39h digits, and so on. Each test is a compare and a branch, and the remainder left over is already the index the next stage needs. Letters fall out as 0–25 with no further work.
 - **Group the punctuation.** The 32 punctuation characters sit in four ranges (21h–2Fh, 3Ah–40h, 5Bh–60h, 7Bh–7Eh). Subtracting a different constant for each range packs them into one table index of 0–31 with no gaps.
@@ -116,14 +911,14 @@ These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are col
 - **Use an index register for the return stack.** The Z80 keeps the return-stack pointer in IY. The data stack is the CPU stack, which is what the machine-code contract wants anyway.
 - **Leave the alternate registers alone.** Interrupt routines often use the Z80's alternate registers as their own, without saving them. An interpreter that keeps state in them can be corrupted at any moment on such a machine.
 
-**Dispatch tables**
+### Dispatch tables
 
 - **One byte per handler.** Instead of a 64-byte table of addresses, keep only each handler's low byte (32 bytes) and work out the high byte from the character's place in the table. On the Z80 and 8080 the handlers of the first NPG1 characters (in table order) start in the image's second 256 bytes and the rest in its first; the assembler works NPG1 out from where four handlers landed, so the split moves by itself as code grows. The 6809 uses two 256-byte ranges after the table, and the zero-page 6502 three pages, with a fixed split, after a first page that holds the dispatch itself. A checker script on the listing must enforce the layout, because the assembler can't.
 - **Order handlers by size and reach.** Put handlers in table order so that each page boundary falls where it should, and so that short handlers fall into one another or reach a shared routine with a short relative jump.
 - **Packed letter cells.** One page holds both: A–Z at +00h, a–z at +40h, so a word's cell is always 64 bytes below its variable's, and folding case is one AND. The gaps between hold interpreter variables, and the top half of the page holds the n~? line buffer, so a byte offset in L alone is the place in the line.
 - **Put the cells over startup code.** A one-shot build (CP/M, or anything that loads one program and runs it) can place the word and variable cells on top of its own loader and startup code, which is finished before any B8Script runs. That saves up to 104 bytes; the cells then start holding leftover bytes, which the spec allows. A checked one-shot build can still do it, by putting its cell-filling loop outside that area, so that the loop overwrites the loader after the loader has run. Builds that run more than once (a prompt, an editor) can't.
 
-**Handlers**
+### Handlers
 
 - **Share tails.** `,` is the last few instructions of `?`: both end by putting a byte into TOS. A `CP n` opcode byte can step over the one-byte entry of the next handler, so two entry points share code.
 - **Hide entries.** The checked builds' error entries each load their letter and then hide the next entry inside a 3-byte `LD HL,nn`, so all of them fall through to one error routine. On the 6502 the byte 24h (`BIT zp`) hides a one-byte instruction and 2Ch (`BIT abs`) a two-byte one; on the x86, 3Ch (`CMP AL,n`) hides one byte.
@@ -134,9 +929,9 @@ These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are col
 - **Push the return target before dispatching.** When every case of a dispatch ends by going to the same place, push that place first and each case ends in a plain return, or in a jump to its last routine, which then returns there. The Windows editor's commands all return to the editor's loop this way, and the escapes of `$` to the print loop.
 - **Pack a short sequence in a constant.** The Windows builds keep each console escape's tail in a 32-bit constant, low byte first, and print bytes while shifting right until nothing is left: one constant and a three-instruction loop instead of a string and its pointer.
 
-**The escapes**
+### The escapes
 
-- **One range test.** After the `/`, compare with 60h and 7Fh: in between is an escape, and everything else falls through to the AND BFh. Inside, subtracting 7Bh leaves `{` `|` `}` `~` as 0 to 3, a borrow for `` ` `` and the letters, and a further add of 1Ah splits those two apart and leaves the letters as 0–25.
+- **One range test.** After the `/`, compare with 60h and 7Fh: in between is an escape, and everything else falls through to the AND BFh (after the one test for `;`). Inside, subtracting 7Bh leaves `{` `|` `}` `~` as 0 to 3, a borrow for `` ` `` and the letters, and a further add of 1Ah splits those two apart and leaves the letters as 0–25.
 - **Reuse the number printer.** `/a` to `/z` are `#` on the variable's cell, and the ANSI `/~` prints its row and column with the same routine.
 - **Let each escape return into the loop.** Push the loop's address once, and each escape can end in a plain return or a tail jump into its last routine (such as "ESC [ and A").
 - **Restart rather than return through frames.** When a routine called inside a loop must also change the stack under its caller's return address (as `/~` does inside the checked build's `$`), throw the return address away, do the work, and jump to a point that calls the routine again: nothing has to reach past a frame.
@@ -144,7 +939,7 @@ These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are col
 - **Check each `/~` in a checked build.** One string can hold many `/~`, so a once-per-character stack test is not enough: look before each one that the cells are there, and report `s` if not, so that nothing is ever written past the stack's spare bytes.
 - **Share the start of the sequences.** In an ANSI build every console escape starts with ESC `[`: one routine sends it, and another sends it followed by one more character.
 
-**Checked builds**
+### Checked builds, cheaply
 
 - **Test the stacks once per character, not in every handler.** Give each stack its own page, so an overrun is simply the pointer's high byte leaving that page, and put a guard band below each stack to absorb the cell or two before the test runs.
 - **The short report keeps nothing for later.** It needs only the letter and the place, so a build that gives it keeps no copy of the stack pointers or of the address `$` started from, restores nothing on top of the stack before it reports, and needn't drop a routine's return address first: the end clears both stacks anyway. On the 8-bit CPUs that, the line count and the stack lines come to 140 to 245 bytes.
@@ -154,67 +949,24 @@ These are the tricks the Z80, 8080, 6502 and 6809 interpreters use. They are col
 - **Save the opener for `N`.** The skip routine keeps the address where it started, so a bracket error reports the opener, not the closer it tripped on.
 - **Default word cells.** Point every word cell at one internal byte that stops with `U` and reports the return address on top of the return stack as the place. An unchecked build that wants a safe default can point them at a hidden `]` instead.
 
-**Speed**
+### Small speed-ups
 
 - Keep the hot path (fetch, sort, dispatch) free of calls.
 - Make the number reader step back onto the digit and read the whole number at once; no number state survives between characters.
 - Poll the break key every 256 loop-backs and calls rather than every time, especially where a key check is an OS call (BDOS 6 under CP/M is slow).
 
-[↑ Back to top](#implementing-b8script)
+### Host stacks
 
-## Events, `/;` and the system cells
+Where a B8Script stack is the CPU's own stack (the data stack on the Z80 and 8080, page 1 on the 6502), the interpreter saves the host's stack pointer on entry and restores it on every stop (normal end, error or break) before returning, or leaves by a path that doesn't need it, such as CP/M's warm boot. Polls and checks happen between characters, so a stop never cuts into an OS or monitor call. Interrupt handlers that push onto the same stack need headroom below the deepest point the data stack can reach; the guard band used by the stack checks provides it.
 
-Every interpreter here does the [events](b8script.md#events) the same way. Each appendix says where its cells are.
-
-**The cells.** Four 16-bit cells, one per event, in the gaps of the letter page. A body never starts in page zero, so a cell is set when its high byte isn't 0, and clearing it can clear that byte alone.
-
-**`[` and a digit.** The definition code already looks at the character after `[`. A digit 0 to 3 stores the body's address in that event's cell (0 for `[d]`, with nothing in it) and skips to the `]` as any definition does. A checked build stops with `W` on 4 to 9; an unchecked one takes them as `[` and a space. The skipper needs nothing: it never looks at the character after `[`.
-
-**How a body is run.** Three NUL bytes in the image are the stubs: one for break, one for idle, one for error and end. They are consecutive and in one page, and the layout checks see to it. (`b8s-6502.asm` has four, one for each event number: see [Appendix C](#appendix-c-6502).) A body is started with three entries on the return stack:
-1. where to carry on;
-2. the body, to put back in its cell;
-3. a stub, on top.
-
-The body's `]` returns to the stub. The inner loop reads the NUL there and goes to the end routine, as for any NUL, and the end routine tells a stub from the real end by the IP. The break stub puts `[1` back and takes the flag (0 ends the program); the idle stub puts `[3` back. Both then carry on. `[0` and `[2` push only the end stub: they never come back. While `[1` or `[3` runs, its cell is clear, which is all the re-entry rule needs.
-
-**Only from the inner loop.** A body starts only where the inner loop would read the next character: at the break poll (the same poll as the break key, one time in 256), at an ending, or after a `?` has been abandoned. When Ctrl-C or the idle event comes while `?` waits, the native routine is left first: the IP goes back onto the `?`, and the count it started with is put back on the stack (saved at the start of `?` where the routine counts in place), so the `?` runs again from the start when the body returns. Nothing is called from inside a native routine.
-
-**The break key.** Ctrl-C with `[1` set waits about 250 ms for a second key. A second Ctrl-C stops the program; any other key is held, and with none the Ctrl-C a poll held goes. Then `[1` runs. The routine that finds the key tells a poll from a `?` by its return address.
-
-**Every ending goes to one routine.** The NUL at the end, `\` at the top, a stop by Ctrl-C, and the end of an error report all reach it. If `[2` is set, it clears `[2` and `[1`, empties both stacks, and runs `[2` with the end stub. When that returns, `[2` is clear, and the program ends.
-
-**`[0`, in checked builds.** The test sits at the head of the error routine: the error is not `B`, `[0` is set, and the place lies outside `[0`'s own text. To find the end of that text, the routine runs the skipper from the body's start (in base and fast builds the skip cache usually has it). If all three hold, it empties both stacks, pushes the place and the letter, and runs `[0` with the end stub. `[0` stays set.
-
-**Two things the events change elsewhere.**
-- A program can now carry on after an error. So a skip that fails must leave nothing in the skip cache that could match: the program may skip from the same place again.
-- Starting a body pushes three return entries before the next stack check. The guard band below the return stack must take them: a full return stack, plus what a handler pushes, plus those 3, must stay inside it and be caught as `R` at the next check. Where the return stack fills its page (the Z80 and the 8080), the guard is the page's bottom bytes: a checked build reports `R` once fewer than 8 bytes are left. The guard test in `test_events.py` fills the return stack and sets off each event.
-
-**Adding an event.** `[4` to `[9` are for events a machine adds, such as a timer, a frame, a byte on a serial port
-or a hardware line. A build that adds one:
-- takes the next free digit from 4, and gives it a cell like the others, in the letter page's gaps or beside them;
-- stops giving `W` on that digit, and stores the body as `[` and a digit does for 0 to 3;
-- never runs the body from an interrupt or a native routine. The hardware or the host sets a flag, and the body
-  starts at the next break poll, or when a waiting `?` is abandoned, as `[1` and `[3` do. A body that comes back
-  uses a stub like `[3`'s, which puts its cell back; one that ends the program uses the end stub, like `[0`;
-- keeps the re-entry rule: its cell is clear while its body runs;
-- says in its appendix the event's digit, when it fires, what its body gets and must leave on the stack, how any
-  setting is given (a timer's period, for example), and whether it comes back.
-Its three return entries are covered by the guard band, as for every event.
-
-**`/;`.** In `$`, after a `/`, a `;` prints CR and then LF. This costs 9 to 11 bytes in the existing builds.
-
-**The system cells.** At the start of every run, the interpreter writes two cells at the heap top, without moving the heap pointer: the heap limit in the first, and the [version-and-flags cell](b8script.md#memory-heap-and-machine-code) in the second. Under CP/M the limit is the BDOS page, read from 0007h. The second cell is a constant of the build, `VFLAGS` in each source: the version in its high byte, then the CPU in bits 4–7, the sub ID in bits 1–3 and bit 0 set in a checked build. An editor build writes both before every run it starts, and clears the four event cells then too, since a run starts with no event set. The program, its NUL and the two cells must fit below the limit, so a loader that checks a program's size leaves 4 bytes for the cells: the C core's `b8s_load` refuses a longer text, and the Windows builds refuse a longer file as if there were none. The CP/M loaders (the runners' and the editors') read a record at a time; once a record ends in the BDOS's page or above, there is no room left for the NUL and the cells (and an editor's CR LF), and the file loads as no program. A record starts at 00h or 80h in its page, so the test is only that the next record would start below the BDOS's page. The generic editors' ^R paste has no check.
-
-[↑ Back to top](#implementing-b8script)
-
-## Speed tiers
+### Speed tiers
 
 **Where the time goes.** On the Z80, `+` takes about 160 clock cycles, but its own work is three instructions, about 21. The rest is the inner loop: getting back to it, sorting the character by range, and the jump through the table. `*` and `/` take about 900 and 1,500 cycles, as each always runs 16 rounds, and a skip reads every character it passes, about 100 cycles each. So a faster interpreter makes each dispatch cheaper, does fewer dispatches, makes the slow commands faster, or skips less.
 
 **What the Z80 does.** Its builds come in three tiers, set by the switch `SPEED` (the other CPUs have them too, below). **Small** (`SPEED = 0`) is tuned for size; **base** (`SPEED = 1`, the default) and **fast** (`SPEED = 2`) add speed:
 
 - **Base** adds the speed-ups that cost 180 to 240 bytes, to any of the eight builds:
-  - **A skip cache.** Nearly every skip has happened before: a loop skips the same false block on every pass. So the end of each skip is remembered, in a 256-byte page of 64 entries found by the start's low byte, and the next skip from there is one lookup. Only skips that start in the program text are kept (the line buffer changes), and the cache is emptied whenever a run starts.
+  - **A skip cache.** Nearly every skip has happened before: a loop skips the same false block on every pass. So the end of each skip is remembered, in a 256-byte page of 64 entries found by the start's low byte, and the next skip from there is one lookup. See [The skip cache](#the-skip-cache).
   - **A faster skip.** Two range tests rule out most characters (`*` to `Z`, and `^` and up) before the six that matter are tested.
   - **`*` in 8 rounds** when either operand is below 256, which most multiplications have.
   - **`/` by any power of two** as a shift, with the same sign rules: `256/` for a high byte, and the 32 or 64 of fixed point.
@@ -228,6 +980,7 @@ Its three return entries are covered by the guard band, as for every event.
   - **`*` and `/` unrolled,** besides everything base has.
 
 **The other CPUs** have the same three tiers, with each idea fitted to the CPU, or left out where it doesn't apply:
+
 - the 8080 multiplies a small operand as a byte;
 - the 6809 already multiplies with MUL;
 - x86 has IMUL;
@@ -240,9 +993,11 @@ What each of these is worth, measured, is in [benchmarks.md](benchmarks.md).
 
 [↑ Back to top](#implementing-b8script)
 
-## Build options
+## Builds and environments
 
-An implementation may offer its variants as assembly switches. The existing sources use `CPM` (a CP/M .COM file or a generic ROM image), `CHECKED`, `EDITOR`, `ANSI` (how the console escapes reach the screen; see [The console](b8script.md#the-console)), and `SPEED` (small, base or fast; see [Speed](#speed-tiers)). Which environments a build offers is up to the implementation; the smallest builds for vintage and homebrew machines are typically unchecked runners, with the loader left to the machine.
+### Build options
+
+An implementation may offer its variants as assembly switches. The existing sources use `CPM` (a CP/M .COM file or a generic ROM image), `CHECKED`, `EDITOR`, `ANSI` (how the console escapes reach the screen; see [The console](b8script.md#the-console)), and `SPEED` (small, base or fast; see [Speed tiers](#speed-tiers)). Which environments a build offers is up to the implementation; the smallest builds for vintage and homebrew machines are typically unchecked runners, with the loader left to the machine.
 
 **The console escapes.** How a build sends them is up to the build, and its appendix says. The existing interpreters have a build switch, `ANSI`:
 
@@ -251,9 +1006,18 @@ An implementation may offer its variants as assembly switches. The existing sour
 - The generic builds default to `ANSI = 0`; the CP/M builds always send ANSI; the Windows builds send ANSI, which the console understands in the mode they set (Appendix E).
 - The C interpreter has no `ANSI` switch: it sends ANSI unless the host gives it the four routines as callbacks (Appendix G). Its one compile-time switch is `CHECKED`.
 
-[↑ Back to top](#implementing-b8script)
+### Checked builds
 
-## Environments
+What a checked build adds is in the spec, under [Errors and checked builds](b8script.md#errors-and-checked-builds): the startup state (see [Start-up](#start-up)), an error code for every unsafe case but machine code, the report, and what happens after an error. Each command's entry above says which codes it can stop with. The rest:
+
+- **What it never checks:** the hex loader and machine code, reads with `@` and `,`, arithmetic overflow, and deliberately unbalanced `{` `}`.
+- **The place.** Every error reports a place, the address of one character. For `S`, `R`, `s` and `r` it is the character being run (`at`), which can be one character past the cause. For `U` it is the call; for `N` the opener where the skip started; for `Q` the opening quote, or the `$` that ran into a NUL; for `W` the character after the `[`. A place below the program text is in the line buffer: a line typed at a prompt or read by `n~?` and then run.
+- **The report.** Every checked build gives at least the short form (CR LF, the letter, and the place as an unsigned byte offset from the program's first byte, or from the line's first byte for a place in the line buffer). A build with room may give the full form instead: the line and column, counted from 1 (line 0 for the line buffer), then the data stack's depth and up to its top 8 values, then the return stack's depth. For a `Q` from `$` the top shown is the string's address as `$` got it. The report goes to the console, or the platform's error channel where it has one, never into a program's redirected output. Each appendix says which form its builds give.
+- **After an error or a break:** `[0` first if it may run (see [Events](#events)), then `[2` if it is set, then back to the OS or monitor, or to the prompt or editor with both stacks cleared and words and variables kept. A build with a prompt or editor shows the cursor again, in case the program hid it.
+
+The cheap ways to do all this are under [Checked builds, cheaply](#checked-builds-cheaply).
+
+### Environments
 
 An environment is what surrounds the interpreter: how a program gets in, how it is run and what happens when it ends. Environments are not part of the language. The rule that ties them to it: **a program behaves the same in every environment,** except for the items under [Don't rely on](b8script.md#dont-rely-on).
 
@@ -264,7 +1028,9 @@ An environment is what surrounds the interpreter: how a program gets in, how it 
 | Line editor | A prompt plus stored, counted lines |
 | Screen editor | Full-screen editing on an ANSI terminal |
 
-### The line editor: suggested standard
+An environment that runs a program more than once (a prompt or an editor) does the [start-up](#start-up) before every run, so each run starts with the system cells written, no event set and an empty skip cache.
+
+#### The line editor: suggested standard
 
 This section is a suggestion, so that line editors on different machines feel alike. An implementation may differ.
 
@@ -297,43 +1063,13 @@ This section is a suggestion, so that line editors on different machines feel al
 - **Its own line reader.** The editor reads keys itself, rather than through an OS line reader such as CP/M's BDOS 10, which would swallow the command keys.
 - **After a run, an error or a break,** the editor comes back with words and variables kept. After an error or break both stacks are cleared, and the cursor is shown, in case the program had hidden it.
 
-### The screen editor
+#### The screen editor
 
 A screen editor is free to use the WordStar keys CP/M users know: ^E ^X ^S ^D to move, ^G to delete, and so on. It should keep ^C for break and the same file and run commands where they don't collide. Before relying on ^S, check that the serial link doesn't use XON/XOFF.
 
-[↑ Back to top](#implementing-b8script)
+### B8S Lite
 
-## B8S Lite (experimental)
-
-[B8S Lite](../B8Script-interpreters/z80/lite/README.md) is an experimental interpreter for a subset of B8Script: 512
-bytes, for the Z80 under CP/M. It shows how small an interpreter can be when it checks nothing and leaves out
-everything a program can write another way. Its programs are in [`lite/`](../lite/).
-
-**The rule: every Lite program runs unchanged on B8Script.** Not the other way round. So Lite may leave a command
-out, but a command it keeps must do what the spec says, for every value a Lite program may give it.
-
-What it leaves out, and what a Lite program writes instead:
-
-| B8Script | In Lite |
-|---|---|
-| `x~` | `0 x-` |
-| `n a^` | `:{@+:}!`, or `a@n+a!` when the sum is dropped |
-| `f\` | the rest of the block goes into `f0=( ... 0)( ... 0)`, each branch leaving the loop's flag |
-| `0?` | the word K, `[K0 1(;1?;:0=)]` |
-| `[` and a space | `[x ... ] x@`, with a free variable x |
-| `/;` and `/a` to `/z` in a string | `/M/J`, and the string split around `x@#` |
-| `n_` | `h@%h@+h!`, over a space the program sets aside: a string run once, or the memory past the end of its text |
-| `n~?` | a word that reads a line a key at a time into such a space |
-| `/` with a negative operand | the word D (in Lite's README), which gives B8Script's signed divide |
-
-Lite has no events, no console escapes, no hex load and no timed key read; a program that needs one of them can't be
-written for Lite.
-
-Its limits, which a Lite program must keep to, as nothing checks them:
-
-- **`/` is unsigned.** Its operands must be 0 to 32767, where unsigned and signed divides agree.
-- **The return stack holds 64 entries.** Entries past the 64th run down into the variables.
-- **`?` takes 1 only.** `1?` looks at the keyboard and never waits.
+B8S Lite, an experimental 512-byte interpreter for a subset of B8Script, stands apart from these builds: see [its README](../B8Script-interpreters/z80/lite/README.md).
 
 [↑ Back to top](#implementing-b8script)
 
@@ -411,7 +1147,7 @@ All four must keep BC and IY, and all but `CONAT` also HL. The flags may change.
 
 Source: `B8Script-interpreters/8080/b8s-8080.asm`. Switches: `CPM`, `CHECKED`, `ANSI`, and for speed `SPEED`, as on the Z80 (see [Speed](#speed-tiers)). Builds, in `B8Script-interpreters/8080/small/`, `base/` and `fast/`, with the bytes of small, base and fast: the generic ROM, `b8s-8080-base-rom-unchecked-0000.bin` (1,149, 1,359 and 4,864; with `ANSI = 1`, 1,203, 1,413 and 4,864), and checked, `b8s-8080-base-rom-0000.bin` (1,451, 1,617 and 5,120; 1,505, 1,671 and 5,120), with `small` or `fast` in place of `base` in the other tiers; the CP/M runner, `B8SUS.COM`, `B8SU.COM` and `B8SUF.COM` (1,371, 1,579 and 4,864), and checked, `B8SS.COM`, `B8S.COM` and `B8SF.COM` (1,701, 1,861 and 5,120). The checked small and base builds give the short error report, the fast ones the full report, as on the Z80.
 
-The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY) the return stack's guard band and the contract are the Z80's (the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
+The memory map, the break key, the console interface, the console escapes (switch `ANSI`, the same four routines at the same addresses, the same registers, without IY), the return stack's guard band and the contract are the Z80's (the skip cache is where the Z80's is), with these differences: the routines keep BC (and HL where the Z80's do); the return-stack pointer is a RAM cell; and the generic image's one-byte calls are `RST 1`, `3`, `4`, `5` and `6` (08h, 18h, 20h, 28h and 30h), where `RST 5` (28h) prints A and keeps BC, DE and HL. The CP/M builds don't use page zero: there the same routines are CALLs and JMPs. The RET byte is C9h.
 
 The letter page differs from the Z80's in the gaps:
 
@@ -574,7 +1310,7 @@ Source: `B8Script-interpreters/c/`. The core is `src/b8s.c` and `src/b8s.h`, in 
 
 `make` in `c/` builds the two runners with `cc`; on Windows, MinGW's gcc builds them from the same files. The folder is also an Arduino library (`library.properties`): the Arduino tools compile only `src/`.
 
-**Switches.** One, set when `b8s.c` is compiled: `CHECKED` (`-DCHECKED=1`, the default, or `0`). A checked build stops on every error in the spec's table with the full report; an unchecked one has no checks. There is one speed tier. Its dispatch is a `switch` on the character, which measured as fast as a table of 37 handler functions (0.90 to 1.03 times the table's time on the benchmark set), and it has a skip cache, which pays: 1.0 to 1.2 times fewer instructions (figures in [benchmarks.md](benchmarks.md#c)). The cache has 256 entries, found by the skip's start address (its two bytes XORed together), and is in the `b8s` struct, outside the 64 KB. Only skips that start in the program text are kept, so the line buffer never needs it emptied.
+**Switches.** One, set when `b8s.c` is compiled: `CHECKED` (`-DCHECKED=1`, the default, or `0`). A checked build stops on every error in the spec's table with the full report; an unchecked one has no checks. There is one speed tier. Its dispatch is a `switch` on the character, which measured as fast as a table of 37 handler functions (0.90 to 1.03 times the table's time on the benchmark set), and it has a skip cache, which pays: 1.00 to 1.51 times fewer instructions (figures in [benchmarks.md](benchmarks.md#c)). The cache has 256 entries, found by the skip's start address (its two bytes XORed together), and is in the `b8s` struct, outside the 64 KB. Only skips that start in the program text are kept, so the line buffer never needs it emptied.
 
 **Memory map.** The machine is the 64 KB one of this spec, the array `m` in the `b8s` struct; a B8Script address is an index into it. The map is the Windows build's (Appendix E), with the constants in `b8s.h`:
 

@@ -17,8 +17,8 @@
  * uint8_t into 256 entries, so nothing a program does, checked or not, can
  * reach outside the struct.
  *
- * The events run as in the other builds (implementing.md, "Events, /; and
- * the heap-limit cell"): a body starts with where to carry on, the body
+ * The events run as in the other builds (implementing.md, "Events" under
+ * "Building it plainly"): a body starts with where to carry on, the body
  * itself and a stub on the return stack. The stubs are three NUL bytes in
  * the unused bottom of the 64 KB.
  * ========================================================================== */

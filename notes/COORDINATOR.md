@@ -65,7 +65,7 @@ records what he decides. **Updated 2026-12-16, at the end of the seventh coordin
 - The interpreters' tests need asm80, NASM and a few Python packages (`B8Script-interpreters/testing/README.md`,
   Setup); install them only when a check needs them.
 
-## Where things stand (2026-12-19)
+## Where things stand (2026-12-21)
 
 **A new chat starts quietly** (Robb, 2026-12-18): read the repository (this file, `CLAUDE.md`, the ROADMAP), then say
 it is ready, in a line or two. Don't list the work ahead or open the waiting questions; Robb brings up what he wants.
@@ -81,7 +81,13 @@ itself.
 B8SMON (`experiments/mini-os/`: MON, HEXLOAD and the CompactFlash kit in one monitor, an experiment Robb is letting
 sit); the CF kit (`experiments/cf-storage/`); prefix variables (`experiments/prefix-vars/`, kept for a possible 2.0);
 the choice of the next emergent game; FORT, a micro Dwarf Fortress trial (`experiments/fort/`), not to become a full
-game (Robb, 2026-12-20); B8S Lite (2026-12-19, built outside the coordinator: `B8Script-interpreters/z80/lite/`, `lite/`). Robb's interest is simple parts combining into something unguided.
+game (Robb, 2026-12-20); B8S Lite (2026-12-19, built outside the coordinator: `B8Script-interpreters/z80/lite/`, `lite/`). Robb's interest is
+simple parts combining into something unguided.
+
+**Lately** (2026-12-20/21): every program's if/else uses `)(` now (PR 173); `docs/implementing.md` was rewritten as a
+how-to: needs, flow, the skipper and skip cache, a plain build, each command's requirements linked to the spec, then
+the tricks (PR 175); `/~` is described as taking its pair from the top of the stack once `$` has the address (PR 176).
+The skip cache's shape in the spec is parked under Later (Robb, 2026-12-21).
 
 **Decisions worth knowing** (all built):
 - no number escapes (`/#` `/$` `/%`) in 1.x: no room on the 6502; reverse video, bold and colour wait for 2.0, as
@@ -103,5 +109,9 @@ game (Robb, 2026-12-20); B8S Lite (2026-12-19, built outside the coordinator: `B
   `games/` or `programs/` needn't touch its Lite version; the originals stay untouched; a Lite mode for the web
   player is deferred (Robb, 2026-12-19);
 - changing program text is unsafe only for text run or skipped later: a top-level string, run once, is a safe
-  buffer (the spec, Robb, 2026-12-19);
+  buffer (the spec, Robb, 2026-12-19), with a dated note under the spec's Versions; the version byte stays 0;
+- implementing.md gives each command's obligations and links to the spec for its meaning: the spec stays the only
+  description of the language; its plain build is prose with pseudocode; its CPU appendices stay (Robb,
+  2026-12-21);
+- the web player shows "Running" while a program polls `1?`, as built (Robb, 2026-12-19);
 - the C interpreter is ported; kit letters may overlap between kits unlikely to be loaded together.

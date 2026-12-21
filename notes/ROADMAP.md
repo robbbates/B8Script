@@ -21,12 +21,12 @@ big enough). Nothing open.
 
 ## Next
 
-- **The skip cache's shape, in the spec** ([prompts/skip-cache.md](prompts/skip-cache.md); Robb, 2026-12-21): at
-  most 64 entries by the start's low 6 bits, and every skip leaves its entry holding it or empty, so 64 skips forget
-  the cache portably (B8SCALC's `q`). The C interpreter changes; every assembly build is checked. Opus high.
+Nothing planned. See Later.
 
 ## Later
 
+- **The skip cache's shape, in the spec** (2026-12-21): at most 64 entries by the start's low 6 bits, so 64 skips
+  forget the cache portably. Robb started the stage, stopped it, and is leaving it alone for now.
 - **B8SMON, what next** (`experiments/mini-os/`, 2026-12-18): the DRQ wait has no limit (a card that never raises
   DRQ, or a bus reading 00h, hangs it: a dozen bytes to fix); sectors go through `T` and `C`, 0.72 s a read on a
   4 MHz Z80 (a loop of their own costs about 17 bytes in B8SMONP, a fifth page); the boot sector

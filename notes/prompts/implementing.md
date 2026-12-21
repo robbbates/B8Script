@@ -12,19 +12,23 @@ build it plainly, then the tricks for size and speed.
    events. What is fixed (cells, stack minimums, the break key) and what a build chooses.
 2. **How a program flows.** Load, start-up, the main loop (fetch the character at the IP, dispatch, step), the
    skipper and when it runs, word calls and returns, blocks and `)(`, events, the end. Prose, with a diagram or a
-   short trace where it helps.
-3. **Building it plainly.** The straightforward interpreter, in prose with pseudocode: the loop, the dispatch, then
+   short trace where it helps. No large flowchart: the Mermaid flowchart of the skipper goes (Robb: it didn't turn
+   out as he expected).
+3. **The skipper**, its own focused section, since it is the trickiest part to get right: what it must do (both
+   bracket kinds counted together, strings stepped over whole, `)(`, where it stops), in prose with pseudocode, and
+   the traps an implementer meets. Short traces of a skip or two can show it working.
+4. **Building it plainly.** The straightforward interpreter, in prose with pseudocode: the loop, the dispatch, then
    each command. Simple and correct first; no tricks here.
-4. **The commands.** One entry per command (or per family where they share everything, such as `0`-`9` or `a`-`z`).
+5. **The commands.** One entry per command (or per family where they share everything, such as `0`-`9` or `a`-`z`).
    Each entry gives **the requirements**: what the implementation must do, the state it reads and changes, its edge
    cases, what a checked build stops with, and any speed duty (`/` fast for 2 and −2, say). It does not restate the
    meaning: it links to the spec's entry for that (Robb's choice: the spec stays the only description of the
    language). A short pseudocode sketch where the plain way isn't obvious.
-5. **Tricks for size and speed.** What the existing interpreters do and why: the techniques now in the doc, the speed
+6. **Tricks for size and speed.** What the existing interpreters do and why: the techniques now in the doc, the speed
    tiers, the skip cache, host stacks, and so on, each with what it costs and gains.
-6. **Builds and environments.** Build options, checked builds, the environments, the line editor's suggested
+7. **Builds and environments.** Build options, checked builds, the environments, the line editor's suggested
    standard and the screen editor.
-7. **The appendices**, kept as they are (Robb): one per CPU and the C one. Correct what is wrong; don't restructure.
+8. **The appendices**, kept as they are (Robb): one per CPU and the C one. Correct what is wrong; don't restructure.
 
 Adjust the order if the material asks for it, and say why in the pull request.
 

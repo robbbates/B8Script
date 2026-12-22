@@ -62,7 +62,7 @@ rebuilds the web player, the survey's Counts and `snapshots.txt` after):
   (a micro Dwarf Fortress, PR 161) stays an experiment in `experiments/fort/`: Robb played it and won't make it a
   full game (2026-12-20). Its README keeps the numbers and the options for cheaper distance maps.
 - **B8S Lite, what's open** (2026-12-19): a Lite mode for the web player, stopping on commands Lite lacks (deferred,
-  Robb); a VTL-style editor for Lite, about 100 bytes (Robb is thinking about it, not decided); two loader savings (a 2-byte
+  Robb); the editor (decided: lite-editor, under Next); two loader savings (a 2-byte
   NUL, a 4-byte FCB zeroing) that with `|` would also fit `~`, not taken: they need checks on real CP/M first.
 - **The next emergent game** (2026-12-17): Robb is choosing, and will bring it up. Options laid out: WIRE
   (Wireworld: draw circuits from 4 cell kinds; gates, clocks, a computer), SAND (a powder toy: sand, water, fire,

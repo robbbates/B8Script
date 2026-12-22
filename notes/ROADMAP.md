@@ -31,6 +31,8 @@ rebuilds the web player, the survey's Counts and `snapshots.txt` after):
 - [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
 - [speed-ratios](prompts/speed-ratios.md): after fit32-robots lands (Known).
 - [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22).
+- [lite-editor](prompts/lite-editor.md): B8S Lite grows to 768 bytes with the editor (BDOS 10 line input), then
+  options for what else fits; escapes, if chosen, assume ANSI (Robb, 2026-12-22).
 
 ## Later
 

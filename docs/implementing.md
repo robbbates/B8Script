@@ -1,6 +1,6 @@
 # Implementing B8Script
 
-Dec 21, 2026 · @ROB8S
+Dec 22, 2026 · @ROB8S
 
 This is a how-to for writing a B8Script interpreter. The [spec](b8script.md) says what a program sees; this document says how to build something that gives it. It goes in the order you would build one: what an interpreter needs, how a program flows through it, the skipper, a plain interpreter, the requirements of each command, then the tricks the existing interpreters use for size and speed, the builds and environments around them, and an appendix per CPU and one for the portable C interpreter. The speed measurements are in [benchmarks.md](benchmarks.md).
 
@@ -23,7 +23,7 @@ The pseudocode follows the C interpreter, `B8Script-interpreters/c/src/b8s.c` ([
 - [Tricks for size and speed](#tricks-for-size-and-speed)
   - [The inner loop](#the-inner-loop) · [Dispatch tables](#dispatch-tables) · [Handlers](#handlers) · [The escapes](#the-escapes) · [Checked builds, cheaply](#checked-builds-cheaply) · [Small speed-ups](#small-speed-ups) · [Host stacks](#host-stacks) · [Speed tiers](#speed-tiers)
 - [Builds and environments](#builds-and-environments)
-  - [Build options](#build-options) · [Checked builds](#checked-builds) · [Environments](#environments) · [B8S Lite](#b8s-lite)
+  - [Build options](#build-options) · [Checked builds](#checked-builds) · [Environments](#environments) · [Program storage](#program-storage) · [B8S Lite](#b8s-lite)
 - [Appendix A: Z80](#appendix-a-z80)
 - [Appendix B: 8080](#appendix-b-8080)
 - [Appendix C: 6502](#appendix-c-6502)
@@ -98,7 +98,7 @@ The spec leaves these to the build (its *Implementation-defined* row, under [Err
 
 ### Loading
 
-The text must sit in memory, ending in NUL, before it runs; the heap starts after the NUL. How it gets there is up to the build: a runner loads a file named on the command line, a ROM build expects a monitor or loader to place it, and an editor build keeps it in its edit buffer. See [Environments](#environments).
+The text must sit in memory, ending in NUL, before it runs; the heap starts after the NUL. How it gets there is up to the build: a runner loads a file named on the command line, a ROM build expects a monitor or loader to place it, and an editor build keeps it in its edit buffer. See [Environments](#environments) and [Program storage](#program-storage).
 
 The program, its NUL and the two system cells must fit below the heap limit, so a loader that checks a program's size leaves 4 bytes for the cells: the C core's `b8s_load` refuses a longer text, and the Windows builds refuse a longer file as if there were none. The CP/M loaders (the runners' and the editors') read a record at a time; once a record ends in the BDOS's page or above, there is no room left for the NUL and the cells (and an editor's CR LF), and the file loads as no program. A record starts at 00h or 80h in its page, so the test is only that the next record would start below the BDOS's page. The generic editors' ^R paste has no check.
 
@@ -1049,8 +1049,8 @@ This section is a suggestion, so that line editors on different machines feel al
 | ^G | Go | Run the program |
 | `n`^L | List | List from line n, or all of it with no number. Any key holds the listing until the next key; Ctrl-C ends it |
 | `n`^E | Edit | Put line n in the input line to edit; Return replaces it |
-| ^R, `name`^R | Read | Load. With storage, from the named file. Without, by paste: raw text until ^Z or ^@ replaces the program |
-| ^W, `name`^W | Write | Save. With storage, to the current or named file. Without, print the raw text for the terminal to capture |
+| ^R, `name`^R | Read | Load. With [storage](#storage-routines), from the named file. Without, by paste: raw text until ^Z or ^@ replaces the program |
+| ^W, `name`^W | Write | Save. With [storage](#storage-routines), to the current or named file. Without, print the raw text for the terminal to capture |
 | ^N | New | Clear the program |
 | ^X | eXit | Leave to the OS or monitor |
 | Esc (^[) | — | Cancel the line being typed |
@@ -1066,6 +1066,61 @@ This section is a suggestion, so that line editors on different machines feel al
 #### The screen editor
 
 A screen editor is free to use the WordStar keys CP/M users know: ^E ^X ^S ^D to move, ^G to delete, and so on. It should keep ^C for break and the same file and run commands where they don't collide. Before relying on ^S, check that the serial link doesn't use XON/XOFF.
+
+### Program storage
+
+Getting a program's text in and out is the environment's job, not the language's. A console is enough for both: the text comes in as keys, by paste, and goes out by printing, for the terminal to capture. Files are an extra that a porter may add. The text is the same either way: the raw characters, with no header, length or line numbers, so a program can go from one build to another as it is.
+
+What each build does today:
+
+| Build | How a program gets in | How it is saved |
+|---|---|---|
+| Generic runners (Z80, 8080, 6502, 6809) | The machine's own monitor or loader puts the text and its NUL at `PROG`. The build has no loader | It isn't: a runner only runs it, and the original stays where it came from |
+| CP/M, Windows and C runners | The file named on the command line | It isn't: the file is still there |
+| The C core | The host passes the text to `b8s_load()` | The host's own business |
+| Generic Z80 with the line editor | ^R, by paste | ^W, by printing |
+| CP/M (Z80) and Windows with the line editor | The file named on the command line, or ^R, from a file | ^W, to a file |
+| The web player | From its menu, with **Open**, by dropping a file on the page, or by paste into **New** or **Edit** | **Save**, in **Edit**, downloads the text. **Log** keeps what a program prints, to copy or save |
+
+#### By paste and by printing
+
+This needs only `KEY` and `CONOUT`, so an editor build can do it on any machine. The generic Z80 editor does it like this:
+
+- **^R** replaces the program with every key that comes, until ^Z. It echoes nothing, and turns CR LF, CR or LF line ends into CR LF. With LF alone, empty lines are lost.
+- **^W** prints the text as it is. ^L is no substitute: it prints line numbers, which would come back as part of the program.
+- **What ^W prints, ^R reads back unchanged,** if the terminal keeps the CR LF line ends. The person at the terminal types the ^Z.
+- **Nothing paces the paste,** so `KEY` has to keep up with the terminal, or the terminal has to wait between characters. Nothing checks that the text fits, either.
+
+#### Storage routines
+
+A machine with a disk or a card can give the editor two routines, one for ^R and one for ^W. They are optional.
+
+| Routine | What it must do |
+|---|---|
+| Read | Open the file by name, put its raw text at `PROG`, and end it with a NUL. Refuse a text that doesn't fit (see [Loading](#loading)). Report a missing file |
+| Write | Write the raw text, from `PROG` up to its NUL but without it, to the file of that name. Make the file if there is none, and replace it if there is |
+
+How ^R and ^W use them, as the CP/M and Windows builds do:
+
+- **`name`^R and `name`^W** use the file of that name, and it becomes the current name. ^R and ^W alone use the current name, which starts as the file named on the command line.
+- **The form of a name is the system's.** Under CP/M it is up to 8 characters, a dot and up to 3 more, put in capitals, on the current drive. On Windows it is a path, as typed.
+- **A missing file leaves an empty program,** and so does one that is too long. That is the whole report: these builds print nothing. A new build may print a message as well, but shouldn't leave the old program there under the new name.
+- **A failed write is not noticed** by these builds: with a full disk, the file is short or missing. A new build would do well to say so.
+- **The end of the text.** CP/M counts a file in records of 128 bytes, so ^W fills the last one with ^Z, and the editors stop reading at the first ^Z. The runners don't look for it: a ^Z after the program is [a control character, which does nothing](b8script.md#execution-model).
+- **The last line** is given a CR LF if it has none, since the editor's line commands look for one.
+
+**Adding them to the Z80 editor.** The source has no switch for storage other than CP/M's. A porter replaces the generic build's two routines, `cread` (^R) and `cwrite` (^W). What was typed before the key is at `LINEBUF`, ending in CR, so a CR in its first byte means that no name was given. Each routine leaves SP as it found it, since the data stack is there, and ends with a jump to `edit`.
+
+#### A program's own storage
+
+What a program keeps for itself, such as a saved game or a sheet, is outside the language (see *Storage* in [The family](b8script.md#appendix-f-the-family)). An interpreter owes it nothing but the console and [machine code](#machine-code). There are three ways to do it:
+
+- **Print it, and read it back as keys.** This works on every build. B8SCALC saves its sheet as text to copy and paste back, and IDOL saves a game as a code to type.
+- **Ask the OS, through machine code.** The kit under [Files under CP/M](idioms.md#files-under-cpm) calls the BDOS.
+- **Drive the hardware.** The worked example is the CompactFlash kit in [`experiments/cf-storage/`](../experiments/cf-storage/README.md), an experiment. It gives a program three words, to start the card and to read and write a numbered 512-byte sector, and needs no change to any interpreter.
+  - Where the card's registers are memory (6502, 6809), `,` and `.` reach them, with no machine code at all. Where they are I/O ports (Z80, 8080), two short machine-code routines do.
+  - With the 512-byte loop in machine code too, a read on a 4 MHz Z80 takes 13 ms instead of 0.32 s.
+  - A checked build stops a `.` at or above the heap limit with `O`. The memory-mapped kits write the registers with `.`, so on a machine whose card is up there they need an unchecked build.
 
 ### B8S Lite
 

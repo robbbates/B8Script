@@ -287,7 +287,8 @@ chk(' ' * 127 + '"/M/J"$', '\r\n')                     # an escape ...
 chk(' ' * 126 + '"/M"$', '\r'); chk(' ' * 127 + '"' + '"$', '')  # ... and a quote on the edge
 big = ''.join(f'[{chr(65 + i)}"{chr(97 + i)}"$ ' + ' ' * 150 + ']' for i in range(26))
 chk(big + ''.join(chr(65 + i) for i in range(26)), 'abcdefghijklmnopqrstuvwxyz')
-chk('1\x1a2+#', '3'); chk('1\r\n2\t+#', '3')               # ^Z, CR, LF and tab are spaces
+chk('1\r\n2\t+#', '3')                                   # CR, LF and tab are spaces
+chk('1\x1a2+#', '', tos=1, diff='a ^Z ends the text of a file on Lite')
 
 print(f'cases: {cases}  bad: {bad}  differs from ref.py: {nref}  known differences: {sum(1 for d in diffs if d[3])}')
 for text, o, ro, why in diffs:

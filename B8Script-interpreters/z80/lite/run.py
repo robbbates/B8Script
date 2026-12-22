@@ -1,12 +1,14 @@
 """Run LITE.COM on a tiny model of CP/M 2.2, in the z80 package's emulator.
 
-The model: LITE.COM loads at 0100h; the program text is the one file, opened
-through the FCB at 005Ch (its last record padded with ^Z, as CP/M does).
-BDOS calls modelled: 6 (console out; with E = FFh, a key or 0), 15 (open),
-20 (read a record), 26 (set the DMA address). A jump to 0000h (warm boot,
-which the NUL at the program's end does) ends the run.
+The model: LITE.COM loads at 0100h, with a file name in the FCB at 005Ch as
+the CCP leaves it, and a Disk of files (each a whole number of 128-byte
+records, the last padded with ^Z, as CP/M text files are).
+BDOS calls modelled: 6 (console out; with E = FFh, a key or 0), 10 (read a
+line), 15 (open), 16 (close), 19 (delete), 20 and 21 (read and write a
+record), 22 (make), 23 (rename), 26 (set the DMA address).
 
-run(text, keys) returns (output, how it ended, TOS, the cell under TOS).
+session(lines, ...) types lines at the editor; run(text, keys) runs one
+program and returns (output, how it ended, TOS, the cell under TOS).
 keys: bytes given out one per key check; a 0 byte means "no key yet".
 idle: once the keys are used up, stop after this many more key checks
 ('waits'), as ref.py stops when it needs a key; None: never.
@@ -14,6 +16,7 @@ LiteRef(text, keys) is ref.py (B8Script) given the keys the same way.
 """
 import os
 import sys
+import types
 import z80
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -25,22 +28,88 @@ BDOS = 0xE406                       # where the jump at 0005h goes
 LAST = {}                           # the last run's clock cycles, in 'ticks'
 
 
-def run(text, keys=b'', limit=20_000_000, idle=None):
+class Disk:
+    """One CP/M drive, as far as Lite's editor uses it: files by their 11-byte
+    name (bytes of whole 128-byte records). maxrecs and maxfiles make a full
+    disk and a full directory; badclose makes every close fail."""
+
+    def __init__(self, files=None, maxrecs=None, maxfiles=None, badclose=False):
+        self.files = {}
+        self.maxrecs, self.maxfiles, self.badclose = maxrecs, maxfiles, badclose
+        for name, data in (files or {}).items():
+            self.put(name, data)
+
+    @staticmethod
+    def key(name):
+        """'NAME.TYP' as the 11 bytes of an FCB."""
+        n, _, t = name.partition('.')
+        return (n.ljust(8) + t.ljust(3)).encode('latin1')
+
+    def put(self, name, data):
+        data = data if isinstance(data, bytes) else data.encode('latin1')
+        self.files[self.key(name)] = bytearray(data + b'\x1a' * (-len(data) % 128))
+
+    def get(self, name):
+        """The file's bytes, or None if there is no such file."""
+        d = self.files.get(self.key(name))
+        return None if d is None else bytes(d)
+
+    def text(self, name):
+        """The file's text: up to its first ^Z."""
+        d = self.get(name)
+        return None if d is None else d.split(b'\x1a')[0].decode('latin1')
+
+    def names(self):
+        return sorted((k[:8].decode().rstrip() + '.' + k[8:].decode().rstrip()) for k in self.files)
+
+    def used(self):
+        return sum(len(d) // 128 for d in self.files.values())
+
+
+def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=None, fill=0):
+    """Start LITE.COM with `name` on the command line and type `lines` at its
+    editor: each is what is typed before Return (bytes; a command key is a
+    control character in it). keys are for the key checks (BDOS 6), as in run().
+    The run ends when the editor asks for a line and none is left ('end'), or
+    as run() says. BDOS 10 is modelled without its echo: only the CR it ends
+    with is printed. fill: the byte the rest of memory starts with (real CP/M
+    memory is not cleared).
+    Returns (output, how it ended, end): end.disk is the disk, end.m the
+    machine, and end.tos and end.nos the top two cells of the data stack when
+    it ended at the editor."""
     m = z80.Z80Machine()
-    mem = bytearray(65536)
+    mem = bytearray([fill]) * 65536
+    mem[0:0x100] = bytes(0x100)
     mem[0x100:0x100 + len(COM)] = COM
     mem[5:8] = bytes([0xC3, BDOS & 255, BDOS >> 8])
-    mem[0x5C:0x68] = b'\0PROG    B8S'
+    mem[0x5C:0x68] = b'\0' + Disk.key(name)       # the CCP's FCB: the name,
+    mem[0x6B] = 6                                 #   a record count it left behind,
+    mem[0x6C:0x78] = b'\0' + b' ' * 11            #   and a second, empty name
     for i, b in enumerate(mem):
         m.memory[i] = b
-    data = text.encode('latin1')
-    data += b'\x1a' * (-len(data) % 128)
-    recs = [data[i:i + 128] for i in range(0, len(data), 128)]
+    disk = disk if disk is not None else Disk()
+    lines = list(lines)
     keys = bytearray(keys)
     m.set_breakpoint(BDOS)
     m.set_breakpoint(0)
-    m.sp, m.pc = 0xE400, 0x100
-    dma, rec, out, ticks = 0x80, 0, bytearray(), 0
+    m.sp, m.pc = 0xE3F0, 0x100                     # (the CCP's own small stack)
+    m.memory[0xE3F0], m.memory[0xE3F1] = 0, 0      # a RET would be a warm boot
+    dma, out, ticks = 0x80, bytearray(), 0
+    end = types.SimpleNamespace(m=m, disk=disk, tos=None, nos=None)
+
+    def fcb():
+        a = m.de
+        return a, bytes(m.memory[a + 1 + i] & 0x7F for i in range(11))
+
+    def recno(a):
+        return m.memory[a + 12] * 128 + m.memory[a + 32]
+
+    def step(a):
+        m.memory[a + 32] += 1
+        if m.memory[a + 32] == 128:
+            m.memory[a + 32] = 0
+            m.memory[a + 12] += 1
+
     while True:
         chunk = min(limit - ticks, 1 << 30)     # (the emulator's count is 32 bits)
         m.ticks_to_stop = chunk
@@ -50,7 +119,7 @@ def run(text, keys=b'', limit=20_000_000, idle=None):
             how = 'timeout'
             break
         if m.pc == 0:
-            how = 'end'
+            how = 'boot'                # a warm boot: back to CP/M
             break
         if m.pc != BDOS:                # the emulator's run also stops at the
             continue                    # end of each frame: carry on
@@ -64,27 +133,92 @@ def run(text, keys=b'', limit=20_000_000, idle=None):
             m.a = keys.pop(0) if keys else 0
         elif c == 6:
             out.append(m.e)
-        elif c == 15:
-            m.a = 0
-        elif c == 26:
-            dma = m.de
-        elif c == 20:
-            if rec < len(recs):
-                for i, b in enumerate(recs[rec]):
+        elif c == 10:
+            if not lines:
+                sp = m.sp               # the stack: BDOS's return, kb's HL and BC,
+                end.tos = m.memory[sp + 8] | m.memory[sp + 9] << 8    # kb's return, then TOS
+                end.nos = m.memory[sp + 10] | m.memory[sp + 11] << 8
+                how = 'end'
+                break
+            ln = lines.pop(0)
+            if ln == b'\x03':           # Ctrl-C on an empty line: BDOS 10 itself
+                how = 'boot'            # leaves to CP/M
+                break
+            ln = ln[:m.memory[m.de]]
+            m.memory[m.de + 1] = len(ln)
+            for i, b in enumerate(ln):
+                m.memory[m.de + 2 + i] = b
+            out.append(13)
+        elif c == 15:                   # open
+            a, k = fcb()
+            m.a = 0 if k in disk.files else 0xFF
+        elif c == 16:                   # close
+            a, k = fcb()
+            m.a = 0 if k in disk.files and not disk.badclose else 0xFF
+        elif c == 19:                   # delete
+            a, k = fcb()
+            m.a = 0 if disk.files.pop(k, None) is not None else 0xFF
+        elif c == 20:                   # read the next record
+            a, k = fcb()
+            d = disk.files.get(k, b'')
+            r = recno(a)
+            if r * 128 < len(d):
+                for i, b in enumerate(d[r * 128:r * 128 + 128]):
                     m.memory[dma + i] = b
-                rec += 1
+                step(a)
                 m.a = 0
             else:
                 m.a = 1
+        elif c == 21:                   # write the next record
+            a, k = fcb()
+            r = recno(a)
+            if k not in disk.files:     # never made: real CP/M would write to
+                how = 'wrote to a file that was never made'     # blocks it does not own
+                break
+            if disk.maxrecs is not None and disk.used() >= disk.maxrecs and r * 128 >= len(disk.files[k]):
+                m.a = 2                 # the disk is full
+            else:
+                d = disk.files[k]
+                d[r * 128:r * 128 + 128] = bytes(m.memory[dma + i] for i in range(128))
+                step(a)
+                m.a = 0
+        elif c == 22:                   # make
+            a, k = fcb()
+            assert k not in disk.files, 'make: the file is there already'
+            if disk.maxfiles is not None and len(disk.files) >= disk.maxfiles:
+                m.a = 0xFF              # the directory is full
+            else:
+                disk.files[k] = bytearray()
+                m.a = 0
+        elif c == 23:                   # rename
+            a, k = fcb()
+            new = bytes(m.memory[a + 17 + i] & 0x7F for i in range(11))
+            assert new not in disk.files, 'rename: the new name is taken'
+            if k in disk.files:
+                disk.files[new] = disk.files.pop(k)
+                m.a = 0
+            else:
+                m.a = 0xFF
+        elif c == 26:
+            dma = m.de
         else:
             how = 'BDOS %d' % c
             break
-        sp = m.sp                   # return from the BDOS call
+        m.bc = m.de = m.hl = 0xA5A5     # a real BDOS call keeps none of BC, DE and HL
+        sp = m.sp                       # return from the BDOS call
         m.pc = m.memory[sp] | m.memory[sp + 1] << 8
         m.sp = sp + 2
-    sp = m.sp + 2                   # (RST 0 pushed a return address)
     LAST['ticks'] = ticks
-    return out.decode('latin1'), how, m.hl, m.memory[sp] | m.memory[sp + 1] << 8
+    return out.decode('latin1'), how, end
+
+
+def run(text, keys=b'', limit=20_000_000, idle=None):
+    """Run the program `text`: it is the file on the command line, and ^G is
+    typed at the editor. Returns (its output, how it ended, TOS, the cell
+    under TOS); the output starts after the new line that follows the ^G."""
+    out, how, end = session([b'\x07'], keys, Disk({'PROG.B8S': text}), limit=limit, idle=idle)
+    out = out[2:] if out.startswith('\r\n') else out
+    return out, how, end.tos or 0, end.nos or 0
 
 
 class LiteRef(Ref):

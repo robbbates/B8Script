@@ -30,6 +30,7 @@ rebuilds the web player, the survey's Counts and `snapshots.txt` after):
   [idol-small-design](prompts/idol-small-design.md) (a design, no program changed).
 - [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
 - [speed-ratios](prompts/speed-ratios.md): after fit32-robots lands (Known).
+- [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22).
 
 ## Later
 
@@ -83,6 +84,8 @@ Small items, none of them language changes.
 
 ## Decided, not built
 
+- **No storage hooks in the generic editor** (Robb, 2026-12-22): a porter edits `cread` and `cwrite`, as
+  implementing.md's Program storage says; no fixed addresses like `KEY` and `CONOUT`. Nothing to build.
 - **Small screens after 1.0** (Robb, 2026-12-15; the 1.0 set is done): the fitting stages followed
   [prompts/fit32-common.md](prompts/fit32-common.md), kept for these. After 1.0:
   BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, IDOL (TETRIS was fitted before 1.0, PR 144). Decisions in `experiments/small-screens/README.md`.

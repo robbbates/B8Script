@@ -28,7 +28,6 @@ rebuilds the web player, the survey's Counts and `snapshots.txt` after):
   [fit32-robots](prompts/fit32-robots.md), [fit32-breakout](prompts/fit32-breakout.md),
   [fit32-dungeon](prompts/fit32-dungeon.md), [fit32-b8scalc](prompts/fit32-b8scalc.md), and
   [idol-small-design](prompts/idol-small-design.md) (a design, no program changed).
-- [impl-storage](prompts/impl-storage.md): the Storage section in implementing.md (Known).
 - [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
 - [speed-ratios](prompts/speed-ratios.md): after fit32-robots lands (Known).
 
@@ -78,7 +77,6 @@ Small items, none of them language changes.
 |---|---|
 | **Speed ratios** | Not re-measured since PR 54 (`^`/`~`) and PR 53 (case ladder); [benchmarks.md](../docs/benchmarks.md) says so. Re-measure when convenient |
 | **6809 fast build size** | Fusing `^` with each variable (PR 54) added about 702 bytes to the 6809 fast builds (the 6502 fast +260, the Windows fast .EXEs +512 to +1024). Decide whether the fusion is worth it there, or fuse less |
-| **Storage in implementing.md** | Docs only: a Storage section. Every build can load by paste and save by printing; optional storage routines a porter supplies, used by ^R and ^W when present |
 | **Editor builds for the 8080, 6502 and 6809** | Only the Z80 and Windows have them. For later, if there's call |
 | **IDOL save codes** | Codes saved before PR 54 no longer load: the save scrambling changed from XOR to `r − v` (both undo themselves) |
 | **A fast XOR in machine code** | For XOR-heavy programs (XOR sprites, xorshift, CRCs), the Math kit's `X` word costs about 10 dispatches. On the Z80 and 8080 the same job is 11 bytes of machine code, checked in a Z80 emulator, not yet inside the interpreter: `12_:x! `D1E1C17DA96F7CA867E5D5 ;  [Xx@`]` (pop the return address, pop b and a, XOR the bytes, push the result, push the return address). Other CPUs need their own bytes |
@@ -100,6 +98,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-22: PR 180, **Program storage in implementing.md** (a stage): what each build does to load and save, paste
+  and printing in the generic Z80 editor, what optional storage routines must do and how ^R and ^W use them, and a
+  program's own storage (the CompactFlash kit as the example). Found: the CP/M and Windows editors don't notice a
+  failed ^W; the Z80 source has no storage hook like `KEY` and `CONOUT` (a question for Robb).
 - 2026-12-21: PR 175, **implementing.md as a how-to** (a stage): what an interpreter needs, how a program flows, the
   skipper (with the skip cache; the Mermaid flowchart gone), a plain build in prose and pseudocode, 28 command entries
   with requirements linked to the spec, then the tricks, builds and environments; appendices kept. The Lite section

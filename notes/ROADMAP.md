@@ -21,7 +21,16 @@ big enough). Nothing open.
 
 ## Next
 
-Nothing planned. See Later.
+Prompts written 2026-12-22, to run side by side (the fitting stages touch only their own program; the coordinator
+rebuilds the web player, the survey's Counts and `snapshots.txt` after):
+
+- Small screens after 1.0: [fit32-battle](prompts/fit32-battle.md), [fit32-maze3d](prompts/fit32-maze3d.md),
+  [fit32-robots](prompts/fit32-robots.md), [fit32-breakout](prompts/fit32-breakout.md),
+  [fit32-dungeon](prompts/fit32-dungeon.md), [fit32-b8scalc](prompts/fit32-b8scalc.md), and
+  [idol-small-design](prompts/idol-small-design.md) (a design, no program changed).
+- [impl-storage](prompts/impl-storage.md): the Storage section in implementing.md (Known).
+- [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
+- [speed-ratios](prompts/speed-ratios.md): after fit32-robots lands (Known).
 
 ## Later
 

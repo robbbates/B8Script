@@ -28,7 +28,7 @@ That's the entire language.
 
 **[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of fifty games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-five that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
 
-**B8S Lite (experimental): a 512-byte interpreter for a subset of B8Script, Z80 CP/M.** Every Lite program also runs
+**B8S Lite (experimental): a 768-byte interpreter for a subset of B8Script, with a line editor, Z80 CP/M.** Every Lite program also runs
 unchanged on B8Script, and 23 of the games and programs have Lite versions, in the web player's menu too. See
 [the interpreter](B8Script-interpreters/z80/lite/README.md) and [its programs](lite/).
 
@@ -74,7 +74,7 @@ issue or a discussion here.
 | [`docs/benchmarks.md`](docs/benchmarks.md) | How fast and how big each tier of the interpreters is, and how it was measured |
 | [`docs/new-program.md`](docs/new-program.md) | Writing a new game or program: what to read, the usual mistakes, where the files go, testing, and what else to update. It doubles as a prompt for an AI coding session |
 | [`B8Script-interpreters/`](B8Script-interpreters/) | Interpreters for the Z80, 8080, 6502 and 6809 (generic ROM images and CP/M .COM files) and for the Windows command shell (32-bit .EXE files), checked and unchecked, with and without a line editor, in three tiers for every CPU: small, base and fast (about twice as fast as small). In `c/`, a portable interpreter in C for Linux, macOS and Windows terminals and microcontrollers such as the Raspberry Pi Pico. Its README covers sizes, speed and building |
-| [`B8Script-interpreters/z80/lite/`](B8Script-interpreters/z80/lite/) | **B8S Lite (experimental)**: a 512-byte Z80 CP/M interpreter for a subset of B8Script, whose programs all run on B8Script too. Its README lists what it leaves out and how to write each instead |
+| [`B8Script-interpreters/z80/lite/`](B8Script-interpreters/z80/lite/) | **B8S Lite (experimental)**: a 768-byte Z80 CP/M interpreter for a subset of B8Script, with a line editor, whose programs all run on B8Script too. Its README lists what it leaves out and how to write each instead |
 | [`web/`](web/) | The web player: [`b8script.html`](web/b8script.html) runs B8Script and every game and program in a browser, on a computer or a phone. [Play it online](https://robbbates.github.io/B8Script/web/b8script.html), or download the one file and open it |
 | [`games/`](games/) | Fifty games, from Star Trek and Klondike to twenty-five that each fit in a tweet. Its README says how to run and play each one, and has two short games to read |
 | [`programs/`](programs/) | Programs that aren't games: Tiny BASIC, B8SCALC (a spreadsheet whose formulas are B8Script), a memory monitor, the BYTE sieve benchmark, the digits of pi and the Mandelbrot set, copies of the monitor and the Mandelbrot set for a 32-column screen, and for CP/M a file viewer and a line editor. Its README also has short example programs |

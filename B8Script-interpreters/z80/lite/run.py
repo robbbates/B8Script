@@ -5,7 +5,7 @@ the CCP leaves it, and a Disk of files (each a whole number of 128-byte
 records, the last padded with ^Z, as CP/M text files are).
 BDOS calls modelled: 6 (console out; with E = FFh, a key or 0), 10 (read a
 line), 15 (open), 16 (close), 19 (delete), 20 and 21 (read and write a
-record), 22 (make), 23 (rename), 26 (set the DMA address).
+record), 22 (make), 26 (set the DMA address).
 
 session(lines, ...) types lines at the editor's menu; run(text, keys) runs
 one program (G) and returns (output, how it ended, TOS, the cell under TOS).
@@ -32,11 +32,11 @@ LAST = {}                           # the last run's clock cycles, in 'ticks'
 class Disk:
     """One CP/M drive, as far as Lite's editor uses it: files by their 11-byte
     name (bytes of whole 128-byte records). maxrecs and maxfiles make a full
-    disk and a full directory; badclose makes every close fail."""
+    disk and a full directory."""
 
-    def __init__(self, files=None, maxrecs=None, maxfiles=None, badclose=False):
+    def __init__(self, files=None, maxrecs=None, maxfiles=None):
         self.files = {}
-        self.maxrecs, self.maxfiles, self.badclose = maxrecs, maxfiles, badclose
+        self.maxrecs, self.maxfiles = maxrecs, maxfiles
         for name, data in (files or {}).items():
             self.put(name, data)
 
@@ -158,7 +158,7 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
             m.a = 0 if k in disk.files else 0xFF
         elif c == 16:                   # close
             a, k = fcb()
-            m.a = 0 if k in disk.files and not disk.badclose else 0xFF
+            m.a = 0 if k in disk.files else 0xFF
         elif c == 19:                   # delete
             a, k = fcb()
             m.a = 0 if disk.files.pop(k, None) is not None else 0xFF
@@ -194,15 +194,6 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
             else:
                 disk.files[k] = bytearray()
                 m.a = 0
-        elif c == 23:                   # rename
-            a, k = fcb()
-            new = bytes(m.memory[a + 17 + i] & 0x7F for i in range(11))
-            assert new not in disk.files, 'rename: the new name is taken'
-            if k in disk.files:
-                disk.files[new] = disk.files.pop(k)
-                m.a = 0
-            else:
-                m.a = 0xFF
         elif c == 26:
             dma = m.de
         else:

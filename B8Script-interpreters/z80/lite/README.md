@@ -1,6 +1,6 @@
 # B8S Lite (experimental)
 
-**B8S Lite is experimental**: a very small interpreter for a subset of B8Script, with a line editor, for the Z80
+**B8S Lite is experimental**: a 768-byte interpreter for a subset of B8Script, with a line editor, for the Z80
 under CP/M 2.2.
 **Rule: every B8S Lite program runs unchanged on B8Script (not the other way round).**
 So Lite may leave a command out, but a command it keeps must do what the spec says, for every value a Lite program
@@ -10,7 +10,7 @@ It is not one of the five B8Script builds: it is not part of the full interprete
 it beyond the rule above. Its programs are in the top-level [`lite/`](../../../lite/).
 Proper code is assumed: nothing is checked.
 
-Run on CP/M: `LITE NAME.B8S`, then ^G and Return. Lite starts in [its editor](#the-editor) with the file as the program.
+Run on CP/M: `LITE NAME.B8S`, then G and Return. Lite starts in [its editor](#the-editor) with the file as the program.
 
 ## Commands
 
@@ -32,45 +32,36 @@ the remainder takes a's sign) except for −32768, which proper code doesn't div
 
 ## The editor
 
-Lite starts in the editor, and a program that ends comes back to it. There is no prompt. It is the
-[line editor of B8Script's Z80 builds](../../README.md#the-z80-line-editor-editor--1), with the line typed through
-CP/M's own line input (BDOS 10). Type a line and press Return:
-
-| You type | What happens |
-|---|---|
-| `n text` | The text goes in as line n, and the lines from n on move down. A number past the end, or 0, adds the line at the end |
-| `n` | Line n is taken out |
-| anything else | It runs at once. Start such a line with a space if it would begin with a digit |
-
-A line that ends with a command key is a command. Press Return after the key: BDOS 10 hands over nothing before that.
-It shows the key as `^G`.
+Lite starts in the editor, and a program that ends comes back to it. The editor is a menu: a line typed at it is one
+letter, with a line number after it where one is wanted, and Return. There is no prompt. Nothing typed at the menu is
+B8Script: a program is put in with `I` and run as a whole with `G`.
 
 | Line | What it does |
 |---|---|
-| ^G | Runs the program |
-| `n`^L | Lists from line n, or all of it with no number, each line with its number. Any key holds the list until the next key; Ctrl-C ends it |
-| ^O, `name`^O | Reads the file of that name, or the same file as last time |
-| ^W, `name`^W | Writes to that file, or the same file as last time |
-| ^N | New: no program |
+| `I`n | Puts lines in before line n; `I` alone, or a number past the end, adds them at the end. Every line typed from then on goes in, each after the last, until an empty line, which goes back to the menu |
+| `D`n | Takes line n out |
+| `L`n | Lists from line n, or all of it with no number, each line with its number. Any key holds the list until the next key; Ctrl-C ends it |
+| `G` | Runs the program |
+| `N` | New: no program |
+| `W` | Writes the file. Prints `?` if it can't |
 | Ctrl-C, as the first key of a line | Leaves, to CP/M |
 
-- **The keys differ from B8Script's editor where BDOS 10 keeps a key for itself.** It uses ^R (types the line again), ^X
-  and ^U (drop the line), ^E, ^H and ^P, so reading is ^O here, and leaving is BDOS 10's own Ctrl-C. Nothing asks
-  first: a Ctrl-C on an empty line loses a program that was not written. Backspace and DEL take out the last
-  character. There are no arrow keys in the line and no ^E to change a line: take the line out and type it again.
-- Lines are counted, not numbered, as in B8Script's editor. A typed line holds 124 characters, the line number
-  included. The one character after the line number is not stored, whatever it is: type a space there.
-- The file named on the command line is the program to start with, and the name ^O and ^W use until another is
-  typed. With no such file there is no program. A name is up to 8 characters, a dot and up to 3 more, on the drive the
-  command line named, and is put in capitals. Nothing checks it: a longer name breaks the file commands.
-- The text ends at the file's first ^Z, and a last line with no CR LF is given one. ^W pads the last record with ^Z.
-- **^W keeps the old file when the write fails.** It writes `NAME.$$$`, and only when every write and the close went
-  well does it delete the old file and give `NAME.$$$` its name. If the disk or the directory is full it prints `?`,
-  deletes `NAME.$$$`, and the old file and the text in memory stay as they were. So the disk needs room for the old
-  file and the new one together.
-- **What lasts from line to line:** the program, the words, the variables and the data stack. The return stack starts
-  empty for every line. A Ctrl-C that stops a program empties the data stack. A word's address points into the
-  program text, so run the program again after editing it.
+- The letter may be small or a capital. Any other line does nothing.
+- **The file is the one named on the command line.** It is the program to start with, and `W` writes to it. With no
+  such file there is no program, and `W` makes the file. To work on another file, start Lite again with its name.
+- **`W` deletes the old file first.** If the directory or the disk is full it prints `?`: the text is still in memory,
+  but the file is gone or short. Take lines out until it fits, and write again.
+- Every line is typed through CP/M's own line input (BDOS 10), so its keys work: Backspace and DEL take out the last
+  character, ^U and ^X drop the line, ^R types it again. A Ctrl-C as the first key of a line goes back to CP/M from
+  inside BDOS 10, at the menu and while lines are being put in. Nothing asks first: a program that was not written
+  is lost.
+- Lines are counted, not numbered: the text holds no line numbers, and the list shows each line's place. To change a
+  line, take it out and put it in again.
+- A typed line holds 225 characters (`build.sh` prints the number: it comes from a byte of the file, to save three).
+  A program line can be all text, and may start with a digit or a letter of the menu.
+- The text ends at the file's first ^Z, and a last line with no CR LF is given one. `W` pads the last record with ^Z.
+- Every `G` starts with both stacks empty. The words and the variables are as the last run left them.
+- A Ctrl-C while a program runs comes back to the menu, but only where the program calls `1?`.
 - Putting a line in is slow in a long program: every character moves the rest of the text up one place. A
   100-character line takes about a second for each 1,000 characters after it (4 MHz). Adding at the end, taking a
   line out and listing are quick.
@@ -135,9 +126,8 @@ Then: `bash build.sh && python3 tests.py && python3 edtests.py` (each prints `ba
 
 ## Size
 
-`LITE.COM` is 1,024 bytes, and 881 of them are used: 859 of code and 22 of dispatch table. 143 bytes are spare: 142
-in one gap ahead of the interpreter, and 1 before the table's last piece, which must be the file's last 15 bytes.
-About 373 of the 881 are the editor and its file commands. **The limit set for Lite is 768 bytes, and this is 113 over it.**
+`LITE.COM` is 768 bytes, the hard limit, and 766 of them are used: 744 of code and 22 of dispatch table. 2 bytes are
+spare, one in the editor and one before the table's last piece, which must be the file's last 15 bytes.
 
-Memory: the letters' cells are in 500h-5FFh, the typed line is in 600h-67Fh, the return stack is 680h-6FFh, and the
-program text starts at 700h. The working copy of the file's FCB is at 0080h.
+Memory: the typed line is in 400h-4FFh, the letters' cells are in 500h-5FFh, the return stack is 600h-67Fh, and the
+program text starts at 680h.

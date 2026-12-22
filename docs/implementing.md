@@ -1124,7 +1124,7 @@ What a program keeps for itself, such as a saved game or a sheet, is outside the
 
 ### B8S Lite
 
-B8S Lite, an experimental 512-byte interpreter for a subset of B8Script, stands apart from these builds: see [its README](../B8Script-interpreters/z80/lite/README.md).
+B8S Lite, an experimental 768-byte interpreter for a subset of B8Script with a line editor, stands apart from these builds: see [its README](../B8Script-interpreters/z80/lite/README.md).
 
 [↑ Back to top](#implementing-b8script)
 

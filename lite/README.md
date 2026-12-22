@@ -1,7 +1,7 @@
 # Programs for B8S Lite (experimental)
 
-[B8S Lite](../B8Script-interpreters/z80/lite/README.md) is an experimental 512-byte interpreter for a subset of
-B8Script, for the Z80 under CP/M. Every Lite program also runs unchanged on B8Script.
+[B8S Lite](../B8Script-interpreters/z80/lite/README.md) is an experimental 768-byte interpreter for a subset of
+B8Script, with a line editor, for the Z80 under CP/M. Every Lite program also runs unchanged on B8Script.
 
 These are Lite versions of programs in [`games/`](../games/) and [`programs/`](../programs/), at the same paths as
 their originals, which stay as they are. Each `.TXT` is edited by hand and its `.B8S` made from it with `b8strip.py`.
@@ -10,7 +10,7 @@ Each one prints what its original prints, with the same keys, on Lite and on B8S
 [`CORPUS.md`](../B8Script-interpreters/z80/lite/CORPUS.md) says why these programs and not the others, and how each
 missing command is written in Lite.
 
-Run one on CP/M with `LITE NAME.B8S`, then ^G and Return. They are in the web player too, under "B8S Lite (experimental)".
+Run one on CP/M with `LITE NAME.B8S`, then G and Return. They are in the web player too, under "B8S Lite (experimental)".
 
 `K` below is the word `[K0 1(;1?;:0=)]`, which waits for a key as `0?` does. "The seed" is the `32767?` that seeds
 a game's random numbers from the time a key took: in Lite it counts the looks at the keyboard until a key comes.

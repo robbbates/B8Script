@@ -592,8 +592,8 @@ Every full-size game, and every program in `programs/` but MON, is also run on e
 
 ## B8S Lite (experimental)
 
-[`z80/lite/`](z80/lite/) holds B8S Lite, an experimental interpreter for a subset of B8Script: 512 bytes, for the Z80
-under CP/M (`LITE NAME.B8S`). Every Lite program also runs unchanged on B8Script. It checks nothing and leaves out
+[`z80/lite/`](z80/lite/) holds B8S Lite, an experimental interpreter for a subset of B8Script, with a small line editor:
+768 bytes, for the Z80 under CP/M (`LITE NAME.B8S`). Every Lite program also runs unchanged on B8Script. It checks nothing and leaves out
 the commands a program can write another way; its README lists them and how to write each. Its programs are in the
 top-level [`lite/`](../lite/).
 

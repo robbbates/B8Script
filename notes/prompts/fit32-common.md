@@ -32,4 +32,18 @@ CLAUDE.md, rule 6: per program, what changed, the size before and after, its wid
 to try. Paste the new screen of each program that draws one. Then a plain line on whether the pull request is ready
 to merge.
 
-The fitting stages run one at a time: they all touch the web player, the survey README and benchmarks.md.
+## Running side by side
+
+The fitting stages run at the same time, so each touches only what is its own:
+
+- its program's files, its own entries in the test scripts, its row in `experiments/small-screens/README.md`, its
+  line in `docs/benchmarks.md`, and its own docs (its README row, `docs/programs/` overview, tweets.md entry);
+- **not** `web/b8script.html` (don't run `web/build.py`), the survey README's Counts table, or `snapshots.txt`. The
+  coordinator rebuilds and regenerates those once the fitting PRs are in. Say in the handoff if the web player's keys
+  or menu need a change.
+
+## Three ways to fit
+
+Decided (Robb, 2026-12-15): a program that loses nothing at 32 columns is changed in place; one that would lose
+something on an 80-column screen keeps its original and gets a small copy (`games/small/`, `programs/small/`). A
+third way, used by GREED, NIBBLE and INVADERS, is a size asked at the start, in place. Each stage prompt says which.

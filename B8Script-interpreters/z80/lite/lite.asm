@@ -2,7 +2,8 @@
 ;  B8S Lite, with a line editor
 ;  Z80, CP/M 2.2.   Usage:  LITE NAME.B8S
 ;  Commands: 0-9 a-z A-Z [ ]  + - * / < = > & |  : ; % { }  @ ! , .  ( ) )(
-;            1?  " $ # '  `
+;            n? (above 0: a timed key read; below 0: a line read)
+;            " $ # '  `
 ;  Proper code is assumed: nothing is checked, and characters that are not
 ;  commands must not appear outside strings.
 ;
@@ -11,12 +12,12 @@
 ;  own line input (BDOS 10) and ended with Return.
 ;    In   put lines in before line n (I alone: at the end): each line typed
 ;         goes in after the last, until an empty line
-;    Dn   take line n out             Ln   list from line n (L alone: all)
+;    Dn   take line n out             Ln   list from line n; a key ends it
 ;    G    run the program             N    no program
 ;    W    write the file named on the command line ("?" if it can't)
 ;  The letter may be small or a capital.
 ;  Ctrl-C alone on a line goes back to CP/M (BDOS 10 does that itself).
-;  While a program runs or a list goes by, Ctrl-C comes back to the menu.
+;  While a program runs, a Ctrl-C that ? reads comes back to the menu.
 ;
 ;  Registers while a program runs:
 ;    BC  the IP: the address of the next program character

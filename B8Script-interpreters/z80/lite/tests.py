@@ -7,11 +7,12 @@ expected TOS or NOS, differs on ref.py is listed as "REF"; a case given
 diff= is a known difference, and the text says why.
 
 Keys: Lite looks at the keyboard only in ?, and `keys` gives one byte per
-look (0: no key yet). ref.py is given the same keys the same way (LiteRef):
-each look by 1? takes the next byte. Its break polls see no keys, since on
-Lite nothing but 1? looks. So a Ctrl-C reaches both at the same 1?. (On
-B8Script a Ctrl-C pressed while no 1? runs stops the program at the next poll
-instead, which Lite cannot do: no case tests that.)
+look (0: no key yet). ref.py is given the same keys the same way (LookRef):
+each look takes the next byte, and n? looks once for each of its ms. Its
+break polls see no keys, since on Lite nothing but ? looks. So a Ctrl-C
+reaches both at the same ?. (On B8Script a Ctrl-C pressed while no ? runs
+stops the program at the next poll instead, which Lite cannot do: no case
+tests that.)
 """
 import random
 import sys
@@ -19,6 +20,22 @@ from run import run, LiteRef
 
 bad = nref = cases = 0
 diffs = []
+
+
+class LookRef(LiteRef):
+    """ref.py with n? timed as Lite times it: every ms of the wait is one
+    look, so the key of the i-th look leaves n - i + 1 on top, and n looks
+    with no key leave 0 0."""
+
+    def timed_wait(self, n, k):
+        rest = n
+        while not k:
+            rest -= 1
+            if not rest:
+                break
+            k = self.getk(typed=False)
+        self.push(k)
+        self.push(rest)
 
 
 def chk(text, out=None, tos=None, nos=None, keys=b'', depth=None, ref=True, diff=None):
@@ -33,7 +50,7 @@ def chk(text, out=None, tos=None, nos=None, keys=b'', depth=None, ref=True, diff
     bad += not ok
     note = ''
     if ref:
-        r = LiteRef(text.encode('latin1'), keys)
+        r = LookRef(text.encode('latin1'), keys)
         try:
             ro = r.run().decode('latin1')
         except Exception as e:                      # ref.py fails: improper code

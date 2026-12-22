@@ -1,9 +1,11 @@
 """Run a few B8S Lite programs on real CP/M 2.2, in z80pack's cpmsim.
 
 The cases are small programs, and rewrites from lite/ (top level). Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
-CP/M boot disk, LITE.COM goes on B, the programs on C, and each runs as
-B:LITE Tn.B8S from C>. Keys are typed while it runs. Each output must equal
-run.py's (the model tests.py uses), and the run must end back at C>.
+CP/M boot disk, LITE.COM goes on B, the programs on C, and each is started as
+B:LITE Tn.B8S from C> and run with ^G and Return at Lite's editor. Keys are
+typed while it runs. When nothing has been printed for 2 seconds, a Ctrl-C is
+typed: on an empty line at the editor it leaves to CP/M. Each output must
+equal run.py's (the model tests.py uses), and the run must end back at C>.
 
 Needs z80pack built and cpmtools, as cpmsim.py says; set Z80PACK to the
 z80pack folder. Then: python3 cpmtest.py
@@ -78,11 +80,16 @@ def main():
         mark = len(sim.out)
         sim.type(cmd)
         sim.until(cmd + b'\r\n', 10, mark)       # the CCP echoes the CR, then CR LF
-        start = sim.out.index(cmd + b'\r\n', mark) + len(cmd) + 2
+        mark = sim.out.index(cmd + b'\r\n', mark) + len(cmd) + 2
+        sim.type(b'\x07\r')                      # ^G and Return at the editor: run it
+        sim.until(b'^G\r\n', 10, mark)           # BDOS 10 shows the key as ^G; Lite adds the LF
+        start = sim.out.index(b'^G\r\n', mark) + 4
         for k in keys:
             time.sleep(0.3)
             sim.pump(0.05)
             sim.type(bytes([k]))
+        sim.settle(2, 600)                       # the program ends at the editor, with no sign
+        sim.type(b'\x03')                        # Ctrl-C on an empty line there: back to CP/M
         ended = sim.until(b'\r\nC>', 600, start) or sim.until(b'C>', 1, start)
         got = bytes(sim.out[start:])
         got = got[:got.rfind(b'C>')] if ended else got

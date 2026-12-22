@@ -51,7 +51,7 @@
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
 HPAGE:  EQU     3               ; the page of the table and its handlers
-SPAREF: EQU     1               ; spare bytes in the editor (see there)
+SPAREF: EQU     0               ; spare bytes in the editor (see there)
 
         ORG     100h
 
@@ -119,17 +119,21 @@ menu:   LD      SP,(BDOS+1)     ; the stack starts at the top of memory
         JR      Z,cnew
         CP      'G'
         JP      Z,crun
-        CP      'W'
+        SUB     'W'
         RET     NZ              ; no command: back to menu
-                                ; (on into cwrite)
+                                ; (on into cwrite, with A = 0)
 ; W: write the file. The old file is deleted first. If the file can't be
 ; made or a write fails (the directory or the disk is full), a "?" is
 ; printed: the text is still in memory, but the file is gone or short.
 ; HL -> the NUL that ends the text, as menu found it. (After "W5" it would
 ; point at line 5, and the text would be cut there: so a W with a number
 ; that names a line does nothing.)
-cwrite: LD      A,(HL)
-        OR      A
+; TRICK: SUB 'W' left A = 0, so OR (HL) tests the byte at HL, and A is still
+; 0 for the two stores after it.
+; In the file the text ends with a ^Z, as a CP/M text file does, and a NUL
+; after it, where B8Script stops (it takes a ^Z as a space). The rest of the
+; last record is whatever memory holds: no reader goes past the ^Z or NUL.
+cwrite: OR      (HL)
         RET     NZ
         LD      (FCB+12),A      ; the FCB starts again at the file's first
         LD      (FCB+32),A      ;   record: the extent and the record are 0
@@ -140,16 +144,15 @@ cwrite: LD      A,(HL)
         INC     A               ; FFh: the directory is full. (This must be
         JR      Z,cwf           ;   caught: a write to a file never made can
                                 ;   land in another file's blocks.)
+        LD      (HL),1Ah        ; the ^Z, in place of the text's NUL,
         PUSH    HL
-        LD      B,128           ; the NUL and the 127 bytes after it become ^Z:
-cw1:    LD      (HL),1Ah        ;   that ends the text in the file and fills
-        INC     HL              ;   its last record
-        DJNZ    cw1
-        LD      B,21            ; write records until the one with a ^Z in it
+        INC     HL
+        LD      (HL),0          ;   and the NUL after it
+        LD      B,21            ; write records until the one with the ^Z in it
         CALL    fallp
         POP     HL
-        LD      (HL),0          ; the NUL again (POP and LD change no flag,
-        LD      A,16            ;   so Z still says that every write went well)
+        LD      (HL),0          ; the text's NUL again (POP and LD change no
+        LD      A,16            ;   flag: Z still says every write went well)
         JP      Z,kbf           ; BDOS 16: close. (kbf's RET goes to menu.)
 cwf:    LD      A,'?'           ; not written
         JP      putc            ; (putc's RET goes to menu)
@@ -158,15 +161,13 @@ cwf:    LD      A,'?'           ; not written
 ; TRICK: find came back with DE = 0 if it found the line, so INC E makes
 ; DE = 1, and fi2 then steps over just that one line. (If there is no such
 ; line, HL is at the NUL, and fi2 stays there whatever DE holds.)
-delln:  LD      B,H
-        LD      C,L             ; BC -> line n
+delln:  PUSH    HL              ; line n
         INC     E
         CALL    fi2             ; HL -> the line after it
+        POP     DE              ; DE -> line n
 de1:    LD      A,(HL)
-        LD      (BC),A
-        INC     HL
-        INC     BC
-        OR      A
+        LDI                     ; (DE) = (HL), and both step on. (It also
+        OR      A               ;   counts BC down, which nothing uses.)
         JR      NZ,de1          ; ... up to and with the NUL
         RET
 
@@ -196,21 +197,14 @@ in2:    LD      E,(HL)          ; the byte here waits in E,
         JR      NZ,in1          ; until the LF has gone in
         JR      cins            ; HL is now the place for the next line
 
-; L: list from line n, each line with its number (in BC). Any key holds the
-; list until the next key; Ctrl-C ends it (rawk).
-clist:  LD      A,B
-        OR      C
-        JR      NZ,li1
-        INC     C               ; no number: from line 1
-        LD      HL,PROG
-li1:    LD      A,(HL)
+; L: list from line n, each line with its number (in BC). Any key ends the
+; list. (With no number HL is at the end of the text: nothing is listed.)
+clist:  LD      A,(HL)
         OR      A
         RET     Z               ; the end of the text
         CALL    rawk
-        JR      Z,li3           ; no key: carry on
-li2:    CALL    rawk            ; a key: wait for the next one
-        JR      Z,li2
-li3:    PUSH    HL
+        RET     NZ              ; a key
+        PUSH    HL
         LD      H,B
         LD      L,C
         CALL    pdec            ; the line's number,
@@ -224,7 +218,7 @@ li4:    LD      A,(HL)          ;   and the line, to its LF
         INC     HL
         CP      10
         JR      NZ,li4
-        JR      li1
+        JR      clist
 
 ; find: DE = a line number. Returns HL -> that line, with DE = 0, or HL ->
 ; the NUL that ends the text if there are fewer lines (or the number is 0).
@@ -297,6 +291,54 @@ fa1:    LD      A,(HL)          ; is there a ^Z in it?
         JR      NZ,fa1
         JR      fall            ; no: HL is at the next record
 
+; udiv: unsigned divide, HL / DE, for "/" and for "#" (which divides by 10).
+;   in:  HL = dividend (0-65535), DE = divisor (1-65535)
+;   out: HL = quotient, DE = remainder, A = H; the carry is clear. Keeps BC.
+;   A divisor of 0 gives a result of no meaning, but udiv still returns.
+; Long division. A:C holds the dividend and turns into the quotient: each
+; round its top bit leaves into the remainder (HL), and the quotient bit of
+; the round before comes in at the bottom, through the carry. HL - DE leaves
+; the carry clear when DE fits; when it does not, ADD HL,DE puts HL back and
+; sets the carry. CCF turns that into the quotient bit.
+; TRICK: 17 rounds, not 16. The first round compares an empty remainder with
+; DE, which never fits, so it only brings the dividend's first bit out. That
+; saves the three bytes of a last "RL C / RLA" after the loop. The 0 that
+; round shifts in falls out of the top in the last round: the carry ends clear.
+; TRICK: OR A / SBC HL,HL makes HL 0 and the carry clear in 3 bytes; the
+; first round needs both. (LD HL,0 is 3 bytes too, but leaves the carry as it
+; was, and pdec calls udiv with any carry.)
+; The remainder never needs a 17th bit, so ADC HL,HL leaves the carry clear
+; for the SBC. It is below the divisor after every round. A divisor up to
+; 32768 keeps it below 32768, so doubling it fits. A larger divisor cannot
+; fit until the last round, so until then the remainder is only the
+; dividend's top bits, 15 of them at most.
+; Only documented opcodes are used.
+udiv:   PUSH    BC              ; the IP waits on the stack: B counts, C shifts
+        LD      C,L
+        LD      A,H             ; A:C = the dividend
+        OR      A
+        SBC     HL,HL           ; HL = 0, the carry clear
+        LD      B,17
+ud1:    ADC     HL,HL           ; the dividend's next bit into the remainder
+        SBC     HL,DE           ; does the divisor fit? (the carry was clear)
+        JR      NC,ud2
+        ADD     HL,DE           ; no: put it back; this sets the carry
+ud2:    CCF                     ; the carry = the quotient bit
+        RL      C               ; quotient bit in at the bottom ...
+        RLA                     ; ... the next dividend bit out at the top
+        DJNZ    ud1
+        EX      DE,HL           ; DE = the remainder
+        LD      H,A
+        LD      L,C             ; HL = the quotient
+        POP     BC
+        RET
+
+; ---- spare bytes ---------------------------------------------------------------
+; The dispatch table must be where "next" looks for it, at 0Ah of its page
+; (see the top of the file). These bytes fill the file so that it is: when
+; the code before the table grows by a byte, SPAREF goes down by one.
+        DS      SPAREF
+
 ; rawk: look at the keyboard. A = the key and NZ, or A = 0 and Z if none is
 ; waiting. Never waits, no echo: BDOS 6 reads a key when E = FFh, and putc is
 ; a BDOS 6 call, so "print FFh" is the key read. Keeps BC and HL.
@@ -306,15 +348,17 @@ fa1:    LD      A,(HL)          ; is there a ^Z in it?
 rawk:   LD      A,0FFh
         CALL    putc
         CP      3
-        JP      Z,menu
+        JR      Z,rk1           ; Ctrl-C: to menu
         OR      A
         RET
 
-; ---- spare bytes ---------------------------------------------------------------
-; The dispatch table must be where "next" looks for it, at 0Ah of its page
-; (see the top of the file). These bytes fill the file so that it is: when
-; the code before the table grows by a byte, SPAREF goes down by one.
-        DS      SPAREF
+; next comes here for a character below "!". A control character or a space
+; is stepped over. A NUL is the end of the program: back to the menu.
+; TRICK: the jump to menu is rawk's too, so it is a JP Z: Z is set here for
+; the NUL, and there for the Ctrl-C.
+nx0:    OR      A
+        JR      NZ,next
+rk1:    JP      Z,menu
 
 ; G: run the program, with both stacks empty. (On into next.)
 crun:   LD      BC,PROG
@@ -420,6 +464,11 @@ skip:   LD      A,(BC)
         CP      33h             ; "[" - ")" + 1
         CALL    Z,skip          ; "[": the same
         JR      skip
+; kbf: BDOS function A on the file's FCB. Keeps BC and HL. (It is here to be
+; within a JR of kb, and not between nx41 and h_ret, which are at the end
+; of a JR's reach.)
+kbf:    LD      DE,FCB
+        JR      kb
 nx41:   CP      '['
         JR      C,h_upper       ; A-Z
         JR      Z,h_def         ; [
@@ -449,26 +498,12 @@ h_fromr:PUSH    HL              ; "}"  the return stack's top to TOS
 rdrop:  INC     IY              ; drop the return stack's top cell
         INC     IY
         JP      (IX)
-nx0:    OR      A               ; below "!": was it NUL?
-        JR      NZ,next         ; control characters, space: ignored
-        JP      menu            ; NUL: the end of the program: back to the menu
 ; a-z: push the address of that letter's cell (A holds the letter)
 h_lower:PUSH    HL
         ADD     A,A             ; the cell: VARS + 2 * the letter
         LD      L,A
         LD      H,VARS / 256
 lw1:    JP      (IX)
-; The false branch of ")" (see h_close): any blocks written right after it
-; are elses, and are skipped; then the block start is dropped.
-; TRICK: the drop is done last, by jumping to rdrop (the end of "}"), which
-; drops the cell and goes to next: no INC IY pair and no JP (IX) here.
-; So cl1 must stay within a JR of rdrop.
-cl1:    LD      A,(BC)
-        CP      '('
-        JR      NZ,rdrop        ; no (more) else: drop the block start; next
-        INC     BC              ; an else: skip it, then look again
-        CALL    skip
-        JR      cl1
 ; The false branch of "(" (see h_open): skip to the matching ")"; if a "("
 ; follows at once, it is an else, and must be entered.
 ; TRICK: the else is entered by "enter", the true branch of "(" itself: the
@@ -560,6 +595,17 @@ h_ret:  LD      C,(IY+0)        ; the IP = the top of the return stack
         LD      B,(IY+1)
         JR      C,rdrop         ; "]": the cell is dropped ("}" ends the same way)
         JP      (IX)            ; ")": it stays
+; The false branch of ")" (see h_close): any blocks written right after it
+; are elses, and are skipped; then the block start is dropped.
+; TRICK: the drop is done last, by jumping to rdrop (the end of "}"), which
+; drops the cell and goes to next: no INC IY pair and no JP (IX) here.
+; So cl1 must stay within a JR of rdrop.
+cl1:    LD      A,(BC)
+        CP      '('
+        JR      NZ,rdrop        ; no (more) else: drop the block start; next
+        INC     BC              ; an else: skip it, then look again
+        CALL    skip
+        JR      cl1
 ; "|" ( a b -- a OR b ), worked out as (a + b) - (a AND b): the bits set in
 ; both are counted twice by the +, and the AND takes them off once.
 ; TRICK: no OR code at all. a + b waits on the stack, and16 leaves a AND b
@@ -577,16 +623,6 @@ h_sub:  POP     DE              ; "-"  DE = a, HL = b
         EX      DE,HL           ; HL = a, DE = b
         SBC     HL,DE           ; a - b
         JP      (IX)
-; "?" is 1? only: TOS must be 1.  ( 1 -- key 1 ), or ( 1 -- 0 0 ) if no key
-; is waiting. It never waits, and does not echo. BDOS 6 reads a key when
-; E = FFh, and putc is a BDOS 6 call: so "print FFh" is the key read.
-h_key:  CALL    rawk            ; A = a key, or 0 and Z if none
-        LD      E,A
-        LD      D,H             ; H is 0: DE = the key, or 0, as a cell
-        PUSH    DE              ; (no flag changes since rawk)
-        JR      NZ,ky1          ; a key: TOS stays 1
-        LD      L,A             ; none: TOS = 0
-ky1:    JP      (IX)
 ; ---- blocks -------------------------------------------------------------------
 ; "(" ( flag -- ): true enters the block: its start (the IP) goes on the
 ; return stack. False skips to the matching ")"; if a "(" follows that ")"
@@ -614,7 +650,7 @@ mu1:    ADD     HL,HL           ; the sum doubles
         JR      NC,mu2
         ADD     HL,DE           ; a 1: add a
 mu2:    DJNZ    mu1
-        POP     BC
+mu3:    POP     BC              ; (h_key's line read ends here too)
         JP      (IX)
 ; "$" prints the string at TOS, up to its closing quote. "/" plus a character
 ; prints that character with bit 6 cleared: /M is CR, /J is LF; //, /" give
@@ -662,47 +698,39 @@ h_emit: LD      A,L
 h_cfetch:LD     L,(HL)          ; ","  ( addr -- c )  the byte there, 0-255
         LD      H,0
         JP      (IX)
-; udiv: unsigned divide, HL / DE, for "/" and for "#" (which divides by 10).
-;   in:  HL = dividend (0-65535), DE = divisor (1-65535)
-;   out: HL = quotient, DE = remainder, A = H; the carry is clear. Keeps BC.
-;   A divisor of 0 gives a result of no meaning, but udiv still returns.
-; Long division. A:C holds the dividend and turns into the quotient: each
-; round its top bit leaves into the remainder (HL), and the quotient bit of
-; the round before comes in at the bottom, through the carry. HL - DE leaves
-; the carry clear when DE fits; when it does not, ADD HL,DE puts HL back and
-; sets the carry. CCF turns that into the quotient bit.
-; TRICK: 17 rounds, not 16. The first round compares an empty remainder with
-; DE, which never fits, so it only brings the dividend's first bit out. That
-; saves the three bytes of a last "RL C / RLA" after the loop. The 0 that
-; round shifts in falls out of the top in the last round: the carry ends clear.
-; TRICK: OR A / SBC HL,HL makes HL 0 and the carry clear in 3 bytes; the
-; first round needs both. (LD HL,0 is 3 bytes too, but leaves the carry as it
-; was, and pdec calls udiv with any carry.)
-; The remainder never needs a 17th bit, so ADC HL,HL leaves the carry clear
-; for the SBC. It is below the divisor after every round. A divisor up to
-; 32768 keeps it below 32768, so doubling it fits. A larger divisor cannot
-; fit until the last round, so until then the remainder is only the
-; dividend's top bits, 15 of them at most.
-; Only documented opcodes are used.
-udiv:   PUSH    BC              ; the IP waits on the stack: B counts, C shifts
-        LD      C,L
-        LD      A,H             ; A:C = the dividend
-        OR      A
-        SBC     HL,HL           ; HL = 0, the carry clear
-        LD      B,17
-ud1:    ADC     HL,HL           ; the dividend's next bit into the remainder
-        SBC     HL,DE           ; does the divisor fit? (the carry was clear)
-        JR      NC,ud2
-        ADD     HL,DE           ; no: put it back; this sets the carry
-ud2:    CCF                     ; the carry = the quotient bit
-        RL      C               ; quotient bit in at the bottom ...
-        RLA                     ; ... the next dividend bit out at the top
-        DJNZ    ud1
-        EX      DE,HL           ; DE = the remainder
-        LD      H,A
-        LD      L,C             ; HL = the quotient
-        POP     BC
-        RET
+; "?" has two forms; there is no 0?.
+;   n above 0  ( n -- key rest ): wait up to about n ms for a key. Leaves the
+;              key and, on top, the ms that were left; or 0 0 if none came.
+;              No echo.
+;   n below 0  ( n -- addr ): read a line, as the editor does (rdln), and
+;              leave its address. The line ends with a CR. The count is not
+;              used: a line is as long as the editor's.
+; The timed wait: HL counts the ms down. Each ms is one look at the keyboard
+; and a delay: 256 turns of the loop at dl, 22 clock cycles each. With the
+; BDOS call that makes about a ms on a Z80 at 7.4 MHz, more on a slower one.
+; TRICK: the delay loads no count: rawk leaves A = 0 when there is no key,
+; so DEC A goes round 256 times. INC DE is there only to take time.
+h_key:  BIT     7,H
+        JR      NZ,ky2          ; below 0: a line
+ky0:    CALL    rawk            ; A = a key, or 0 and Z if none
+        JR      NZ,ky1          ; a key: HL = the ms left
+dl:     INC     DE
+        DEC     A
+        JR      NZ,dl
+        DEC     HL              ; one ms has gone
+        LD      A,H
+        OR      L
+        JR      NZ,ky0
+ky1:    LD      E,A             ; the key (or 0: the time ran out, and HL = 0)
+        LD      D,0
+        PUSH    DE
+        JP      (IX)
+ky2:    PUSH    BC              ; the IP waits on the stack
+        CALL    rdln            ; BC -> the line
+        LD      H,B
+        LD      L,C
+        JR      mu3             ; POP BC, and next
+
 h_dup:  PUSH    HL              ; ":"
         JP      (IX)
 ; "=" ends in the compares' last steps, which turn the carry into -1 or 0.
@@ -786,9 +814,6 @@ h_div:  POP     DE              ; DE = a
 h_swap: EX      (SP),HL         ; "%"  TOS and the cell under it change places
         JP      (IX)
 
-; kbf: BDOS function A on the file's FCB. Keeps BC and HL.
-kbf:    LD      DE,FCB
-        JP      kb
 PADA:   DS      HPAGE*256+0F1h-$
 ; ---- the dispatch table, piece A: 21h to 2Fh --------------------------------
         ORG     HPAGE*256+0F1h

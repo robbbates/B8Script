@@ -239,10 +239,18 @@ chk('[P:#:(:1-P0)(0);] 31P', ''.join(str(i) for i in range(31, -1, -1)), depth=6
 chk(''.join(f'[{chr(65 + i)}1({chr(66 + i)}0)]' for i in range(25)) + '[Z"z"$] A', 'z', depth=51)
 # fib by recursion: three cells a level
 chk('[F:2<(0)(:1-F%2-F+0)] 10F#', '55')
-# 1?: a key leaves ( key 1 ), none leaves ( 0 0 ); a loop waits
+# 1?: a key leaves ( key 1 ), none leaves ( 0 0 ) after one look; a loop waits
 chk('1?', tos=1, nos=65, keys=b'A'); chk('1?', tos=0, nos=0)
 chk('0 1( ; 1?; :0= )', tos=66, keys=b'\0\0\0B'); chk('9 1? 1?', tos=1, nos=66, keys=b'\0B')
 chk('1?;# 1?;# 1?;#', '06567', keys=b'\0AC')
+# n?: up to n looks, a ms apart; a key leaves the ms that were left on top
+chk('5?', tos=5, nos=65, keys=b'A'); chk('5?', tos=0, nos=0); chk('5?', tos=3, nos=65, keys=b'\0\0A')
+chk('5?', tos=1, nos=65, keys=b'\0\0\0\0A'); chk('5? 1?', tos=1, nos=65, keys=b'\0\0\0\0\0A')
+chk('9 3?;; 1?', tos=1, nos=66, keys=b'\0\0\0B'); chk('300?', tos=44, nos=67, keys=bytes(256) + b'C')
+chk("3?;' 9?#' 2?##", 'A8B00', keys=b'A\0B'); chk('1000?+#', '0'); chk('32767?', tos=32767, nos=68, keys=b'D')
+chk('"a"$ 9?;; "b"$', 'a', keys=b'\0\0\3'); chk('[W 5?;\' W] W', 'xy', keys=b'\0x\0\0y\0\0\0\0\3')
+chk('7 20 1(?%;:)', tos=0, nos=7, keys=b'\0\0A\0B')       # a frame loop: each wait takes what the last left
+chk("20 1(?%;:); 1?;'", 'C', keys=b'\0\0A\0B' + bytes(17) + b'C')
 # the README's word that waits for a key, K ( -- key ): 1? in a loop
 WAIT = '[K0 1(;1?;:0=)] '
 chk(WAIT + '7 K', tos=65, nos=7, keys=b'A'); chk(WAIT + '7 K', tos=66, nos=7, keys=b'\0\0\0B')

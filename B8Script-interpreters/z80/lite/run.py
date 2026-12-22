@@ -21,7 +21,7 @@ import z80
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 '..', '..', 'testing'))
-from ref import Ref  # noqa: E402
+from ref import Ref, STUB_BRK  # noqa: E402
 
 COM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'), 'rb').read()
 BDOS = 0xE406                       # where the jump at 0005h goes
@@ -220,7 +220,8 @@ class LiteRef(Ref):
     """ref.py with the keys given as Lite takes them, and the peak depth of
     the return stack kept. 0? looks until a key that is not 0 comes, as the
     README's K word does on Lite: Lite has no 0?, but the originals that
-    corpus.py --run checks the rewrites against use it."""
+    corpus.py --run checks the rewrites against use it. A line for n~? is
+    its characters and a CR in the keys."""
 
     def __init__(self, prog, keys):
         super().__init__(prog, filepad=True)       # a CP/M file: ^Z-padded
@@ -244,6 +245,23 @@ class LiteRef(Ref):
             if k or not self.wait0:
                 return k
         return 0                                    # no more keys
+
+    def timed_wait(self, n, k):
+        """n? as Lite times it: every ms of the wait is one look, so the key
+        of the i-th look leaves n - i + 1 on top, and n looks with no key
+        leave 0 0."""
+        rest = n
+        while not k:
+            rest -= 1
+            if not rest:
+                break
+            k = self.getk(typed=False)
+            if k is None:                           # a Ctrl-C, with [1 set
+                self.push(n)
+                self.call(1, self.at, STUB_BRK)
+                return
+        self.push(k)
+        self.push(rest)
 
     def step(self):
         super().step()

@@ -22,4 +22,7 @@ bad=[n for n in tabb+taba if not (P<=sym[n]<P+0x0A or P+0x11<=sym[n]<P+0xF1)]
 spare=sym['SPAREF']+P+0x0A-sym['PADB']+P+0xF1-sym['PADA']
 print('table pieces ok' if ok else 'THE TABLE PIECES ARE NOT AT 0Ah AND F1h OF THEIR PAGE, OR THE CODE RUNS INTO THEM')
 print('handlers ok. %d bytes: %d code, 22 table, %d spare' % (len(com), len(com)-22-spare, spare) if not bad else 'OUT OF PAGE: %s' % bad)
+# the file's last byte is also the most characters a typed line may have (see rdln in lite.asm):
+# with its CR LF the line must fit the page after the file
+print('a typed line holds %d characters' % com[-1] if 124 <= com[-1] <= 253 else 'THE LAST BYTE IS NO GOOD AS A LINE LENGTH: %d' % com[-1])
 PY

@@ -1,22 +1,19 @@
 """B8S Lite editor tests: python3 edtests.py  (-v prints every case)
 
-Each case types lines at LITE.COM's editor on run.py's model of CP/M and
-checks what is printed and what is on the disk. In `lines`, a command key is
-the control character that ends the line (G: ^G, L: ^L, N: ^N, O: ^O, W: ^W).
-The model prints only the CR that BDOS 10 ends a line with, so every line
-typed shows as CR LF (Lite adds the LF), written NL here.
+Each case types lines at LITE.COM's menu on run.py's model of CP/M and checks
+what is printed and what is on the disk. The model prints only the CR that
+BDOS 10 ends a line with, so every line typed shows as CR LF (Lite adds the
+LF), written NL here.
 """
 import sys
 from run import session, Disk, LiteRef
 
-G, L, N, O, W = b'\x07', b'\x0c', b'\x0e', b'\x0f', b'\x17'
 NL = '\r\n'
 bad = cases = 0
 
 
 def ed(lines, **kw):
-    lines = [x if isinstance(x, bytes) else x.encode('latin1') for x in lines]
-    return session(lines, **kw)
+    return session([x if isinstance(x, bytes) else x.encode('latin1') for x in lines], **kw)
 
 
 def chk(what, got, want):
@@ -24,81 +21,91 @@ def chk(what, got, want):
     cases += 1
     if got != want:
         bad += 1
-        print('BAD', what, '\n   got ', repr(got), '\n   want', repr(want))
+        print('BAD', what, '\n   got ', repr(got)[:600], '\n   want', repr(want)[:600])
     elif '-v' in sys.argv:
         print('ok ', what)
 
 
-def lst(*text):
-    """What ^L prints for these lines (with the CR LF of the ^L line itself)."""
-    return NL + ''.join('%d %s\r\n' % (i + 1, t) for i, t in enumerate(text))
+def lst(*text, first=1):
+    """What L prints for these lines (with the CR LF of the L line itself)."""
+    return NL + ''.join('%d %s\r\n' % (first + i, t) for i, t in enumerate(text))
 
 
-# ---- putting lines in, taking them out, the list -----------------------------
 def prog(lines, **kw):
-    """The text in memory after the lines, as ^W saves it."""
+    """The text in memory after the lines, as W saves it."""
     d = kw.pop('disk', None) or Disk()
-    out, how, end = ed(list(lines) + [W], disk=d, **kw)
-    chk('ends at the editor: %r' % (lines,), how, 'end')
+    out, how, end = ed(list(lines) + ['W'], disk=d, **kw)
+    chk('ends at the menu: %r' % (lines,), how, 'end')
     return d.text('PROG.B8S')
 
 
-chk('lines go in at the end', prog(['1 A', '2 B', '3 C']), 'A\r\nB\r\nC\r\n')
-chk('a line goes in before', prog(['1 A', '1 B', '2 C']), 'B\r\nC\r\nA\r\n')
-chk('past the end, and 0: at the end', prog(['9 A', '0 B', '7 C']), 'A\r\nB\r\nC\r\n')
-chk('a number alone takes the line out', prog(['1 A', '2 B', '3 C', '2']), 'A\r\nC\r\n')
-chk('the first and the last out', prog(['1 A', '2 B', '3 C', '1', '2']), 'B\r\n')
-chk('no such line: nothing goes', prog(['1 A', '2 B', '5', '0']), 'A\r\nB\r\n')
-chk('the last line out: none left', prog(['1 A', '1']), '')
-chk('the character after the number is not stored', prog(['1x5#', '2 5#', '3  5#']), '5#\r\n5#\r\n 5#\r\n')
-chk('a number and one character: an empty line', prog(['1 A', '1 ']), '\r\nA\r\n')
-chk('a big line number', prog(['1 A', '65535 B', '2']), 'A\r\n')
-long = 'x' * 122                         # 124 characters with "1 "
-chk('the longest line', prog(['1 ' + long, '1 A']), 'A\r\n' + long + '\r\n')
-chk('a line cut at 124 characters', prog(['1 ' + long + 'yz']), long + '\r\n')
+# ---- I: putting lines in -------------------------------------------------------
+chk('I: lines go in at the end, until an empty line', prog(['I', 'A', 'B', 'C', '']), 'A\r\nB\r\nC\r\n')
+chk('I again adds more', prog(['I', 'A', '', 'I', 'B', 'C', '']), 'A\r\nB\r\nC\r\n')
+chk('In: before line n, one after the other', prog(['I', 'A', 'D', '', 'I2', 'B', 'C', '']), 'A\r\nB\r\nC\r\nD\r\n')
+chk('I1: at the top', prog(['I', 'C', '', 'I1', 'A', 'B', '']), 'A\r\nB\r\nC\r\n')
+chk('a number past the end: at the end', prog(['I', 'A', '', 'I9', 'B', '', 'I65535', 'C', '']), 'A\r\nB\r\nC\r\n')
+chk('I and an empty line at once: nothing', prog(['I', 'A', '', 'I1', '', 'I', '']), 'A\r\n')
+chk('a line is all text: digits, spaces, letters of the menu', prog(['I', '12 3+#', ' 5#', 'D1', 'W', 'G', 'I', 'N', 'L', '']),
+    '12 3+#\r\n 5#\r\nD1\r\nW\r\nG\r\nI\r\nN\r\nL\r\n')
+chk('a line of one space', prog(['I', 'A', ' ', 'B', '']), 'A\r\n \r\nB\r\n')
+long = 'x' * 200
+chk('a long line', prog(['I', long, 'A', '', 'I1', long[:124], '']), long[:124] + '\r\n' + long + '\r\nA\r\n')
 
+# ---- D: taking lines out -------------------------------------------------------
+abc = ['I', 'A', 'B', 'C', '']
+chk('Dn takes line n out', prog(abc + ['D2']), 'A\r\nC\r\n')
+chk('the first and the last out', prog(abc + ['D1', 'D2']), 'B\r\n')
+chk('no such line, and no number: nothing goes', prog(abc + ['D4', 'D0', 'D', 'D65535']), 'A\r\nB\r\nC\r\n')
+chk('the last line out: none left', prog(['I', 'A', '', 'D1']), '')
+
+# ---- L: the list ---------------------------------------------------------------
 d = Disk({'PROG.B8S': 'A\r\nB\r\nC\r\nD\r\n'})
-out, how, end = ed([L], disk=d)
-chk('^L lists all', out, lst('A', 'B', 'C', 'D'))
-out, how, end = ed([b'3' + L], disk=d)
-chk('n^L lists from line n', out, NL + '3 C\r\n4 D\r\n')
-out, how, end = ed([b'9' + L], disk=d)
-chk('n^L past the end: nothing', out, NL)
-out, how, end = ed([L], disk=d, keys=b'\0\0x\0\0\0y')
+out, how, end = ed(['L'], disk=d)
+chk('L lists all', out, lst('A', 'B', 'C', 'D'))
+out, how, end = ed(['L3'], disk=d)
+chk('Ln lists from line n', out, lst('C', 'D', first=3))
+out, how, end = ed(['L1'], disk=d)
+chk('L1 lists all', out, lst('A', 'B', 'C', 'D'))
+out, how, end = ed(['L9'], disk=d)
+chk('Ln past the end: nothing', out, NL)
+out, how, end = ed(['L'], disk=d, keys=b'\0\0x\0\0\0y')
 chk('a key holds the list, the next carries on', out, lst('A', 'B', 'C', 'D'))
-out, how, end = ed([L, L], disk=d, keys=b'\0\0\x03')
+out, how, end = ed(['L', 'L'], disk=d, keys=b'\0\0\x03')
 chk('Ctrl-C ends the list', out, NL + '1 A\r\n2 B\r\n' + lst('A', 'B', 'C', 'D'))
-out, how, end = ed([L, L], disk=d, keys=b'\0x\0\0\x03')
+out, how, end = ed(['L', 'L'], disk=d, keys=b'\0x\0\0\x03')
 chk('Ctrl-C ends a held list', out, NL + '1 A\r\n' + lst('A', 'B', 'C', 'D'))
-out, how, end = ed([L], disk=Disk({'PROG.B8S': ''.join('%d#\r\n' % i for i in range(300))}))
+out, how, end = ed(['L'], disk=Disk({'PROG.B8S': ''.join('%d#\r\n' % i for i in range(300))}))
 chk('a list of 300 lines', out, lst(*['%d#' % i for i in range(300)]))
+out, how, end = ed(['L'], disk=Disk())
+chk('no program: L prints nothing', out, NL)
 
-# ---- running -------------------------------------------------------------------
-d = Disk({'PROG.B8S': '"one"$\r\n5 a!\r\n[S 2*]\r\n" two"$'})
-out, how, end = ed([G], disk=d)
-chk('^G runs the program', out, NL + 'one two')
-out, how, end = ed([G, ' a@#', ' 4S#', G], disk=d)
-chk('variables and words last from line to line', out, NL + 'one two' + NL + '5' + NL + '8' + NL + 'one two')
-out, how, end = ed([' 5', ' 6', '+#'], disk=d)
-chk('the data stack lasts from line to line', out, NL * 3 + '11')
-out, how, end = ed(['"hi"$', '', '   ', '"yo"$'])
-chk('a line runs at once; an empty line does nothing', out, NL + 'hi' + NL * 3 + 'yo')
-out, how, end = ed(['1 "A"$', '2 "B"$', G, '1', G])
-chk('edit, run, edit, run', out, NL * 3 + 'AB' + NL * 2 + 'B')
-out, how, end = ed(['1 1(1?;:(\';)1)', G, '"x"$', L], keys=b'ab\x03')
-chk('Ctrl-C at 1? comes back to the editor, the program kept', out, NL * 2 + 'ab' + NL + 'x' + NL + "1 1(1?;:(';)1)\r\n")
-out, how, end = ed([' 7 8', ' 1(1?;;1)', ' 9'], keys=b'\0\0\x03')
-chk('... with the data stack empty', (how, end.tos), ('end', 9))
-sp_empty = ed([])[2].m.sp
-out, how, end = ed([' 7 8', ' 1(1?;;1)'], keys=b'\0\0\x03')
-chk('... (the stack pointer is where it started)', end.m.sp, sp_empty)
-out, how, end = ed([' 1 2 3', ';;;'] * 50)
-chk('the stack pointer comes back after balanced lines', end.m.sp, sp_empty)
+# ---- G, N, and lines that are no command --------------------------------------
+d = Disk({'PROG.B8S': '"one"$\r\n5 a!\r\n[S 2*]\r\n" two"$ a@S#'})
+out, how, end = ed(['G'], disk=d)
+chk('G runs the program', out, NL + 'one two10')
+out, how, end = ed(['G', 'G'], disk=d)
+chk('G again', out, (NL + 'one two10') * 2)
+out, how, end = ed(['I', '"A"$', '"B"$', '', 'G', 'D1', 'G', 'I1', '"C"$', '', 'G'])
+chk('edit, run, edit, run', out, NL * 5 + 'AB' + NL * 2 + 'B' + NL * 4 + 'CB')
+out, how, end = ed(['N', 'G', 'L', 'I', '5#', '', 'G', 'L'], disk=d)
+chk('N: no program; then lines go in', out, NL * 6 + NL + '5' + lst('5#'))
+out, how, end = ed(['', 'X', '5#', ' G', 'g', '?', 'G'], disk=d)
+chk('a line that is no command does nothing', out, NL * 6 + NL + 'one two10')
+echo = "1(1?;:('0)(;0)1)"                              # prints each key, for ever
+out, how, end = ed(['I', echo, '', 'G', 'L'], keys=b'a\0b\x03')
+chk('Ctrl-C at 1? comes back to the menu, the program kept', out, NL * 4 + 'ab' + lst(echo))
+sp_menu = ed(['G'])[2].m.sp
+out, how, end = ed(['I', '1 2 3 1(1?;;1)', '', 'G', 'G', 'G'], keys=b'\0\0\x03\x03\x03')
+chk('... and the stack starts afresh every time', (how, end.m.sp), ('end', sp_menu))
+out, how, end = ed(['I', '7 8 9', '', 'G'])
+chk('a program ends with its stack as it left it', (end.tos, end.nos), (9, 8))
+
 
 # ---- CR LF between lines -------------------------------------------------------
 def runs(text, want):
     """The program gives this output, on Lite and on ref.py (B8Script)."""
-    out, how, end = ed([G], disk=Disk({'PROG.B8S': text}))
+    out, how, end = ed(['G'], disk=Disk({'PROG.B8S': text}))
     chk('runs %r' % text, (out, how), (NL + want, 'end'))
     chk('ref.py runs %r' % text, LiteRef(text.encode('latin1'), b'').run().decode('latin1'), want)
 
@@ -117,14 +124,17 @@ runs('"a\r\nb"$', 'a\r\nb')                            # a line end in a string 
 runs('5\r\n\r\n\r\n#', '5')
 runs('3 4\r\n*\r\n#', '12')
 runs('10 1(:#1-:)\r\n;"."$', '10987654321.')
+out, how, end = ed(['I', '12', '34+#', '1(', '"a"$', '0)', '', 'G'])
+chk('typed in over several lines, it runs the same', out, NL * 8 + '46a')
 
-# ---- files ---------------------------------------------------------------------
+
+# ---- the file ------------------------------------------------------------------
 def load(data, **kw):
-    """Load a file of these bytes and save it again: the text as saved."""
+    """Load a file of these bytes and save it again: the file as saved."""
     d = Disk()
     d.files[Disk.key('PROG.B8S')] = bytearray(data)
-    out, how, end = ed([W], disk=d, **kw)
-    chk('ends at the editor', how, 'end')
+    out, how, end = ed(['W'], disk=d, **kw)
+    chk('ends at the menu', how, 'end')
     return d.get('PROG.B8S')
 
 
@@ -145,53 +155,38 @@ t = ('x' * 62 + '\r\n') * 2 + 'z' * 126                # CR LF would start a new
 chk('a line end that starts a new record', load(padded(t)), padded(t + '\r\n'))
 t = ''.join('%d#" "$\r\n' % i for i in range(1500))     # more than one extent (16K)
 chk('a long file', load(padded(t)) == padded(t), True)
-out, how, end = ed([G], disk=Disk({'PROG.B8S': t}), limit=200_000_000)
+out, how, end = ed(['G'], disk=Disk({'PROG.B8S': t}), limit=200_000_000)
 chk('... runs', out, NL + ''.join('%d ' % i for i in range(1500)))
 chk('junk in memory: the text still ends right', load(padded('5#'), fill=0xE5), padded('5#\r\n'))
 chk('... and with LF everywhere', load(padded('5#'), fill=10), padded('5#\r\n'))
-out, how, end = ed([G, L], disk=Disk(), fill=0xE5)
+out, how, end = ed(['G', 'L'], disk=Disk(), fill=0xE5)
 chk('no file: no program', (out, how), (NL * 2, 'end'))
-out, how, end = ed(['1 5#', G, L], disk=Disk(), fill=0xE5)
-chk('... and lines go in', out, NL * 2 + '5' + NL + '1 5#\r\n')
+out, how, end = ed(['I', '5#', '', 'G', 'L', 'W'], disk=(d := Disk()), fill=0xE5)
+chk('... lines go in, and W makes the file', (out, d.names(), d.get('PROG.B8S')), (NL * 4 + '5' + lst('5#') + NL, ['PROG.B8S'], padded('5#\r\n')))
+d = Disk({'PROG.B8S': 'P\r\n', 'OTHER.B8S': 'O\r\n'})
+out, how, end = ed(['I1', 'A', '', 'W', 'I1', 'B', '', 'W', 'I1', 'C', '', 'W'], disk=d)
+chk('W again and again', (d.names(), d.get('PROG.B8S'), d.text('OTHER.B8S')), (['OTHER.B8S', 'PROG.B8S'], padded('C\r\nB\r\nA\r\nP\r\n'), 'O\r\n'))
+d = Disk({'OTHER.B8S': 'O\r\n'})
+out, how, end = ed(['L', 'I', 'x', '', 'W'], disk=d, name='OTHER.B8S')
+chk('the file is the one on the command line', (out, d.names(), d.text('OTHER.B8S')), (lst('O') + NL * 4, ['OTHER.B8S'], 'O\r\nx\r\n'))
+t = ('x' * 62 + '\r\n') * 40                           # 20 records, written over a longer and a shorter file
+for n in (60, 2):
+    d = Disk({'PROG.B8S': 'y\r\n' * 43 * n})
+    out, how, end = ed(['N', 'I'] + ['x' * 62] * 40 + ['', 'W'], disk=d, limit=200_000_000)
+    chk('W over a file of another length', d.get('PROG.B8S'), padded(t))
+out, how, end = ed(['N', 'W', 'L'], disk=(d := Disk({'PROG.B8S': 'P\r\n'})))
+chk('N, W: an empty file', (d.get('PROG.B8S'), how), (b'\x1a' * 128, 'end'))
+d = Disk({'PROG.B8S': 'A\r\nB\r\nC\r\n'})
+out, how, end = ed(['W2', 'L'], disk=d)
+chk('W with a line number does nothing', (out, d.text('PROG.B8S')), (NL + lst('A', 'B', 'C'), 'A\r\nB\r\nC\r\n'))
 
-# names
-d = Disk({'PROG.B8S': 'P\r\n', 'OTHER.B8S': 'O\r\n', 'X.Y': 'XY\r\n', 'LONGNAME.TXT': 'L\r\n', 'NOTYPE': 'NT\r\n'})
-out, how, end = ed([L, b'other.b8s' + O, L, b'X.Y' + O, L, b'LONGNAME.TXT' + O, L, b'notype' + O, L, O, L], disk=d)
-chk('name^O reads that file; ^O alone the same file again', out,
-    NL + '1 P\r\n' + NL * 2 + '1 O\r\n' + NL * 2 + '1 XY\r\n' + NL * 2 + '1 L\r\n' + NL * 2 + '1 NT\r\n' + NL * 2 + '1 NT\r\n')
-d = Disk({'PROG.B8S': 'P\r\n'})
-out, how, end = ed([b'new.b8s' + W, '1 Q', W, b'third' + W, 'PROG.B8S' + O.decode(), L, 'nosuch.b8s' + O.decode(), L, W], disk=d)
-chk('name^W writes that file, and ^W after it', (d.names(), d.text('PROG.B8S'), d.text('NEW.B8S'), d.text('THIRD'), d.text('NOSUCH.B8S')),
-    (['NEW.B8S', 'NOSUCH.B8S', 'PROG.B8S', 'THIRD.'], 'P\r\n', 'Q\r\nP\r\n', 'Q\r\nP\r\n', ''))
-chk('... and no such file: no program', out, NL * 6 + '1 P\r\n' + NL * 3)
-d = Disk({'PROG.B8S': 'P\r\n'})
-out, how, end = ed(['1 A', W, '1 B', W, '1 C', W, O, L], disk=d)
-chk('^W again and again, then ^O', (out, d.names(), d.get('PROG.B8S')), (NL * 8 + '1 C\r\n2 B\r\n3 A\r\n4 P\r\n', ['PROG.B8S'], padded('C\r\nB\r\nA\r\nP\r\n')))
-d = Disk({'PROG.B8S': 'P\r\n', 'PROG.$$$': 'left behind\r\n'})
-out, how, end = ed(['1 A', W], disk=d)
-chk('a PROG.$$$ left behind is no trouble', (d.names(), d.text('PROG.B8S')), (['PROG.B8S'], 'A\r\nP\r\n'))
-out, how, end = ed([N, W, O, L], disk=(d := Disk({'PROG.B8S': 'P\r\n'})))
-chk('^N, ^W: an empty file', (d.get('PROG.B8S'), how), (b'\x1a' * 128, 'end'))
-
-# ---- ^W keeps the old file when the write fails ---------------------------------
-old = 'old\r\n' * 100                                  # 4 records
-new = ['1 ' + 'n' * 100] * 8                           # the new text needs 11
-for what, kw in (('the disk is full', dict(maxrecs=9)), ('the disk is full at once', dict(maxrecs=4)),
-                 ('the directory is full', dict(maxfiles=1)), ('the close fails', dict(badclose=True))):
-    d = Disk({'PROG.B8S': old}, **kw)
-    out, how, end = ed(new + [W, L], disk=d, limit=200_000_000)
-    chk('%s: "?", the old file whole, no PROG.$$$, the text still in memory' % what,
-        (how, d.names(), d.text('PROG.B8S'), out[:len(NL) * 9 + 1], out.count('n' * 100), out.count('old')),
-        ('end', ['PROG.B8S'], old, NL * 9 + '?', 8, 100))
-d = Disk({'PROG.B8S': old}, maxrecs=10)                 # (the old file and the new must both fit: 4 + 6 records)
-out, how, end = ed(new + [W, '1', '1', '1', '1', '1', '1', W], disk=d, limit=200_000_000)
-chk('... and a smaller text can then be saved', (d.names(), d.text('PROG.B8S')), (['PROG.B8S'], ('n' * 100 + '\r\n') * 2 + old))
+# ---- W when the disk or the directory is full ---------------------------------
 d = Disk(maxfiles=0)
-out, how, end = ed(['1 A', b'other' + W], disk=d)
-chk('no room for a new file: "?"', (out, d.names()), (NL * 2 + '?', []))
+out, how, end = ed(['I', 'A', '', 'W', 'L'], disk=d)
+chk('no room for the file: nothing is written, the text stays', (how, d.names(), out), ('end', [], NL * 4 + lst('A')))
 
 # ---- leaving ---------------------------------------------------------------------
-out, how, end = ed(['1 A', b'\x03', 'never'])
+out, how, end = ed(['I', 'A', '', b'\x03', 'never'])
 chk('Ctrl-C on an empty line leaves (BDOS 10 does it)', how, 'boot')
 
 print('editor cases: %d  bad: %d' % (cases, bad))

@@ -7,8 +7,8 @@ BDOS calls modelled: 6 (console out; with E = FFh, a key or 0), 10 (read a
 line), 15 (open), 16 (close), 19 (delete), 20 and 21 (read and write a
 record), 22 (make), 23 (rename), 26 (set the DMA address).
 
-session(lines, ...) types lines at the editor; run(text, keys) runs one
-program and returns (output, how it ended, TOS, the cell under TOS).
+session(lines, ...) types lines at the editor's menu; run(text, keys) runs
+one program (G) and returns (output, how it ended, TOS, the cell under TOS).
 keys: bytes given out one per key check; a 0 byte means "no key yet".
 idle: once the keys are used up, stop after this many more key checks
 ('waits'), as ref.py stops when it needs a key; None: never.
@@ -25,6 +25,7 @@ from ref import Ref  # noqa: E402
 
 COM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'), 'rb').read()
 BDOS = 0xE406                       # where the jump at 0005h goes
+MENU = 0x100 + COM.index(bytes([0xED, 0x7B, 6, 0]))     # the menu: its LD SP,(0006h)
 LAST = {}                           # the last run's clock cycles, in 'ticks'
 
 
@@ -68,15 +69,15 @@ class Disk:
 
 def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=None, fill=0):
     """Start LITE.COM with `name` on the command line and type `lines` at its
-    editor: each is what is typed before Return (bytes; a command key is a
-    control character in it). keys are for the key checks (BDOS 6), as in run().
+    editor: each is what is typed before Return (bytes). keys are for the key
+    checks (BDOS 6), as in run().
     The run ends when the editor asks for a line and none is left ('end'), or
     as run() says. BDOS 10 is modelled without its echo: only the CR it ends
     with is printed. fill: the byte the rest of memory starts with (real CP/M
     memory is not cleared).
     Returns (output, how it ended, end): end.disk is the disk, end.m the
-    machine, and end.tos and end.nos the top two cells of the data stack when
-    it ended at the editor."""
+    machine, and end.tos and end.nos the top two cells of the data stack as
+    the last program left them (read when it came back to the menu)."""
     m = z80.Z80Machine()
     mem = bytearray([fill]) * 65536
     mem[0:0x100] = bytes(0x100)
@@ -92,6 +93,7 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     keys = bytearray(keys)
     m.set_breakpoint(BDOS)
     m.set_breakpoint(0)
+    m.set_breakpoint(MENU)
     m.sp, m.pc = 0xE3F0, 0x100                     # (the CCP's own small stack)
     m.memory[0xE3F0], m.memory[0xE3F1] = 0, 0      # a RET would be a warm boot
     dma, out, ticks = 0x80, bytearray(), 0
@@ -121,6 +123,11 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
         if m.pc == 0:
             how = 'boot'                # a warm boot: back to CP/M
             break
+        if m.pc == MENU:                # back at the menu: HL is TOS, and the
+            sp = m.sp                   # rest of the data stack is still there
+            end.tos, end.nos = m.hl, m.memory[sp] | m.memory[sp + 1] << 8
+            m.step_over_breakpoint()
+            continue
         if m.pc != BDOS:                # the emulator's run also stops at the
             continue                    # end of each frame: carry on
         c = m.c
@@ -135,9 +142,6 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
             out.append(m.e)
         elif c == 10:
             if not lines:
-                sp = m.sp               # the stack: BDOS's return, kb's HL and BC,
-                end.tos = m.memory[sp + 8] | m.memory[sp + 9] << 8    # kb's return, then TOS
-                end.nos = m.memory[sp + 10] | m.memory[sp + 11] << 8
                 how = 'end'
                 break
             ln = lines.pop(0)
@@ -213,10 +217,10 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
 
 
 def run(text, keys=b'', limit=20_000_000, idle=None):
-    """Run the program `text`: it is the file on the command line, and ^G is
-    typed at the editor. Returns (its output, how it ended, TOS, the cell
-    under TOS); the output starts after the new line that follows the ^G."""
-    out, how, end = session([b'\x07'], keys, Disk({'PROG.B8S': text}), limit=limit, idle=idle)
+    """Run the program `text`: it is the file on the command line, and G is
+    typed at the menu. Returns (its output, how it ended, TOS, the cell
+    under TOS); the output starts after the new line that follows the G."""
+    out, how, end = session([b'G'], keys, Disk({'PROG.B8S': text}), limit=limit, idle=idle)
     out = out[2:] if out.startswith('\r\n') else out
     return out, how, end.tos or 0, end.nos or 0
 

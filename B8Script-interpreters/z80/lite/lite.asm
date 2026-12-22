@@ -6,16 +6,16 @@
 ;  Proper code is assumed: nothing is checked, and characters that are not
 ;  commands must not appear outside strings.
 ;
-;  The editor: every line is typed through CP/M's own line input (BDOS 10)
-;  and ended with Return. What the line is says what happens:
-;    n text     put the text in as line n          n      take line n out
-;    any other line is run at once
-;  and a line that ends with a control key is a command:
-;    ^G run the program       n^L list from line n      ^N no program
-;    ^O read the file         ^W write the file
-;    name^O, name^W           the same, and the file has that name from now on
+;  The editor is a menu: a line typed at it is one letter, with a line
+;  number after it where one is wanted. Every line is typed through CP/M's
+;  own line input (BDOS 10) and ended with Return.
+;    In   put lines in before line n (I alone: at the end): each line typed
+;         goes in after the last, until an empty line
+;    Dn   take line n out             Ln   list from line n (L alone: all)
+;    G    run the program             N    no program
+;    W    write the file named on the command line
 ;  Ctrl-C alone on a line goes back to CP/M (BDOS 10 does that itself).
-;  While a program runs or a list goes by, Ctrl-C comes back to the editor.
+;  While a program runs or a list goes by, Ctrl-C comes back to the menu.
 ;
 ;  Registers while a program runs:
 ;    BC  the IP: the address of the next program character
@@ -49,178 +49,19 @@
 ; =============================================================================
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
-TFCB:   EQU     80h             ; the FCB the file commands work on (see fprep)
-HPAGE:  EQU     4               ; the page of the table and its handlers
-SPAREF: EQU     142             ; spare bytes in the editor (see there)
+HPAGE:  EQU     3               ; the page of the table and its handlers
+SPAREF: EQU     3               ; spare bytes in the editor (see there)
 
         ORG     100h
 
 ; =============================================================================
-;  The start
+;  The start: read the file into PROG. The text ends at the file's first ^Z,
+;  which pads a text file's last record, or at the end of the file. No such
+;  file: no program. (A file with no text at all: the byte before PROG is
+;  looked at, and unless it happens to be an LF the program is one empty
+;  line.)
 ; =============================================================================
-; TRICK: "load" is pushed as a return address, and the code runs on into
-; fprep: fprep's RET then goes on to load. One byte less than a CALL fprep
-; and a JP load.
-start:  LD      HL,load
-        PUSH    HL
-                                ; (on into fprep)
-; fprep: make the working FCB ready for the program's file. The name is kept
-; at FCB (005Ch), where the CCP put the one from the command line, and no
-; file is ever opened there: so the bytes after the name stay as the CCP left
-; them, clear where an FCB must be clear (the extent, the record). Each file
-; command works on a fresh copy, TFCB.
-fprep:  LD      HL,FCB
-        LD      DE,TFCB
-        LD      BC,33           ; the name, the extent ... the record number
-        LDIR
-        RET
-; setname: if a name was typed (the line does not start with the command
-; key), put it in FCB: up to 8 characters, a dot, up to 3 more, on the drive
-; the last name was on. Then, name or no name, on to fprep.
-setname:LD      DE,LINE
-        LD      A,(DE)
-        CP      21h
-        JR      C,fprep         ; no name: the same file as last time
-        LD      HL,FCB+11
-        LD      B,11
-sn1:    LD      (HL),' '        ; the name and the type: all spaces
-        DEC     L
-        DJNZ    sn1             ; (HL ends at FCB, the drive)
-sn2:    INC     L
-sn3:    LD      A,(DE)
-        INC     DE
-        CP      21h
-        JR      C,fprep         ; the command key: the end of the name
-        CP      '.'
-        JR      NZ,sn4
-        LD      L,FCB+8         ; a dot: the type is next (sn2 steps on to it)
-        JR      sn2
-sn4:
-        CP      'a'
-        JR      C,sn5
-        AND     5Fh             ; a capital
-sn5:
-        LD      (HL),A
-        JR      sn2
-
-; find: DE = a line number. Returns HL -> that line, or -> the NUL that ends
-; the text if there are fewer lines (or the number is 0). Keeps BC.
-; fi2 alone steps HL over one line and then counts on: with DE = 1 it stops
-; at the start of the next line (see delln).
-find:   LD      HL,PROG
-fi1:    DEC     DE
-        LD      A,D
-        OR      E
-        RET     Z               ; this is the line
-fi2:    LD      A,(HL)
-        OR      A
-        RET     Z               ; the end of the text
-        INC     HL
-        CP      10
-        JR      NZ,fi2          ; on to this line's LF
-        JR      fi1
-
-; fall: BDOS function B (20 reads, 21 writes) on one 128-byte record after
-; another, from HL on, until one fails (returns NZ, HL -> that record) or
-; one holds a ^Z, the end of a text file (returns Z, HL -> the ^Z).
-fall:   LD      D,H
-        LD      E,L
-        LD      A,26            ; BDOS 26: the record's place in memory
-        CALL    kb              ; (kb keeps HL and BC)
-        LD      A,B
-        CALL    kbf             ; read or write it
-        OR      A
-        RET     NZ              ; it failed (a read: the end of the file)
-        PUSH    BC
-        LD      A,1Ah
-        LD      BC,128
-        CPIR                    ; a ^Z in it? If not, HL ends on the next record
-        POP     BC              ; (POP changes no flag)
-        JR      NZ,fall
-        DEC     HL              ; HL -> the ^Z
-        RET
-
-; ^W: write the file.
-; The old file is kept until the new one is whole: the text goes to NAME.$$$,
-; and only when every write and the close went well is the old file deleted
-; and NAME.$$$ given its name. If anything fails, NAME.$$$ is deleted, the
-; old file and the text in memory stay, and a "?" is printed. (So the disk
-; must have room for the old file and the new one together.)
-cwrite:
-        CALL    setname         ; (and fprep)
-        LD      HL,2424h        ; "$$"
-        LD      (TFCB+9),HL     ; the type becomes $$$: two stores, the second
-        LD      (TFCB+10),HL    ;   one byte further on
-        LD      A,19            ; BDOS 19: delete (safe: a NAME.$$$ left behind)
-        CALL    kbf
-        LD      A,22            ; BDOS 22: make the file
-        CALL    kbf
-        INC     A               ; FFh: the directory is full. (This must be
-        JR      Z,cwf           ;   caught here: a write to a file never made
-                                ;   can land in another file's blocks.)
-        LD      DE,0
-        CALL    find            ; line 0: HL -> the NUL that ends the text
-        PUSH    HL
-        LD      B,128           ; the NUL and the 127 bytes after it become ^Z:
-cw1:    LD      (HL),1Ah        ;   that ends the text in the file and fills
-        INC     HL              ;   its last record
-        DJNZ    cw1
-        LD      HL,PROG
-        LD      B,21            ; write records until the one with a ^Z in it
-        CALL    fall
-        POP     HL
-        LD      (HL),0          ; the NUL again (LD and POP change no flag)
-        JR      NZ,cwf          ; a write failed: the disk is full
-        LD      A,16            ; BDOS 16: close
-        CALL    kbf
-        INC     A
-        JR      Z,cwf           ; FFh: it failed
-        LD      HL,FCB          ; all there. The file's own name goes into the
-        LD      DE,TFCB+16      ;   second half of the FCB, as a rename wants it,
-        PUSH    DE
-        LD      BC,12
-        LDIR
-        POP     DE              ;   and that copy also names the old file:
-        LD      A,19            ;   delete it
-        CALL    kb
-        LD      A,23            ; BDOS 23: rename NAME.$$$ to the name
-cw9:    CALL    kbf
-        JP      edit
-cwf:    LD      A,'?'           ; not saved
-        CALL    putc
-        LD      A,19            ; delete NAME.$$$
-        JR      cw9
-; ---- spare bytes ---------------------------------------------------------------
-; The dispatch table must be where "next" looks for it, at 0Ah of its page
-; (see the top of the file). These bytes fill the file so that it is: when
-; the code before the table grows by a byte, SPAREF goes down by one.
-        DS      SPAREF
-
-; rawk: look at the keyboard. A = the key and NZ, or A = 0 and Z if none is
-; waiting. Never waits, no echo: BDOS 6 reads a key when E = FFh, and putc is
-; a BDOS 6 call, so "print FFh" is the key read. Keeps BC and HL.
-; Ctrl-C does not come back: it goes to edit0, which empties the data stack,
-; so rawk may be called from any depth. It ends a program (see h_key) and a
-; listing.
-rawk:   LD      A,0FFh
-        CALL    putc
-        CP      3
-        JR      Z,edit0
-        OR      A
-        RET
-
-; ^N: no program. (cnew is also where a file that is not there ends up.)
-cnew:   LD      HL,PROG
-        JR      cn1
-
-; ^O: read the file. A name typed before the key is the file's name from now
-; on. (On into load.)
-cread:  CALL    setname
-; load: read the file into PROG. The text ends at the file's first ^Z, which
-; pads a text file's last record, or at the end of the file. No such file:
-; no program. (A file with no text at all: the byte before PROG is looked
-; at, and unless it happens to be an LF the program is one empty line.)
-load:   LD      HL,PROG
+start:  LD      HL,PROG
         LD      A,15            ; BDOS 15: open
         CALL    kbf
         INC     A               ; FFh: no such file (INC makes that Z)
@@ -237,66 +78,104 @@ load:   LD      HL,PROG
         LD      (HL),10
         INC     HL
 cn1:    LD      (HL),0          ; the text ends here
-; edit0: the start, a file read, ^N, and Ctrl-C: the data stack is emptied.
-edit0:  LD      SP,(BDOS+1)     ; the data stack starts at the top of memory
-; edend: a run that ended: TOS joins the rest of the data stack, which is
-; kept from line to line.
-edend:  PUSH    HL
-; edit: read a line with BDOS 10, CP/M's own line input. It gives Backspace
-; and its other editing keys, and keeps some keys for itself: ^R, ^X, ^U,
-; ^E, ^H and ^P never get here, and a Ctrl-C alone on a line goes back to
-; CP/M from inside BDOS 10. Every other control key comes in as text.
-edit:   LD      HL,LBUF
-        LD      (HL),LMAX       ; the most characters BDOS 10 may take
-        EX      DE,HL
-        LD      A,10
-        CALL    kb              ; BDOS 10: read a line
-        LD      A,10
-        CALL    putc            ; BDOS 10 ends with a CR only: add the LF
-; TRICK: the count BDOS 10 leaves is at the first byte of a page, and
-; the text follows it. So the count is also the low byte of the address of
-; the last character typed: LD L,(HL) makes HL point at it.
-        LD      HL,LBUF+1
-        LD      L,(HL)
-        LD      A,(HL)          ; the last character: a command key, or text
-        PUSH    AF              ;   (nothing typed: this is the count, 0)
-        INC     L
-        LD      (HL),13         ; the line gets its CR LF, and a NUL to end
-        INC     L               ;   it when it is run
-        LD      (HL),10
-        INC     L
-        LD      (HL),0
-        LD      BC,LINE
+                                ; (on into menu)
+; =============================================================================
+;  The menu: read a line, and do what its first letter says. Every command
+;  comes back here: by a RET (menu's own address is on the stack), or, from
+;  a program that ended or a Ctrl-C, by a jump, with the stack as it may be.
+;  So the stack is set afresh each time.
+;  Before the command is picked, the line the number names is looked up, for
+;  all of them: D, I and L want it, and for the others it does no harm.
+;  A command starts with: HL -> line n, or the NUL that ends the text if
+;  there is no line n (or no number); BC = n; DE = 0 if line n was found.
+; =============================================================================
+menu:   LD      SP,(BDOS+1)     ; the stack starts at the top of memory
+        LD      HL,menu
+        PUSH    HL              ; where a command's RET goes
+        CALL    rdln            ; A = the letter, BC -> it
+        INC     BC              ; BC -> after the letter
+        PUSH    AF
         XOR     A
-        CALL    dg0             ; HL = the number the line starts with (0 if
-        POP     AF              ;   none), BC -> after it. A = the last character
-        SUB     7
-        JR      Z,crun          ; ^G
-        SUB     5
-        JR      Z,clist         ; ^L
-        DEC     A
-        DEC     A
-        JR      Z,cnew          ; ^N
-        DEC     A
-        JR      Z,cread         ; ^O
-        SUB     8
-        JP      Z,cwrite        ; ^W
-; Anything else is a line ended with Return. A number and text: put the text
-; in as line n. A number alone: take line n out. No number: run the line.
-        LD      A,C             ; C is still 01h if there was no number
-        DEC     A
-        JR      Z,run
-        LD      A,(BC)
-        CP      13
-        JR      Z,delln         ; the number alone
-        INC     BC              ; step over the one character after the number
-; Put the text at BC, with its CR LF, in as line n (in HL), one character
-; at a time: the character goes in, and everything from there to the end of
-; the program moves up one place, each byte pushing the next along, the NUL
-; last. Slow on a long program, but short.
+        CALL    dg0             ; HL = the number that follows (0 if none)
+        PUSH    HL
         EX      DE,HL
-        CALL    find            ; HL -> where it goes
-in1:    LD      A,(BC)          ; the next character of the text
+        CALL    find            ; HL -> line n
+        POP     BC              ; BC = n
+        POP     AF              ; the letter
+        CP      'D'
+        JR      Z,delln
+        CP      'I'
+        JR      Z,cins
+        CP      'L'
+        JR      Z,clist
+        CP      'N'
+        JR      Z,cnew
+        CP      'G'
+        JP      Z,crun
+        CP      'W'
+        RET     NZ              ; no command: back to menu
+                                ; (on into cwrite)
+; W: write the file. The old file is deleted first.
+; HL -> the NUL that ends the text, as menu found it. (After "W5" it would
+; point at line 5, and the text would be cut there: so a W with a number
+; that names a line does nothing.)
+cwrite: LD      A,(HL)
+        OR      A
+        RET     NZ
+        LD      (FCB+12),A      ; the FCB starts again at the file's first
+        LD      (FCB+32),A      ;   record: the extent and the record are 0
+        LD      A,19            ; BDOS 19: delete the old file
+        CALL    kbf
+        LD      A,22            ; BDOS 22: make the file
+        CALL    kbf
+        INC     A               ; FFh: the directory is full. (This must be
+        RET     Z               ;   caught: a write to a file never made can
+                                ;   land in another file's blocks.)
+        PUSH    HL
+        LD      B,128           ; the NUL and the 127 bytes after it become ^Z:
+cw1:    LD      (HL),1Ah        ;   that ends the text in the file and fills
+        INC     HL              ;   its last record
+        DJNZ    cw1
+        LD      HL,PROG
+        LD      B,21            ; write records until the one with a ^Z in it
+        CALL    fall
+        POP     HL
+        LD      (HL),0          ; the NUL again
+        LD      A,16            ; BDOS 16: close. (kbf's RET goes to menu.)
+        JP      kbf
+
+; N: no program.
+cnew:   XOR     A
+        LD      (PROG),A
+        RET
+
+; D: take line n out: everything after it moves down over it.
+; TRICK: find came back with DE = 0 if it found the line, so INC E makes
+; DE = 1, and fi2 then steps over just that one line. (If there is no such
+; line, HL is at the NUL, and fi2 stays there whatever DE holds.)
+delln:  LD      B,H
+        LD      C,L             ; BC -> line n
+        INC     E
+        CALL    fi2             ; HL -> the line after it
+de1:    LD      A,(HL)
+        LD      (BC),A
+        INC     HL
+        INC     BC
+        OR      A
+        JR      NZ,de1          ; ... up to and with the NUL
+        RET
+
+; I: put lines in, from HL on. Each line typed goes in with its CR LF, and
+; the next one after it, until an empty line.
+; A line goes in one character at a time: the character goes in, and
+; everything from there to the end of the program moves up one place, each
+; byte pushing the next along, the NUL last. Slow on a long program, but
+; short.
+cins:   PUSH    HL
+        CALL    rdln            ; BC -> the line; Z if it is empty
+        POP     HL
+        RET     Z
+in1:    LD      A,(BC)          ; the next character of the line
         PUSH    HL
 in2:    LD      E,(HL)          ; the byte here waits in E,
         LD      (HL),A          ;   the one carried takes its place,
@@ -310,21 +189,18 @@ in2:    LD      E,(HL)          ; the byte here waits in E,
         INC     BC
         CP      10
         JR      NZ,in1          ; until the LF has gone in
-ged1:   JR      edit
+        JR      cins            ; HL is now the place for the next line
 
-; ^L: list from line n (in HL; no number: all of it), each line with its
-; number. Any key holds the list until the next key; Ctrl-C ends it (rawk).
-clist:  LD      A,H
-        OR      L
-        JR      NZ,li0
-        INC     L               ; no number: from line 1
-li0:    PUSH    HL
-        EX      DE,HL
-        CALL    find            ; HL -> the line
-        POP     BC              ; BC = its number
+; L: list from line n, each line with its number (in BC). Any key holds the
+; list until the next key; Ctrl-C ends it (rawk).
+clist:  LD      A,B
+        OR      C
+        JR      NZ,li1
+        INC     C               ; no number: from line 1
+        LD      HL,PROG
 li1:    LD      A,(HL)
         OR      A
-        JR      Z,ged2          ; the end of the text
+        RET     Z               ; the end of the text
         CALL    rawk
         JR      Z,li3           ; no key: carry on
 li2:    CALL    rawk            ; a key: wait for the next one
@@ -338,39 +214,104 @@ li3:    PUSH    HL
         POP     HL
         INC     BC
 li4:    LD      A,(HL)          ;   and the line, to its LF
-        INC     HL
-        PUSH    AF
         CALL    putc
-        POP     AF
+        LD      A,(HL)
+        INC     HL
         CP      10
         JR      NZ,li4
         JR      li1
 
-; A number alone: take line n (in HL) out: everything after it moves down
-; over it.
-; TRICK: find comes back with DE = 0 when it found the line, so INC E makes
-; DE = 1, and fi2 then steps over just that one line. (If there is no such
-; line, HL is at the NUL, and fi2 stays there whatever DE holds.)
-delln:  EX      DE,HL
-        CALL    find            ; HL -> line n
-        LD      B,H
-        LD      C,L             ; BC -> line n
-        INC     E
-        CALL    fi2             ; HL -> the line after it
-de1:    LD      A,(HL)
-        LD      (BC),A
-        INC     HL
-        INC     BC
+; find: DE = a line number. Returns HL -> that line, with DE = 0, or HL ->
+; the NUL that ends the text if there are fewer lines (or the number is 0).
+; Keeps BC.
+; fi2 alone steps HL over one line and then counts on: with DE = 1 it stops
+; at the start of the next line (see delln).
+find:   LD      HL,PROG
+fi1:    DEC     DE
+        LD      A,D
+        OR      E
+        RET     Z               ; this is the line
+fi2:    LD      A,(HL)
         OR      A
-        JR      NZ,de1          ; ... up to and with the NUL
-ged2:   JR      ged1            ; (edit is too far for one JR)
+        RET     Z               ; the end of the text
+        INC     HL
+        CP      10
+        JR      NZ,fi2          ; on to this line's LF
+        JR      fi1
 
-; ^G: run the program. run: run the typed line (BC -> it).
+; rdln: read a line with BDOS 10, CP/M's own line input, and give it a
+; CR LF. Returns BC -> the line and A = its first character; Z if the line
+; is empty.
+; BDOS 10 gives Backspace and its other editing keys, and keeps some keys
+; for itself: a Ctrl-C alone on a line goes back to CP/M from inside it.
+; TRICK: BDOS 10's buffer starts with the most characters it may take, and
+; that byte is the last byte of this file: the table's last entry, the low
+; byte of h_div's address. Nothing here stores it. The count and the text
+; follow in the page after the file, which is kept for the line. build.sh
+; checks that the byte is a fair line length that fits the page, and prints
+; it.
+rdln:   LD      DE,LBUF
+        LD      A,10
+        CALL    kb              ; BDOS 10: read a line
+; TRICK: the count BDOS 10 leaves is at the first byte of a page, and the
+; text follows it. So the count is also the low byte of the address of the
+; last character typed: LD L,(HL) makes HL point at it.
+        LD      HL,LBUF+1
+        LD      L,(HL)
+        INC     L
+        LD      (HL),13         ; the line gets its CR LF
+        INC     L
+        LD      (HL),10
+        LD      A,(HL)          ; BDOS 10 ends with a CR only: print the LF
+        CALL    putc            ;   (putc keeps HL)
+        LD      BC,LINE
+        LD      A,(BC)
+        CP      13              ; an empty line is the CR alone
+        RET
+
+; fall: BDOS function B (20 reads, 21 writes) on one 128-byte record after
+; another, from HL on, until one fails (returns NZ, HL -> that record) or
+; one holds a ^Z, the end of a text file (returns Z, HL -> the ^Z).
+fall:   LD      D,H
+        LD      E,L
+        LD      A,26            ; BDOS 26: the record's place in memory
+        CALL    kb              ; (kb keeps HL and BC)
+        LD      A,B
+        CALL    kbf             ; read or write it
+        OR      A
+        RET     NZ              ; it failed (a read: the end of the file)
+        LD      E,128           ; is there a ^Z in it?
+fa1:    LD      A,(HL)
+        CP      1Ah
+        RET     Z               ; yes: HL -> the ^Z
+        INC     HL
+        DEC     E
+        JR      NZ,fa1
+        JR      fall            ; no: HL is at the next record
+
+; rawk: look at the keyboard. A = the key and NZ, or A = 0 and Z if none is
+; waiting. Never waits, no echo: BDOS 6 reads a key when E = FFh, and putc is
+; a BDOS 6 call, so "print FFh" is the key read. Keeps BC and HL.
+; Ctrl-C does not come back: it goes to menu, which sets the stack afresh,
+; so rawk may be called from any depth. It ends a program (see h_key) and a
+; listing.
+rawk:   LD      A,0FFh
+        CALL    putc
+        CP      3
+        JP      Z,menu
+        OR      A
+        RET
+
+; ---- spare bytes ---------------------------------------------------------------
+; The dispatch table must be where "next" looks for it, at 0Ah of its page
+; (see the top of the file). These bytes fill the file so that it is: when
+; the code before the table grows by a byte, SPAREF goes down by one.
+        DS      SPAREF
+
+; G: run the program, with both stacks empty. (On into next.)
 crun:   LD      BC,PROG
-run:    LD      IY,RTOP         ; the return stack is empty
+        LD      IY,RTOP         ; the return stack is empty
         LD      IX,next         ; for JP (IX)
-        POP     HL              ; TOS: the data stack is as the last line left it
-                                ; (on into next)
 ; =============================================================================
 ;  The dispatch loop: read a character, sort it by range, and jump.
 ;    00h          the end of the program
@@ -501,8 +442,7 @@ rdrop:  INC     IY              ; drop the return stack's top cell
         JP      (IX)
 nx0:    OR      A               ; below "!": was it NUL?
         JR      NZ,next         ; control characters, space: ignored
-        JP      edend           ; NUL: the end of the program, or of the typed
-                                ; line: back to the editor
+        JP      menu            ; NUL: the end of the program: back to the menu
 ; a-z: push the address of that letter's cell (A holds the letter)
 h_lower:PUSH    HL
         ADD     A,A             ; the cell: VARS + 2 * the letter
@@ -837,8 +777,8 @@ h_div:  POP     DE              ; DE = a
 h_swap: EX      (SP),HL         ; "%"  TOS and the cell under it change places
         JP      (IX)
 
-; kbf: BDOS function A on the working FCB. Keeps BC and HL.
-kbf:    LD      DE,TFCB
+; kbf: BDOS function A on the file's FCB. Keeps BC and HL.
+kbf:    LD      DE,FCB
         JP      kb
 PADA:   DS      HPAGE*256+0F1h-$
 ; ---- the dispatch table, piece A: 21h to 2Fh --------------------------------
@@ -863,9 +803,9 @@ TABA:   DB      h_store & 0FFh     ; !
 IMGEND:
 
 ; ---- RAM ----------------------------------------------------------------------
-VARS:   EQU     (HPAGE+1)*256   ; letter cells: 82h-B5h A-Z, C2h-F5h a-z
-LBUF:   EQU     VARS+0FFh       ; BDOS 10's buffer: the most, the count, the text
-LINE:   EQU     LBUF+2          ; the typed line
-LMAX:   EQU     124             ; a line holds 124 characters
-RTOP:   EQU     VARS+200h       ; the return stack: down from here (64 cells)
+LBUF:   EQU     HPAGE*256+0FFh  ; BDOS 10's buffer: the most (the file's last
+                                ;   byte: see rdln), the count, the text
+LINE:   EQU     LBUF+2          ; the typed line, in the page after the file
+VARS:   EQU     (HPAGE+2)*256   ; letter cells: 82h-B5h A-Z, C2h-F5h a-z
+RTOP:   EQU     VARS+180h       ; the return stack: down from here (64 cells)
 PROG:   EQU     RTOP            ; the program text, then free memory

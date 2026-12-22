@@ -90,7 +90,7 @@ out, how, end = ed(['I', '"A"$', '"B"$', '', 'G', 'D1', 'G', 'I1', '"C"$', '', '
 chk('edit, run, edit, run', out, NL * 5 + 'AB' + NL * 2 + 'B' + NL * 4 + 'CB')
 out, how, end = ed(['N', 'G', 'L', 'I', '5#', '', 'G', 'L'], disk=d)
 chk('N: no program; then lines go in', out, NL * 6 + NL + '5' + lst('5#'))
-out, how, end = ed(['', 'X', '5#', ' G', 'g', '?', 'G'], disk=d)
+out, how, end = ed(['', 'X', '5#', ' G', 'x', '?', 'G'], disk=d)
 chk('a line that is no command does nothing', out, NL * 6 + NL + 'one two10')
 echo = "1(1?;:('0)(;0)1)"                              # prints each key, for ever
 out, how, end = ed(['I', echo, '', 'G', 'L'], keys=b'a\0b\x03')
@@ -183,7 +183,16 @@ chk('W with a line number does nothing', (out, d.text('PROG.B8S')), (NL + lst('A
 # ---- W when the disk or the directory is full ---------------------------------
 d = Disk(maxfiles=0)
 out, how, end = ed(['I', 'A', '', 'W', 'L'], disk=d)
-chk('no room for the file: nothing is written, the text stays', (how, d.names(), out), ('end', [], NL * 4 + lst('A')))
+chk('the directory is full: "?", nothing is written, the text stays', (how, d.names(), out), ('end', [], NL * 4 + '?' + lst('A')))
+d = Disk({'PROG.B8S': 'old\r\n' * 100}, maxrecs=4)   # 4 records, and room for no more
+out, how, end = ed(['I'] + ['n' * 100] * 8 + ['', 'W', 'L1'], disk=d, limit=200_000_000)
+chk('the disk is full: "?", the file is short, the text stays',
+    (how, out[:len(NL) * 11 + 1], out.count('n' * 100), out.count('old'), len(d.get('PROG.B8S')) // 128), ('end', NL * 11 + '?', 8, 100, 4))
+d = Disk({'PROG.B8S': 'old\r\n' * 100}, maxrecs=4)
+out, how, end = ed(['I'] + ['n' * 100] * 8 + ['', 'W'] + ['D101'] * 8 + ['W'], disk=d, limit=200_000_000)
+chk('... and when the text is made to fit, W writes it', (out[len(NL) * 11:], d.names(), d.text('PROG.B8S')), ('?' + NL * 9, ['PROG.B8S'], 'old\r\n' * 100))
+out, how, end = ed(['i', '5#', '', 'l', 'g', 'd1', 'l', 'i', '6#', '', 'w', 'n', 'l'], disk=(d := Disk()))
+chk('the letter may be small', (out, d.text('PROG.B8S')), (NL * 3 + lst('5#') + NL + '5' + NL * 6 + NL * 2, '6#\r\n'))
 
 # ---- leaving ---------------------------------------------------------------------
 out, how, end = ed(['I', 'A', '', b'\x03', 'never'])

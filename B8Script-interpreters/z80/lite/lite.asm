@@ -13,7 +13,8 @@
 ;         goes in after the last, until an empty line
 ;    Dn   take line n out             Ln   list from line n (L alone: all)
 ;    G    run the program             N    no program
-;    W    write the file named on the command line
+;    W    write the file named on the command line ("?" if it can't)
+;  The letter may be small or a capital.
 ;  Ctrl-C alone on a line goes back to CP/M (BDOS 10 does that itself).
 ;  While a program runs or a list goes by, Ctrl-C comes back to the menu.
 ;
@@ -50,7 +51,7 @@
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
 HPAGE:  EQU     3               ; the page of the table and its handlers
-SPAREF: EQU     3               ; spare bytes in the editor (see there)
+SPAREF: EQU     1               ; spare bytes in the editor (see there)
 
         ORG     100h
 
@@ -61,13 +62,12 @@ SPAREF: EQU     3               ; spare bytes in the editor (see there)
 ;  looked at, and unless it happens to be an LF the program is one empty
 ;  line.)
 ; =============================================================================
-start:  LD      HL,PROG
-        LD      A,15            ; BDOS 15: open
+start:  LD      A,15            ; BDOS 15: open
         CALL    kbf
         INC     A               ; FFh: no such file (INC makes that Z)
-        JR      Z,cn1
+        JR      Z,cnew
         LD      B,20
-        CALL    fall            ; read records until the ^Z or the end
+        CALL    fallp           ; read records until the ^Z or the end
         DEC     HL              ; every line must end in LF: a last line
         LD      A,(HL)          ;   without one is given a CR LF
         INC     HL
@@ -77,6 +77,12 @@ start:  LD      HL,PROG
         INC     HL
         LD      (HL),10
         INC     HL
+; TRICK: the byte DDh turns the LD HL,PROG after it into LD IX,PROG, which
+; does no harm (IX is set when a program is run): so the code above steps
+; over cnew's first line without a jump.
+        DB      0DDh
+; N: no program. (Also where the start comes when there is no file.)
+cnew:   LD      HL,PROG
 cn1:    LD      (HL),0          ; the text ends here
                                 ; (on into menu)
 ; =============================================================================
@@ -101,7 +107,8 @@ menu:   LD      SP,(BDOS+1)     ; the stack starts at the top of memory
         EX      DE,HL
         CALL    find            ; HL -> line n
         POP     BC              ; BC = n
-        POP     AF              ; the letter
+        POP     AF              ; the letter,
+        AND     5Fh             ;   as a capital
         CP      'D'
         JR      Z,delln
         CP      'I'
@@ -115,7 +122,9 @@ menu:   LD      SP,(BDOS+1)     ; the stack starts at the top of memory
         CP      'W'
         RET     NZ              ; no command: back to menu
                                 ; (on into cwrite)
-; W: write the file. The old file is deleted first.
+; W: write the file. The old file is deleted first. If the file can't be
+; made or a write fails (the directory or the disk is full), a "?" is
+; printed: the text is still in memory, but the file is gone or short.
 ; HL -> the NUL that ends the text, as menu found it. (After "W5" it would
 ; point at line 5, and the text would be cut there: so a W with a number
 ; that names a line does nothing.)
@@ -129,25 +138,21 @@ cwrite: LD      A,(HL)
         LD      A,22            ; BDOS 22: make the file
         CALL    kbf
         INC     A               ; FFh: the directory is full. (This must be
-        RET     Z               ;   caught: a write to a file never made can
+        JR      Z,cwf           ;   caught: a write to a file never made can
                                 ;   land in another file's blocks.)
         PUSH    HL
         LD      B,128           ; the NUL and the 127 bytes after it become ^Z:
 cw1:    LD      (HL),1Ah        ;   that ends the text in the file and fills
         INC     HL              ;   its last record
         DJNZ    cw1
-        LD      HL,PROG
         LD      B,21            ; write records until the one with a ^Z in it
-        CALL    fall
+        CALL    fallp
         POP     HL
-        LD      (HL),0          ; the NUL again
-        LD      A,16            ; BDOS 16: close. (kbf's RET goes to menu.)
-        JP      kbf
-
-; N: no program.
-cnew:   XOR     A
-        LD      (PROG),A
-        RET
+        LD      (HL),0          ; the NUL again (POP and LD change no flag,
+        LD      A,16            ;   so Z still says that every write went well)
+        JP      Z,kbf           ; BDOS 16: close. (kbf's RET goes to menu.)
+cwf:    LD      A,'?'           ; not written
+        JP      putc            ; (putc's RET goes to menu)
 
 ; D: take line n out: everything after it moves down over it.
 ; TRICK: find came back with DE = 0 if it found the line, so INC E makes
@@ -269,9 +274,10 @@ rdln:   LD      DE,LBUF
         CP      13              ; an empty line is the CR alone
         RET
 
-; fall: BDOS function B (20 reads, 21 writes) on one 128-byte record after
-; another, from HL on, until one fails (returns NZ, HL -> that record) or
+; fallp: BDOS function B (20 reads, 21 writes) on one 128-byte record after
+; another, from PROG on, until one fails (returns NZ, HL -> that record) or
 ; one holds a ^Z, the end of a text file (returns Z, HL -> the ^Z).
+fallp:  LD      HL,PROG
 fall:   LD      D,H
         LD      E,L
         LD      A,26            ; BDOS 26: the record's place in memory
@@ -280,12 +286,14 @@ fall:   LD      D,H
         CALL    kbf             ; read or write it
         OR      A
         RET     NZ              ; it failed (a read: the end of the file)
-        LD      E,128           ; is there a ^Z in it?
-fa1:    LD      A,(HL)
+fa1:    LD      A,(HL)          ; is there a ^Z in it?
         CP      1Ah
         RET     Z               ; yes: HL -> the ^Z
         INC     HL
-        DEC     E
+; TRICK: PROG is a multiple of 128, so every record starts where the low
+; byte of the address is 00h or 80h: the two values that doubling makes 0.
+        LD      A,L
+        ADD     A,A
         JR      NZ,fa1
         JR      fall            ; no: HL is at the next record
 
@@ -310,7 +318,8 @@ rawk:   LD      A,0FFh
 
 ; G: run the program, with both stacks empty. (On into next.)
 crun:   LD      BC,PROG
-        LD      IY,RTOP         ; the return stack is empty
+        PUSH    BC              ; the return stack is empty: it starts where
+        POP     IY              ;   the program does (RTOP = PROG), and grows down
         LD      IX,next         ; for JP (IX)
 ; =============================================================================
 ;  The dispatch loop: read a character, sort it by range, and jump.
@@ -808,4 +817,6 @@ LBUF:   EQU     HPAGE*256+0FFh  ; BDOS 10's buffer: the most (the file's last
 LINE:   EQU     LBUF+2          ; the typed line, in the page after the file
 VARS:   EQU     (HPAGE+2)*256   ; letter cells: 82h-B5h A-Z, C2h-F5h a-z
 RTOP:   EQU     VARS+180h       ; the return stack: down from here (64 cells)
-PROG:   EQU     RTOP            ; the program text, then free memory
+PROG:   EQU     RTOP            ; the program text, then free memory. It must
+                                ;   stay RTOP (see crun) and a multiple of 128
+                                ;   (see fall)

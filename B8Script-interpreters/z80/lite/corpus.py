@@ -1,4 +1,4 @@
-"""What B8S Lite lacks, program by program: python3 corpus.py [--run [NAME...]]
+"""What B8S Lite lacks, program by program: python3 corpus.py [--run or --depth [NAME...]]
 
 Reads every .B8S in games/ and programs/ and counts the commands and forms
 that B8Script has and B8S Lite does not, the way the interpreter reads the
@@ -23,6 +23,10 @@ B8Script too). ref.py times n? as Lite does, by looks at the keyboard
 (run.py's LiteRef), so a seed taken from a key's timing is the same in all
 three. HEXDUMP and LEDIT call the BDOS, which ref.py can't: files() checks
 those on Lite and on the CP/M runners.
+
+--depth prints, for each or those named, the peak depths of the two stacks with
+those keys, and how much memory the program used above 680h, where its text
+starts on Lite (up to the last byte that isn't 0).
 """
 import os
 import sys
@@ -403,7 +407,29 @@ def confirm(only):
     return bad
 
 
+def depth(name, k):
+    """(The peaks of the data stack and the return stack, and the bytes from the
+    start of the text to the highest that isn't 0) in one run of a rewrite."""
+    from run import LiteRef
+    lite = open(os.path.join(LITEDIR, name), 'rb').read()
+    r = LiteRef(lite, k.lite if isinstance(k, Break) else k, idle=IDLE)
+    r.run(maxsteps=100_000_000)
+    return r.dpeak, r.peak, len(bytes(r.m[r.prog_at:]).rstrip(b'\0'))
+
+
+def depths(only):
+    kk = keys()
+    names = [n for n in rewrites() if n in kk and (not only or os.path.basename(n)[:-4] in only)]
+    with ProcessPoolExecutor() as pool:
+        runs = [(n, [pool.submit(depth, n, k) for k in kk[n]]) for n in names]
+        for n, rr in runs:
+            d, r, top = (max(x) for x in zip(*(f.result() for f in rr)))
+            print(f'{n}: data stack {d}, return stack {r}, {top} bytes of memory, to {0x680 + top - 1:04X}h', flush=True)
+
+
 if __name__ == '__main__':
+    if '--depth' in sys.argv:
+        sys.exit(depths(sys.argv[sys.argv.index('--depth') + 1:]))
     if '--run' in sys.argv:
         sys.exit(1 if confirm(sys.argv[sys.argv.index('--run') + 1:]) else 0)
     table([(name, len(t), scan(t), classify(scan(t))) for name, t in programs()])

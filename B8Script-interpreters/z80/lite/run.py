@@ -268,8 +268,8 @@ def run(text, keys=b'', limit=20_000_000, idle=None, echo=False, disk=None, tail
 
 
 class LiteRef(Ref):
-    """ref.py with the keys given as Lite takes them, and the peak depth of
-    the return stack kept.
+    """ref.py with the keys given as Lite takes them, and the peak depths of
+    the return stack (peak) and the data stack (dpeak) kept.
     0? looks until a key that is not 0 comes, as Lite's does. n? is timed as
     Lite times it: every ms of the wait is one look, so the key of the i-th
     look leaves n - i + 1 on top, and n looks with no key leave 0 0. A line
@@ -283,7 +283,7 @@ class LiteRef(Ref):
         self.lk = bytearray(keys)
         self.idle = idle
         self.wait0 = False
-        self.peak = 0
+        self.peak = self.dpeak = 0
         self.brk = brk and self.let + 2 * (ord(brk) - 0x41)
 
     def look(self):                                 # the break polls
@@ -325,3 +325,4 @@ class LiteRef(Ref):
     def step(self):
         super().step()
         self.peak = max(self.peak, len(self.rs))
+        self.dpeak = max(self.dpeak, len(self.ds))

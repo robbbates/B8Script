@@ -141,7 +141,7 @@ class Break:
 def keys():
     sys.path.insert(0, os.path.join(ROOT, 'B8Script-interpreters', 'testing'))
     from test_programs import HEX_IN, MON_IN, MON30_IN
-    from test_games import TESTS
+    from test_games import TESTS, IDOL_SAVES
     from test_tinybas import SESSIONS
     from test_b8scalc import ed, CALC_SHEET, CALC_SAVED
     from test_tweets import TESTS as TWEETS, blackjack, breakout_clear, kingdom, lightr, mash, maze, seeded, simon, WW
@@ -211,6 +211,9 @@ def keys():
         'games/DUNGEON.B8S': played('DUNGEON') + [b'\0' * 300 + b'x' + b'dsdsawpdwas' * 40 + b'qyxqn'],
         'games/INVADERS.B8S': played('INVADERS') + [b'\0' * 300 + b'4x3' + (b' ' + b'\0' * 30 + b',, ' + b'\0' * 25 + b'...') * 40 + b'\0' * 900 + b'x'],
         'games/NIBBLE.B8S': played('NIBBLE') + [b'\0' * 300 + b'42' + b'\0' * 1000 + b''.join(b'%c' % c + b'\0' * 400 for c in b'jikliJkljiiklLjk' * 14) + b'q' + b'\0' * 999 + b'n'],
+        'games/IDOL.B8S': played('IDOL') + [k for k, *_ in IDOL_SAVES] + [
+            b'\0' * n + b'xn?cms' + b'b7\rcs\rmx\rcss\rfrk1mb\r csw\ryssbsslbt1\rcsssss\rmlcspf$sm\rx\rk2v' * 6 + b'qyn' + b's\r' * 30 + b'qn'
+            for n in (300, 40000)],
         'games/MAZE3D.B8S': played('MAZE3D') + [b'\0' * 300 + b'x2' + b'iiJiiKliiliijiikj' * 9 + b'qxy1' + b'li' * 30 + b'qn'],
         'games/REVERSI.B8S': played('REVERSI') + [b'x' + b'\0' * 77 + b'yd3' + b'\0' * 30 + b'wwwaaa dddsm' + b'\0' * 3000 + b'e3f4 \rqn'],
         'games/WUMPUS.B8S': played('WUMPUS') + [

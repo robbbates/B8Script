@@ -27,10 +27,14 @@ big enough). Nothing open.
 - [lite-games](prompts/lite-games.md): Lite versions of as many hard programs as will go, TINYBAS first (Robb,
   2026-12-22).
 - [web-lite](prompts/web-lite.md): the web player's Lite mode, running the real LITE.COM on an emulated Z80 (Robb,
-  2026-12-22).
+  2026-12-22). On review: the page and `web/README.md` must say plainly that it is not a full Z80 or
+  CP/M, so nobody writes machine code (`` ` ``) for it expecting it to run (Robb).
 
 ## Later
 
+- **A general CP/M machine on the web player** (deferred, Robb, 2026-12-22): grow web-lite's Z80 and tiny CP/M
+  into a full Z80 core, the whole CP/M 2.2 BDOS, a CCP and disk images, so other `.COM` files (B8Script's CP/M
+  builds among them) run on the page.
 - **Small screens, the larger programs: on hold** (Robb, 2026-12-22: not worth it now; he may come back to it).
   BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D and IDOL stay 80 columns. The method is
   [prompts/fit32-common.md](prompts/fit32-common.md); the survey's proposals are in `experiments/small-screens/README.md`.
@@ -97,6 +101,7 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-22: **B8S Lite on real hardware** (Robb): `LITE.COM` ran FORM on his RC2014 under CP/M, as expected.
 - 2026-12-22: PR 186, **B8S Lite on real CP/M, and its corpus again** (a stage): run in z80pack's cpmsim, it
   behaved as the model says but for one bug (a failed `W` left its file open, so a later `W` kept failing; now
   closed, still 768 bytes; the model fixed too). The corpus is now 0 as is, 22 easy, 41 hard (was 0/12/51). `lite/`

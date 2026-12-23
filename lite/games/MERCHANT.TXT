@@ -1,0 +1,225 @@
+"MERCHANT for B8S Lite. Buy low, sail, sell high. You have 40 days.";
+"Each port makes one good cheaply and pays well for another.";
+
+"Rewritten for Lite from games/MERCHANT.TXT. Lite has no idle event ([3), so the word K";
+"looks for the key and stirs the random numbers itself. Lite has no console escapes:";
+"the strings hold the ANSI codes that B8Script's ANSI builds send instead, so the game";
+"needs an ANSI terminal. It has no heap (_), so the tables are in the free memory past";
+"the end of the text, and the main program is a word, D, run last. It has no \, so what";
+"\ skipped is the else of an if. Its divide takes no number below 0, so the random";
+"state's high byte is read from memory (see R).";
+
+"How the game works: you start in Lisbon with 500 ducats, a full 20 stores and an";
+"empty hold (30 units). There are three goods (Food, Spices, Luxuries) and five ports.";
+"Every port has its own prices for the goods. Buy a good where it is cheap, sail to a";
+"port where it sells dear, and sell it there. Sailing costs stores (one unit per unit";
+"of distance) and days. When day 40 is over, or you press q, the cargo is sold at the";
+"prices of the last port and you are told whether you made a profit over the 500";
+"ducats you began with, and asked whether to play again (y starts a new voyage; any";
+"other key ends).";
+"Keys at the main prompt: b buy, s sell, f stores, t travel, q quit.";
+
+
+"Variables";
+"  m ducats   f stores (most 20)   d day   p port (0-4)   s message to show";
+"     s is 0 or the address of a string. The next screen prints it once and clears it.";
+"  e  base prices (3 cells)   k  prices here (3 cells)   q  cargo (3 cells)";
+"  x  port positions (5 cells)   u g  port and good names, 8 bytes each";
+"  c key   n number typed   i j o t v w  scratch   r random state";
+
+"Data layout. The three goods are numbered 0 1 2 inside the program (Food, Spices,";
+"Luxuries) and 1 2 3 on the screen. e, k and q are 6-byte blocks: cell j (at";
+"address base + 2j) belongs to good j. x is a 10-byte block: cell j is the position of";
+"port j on a line (distance between two ports is the difference of their positions). u";
+"and g are strings of fixed 8-character names, so name j starts at address u + 8j (or";
+"g + 8j).";
+
+
+"Routines";
+
+"M: ( n d -- n mod d )  the division leaves quotient and remainder; the swap and";
+"   drop keep the remainder.";
+[M /%;]
+
+"R: ( n -- 0..n-1 )  a random number. r is a linear congruential generator: each call";
+"   sets r to r x 25173 + 13849 (the cell wraps at 16 bits). The low bits of such a";
+"   generator are poor, so the high byte of r is used: the AND with 255 keeps it";
+"   as 0-255, the swap puts n back on";
+"   top and M takes that modulo n. Stack, step by step: n, then n r, then n r' (r' is";
+"   stored), then n byte, then byte n. Exactly: for a state of 0 to 32767 this is its";
+"   high byte. Above that the state reads as negative and the division rounds toward";
+"   zero, so the byte comes out one more than the high byte (255 turning into 0)";
+"   unless the low byte is 0. It is still a number 0 to 255.";
+[R r@25173*13849+r! r1+, r,( r@0<- 0) 255& %M]
+
+"K: ( -- key )  wait for a key, adding 1 to r for every look that finds none, so the";
+"   random numbers depend on how long the player takes.";
+[K 0 1( ; 1?; :0=:( 1r^; 0))]
+
+"L: ( -- )  new line, CR then LF.";
+[L "/M/J"$]
+
+"A: ( n -- |n| )  absolute value. :0< tests a copy of n: if it is negative the block";
+"   negates n with ~ (the 0 before the bracket closes makes the block run once, not";
+"   repeat). Else n stays.";
+[A :0<( ~ 0)]
+
+"Y: ( n -- )  print n left-aligned in a field of 6 columns, so the table columns line";
+"   up. The number is printed first (dup, then #), then the spaces to pad are counted";
+"   in o. o starts at 5 and loses 1 for every extra digit: n above 9, above 99, above";
+"   999 and above 9999 each subtract 1 (the last test uses up n, the others work on a";
+"   copy). So a one-digit number is followed by 5 spaces, a four-digit number by 2,";
+"   and so on. The final do-while prints a space, takes 1 off o and repeats while o is";
+"   above 0.";
+[Y :# 5o! :9>( 1~o^; 0) :99>( 1~o^; 0) :999>( 1~o^; 0) 9999>( 1~o^; 0)
+   1( 32' 1~o^ 0>)]
+
+"Q: ( index names -- )  print the 8-character name number index from the string at";
+"   names. The address of the name is names + 8 x index. Then w counts 0 to 7: each";
+"   pass copies the address, adds w, fetches that byte and prints it. The address is";
+"   dropped at the end.";
+[Q %8*+ 0w! 1( :w@+,' 1w^ 8<) ;]
+
+"N: ( -- n )  read a number, digit by digit with echo, until Enter. n builds up in n:";
+"   each digit key (code 48 to 57, tested as above 47 and below 58) is echoed and then";
+"   n = n x 10 + (key - 48). Other keys (except Enter) are ignored and not echoed.";
+"   The loop goes on until the key is 13: 13- is nonzero for any other key.";
+[N 0n! 1( K :c! 47> c@58<&( c@' n@10*c@48-+n! 0) c@13-) n@]
+
+"H: ( -- n )  the number of cargo units aboard: the sum of the three cells at q. q@@";
+"   reads the first cell (q holds the address of the block, @ again fetches the cell).";
+[H q@@ q@2+@+ q@4+@+]
+
+"G: ( -- j )  ask for a good: the key 1 to 3 is echoed and turned into 0 to 2. If the";
+"   key is not one of them j becomes -1, and the word leaves j. Callers check for a";
+"   negative j. 49- is key minus 49 (the code of 1).";
+[G K :' 49- :j! 0< j@2>|( 1~j! 0) j@]
+
+"P: ( -- )  set the prices here, for the three goods. Each price is the base price of";
+"   the good times a percentage, divided by 100. The percentage is 60 plus a random 0";
+"   to 79; it is lowered by 30 for the good this port makes (the port number modulo 3)";
+"   and raised by 30 for the good it wants (the port number plus 1, modulo 3). The";
+"   first percent is kept on the stack while the two tests run and the 30- or 30+";
+"   changes it in place. j@2*e@+@ is base price j; the product is divided by 100, only";
+"   the quotient kept, and stored in cell j of k.";
+[P 0j! 1( 80R60+
+      p@3M j@=( 30- 0)
+      p@1+3M j@=( 30+ 0)
+      j@2*e@+@ * 100/; j@2*k@+! 1j^ 3<)]
+
+"S: ( -- )  show the screen: the status, the goods table, the ports table, any message";
+"   and the prompt. Everything is printed afresh after a clear screen and cursor home.";
+"   d is the day and f the stores. A slash in a string is";
+"   written as two slashes, so the strings with stores and hold show 20 and 30. The";
+"   hold goes on a line of its own, so that the screen is 32 columns wide.";
+[S "/[[H/[[JMERCHANT            Day "$ d@# " of 40/M/J/M/JDucats  "$ m@Y
+   "Stores "$ f@# "//20/M/JHold    "$ H# "//30/M/JYou are at "$ p@u@Q L L
+   "The goods table: for j = 0 to 2, print the number j+1, the name, the price here";
+   "(padded to 6 by Y) and the cargo aboard, one line each. A space follows the name, as";
+   "Luxuries fills all 8 characters.";
+   "   Good       Price  Aboard"$ L
+   0j! 1( "   "$ j@1+# ". "$ j@g@Q 32' j@2*k@+@Y j@2*q@+@# L 1j^ 3<) L
+   "The ports table: number, name and distance, which is the difference of the two";
+   "positions, made positive by A. The port you are at shows distance 0.";
+   "   Port      Distance"$ L
+   0j! 1( "   "$ j@1+# ". "$ j@u@Q j@2*x@+@ p@2*x@+@ - A# L 1j^ 5<) L
+   "If a message is waiting (s not 0), print it, start a new line and clear s.";
+   s@( s@$ L 0s! 0) L
+   "b buy  s sell  f stores/M/Jt travel  q quit: "$]
+
+"B: ( -- )  buy. Ask for a good (G), then for a quantity (N, limited to 30), work out";
+"   the cost t and check it. A bad good or a refusal does no more (an if-else);";
+"   a refusal also sets the message s for the next screen.";
+[B "Buy which good (1-3)? "$ G :j! 0<0=( L "How many? "$ N :v! 30>( 30v! 0) L
+      "t = quantity x price here. Guard 1: more than we have in ducats? The flag is";
+      "copied (:) so that one copy runs the block which sets the message and the other,";
+      "turned round by 0=, the block that holds the rest of B.";
+      v@j@2*k@+@* :t!
+      m@>:( "Not enough ducats."s! 0)0=(
+         "Guard 2: cargo now plus the new units above 30? The same again.";
+         H v@+ 30>:( "Not enough room in the hold."s! 0)0=(
+            "Pay, and add the units to cell j of the cargo.";
+            m@t@-m! j@2*q@+@ v@+ j@2*q@+! 0) 0) 0)]
+
+"C: ( -- )  sell. The same questions as B. Guard: selling more than the cargo of that";
+"   good? Then the ducats grow by quantity x price here and the cargo shrinks.";
+[C "Sell which good (1-3)? "$ G :j! 0<0=( L "How many? "$ N v! L
+      v@ j@2*q@+@ >:( "You don't have that many."s! 0)0=(
+         m@ v@j@2*k@+@*+ m! j@2*q@+@ v@- j@2*q@+! 0) 0)]
+
+"F: ( -- )  buy stores at 5 ducats a unit, as much as you can afford. t = room in the";
+"   stores (20 - f), v = what the ducats buy (m divided by 5). If v is less than t use";
+"   v. Then add t to the stores and pay 5 x t.";
+[F 20f@-t! m@5/;:v! t@<( v@t! 0) t@f^; m@t@5*-m! "Stores filled."s!]
+
+"E: ( -- )  something may happen on the way. t is a random number 0 to 9, so each";
+"   event has a chance of 1 in 10 and 7 in 10 nothing happens. 0: pirates halve each";
+"   cargo cell (the quotient of a division by 2, so odd units round down). 1: a wreck";
+"   gives 150 ducats. 2: a calm costs two days.";
+[E 10R :t!
+   0=( "Pirates took half your cargo!"s! 0j! 1( j@2*q@+@ 2/; j@2*q@+! 1j^ 3<) 0)
+   t@1=( "Salvaged a wreck: +150 ducats."s! 150m^; 0)
+   t@2=( "Becalmed: two days lost."s! 2d^; 0)]
+
+"T: ( -- )  travel. Ask for the port 1-5 (not echoed). j = port - 1. Leave at once if";
+"   it is not a port or it is the one we are on. t = distance = stores needed. Then a";
+"   guard on the stores, use them, add the days (distance divided by 3, plus 1),";
+"   arrive: p = j, new prices (P) and a chance of an event (E).";
+[T "To which port (1-5)? "$ K 49- j! L j@0< j@4>| j@p@=|0=(
+      j@2*x@+@ p@2*x@+@ - A :t!
+      f@>:( "Not enough stores."s! 0)0=(
+         f@t@-f! d@ t@3/;1+ + d! j@p! P E 0) 0)]
+
+"Main program";
+
+[D
+   "Start the random state at 0; K stirs it while it waits for a key.";
+   0r!
+   "Names: the strings hold 5 names of 8 characters, and 3 good names of 8 (blank";
+   "padded). Their addresses go to u and g.";
+   "Lisbon  Tunis   Genoa   Venice  Smyrna  "u!
+   "Food    Spices  Luxuries"g!
+   "The tables follow the end of the text: e is set there, then k, q and x.";
+   "Base prices of Food, Spices and Luxuries: 20, 60 and 200 ducats (block e).";
+   20e@! 60e@2+! 200e@4+!
+   "Blocks for the prices here (k) and the cargo (q).";
+   e@6+ :k! 6+ q!
+   "Port positions on a line: Lisbon 0, Tunis 3, Genoa 7, Venice 12, Smyrna 18 (block";
+   "x).";
+   q@6+ x! 0x@! 3x@2+! 7x@4+! 12x@6+! 18x@8+!
+   "The games, a loop: each pass is one voyage, and the loop goes on while the answer";
+   "  to Play again? is y.";
+   "Start: an empty hold, 500 ducats, 20 stores, day 1, at port 0, no message.";
+   1( 0q@! 0q@2+! 0q@4+!
+      500m! 20f! 1d! 0p! 0s!
+      "Title, wait for a key (the wait seeds r) and drop it; then set the first prices.";
+      "/[[H/[[JMERCHANT. Press a key to start."$ L K; P
+
+      "Main loop. Each turn: show the screen, read a key, echo it, and act on it with";
+      "the if blocks (98 b, 115 s, 102 f, 116 t). The loop goes on until the day is";
+      "above 40 or the key was q (113): the two flags are ORed and 0= negates them for";
+      "the do-while.";
+      1( S K :c! ' L
+         c@98=( B 0)
+         c@115=( C 0)
+         c@102=( F 0)
+         c@116=( T 0)
+         d@40> c@113=| 0=)
+
+      "The end. Clear the screen and say on which day it was.";
+      "/[[H/[[JGAME OVER on day "$ d@# L L
+      "Sell the whole cargo at the prices here: add q x k for each good to the ducats.";
+      0j! 1( j@2*q@+@ j@2*k@+@* m^; 1j^ 3<)
+      "Final ducats (m); then a profit message if above 500, or the other one if 500 or";
+      "less. Both tests are alternatives, so exactly one message is printed.";
+      "Your cargo sold for its value./M/JFinal ducats: "$ m@# L
+      m@500>( "Your profit is "$ m@500-# " ducats."$ 0)
+      m@501<( "You did not make a profit."$ 0) L
+
+      "Ask whether to play again: echo the key, and y (121) goes round for a new voyage.";
+      "  Any other key ends the program.";
+      L "Play again? (y//n) "$ K :' L 121=)]
+
+"The text ends here: block e starts 160 bytes past its last string (a CP/M file can run";
+"on 127 bytes past its text).";
+""160+e! D

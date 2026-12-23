@@ -137,8 +137,8 @@ Then: `bash build.sh && python3 tests.py && python3 edtests.py` (each prints `ba
 
 ## Size
 
-`LITE.COM` is 768 bytes, the hard limit, and 757 of them are used: 735 of code and 22 of dispatch table. Of the 11
-spare bytes, 4 are in the editor and 7 are just before the table's last piece.
+`LITE.COM` is 768 bytes, the hard limit, and 752 of them are used: 730 of code and 22 of dispatch table. Of the 16
+spare bytes, 9 are in the editor and 7 are just before the table's last piece.
 
 Memory: the typed line is in 400h-4FFh, the letters' cells are in 500h-5FFh, the return stack is 600h-67Fh, and the
 program text starts at 680h.

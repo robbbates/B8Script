@@ -55,7 +55,7 @@
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
 HPAGE:  EQU     3               ; the page of the table and its handlers
-SPAREF: EQU     4               ; spare bytes in the editor (see there)
+SPAREF: EQU     9               ; spare bytes in the editor (see there)
 
         ORG     100h
 
@@ -194,11 +194,17 @@ de1:    LD      A,(HL)
 ; everything from there to the end of the program moves up one place, each
 ; byte pushing the next along, the NUL last. Slow on a long program, but
 ; short.
+; TRICK: rdln comes back with HL -> the line's LF. The line starts at 0401h,
+; so the low byte of the LF's address is the line's length, its CR LF
+; counted. That is the count of characters to put in, and D keeps it: the
+; loop below leaves D alone, so no character is tested for being the LF.
 cins:   PUSH    HL
         CALL    rdln            ; BC -> the line; Z if it is empty
+        LD      D,L             ; the count (LD changes no flag)
         POP     HL
         RET     Z
 in1:    LD      A,(BC)          ; the next character of the line
+        INC     BC
         PUSH    HL
 in2:    LD      E,(HL)          ; the byte here waits in E,
         LD      (HL),A          ;   the one carried takes its place,
@@ -208,9 +214,7 @@ in2:    LD      E,(HL)          ; the byte here waits in E,
         JR      NZ,in2
         POP     HL
         INC     HL              ; the place for the next character
-        LD      A,(BC)
-        INC     BC
-        CP      10
+        DEC     D
         JR      NZ,in1          ; until the LF has gone in
         JR      cins            ; HL is now the place for the next line
 
@@ -221,11 +225,13 @@ clist:  LD      A,(HL)
         RET     Z               ; the end of the text
         CALL    rawk
         RET     NZ              ; a key
-        PUSH    HL
-        LD      H,B
-        LD      L,C
+; TRICK: PUSH BC then EX (SP),HL puts the number in HL and leaves the text
+; pointer on the stack in its place: one byte less than PUSH HL and a copy
+; of BC to HL.
+        PUSH    BC
+        EX      (SP),HL
         CALL    pdec            ; the line's number,
-        POP     HL
+        POP     HL              ; the text pointer again
         INC     BC
 ; TRICK: the loop prints first and fetches after, so the space goes out
 ; through the loop's own CALL putc. The loop ends with the LF fetched but
@@ -479,8 +485,7 @@ dg1:    LD      A,(BC)
 h_def:  LD      A,(BC)          ; the letter
         INC     BC              ; BC = the body's address
         ADD     A,A
-        LD      E,A
-        LD      D,VARS / 256    ; DE = the letter's cell
+        LD      E,A             ; DE = the letter's cell (D: see nx41)
         LD      A,C
         LD      (DE),A
         INC     E
@@ -513,7 +518,10 @@ skip:   LD      A,(BC)
         CP      33h             ; "[" - ")" + 1
 sk1:    CALL    Z,skip          ; "[": the same
         JR      skip
+; TRICK: both A-Z and "[" need the page of the letter cells in D, so it is
+; loaded once here, before they part, and not in each. (LD changes no flag.)
 nx41:   CP      '['
+        LD      D,VARS / 256
         JR      C,h_upper       ; A-Z
         JR      Z,h_def         ; [
         RRA                     ; left are ] (5Dh) and ` (60h); proper code:
@@ -561,9 +569,10 @@ cl1:    LD      A,(BC)
         JR      cl1
 ; The line read of "?" (see h_key). It is here, away from the rest, to fit
 ; the table's page: it must stay within a JR of h_key and of mu3.
+; TRICK: rdln comes back with HL -> the line's LF, in the same page as the
+; line's start, so only L needs loading to make HL = BC.
 ky2:    PUSH    BC              ; the IP waits on the stack
         CALL    rdln            ; BC -> the line
-        LD      H,B
         LD      L,C
         JR      mu3             ; POP BC, and next
 
@@ -575,9 +584,8 @@ ky2:    PUSH    BC              ; the IP waits on the stack
 ; return stack and brings TOS back.
 ; "enter" (see h_open) joins at hu1, with the IP pushed and not changed.
 h_upper:PUSH    BC
-        ADD     A,A             ; DE = the letter's cell
+        ADD     A,A             ; DE = the letter's cell (D: see nx41)
         LD      E,A
-        LD      D,VARS / 256
         LD      A,(DE)          ; the IP = the word's body
         LD      C,A
         INC     E

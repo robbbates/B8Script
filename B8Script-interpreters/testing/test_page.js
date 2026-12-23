@@ -64,9 +64,8 @@ async function runSrc(page, src) {
   await page.goto(URL);
   const n = await page.$$eval('#prog option', o => o.length);
   const count = d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.B8S')).length;
-  const lite = fs.readdirSync(path.join(ROOT, 'lite'), { recursive: true }).filter(f => f.endsWith('.B8S')).length;
-  const all = count('programs') + count('programs/small') + count('games') + count('games/tweet140') + count('games/tweet280') + lite;
-  ok(`the menu holds every program (${n} of ${all})`, n === all);                // programs, games, the tiny games, B8S Lite
+  const all = count('programs') + count('programs/small') + count('games') + count('games/tweet140') + count('games/tweet280');
+  ok(`the menu holds every program (${n} of ${all})`, n === all);                // programs, games, the tiny games
 
   await page.selectOption('#prog', 'programs/MANDEL.B8S');
   await page.click('#run');
@@ -297,6 +296,25 @@ async function runSrc(page, src) {
   ok('BREAKOUT runs and takes keys', /^Running/.test(await status(page)), await status(page));
   if (shots) await page.screenshot({ path: path.join(shots, 'desktop-breakout.png') });
   await page.keyboard.press('Control+c');
+
+  // Lite mode: its own list, its note, a program listed and run, and back again
+  // (web/test_lite_page.js tests the rest)
+  const seen = sel => page.$eval(sel, e => getComputedStyle(e).display !== 'none');
+  await page.click('#mode');
+  const lite = fs.readdirSync(path.join(ROOT, 'lite'), { recursive: true }).filter(f => f.endsWith('.B8S')).length;
+  const ln = await page.$$eval('#prog option', o => o.length);
+  ok(`Lite mode: the menu holds every Lite program and a new one (${ln} of ${lite + 1})`, ln === lite + 1);
+  ok('Lite mode: the note and the G button show, and Edit does not', await seen('#litenote') && await seen('#go') && !(await seen('#edit')));
+  await fits(page, 'Lite mode');
+  await page.selectOption('#prog', 'lite/games/tweet140/HILO.B8S');
+  await until(page, /Waiting for a line/);
+  ok('Lite mode: the note and the description hide while Lite runs', !(await seen('#litenote')) && !(await seen('#info')));
+  await page.click('#go');
+  await page.waitForFunction(() => document.getElementById('screen').textContent.includes('0-127, 7 tries. Key'), null, { timeout: 5000 });
+  ok('Lite mode: G runs HILO', true);
+  if (shots) await page.screenshot({ path: path.join(shots, 'desktop-lite.png') });
+  await page.click('#mode');
+  ok('and back in B8Script mode, the B8Script programs', (await page.$$eval('#prog option', o => o.length)) === n && !(await seen('#litenote')));
   ok('no errors in the page', errors.length === 0, errors.join(' | '));
   await page.close();
 

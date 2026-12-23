@@ -1,6 +1,6 @@
 """Builds b8script.html, the web player: template.html with b8s.js and every program
-in games/ (with tweet140/ and tweet280/) and programs/ (with small/) put inside it, so that the one file works on its own,
-opened from disk or from any web server.
+in games/ (with tweet140/ and tweet280/) and programs/ (with small/) put inside it, and B8S Lite (lite.js,
+LITE.COM and every program in lite/), so that the one file works on its own, opened from disk or from any web server.
 
 usage: build.py            write b8script.html
        build.py --check    only check that b8script.html is up to date
@@ -10,10 +10,12 @@ programs/README.md: the bold name, what it is, and how to play. Each program's
 NAME.TXT, its commented source, goes in too, for the Source button. The CP/M
 programs in programs/cpm/ are left out, as machine code can't run here.
 
-The last group is B8S Lite (experimental): the programs in lite/, Lite versions of
-programs in games/ and programs/ at the same paths. They run on the normal player.
-Each one's help is its original's, then its line from the table in lite/README.md."""
-import os, re, sys, json, html
+The page's Lite mode has a list of its own: whatever is in lite/, Lite versions of programs
+in games/ and programs/ at the same paths. Each one takes its original's group, tagline (with
+"(Lite)", unless TAG gives it one), help and keys, then its line from the table in
+lite/README.md. A new program in lite/ needs nothing here. LITE.COM goes in from
+B8Script-interpreters/z80/lite/, as built there."""
+import os, re, sys, json, html, base64
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -27,7 +29,8 @@ GROUPS = [
     ('Tiny games: 140 characters', 'games/tweet140', ('games/README.md', '### `tweet140/`')),
     ('Tiny games: 280 characters', 'games/tweet280', ('games/README.md', '### `tweet280/`')),
 ]
-LITE = ('B8S Lite (experimental)', 'lite')
+LITE = 'lite'                            # the folder of the Lite mode's programs
+LITECOM = os.path.join('B8Script-interpreters', 'z80', 'lite', 'LITE.COM')
 # The menu lists each group's programs in alphabetical order, these first
 FIRST = ['programs/TINYBAS.B8S']
 # where the README says more than a line can
@@ -37,7 +40,14 @@ HOW = {'programs/B8SCALC.B8S': 'i j k l move, Return edits the cell, /H is the h
        'programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a range, XXXX: hh hh '
                            'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.',
        'programs/small/MON30.B8S': 'XXXX shows 8 bytes, Return the next 8, XXXX.YYYY a range, XXXX: hh hh '
-                                   'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.'}
+                                   'stores bytes, ? is the help, Q quits. XXXXR (machine code) can\'t run here.',
+       # Lite mode has a Z80 of a sort
+       'lite/programs/MON.B8S': 'XXXX shows 16 bytes, Return the next 16, XXXX.YYYY a range, XXXX: hh hh '
+                                'stores bytes, ? is the help, Q quits. XXXXR runs machine code, but only with the '
+                                'Z80 instructions that LITE.COM uses.',
+       'lite/programs/small/MON30.B8S': 'XXXX shows 8 bytes, Return the next 8, XXXX.YYYY a range, XXXX: hh hh '
+                                        'stores bytes, ? is the help, Q quits. XXXXR runs machine code, but only with '
+                                        'the Z80 instructions that LITE.COM uses.'}
 
 # Each program's own keys, for the on-screen pad: (left side, right side), each a list of
 # rows; a key is a character, or Spc, Ret, Bs, Tab, Esc or Dot (the . key), and . is a gap. Rows follow the
@@ -197,70 +207,56 @@ TAG = {
     'games/tweet280/SNAKE.B8S': "grow; don't bite yourself",
     'games/tweet280/TICTAC.B8S': 'noughts and crosses, unbeatable',
     'games/tweet280/WORDY.B8S': 'guess the 5-letter word',
-    # B8S Lite: the original's tagline and (Lite), shortened where that would pass 32 characters
-    'lite/games/tweet140/HILO.B8S': 'guess a number (Lite)',
-    'lite/games/tweet140/HURKLE.B8S': 'find the Hurkle (Lite)',
+    # Lite programs whose original's tagline, with (Lite) after it, would pass 32 characters
     'lite/games/tweet140/LANDER.B8S': 'land on the moon (Lite)',
     'lite/games/tweet140/LIGHTS14.B8S': 'Lights Out (Lite)',
-    'lite/games/tweet140/NIM.B8S': "don't take the last stick (Lite)",
     'lite/games/tweet140/PIG.B8S': 'dice to 100 (Lite)',
-    'lite/games/tweet140/REFLEX.B8S': 'test your reaction time (Lite)',
     'lite/games/tweet140/RPS.B8S': 'rock paper scissors (Lite)',
-    'lite/games/tweet140/SIMON.B8S': 'repeat the digits (Lite)',
-    'lite/games/tweet140/SKI.B8S': 'slalom between the poles (Lite)',
-    'lite/games/tweet280/BLACKJCK.B8S': 'beat the dealer to 21 (Lite)',
-    'lite/games/tweet280/BRKOUT28.B8S': 'knock out the bricks (Lite)',
     'lite/games/tweet280/CHOMP.B8S': "don't eat the poison (Lite)",
-    'lite/games/tweet280/COPTER.B8S': 'fly down a cave (Lite)',
-    'lite/games/tweet280/HANGMN28.B8S': 'hangman, computer words (Lite)',
     'lite/games/tweet280/KINGDOM.B8S': 'rule for ten years (Lite)',
-    'lite/games/tweet280/MASTER28.B8S': 'Mastermind with pegs (Lite)',
-    'lite/games/tweet280/MAZE.B8S': 'find the way out (Lite)',
     'lite/games/tweet280/NIM357.B8S': 'take the last stick (Lite)',
-    'lite/games/tweet280/REVERSE.B8S': 'sort 1-9 by reversing (Lite)',
     'lite/games/tweet280/TICTAC.B8S': 'tic-tac-toe, unbeatable (Lite)',
-    'lite/games/tweet280/WORDY.B8S': 'guess the 5-letter word (Lite)',
     'lite/programs/FORM.B8S': 'a settings dialog (Lite)',
-    'lite/programs/HEXLOAD.B8S': 'an Intel HEX loader (Lite)',
     'lite/programs/MANDEL.B8S': 'the Mandelbrot set (Lite)',
     'lite/programs/MON.B8S': 'a memory monitor (Lite)',
-    'lite/programs/PI.B8S': 'the digits of pi (Lite)',
     'lite/programs/SIEVE.B8S': "BYTE's prime sieve (Lite)",
     'lite/programs/small/MANDEL31.B8S': 'the Mandelbrot set, 31x11 (Lite)',
-    'lite/programs/small/MON30.B8S': 'MON, 8 bytes a line (Lite)',
 }
 
 
 def item(folder, f, rows, orig=None, note=''):
-    """The menu entry for folder/f. A Lite program (orig, its original's id) takes its original's help and keys."""
+    """The menu entry for folder/f. A Lite program takes the tagline, help and keys of orig, its original's id."""
     pid = f'{folder}/{f}'
     title, what, how = rows.get(f, ('', '', ''))
-    how = HOW.get(orig or pid, how)
+    how = HOW.get(pid) or HOW.get(orig, how)
     info = (md(what) + (' <i>' + md(how) + '</i>' if how else '')) if what else ''
     if note:
-        info += ' <b>B8S Lite:</b> ' + md(note.replace('\\|', '|'))
+        info += ' <b>Changed for Lite:</b> ' + md(note.replace('\\|', '|'))
     src = open(os.path.join(ROOT, folder, f), 'rb').read().decode('latin-1')
     t = os.path.join(ROOT, folder, f[:-4] + '.TXT')         # the commented source, for Source
     txt = open(t, 'rb').read().decode('latin-1') if os.path.exists(t) else ''
-    return dict(id=pid, name=f[:-4] + ' — ' + TAG.get(pid, title or ''), file=f, info=info, src=src, txt=txt,
+    tag = TAG.get(pid) or (TAG[orig] + ' (Lite)' if orig in TAG else title or 'for Lite')
+    return dict(id=pid, name=f[:-4] + ' — ' + tag, file=f, info=info.strip(), src=src, txt=txt,
                 keys=KEYS.get(orig or pid, ([], [])))
 
 
 def lite():
-    """The B8S Lite group: every .B8S under lite/, each with its line from lite/README.md's table."""
-    name, top = LITE
-    notes = dict(re.findall(r'^\| `(.+?\.B8S)` \| (.*) \|$', open(os.path.join(ROOT, top, 'README.md'),
+    """The Lite mode's list: a new program, then every .B8S under lite/, in its original's group."""
+    notes = dict(re.findall(r'^\| `(.+?\.B8S)` \| (.*) \|$', open(os.path.join(ROOT, LITE, 'README.md'),
                                                                  encoding='utf-8').read(), re.M))
-    tables = {folder: table(readme, heading) for _, folder, (readme, heading) in GROUPS}
-    items = []
-    for d, _, fs in sorted(os.walk(os.path.join(ROOT, top))):
-        folder = os.path.relpath(d, ROOT).replace(os.sep, '/')
-        for f in sorted(fs):
-            if f.endswith('.B8S'):
-                orig = folder[len(top) + 1:] + '/' + f
-                assert orig in notes, ('give this a line in lite/README.md:', orig)
-                items.append(item(folder, f, tables.get(orig.rsplit('/', 1)[0], {}), orig, notes[orig]))
-    return dict(group=name, items=items)
+    known = {folder: (name, table(readme, heading)) for name, folder, (readme, heading) in GROUPS}
+    new = dict(id='lite:new', name='New program', src='', info='An empty program: <b>I</b> and Return, type its '
+               'lines, an empty line ends them. <b>G</b> runs it, <b>W</b> writes it.')
+    groups = [dict(group='New', items=[new])]
+    # the folders in GROUPS' order, then any other
+    folders = [d for d, _, fs in os.walk(os.path.join(ROOT, LITE)) if any(f.endswith('.B8S') for f in fs)]
+    folders = {os.path.relpath(d, os.path.join(ROOT, LITE)).replace(os.sep, '/') for d in folders}
+    for d in [d for d in known if d in folders] + sorted(folders - set(known)):
+        name, rows = known.get(d, (d, {}))
+        files = sorted(f for f in os.listdir(os.path.join(ROOT, LITE, d)) if f.endswith('.B8S'))
+        groups.append(dict(group=name, items=[item(f'{LITE}/{d}', f, rows, f'{d}/{f}', notes.get(f'{d}/{f}', ''))
+                                              for f in files]))
+    return groups
 
 
 def build():
@@ -272,18 +268,27 @@ def build():
         order = [f for f in first if f in files] + [f for f in files if f not in first]
         items = [item(folder, f, rows) for f in order]
         groups.append(dict(group=name, items=items))
-    groups.append(lite())
-    page = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
-    core = open(os.path.join(HERE, 'b8s.js'), encoding='utf-8').read()
-    progs = json.dumps(groups, ensure_ascii=True, separators=(',', ':')).replace('</', '<\\/')
-    assert '</script' not in core.lower()
-    missing = set(KEYS) - {it['id'] for g in groups for it in g['items']}
-    assert not missing, missing
-    untagged = {it['id'] for g in groups for it in g['items']} - set(TAG)
-    assert not untagged, ('give these a tagline in TAG:', untagged)
+    ids = {it['id'] for g in groups for it in g['items']}
+    assert set(KEYS) <= ids, set(KEYS) - ids
+    assert ids <= set(TAG), ('give these a tagline in TAG:', ids - set(TAG))
     long = [t for t in TAG.values() if len(t) > 32]
     assert not long, ('taglines over 32 characters:', long)
-    return page.replace('/*PROGRAMS*/', progs, 1).replace('/*CORE*/', core, 1)
+    com = base64.b64encode(open(os.path.join(ROOT, LITECOM), 'rb').read()).decode()
+    page = read('template.html')
+    for mark, text in [('/*PROGRAMS*/', data(groups)), ('/*LITE*/', data(dict(com=com, groups=lite()))),
+                       ('/*CORE*/', read('b8s.js')), ('/*LITECORE*/', read('lite.js'))]:
+        assert '</script' not in text.lower()
+        page = page.replace(mark, text, 1)
+    return page
+
+
+def read(name):
+    return open(os.path.join(HERE, name), encoding='utf-8').read()
+
+
+def data(value):
+    """value as JSON to put in a <script>."""
+    return json.dumps(value, ensure_ascii=True, separators=(',', ':')).replace('</', '<\\/')
 
 
 if __name__ == '__main__':

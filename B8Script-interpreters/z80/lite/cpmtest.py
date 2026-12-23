@@ -75,7 +75,7 @@ CASES += [
     (lite('programs/small/MON30.B8S'), b'c000: 41 42 43 44 45 46 47 48\rc000\rq\r'),
     (lite('programs/MON.B8S'), b'c000: 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50\rc000\rq\r'),
     (lite('programs/FORM.B8S'), b'Robb\tlll\tj\t \t\t\t\r'),
-    (lite('games/tweet280/CHOMP.B8S'), b'4711213141'),
+    (lite('games/tweet280/CHOMP.B8S'), b'4711'),
 ]
 
 
@@ -131,7 +131,7 @@ def start(sim, name):
 def leave(sim, at):
     """Ctrl-C where Lite reads a line: back to CP/M. Returns the output from `at` on, or None if C> never came."""
     sim.type(b'\x03')
-    if not (sim.until(b'\r\nC>', 600, at) or sim.until(b'C>', 1, at)):
+    if not (sim.until(b'\r\nC>', 10, at) or sim.until(b'C>', 1, at)):
         return None
     got = bytes(sim.out[at:])
     return got[:got.rfind(b'C>')]

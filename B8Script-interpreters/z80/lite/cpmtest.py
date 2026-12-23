@@ -1,13 +1,18 @@
 """Run B8S Lite on real CP/M 2.2, in z80pack's cpmsim: python3 cpmtest.py
 
-Three parts (name some to run only those), each compared with run.py's model of CP/M (what tests.py and
-edtests.py use), byte for byte:
+Four parts (name some to run only those). The first three are compared with run.py's model of CP/M (what tests.py
+and edtests.py use), byte for byte:
 
   programs  small programs, and programs from lite/ (top level): their output
             with the same keys. A program whose random numbers come from a
-            key's timing can't be compared, so none of those is here.
+            key's timing can't be compared, so none of those is here as it is:
+            unseeded() takes the count out of a game's waiting word.
   editor    sessions at the menu: what is printed, and the file that W leaves.
   full      the same on a full disk and on one with a full directory.
+  files     lite/'s HEXDUMP and LEDIT, with test_cpm.py's cases (but those at
+            the limits of memory and those with a Ctrl-C): the output, less its
+            empty lines, and the file left behind are compared with
+            test_cpm.py's model of the two programs, as corpus.py does.
 
 Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
 CP/M boot disk, LITE.COM goes on B, the programs on C, and each is started as
@@ -21,6 +26,7 @@ z80pack folder.
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 
@@ -76,6 +82,27 @@ CASES += [
     (lite('programs/MON.B8S'), b'c000: 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50\rc000\rq\r'),
     (lite('programs/FORM.B8S'), b'Robb\tlll\tj\t \t\t\t\r'),
     (lite('games/tweet280/CHOMP.B8S'), b'4711'),
+]
+
+
+def unseeded(name):
+    """A game from lite/ whose word K counts its looks at the keyboard into r, its random state. Here the count
+    is taken out, so r starts at 0 and the game is the same however long a key takes."""
+    text, count = lite(name), '(1r^;0)'
+    assert text.count(count) == 1, name
+    return text.replace(count, '(0)')
+
+
+# The larger programs. TINYBAS looks at the keyboard at the end of each line it runs, where a key is lost: a NUL is a
+# look with no key, for the model, whose keys are all there from the start. (CP/M has 0.3 s before the next key.)
+CASES += [
+    (lite('programs/TINYBAS.B8S'),
+     b'10 FOR I=1 TO 5\r20 PRINT I,I*I;" ";I/2\r30 NEXT I\r15 REM\r15\rLIST\rRUN\r' + b'\0' * 400 +
+     b'PRINT -7/2,(1+2)*3\rGOTO 99\r\x03'),
+    (unseeded('games/MINES.B8S'), b'x dddd wwww aaa f sss s f dds dds qn'),
+    (unseeded('games/WUMPUS.B8S'), b'yxm2\rm5\rs5\r1\r2\rm8\rm99\rm1\r\x03'),
+    (unseeded('games/MERCHANT.B8S'), b'xb19\rt2s19\rb299\rt3s29\rqn'),
+    (unseeded('games/CONNECT4.B8S'), b'x4433589112\x03'),
 ]
 
 
@@ -150,7 +177,7 @@ def programs():
         sim.type(b'G\r')                          # G and Return at the menu: run it
         sim.until(b'G\r\n', 10, mark)             # BDOS 10 echoes the G and the CR; Lite adds the LF
         at = sim.out.index(b'G\r\n', mark) + 3
-        for k in keys:
+        for k in keys.replace(b'\0', b''):
             time.sleep(0.3)
             sim.pump(0.05)
             sim.type(bytes([k]))
@@ -195,13 +222,61 @@ def editor(cases, others=(), **limits):
     return bad
 
 
+def files():
+    """HEXDUMP and LEDIT with a file on the command line, or a name typed."""
+    import test_cpm
+    names = [n for n, _, _ in test_cpm.PROGRAMS]
+    sim, c = boot((n + '.B8S', lite(f'programs/cpm/{n}.B8S').encode('latin1')) for n in names)
+    bad = 0
+
+    def whole(b):
+        return b and b + b'\x1a' * (-len(b) % 128)
+    for name, cases, model in test_cpm.PROGRAMS:
+        for what, data, typed, keys in cases:
+            if callable(data) or b'\x03' in keys or 'longer than 127' in what:
+                continue
+            for f in ('F.DAT', 'F.$$$'):
+                subprocess.run(['cpmrm', '-f', cpmsim.FMT, c, '0:' + f], capture_output=True)
+            if data is not None:
+                cpmsim.put(c, 'F.DAT', whole(data))
+            mark = len(sim.out)
+            sim.type(b'\x03')                     # CP/M reads the disk's directory again
+            sim.until(b'C>', 10, mark)
+            mark = start(sim, f'{name}.B8S' + ('' if typed else ' F.DAT'))
+            sim.type(b'G\r')
+            sim.until(b'G\r\n', 10, mark)
+            at = sim.out.index(b'G\r\n', mark) + 3
+            sim.settle(0.5)
+            if typed:                            # a name typed in lower case, with a drive, where the case has one
+                sim.type((b'c:f.dat' if typed.startswith(b'a:test') else typed) + b'\r')
+                sim.settle(0.5)
+            for k in re.findall(rb'[^\r]*\r|[^\r]+', keys) if name == 'LEDIT' else [bytes([k]) for k in keys]:
+                sim.type(k)                      # LEDIT's keys a line at a time, HEXDUMP's one by one
+                sim.settle(0.3)
+            sim.settle(0.6)
+            got = leave(sim, at)
+            left = cpmsim.get(c, 'F.DAT')
+            want, after = model(data, keys, typed, None)
+
+            def lines(b):
+                return [ln for ln in b.replace(b'\r', b'').split(b'\n') if ln]
+            want = lines(want.replace(b'a:test.dat', b'c:f.dat')) + [b'^C']
+            ok = got is not None and lines(got) == want and whole(left) == whole(after) and not cpmsim.get(c, 'F.$$$')
+            bad += not ok
+            print(('ok  ' if ok else 'BAD ') + f'{name} {what}', flush=True)
+            if not ok:
+                print('   got ', got, '\n   want', want)
+    sim.close()
+    return bad
+
+
 def full():
     # 241 blocks of 1 KB, less four; and 64 directory entries
     return (editor(FULLDISK, [('FILL.DAT', b'x' * 237 * 1024)], maxrecs=32) +
             editor(FULLDIR, [(f'F{i}.X', b'x') for i in range(64)], maxfiles=0))
 
 
-PARTS = {'programs': programs, 'editor': lambda: editor(EDITOR), 'full': full}
+PARTS = {'programs': programs, 'editor': lambda: editor(EDITOR), 'full': full, 'files': files}
 
 
 def main():

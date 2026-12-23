@@ -29,7 +29,7 @@ That's the entire language.
 **[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of fifty games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-five that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
 
 **B8S Lite (experimental): a 768-byte interpreter for a subset of B8Script, with a line editor, Z80 CP/M.** Every Lite program also runs
-unchanged on B8Script, and 23 of the games and programs have Lite versions, which the web player runs in its Lite mode. See
+unchanged on B8Script, and 61 of the games and programs have Lite versions, which the web player runs in its Lite mode. See
 [the interpreter](B8Script-interpreters/z80/lite/README.md) and [its programs](lite/).
 
 ## What B8Script is, and why it exists
@@ -78,7 +78,7 @@ issue or a discussion here.
 | [`web/`](web/) | The web player: [`b8script.html`](web/b8script.html) runs B8Script and every game and program in a browser, on a computer or a phone, and B8S Lite in a mode of its own. [Play it online](https://robbbates.github.io/B8Script/web/b8script.html), or download the one file and open it |
 | [`games/`](games/) | Fifty games, from Star Trek and Klondike to twenty-five that each fit in a tweet. Its README says how to run and play each one, and has two short games to read |
 | [`programs/`](programs/) | Programs that aren't games: Tiny BASIC, B8SCALC (a spreadsheet whose formulas are B8Script), a memory monitor, the BYTE sieve benchmark, the digits of pi and the Mandelbrot set, copies of the monitor and the Mandelbrot set for a 32-column screen, and for CP/M a file viewer and a line editor. Its README also has short example programs |
-| [`lite/`](lite/) | Lite versions of 30 games and programs, for B8S Lite, at the same paths as their originals, with a line each on what changed |
+| [`lite/`](lite/) | Lite versions of 61 games and programs, for B8S Lite, at the same paths as their originals, with a line each on what changed |
 | [`experiments/`](experiments/) | Proofs of concept and studies that aren't ready for general use, such as a survey of how the programs fit small screens |
 | [`B8Script-interpreters/testing/`](B8Script-interpreters/testing/) | The reference interpreter, the test suite and emulator harnesses, which also run the games |
 | [`docs/programs/`](docs/programs/) | How the bigger programs work, from above: the idea, how the parts fit, the tricks |

@@ -25,8 +25,6 @@ big enough). Nothing open.
 - [speed-ratios](prompts/speed-ratios.md): re-measure the speed ratios (Known).
 - [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22), then Lite's layout tricks
   applied to the Z80 source, at least enough to pay for it (Robb, 2026-12-23).
-- [lite-games](prompts/lite-games.md): Lite versions of as many hard programs as will go, TINYBAS first (Robb,
-  2026-12-22).
 
 ## Later
 
@@ -99,6 +97,11 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-23: PR 191, **61 of the 63 programs on B8S Lite** (a stage): Lite versions of 31 more, TINYBAS first
+  (Esc stops a running BASIC program), B8SCALC (no error event: errors found by what a formula leaves), IDOL and
+  every full-size game; HEXDUMP and LEDIT with their machine code from hex strings. Left out: CHESS (no free word or
+  variable), EVENTS (a tour of the events). `corpus.py --depth` measures stacks. Open: the web player's tiny CP/M
+  lacks BDOS 23, 33 and 35, so HEXDUMP and LEDIT don't work in the page yet.
 - 2026-12-23: PR 189, **The web player's Lite mode** (a stage): a Lite button opens a mode of its own, with its own
   list (whatever is in `lite/`), running the real `LITE.COM` on a Z80 and tiny CP/M in JavaScript (`web/lite.js`,
   ported from `run.py`, 7.3728 MHz held to real time) with a disk in memory; `W`, Save file, Open, New program. It

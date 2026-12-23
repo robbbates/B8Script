@@ -137,7 +137,7 @@ Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
   (see `cpmsim.py`), and compares them with `run.py`'s model.
 - `corpus.py` counts what each program in `games/` and `programs/` uses that Lite lacks; `CORPUS.md` has the result.
   The programs rewritten for Lite are in the top-level [`lite/`](../../../lite/), at the same paths as their originals;
-  `corpus.py --run` checks each against its original on `ref.py`.
+  `corpus.py --run` checks each against its original on `ref.py`, and `--depth` measures their stacks and memory.
 
 Setup: `npm i -g asm80` and `pip install z80` (add `--break-system-packages` if pip asks).
 Then: `bash build.sh && python3 tests.py && python3 edtests.py` (each prints `bad: 0` when all pass; `-v` lists them).

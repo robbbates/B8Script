@@ -5,7 +5,8 @@ the CCP leaves it, and a Disk of files (each a whole number of 128-byte
 records, the last padded with ^Z, as CP/M text files are).
 BDOS calls modelled: 6 (console out; with E = FFh, a key or 0), 10 (read a
 line), 15 (open), 16 (close), 19 (delete), 20 and 21 (read and write a
-record), 22 (make), 26 (set the DMA address).
+record), 22 (make), 23 (rename), 26 (set the DMA address), 33 (read the record
+of a number), 35 (a file's size in records).
 
 session(lines, ...) types lines at the editor's menu; run(text, keys) runs
 one program (G) and returns (output, how it ended, TOS, the cell under TOS).
@@ -73,7 +74,7 @@ class Disk:
 
 
 def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=None, fill=0,
-            echo=False):
+            echo=False, tail=None):
     """Start LITE.COM with `name` on the command line and type `lines` at its
     editor: each is what is typed before Return (bytes). keys are for the key
     checks (BDOS 6), as in run().
@@ -82,7 +83,8 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     is left there, it is the keys up to the next CR (no editing keys in it).
     echo: BDOS 10 echoes the line, as CP/M's does; without it, only the CR it
     ends with is printed. fill: the byte the rest of memory starts with (real
-    CP/M memory is not cleared).
+    CP/M memory is not cleared). tail: what follows LITE on the
+    command line, put at 0080h as CP/M does, for a program that reads it.
     Returns (output, how it ended, end): end.disk is the disk, end.m the
     machine, and end.tos and end.nos the top two cells of the data stack as
     the last program left them (read when it came back to the menu)."""
@@ -94,6 +96,8 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     mem[0x5C:0x68] = b'\0' + Disk.key(name)       # the CCP's FCB: the name,
     mem[0x6B] = 6                                 #   a record count it left behind,
     mem[0x6C:0x78] = b'\0' + b' ' * 11            #   and a second, empty name
+    if tail:
+        mem[0x80:0x82 + len(tail)] = bytes([len(tail)]) + tail.encode('latin1') + b'\0'
     for i, b in enumerate(mem):
         m.memory[i] = b
     disk = disk if disk is not None else Disk()
@@ -214,12 +218,35 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
                 disk.files[k] = bytearray()
                 disk.open.add(k)
                 m.a = 0
+        elif c == 23:                   # rename: the new name is at FCB + 16
+            a, k = fcb()
+            new = bytes(m.memory[a + 17 + i] & 0x7F for i in range(11))
+            assert new not in disk.files, 'rename: the new name is there already'
+            m.a = 0 if k in disk.files else 0xFF
+            if k in disk.files:
+                disk.files[new] = disk.files.pop(k)
         elif c == 26:
             dma = m.de
+        elif c in (33, 35):             # the record number is at FCB + 33, 3 bytes
+            a, k = fcb()
+            d = disk.files.get(k, b'')
+            if c == 35:
+                n = len(d) // 128
+                for i in range(3):
+                    m.memory[a + 33 + i] = n >> 8 * i & 255
+                m.a = 0 if k in disk.files else 0xFF
+            else:
+                r = m.memory[a + 33] | m.memory[a + 34] << 8 | m.memory[a + 35] << 16
+                rec = d[r * 128:r * 128 + 128]
+                for i, b in enumerate(rec):
+                    m.memory[dma + i] = b
+                m.a = 0 if rec else 1
         else:
             how = 'BDOS %d' % c
             break
         m.bc = m.de = m.hl = 0xA5A5     # a real BDOS call keeps none of BC, DE and HL
+        if c >= 15:                     # a file call's answer is in HL too
+            m.hl = m.a
         sp = m.sp                       # return from the BDOS call
         m.pc = m.memory[sp] | m.memory[sp + 1] << 8
         m.sp = sp + 2
@@ -238,23 +265,26 @@ def run(text, keys=b'', limit=20_000_000, idle=None, echo=False):
 
 
 class LiteRef(Ref):
-    """ref.py with the keys given as Lite takes them, and the peak depth of
-    the return stack kept.
+    """ref.py with the keys given as Lite takes them, and the peak depths of
+    the return stack (peak) and the data stack (dpeak) kept.
     0? looks until a key that is not 0 comes, as Lite's does. n? is timed as
     Lite times it: every ms of the wait is one look, so the key of the i-th
     look leaves n - i + 1 on top, and n looks with no key leave 0 0. A line
     for n~? is its characters and a CR in the keys; a new line is printed
-    after it, as Lite prints one. idle is as run()'s."""
+    after it, as Lite prints one. idle is as run()'s. brk: a variable's
+    letter; while it isn't 0, a Ctrl-C next in the keys is found by the break
+    polls (B8Script's; Lite has none), as if pressed while the program runs."""
 
-    def __init__(self, prog, keys, idle=None):
+    def __init__(self, prog, keys, idle=None, brk=None):
         super().__init__(prog, filepad=True)       # a CP/M file: ^Z-padded
         self.lk = bytearray(keys)
         self.idle = idle
         self.wait0 = False
-        self.peak = 0
+        self.peak = self.dpeak = 0
+        self.brk = brk and self.let + 2 * (ord(brk) - 0x41)
 
-    def look(self):
-        return 0                                    # the break polls
+    def look(self):                                 # the break polls
+        return self.lk.pop(0) if self.brk and self.lk[:1] == b'\x03' and self.r(self.brk) else 0
 
     def key_cmd(self):
         self.wait0 = bool(self.ds) and self.ds[-1] == 0
@@ -292,3 +322,4 @@ class LiteRef(Ref):
     def step(self):
         super().step()
         self.peak = max(self.peak, len(self.rs))
+        self.dpeak = max(self.dpeak, len(self.ds))

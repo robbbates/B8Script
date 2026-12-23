@@ -6,7 +6,8 @@ as their originals.
 
 - **as is**: none of the forms Lite lacks; it should run on Lite unchanged.
 - **easy**: only forms with a direct emulation in Lite (below).
-- **hard**: a form with none: a console escape, an event, a hex load.
+- **hard**: a form with none: a console escape, an event, a hex load. Most of these are rewritten too, with stand-ins
+  (The hard ones, below).
 
 The counts are of uses in the text, read as the interpreter reads it (strings are stepped over; only their escapes
 count). A `/` with an operand below 0 is missing from Lite too, but the text can't show it: Dividing, below, says
@@ -52,6 +53,12 @@ that do each need less than the README's D word:
 - **MANDEL and MANDEL31** divide a product by 64: `:0<( ~64/;~ 0)( 64/; 0)`. The product is never −32768.
 - **KINGDOM** divides the grain fed by 20. A number typed past 32767 wraps below 0; `:0>( 20/; 0)` leaves it as it
   is there, and below 0 is Overthrown either way. (The original lets −19 to −1 pass when one person is left.)
+- **The same high byte** in 23 of the larger games (their word R), written as in the first point, and in SNAKE, where a
+  divide by 64 of the low 15 bits is corrected the same way.
+- **REVERSI, IDOL, TINYBAS and B8SCALC** divide numbers of either sign: they divide the sizes and work out the sign, as
+  the README's D word does. In B8SCALC that is the word R, which notes a divisor of 0 too, and every `/` of a formula
+  is run as R.
+- **HOPPER** divides its frame count, which passes 32767 in time, by its low 15 bits.
 - **TICTAC** halves a power of 2 that is −32768 for the key `?`: `:32767&2/; % 0< 49152& +` halves the low 15 bits
   with `/` and puts the −16384 back.
 
@@ -121,8 +128,8 @@ that do each need less than the README's D word:
 | programs/cpm/HEXDUMP.B8S | 885 | hard | 4 | 6 | 2 | 4 |  | 5 |  | 1 |
 | programs/cpm/LEDIT.B8S | 1949 | hard | 20 | 14 |  | 7 |  |  | 1 | 7 |
 
-63 programs: 0 as is, 22 easy, 41 hard, by the forms they use. Of the hard ones, 8 are rewritten anyway (see The
-rewrites), so 30 of the 63 run on Lite.
+63 programs: 0 as is, 22 easy, 41 hard, by the forms they use. Of the hard ones, 39 are rewritten anyway (see The
+rewrites), so 61 of the 63 run on Lite: all but CHESS and EVENTS.
 
 | Hard form | Programs using it | Hard only because of it |
 |---|--:|---|
@@ -132,12 +139,23 @@ rewrites), so 30 of the 63 run on Lite.
 
 ## The rewrites
 
-[`lite/`](../../../lite/) holds 30 programs rewritten for Lite: the 22 easy ones and 8 of the hard ones. Each `.TXT`
+[`lite/`](../../../lite/) holds 61 programs rewritten for Lite: the 22 easy ones and 39 of the hard ones. Each `.TXT`
 is its original with only what Lite lacks changed, and each `.B8S` is made from it with `b8strip.py`.
 
 `python3 corpus.py --run` checks them. A rewrite must have none of the forms Lite lacks, and print what the original
 prints on `ref.py` with the same keys (the B8Script test suites' keys, and a few more), both run on Lite and run on
-`ref.py` itself, so that it runs on B8Script too. All 30 do.
+`ref.py` itself, so that it runs on B8Script too. All do, but for three that are checked another way:
+
+- **HEXDUMP and LEDIT** call the BDOS with machine code, which `ref.py` can't run. They are run on Lite and on the three
+  Z80 CP/M runners, and what they print and the file they leave are compared with `test_cpm.py`'s model of each.
+- **TINYBAS** is stopped by Esc and the original by Ctrl-C, so each gets its own key there.
+
+What a rewrite no longer does as its original did, program by program, is in
+[`lite/README.md`](../../../lite/README.md#where-a-lite-version-differs). The keys leave those things out: B8SCALC's
+help, a formula that names R and one that never ends, a Ctrl-C at a wait, a typed line longer than the original takes.
+
+`cpmtest.py` runs TINYBAS, MINES, WUMPUS, MERCHANT, CONNECT4, HEXDUMP, LEDIT and 13 of the small ones on CP/M 2.2 as
+well.
 
 **Programs that depend on time** (every one with an `n?`: a seed, a pause, a frame) are compared by looks at the
 keyboard, not by the clock. On Lite each ms of an `n?` is one look, so `ref.py` is run here with the same rule
@@ -173,6 +191,22 @@ else that changed.
 | LIGHTS14, SIMON | 138 → 168, 139 → 153 | the console escapes as ANSI codes; `\` (LIGHTS14); `/;` and the state's high byte (SIMON) |
 | BRKOUT28, CHOMP, MAZE | 279 → 322, 277 → 296, 271 → 335 | the console escapes as ANSI codes; `_`; `/s` (BRKOUT28); `\` and `/;` (CHOMP); the state's top four bits (MAZE) |
 | FORM | 1049 → 1139 | the console escapes as ANSI codes; `\`, `/;`, `_`, 14 blocks with `[` and a space |
+| CONNECT4, HANGMAN, MASTER | 744 → 791, 1212 → 1272, 594 → 658 | the console escapes as ANSI codes; the idle event as the word K; `/;`, `/a`-`/z`, `_` and the state's high byte |
+| BATTLE, G2048, GREED | 2822 → 2936, 1401 → 1530, 1124 → 1221 | the same, and `\` |
+| KLONDIKE, LIGHTS, MERCHANT | 2261 → 2473, 1115 → 1234, 1826 → 1926 | the same, and `\` |
+| MINES, QUBIC, ROBOTS | 1293 → 1396, 1670 → 1779, 1464 → 1585 | the same, and `\` |
+| SUPERTRK, WUMPUS | 3848 → 4019, 2495 → 2633 | the same, and `\` |
+| BREAKOUT, DUNGEON | 1190 → 1305, 1914 → 2035 | the same, and `\`; the end event's work done when the program ends |
+| FIFTEEN, TETRIS | 955 → 1067, 1274 → 1366 | as BREAKOUT, with no `\` |
+| MAZE3D, NIBBLE | 2202 → 2330, 2520 → 2636 | as BREAKOUT; words written out where they were used, to free their letters: the two colours in MAZE3D, one in NIBBLE |
+| INVADERS | 2369 → 2470 | as BREAKOUT, and a key, q, that ends the game and the program |
+| REVERSI | 3693 → 3818 | as CONNECT4; the waiting word runs the search too; two words written out; the divide of two scores by their sizes |
+| LIFE | 325 → 386 | the console escapes; the idle event, which runs the generations, as the word K; the end event; `/;`, `/k`, `_` |
+| DUEL, HOPPER, SNAKE | 272 → 318, 280 → 337, 268 → 338 | the console escapes; the end event; `_`; HOPPER's frame count; `\`, `/l` and the state's high byte (SNAKE) |
+| IDOL | 13503 → 13941 | the console escapes; 77 blocks with `[` and a space; 74 of `\`; the count while the title waits; the signed divides; no break event |
+| TINYBAS | 3760 → 3856 | the break event as a look for Esc; the hex load as two stores; the signed divide; the memory limit as a number; `\`, `/;`, `_` |
+| B8SCALC | 5732 → 6088 | the console escapes; errors found by what a formula leaves (below); no break event; the signed divides; `\`, `/;`, `_` |
+| HEXDUMP, LEDIT | 885 → 937, 1949 → 1959 | the hex loads as strings of hex digits that the word O stores; the check for CP/M gone; the console escapes (HEXDUMP); no break event (LEDIT); `\`, `/;`, `_` |
 | REFLEX, REVERSE | 135 → 148, 275 → 318 | the idle event as the word K; `/;` and `/s` (REFLEX); `\`, `/;`, `_` and the state's high byte (REVERSE) |
 
 **Speed.** Lite's dispatch is faster than B8Script's small Z80 build. SIEVE, one iteration, takes 75.4 M Z80 cycles on
@@ -185,14 +219,75 @@ taking back most of the gain.
   both languages, so `"/[[H/[[J"$` clears the screen as `/{` does, `/[[K` clears to the end of the line as `/}`
   does, and the word `[Y "/[["$ % 1+# ";"$ 1+# "H"$ ]` ( row col -- ) moves the cursor as `/~` does. The same text
   works on B8Script only where its console is ANSI: a build that calls the machine's own routines prints the
-  codes as text. Seven programs need nothing else hard. LIGHTS14, SIMON, BRKOUT28, CHOMP, MAZE and FORM are rewritten
-  this way. CHESS can't be: it uses all 26 words and all 26 variables, so no cell is left for the heap top that its
-  `_` needs.
-- **Events (33 programs).** `[3`, the idle event, runs while `0?` waits. Where it only counts the time, a word that
-  waits with `1?` and counts for itself does its work: `[K 0 1(; 1?; :0=:( 1 r^; 0))]`. REFLEX and REVERSE need no more
-  than that. `[2` (put the screen back at the end), `[1` (the break key) and `[0` (an error) have no stand-in.
-- **Hex loads (3 programs).** CPU-specific machine code. Lite can call it with `` ` `` and store its bytes with `.`,
-  but it can't load hex.
-- **Both escapes and events (29 programs).** None is rewritten. In 15 of them (BATTLE, CONNECT4, G2048, GREED,
-  HANGMAN, KLONDIKE, LIGHTS, MASTER, MERCHANT, MINES, QUBIC, REVERSI, ROBOTS, SUPERTRK and WUMPUS) the only event is
-  an idle count, so the two stand-ins above would do, where a word and a variable are free.
+  codes as text.
+- **The idle event, `[3`**, runs while `0?` waits. Where it only counts the time, a word that waits with `1?` and
+  counts for itself does its work: `[K 0 1(; 1?; :0=:( 1r^; 0))]`. What else it did can go in the same word: LIFE's next
+  generation, REVERSI's search on your time.
+- **The end event, `[2`**, puts the screen back however the program ends. The rewrite does it when it ends by itself. A
+  Ctrl-C leaves a Lite program where it is, so then it isn't done.
+- **The break event, `[1`.** Where Ctrl-C only asks "are you sure?" (IDOL) or "save first?" (LEDIT), that is gone.
+  TINYBAS needs it, to stop a running BASIC program: there the program looks for a key itself, with `1?`, where the
+  original looks at the flag that the event sets. Esc is the key, as Ctrl-C would end the program. It costs a ms a look,
+  and any other key typed meanwhile.
+- **The error event, `[0`.** B8SCALC is the one program that needs it: a cell's formula is code that you type, and an
+  error in it runs `[0`, which marks the cell. Lite notices no error, so the rewrite lets the formula run and looks at
+  what it left. Under it lie 96 numbers that the program knows: more than one number above them is ERR s, and any of
+  them taken is ERR S. A divide by 0 is noticed by the word R, which stands in for `/`. What can't be done is a formula
+  that never ends.
+- **Hex loads (3 programs).** CPU-specific machine code, in B8Script's text as hex digits. Lite can call it with
+  `` ` `` and store its bytes with `.`. In HEXDUMP and LEDIT the digits stay, as a string, and a word turns them into
+  bytes; TINYBAS's load is data, of a few bytes, and is stored as numbers.
+- **The two that are left.** CHESS uses all 26 words and all 26 variables, so no cell is left for the heap top that
+  its `_` needs. EVENTS is a tour of the events themselves, and with stand-ins there would be nothing to show.
+
+## Memory and stacks
+
+`corpus.py --depth` measures the peaks of both stacks, and how far above 680h the memory that isn't 0 goes, on
+`ref.py` with the same keys. They are peaks under those keys, not proven worst cases.
+
+- **The return stack** holds 64 entries. The deepest are TICTAC at 34, REVERSI at 29, TINYBAS at 26, and IDOL and
+  B8SCALC at 23. LEDIT is at 19 and HEXDUMP at 11, measured on Lite itself.
+- **The data stack** is under the BDOS and grows down. B8SCALC's peak is 102 cells, 96 of them the numbers under a
+  formula; TETRIS's is 30, TICTAC's 29, NIBBLE's 25, and the others' at most 19.
+- **Near the top of memory** are only TINYBAS and LEDIT, by design. TINYBAS's program space ends at its number A,
+  C000h: with the BDOS at E406h, as in a 64 KB CP/M, about 9 KB is left above it for the stack. LEDIT's text goes up to
+  256 bytes below the BDOS, and the data stack is in those 256 bytes.
+- **The rest** end far below. B8SCALC is the largest: 6,088 bytes of text and 17,289 of data, to about 6270h, so it
+  needs a CP/M of 32 KB or more. IDOL ends at about 4800h, HEXLOAD and MON where the user puts bytes, SIEVE at 2816h,
+  and every other below 2000h.
+
+The larger programs and the last of the small ones; the memory column is the last byte that isn't 0, so
+B8SCALC's and TINYBAS's go further with a full sheet or a longer BASIC program. HEXDUMP and LEDIT
+aren't here, as `ref.py` can't run them.
+
+| Program | Data stack, cells | Return stack, entries | Memory to |
+|---|---|---|---|
+| BATTLE | 7 | 15 | 13BBh |
+| BREAKOUT | 9 | 13 | 0C78h |
+| CONNECT4 | 4 | 14 | 0A6Ch |
+| DUNGEON | 7 | 13 | 1151h |
+| FIFTEEN | 5 | 9 | 0B52h |
+| G2048 | 5 | 15 | 0D41h |
+| GREED | 5 | 10 | 11C3h |
+| HANGMAN | 4 | 9 | 0C24h |
+| IDOL | 11 | 23 | 47F9h |
+| INVADERS | 8 | 16 | 12C0h |
+| KLONDIKE | 7 | 16 | 11C9h |
+| LIFE | 4 | 9 | 0D3Bh |
+| LIGHTS | 7 | 12 | 0C02h |
+| MASTER | 4 | 8 | 09B1h |
+| MAZE3D | 6 | 12 | 18A0h |
+| MERCHANT | 4 | 11 | 0EB8h |
+| MINES | 6 | 12 | 0F1Ah |
+| NIBBLE | 25 | 22 | 1CFEh |
+| QUBIC | 9 | 11 | 0F61h |
+| REVERSI | 9 | 29 | 1A3Ah |
+| ROBOTS | 15 | 13 | 1248h |
+| SUPERTRK | 6 | 14 | 1827h |
+| TETRIS | 30 | 14 | 0DA1h |
+| WUMPUS | 5 | 11 | 1172h |
+| DUEL | 4 | 5 | 0A44h |
+| HOPPER | 7 | 6 | 0874h |
+| SNAKE | 5 | 8 | 0A47h |
+| B8SCALC | 102 | 23 | 4DEDh |
+| TINYBAS | 8 | 26 | 1F3Eh |

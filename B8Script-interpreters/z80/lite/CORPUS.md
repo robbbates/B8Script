@@ -23,7 +23,7 @@ passes the time left from one wait to the next.
 | `"... /x ..."$` | `"... "$ x@# " ..."$` |
 | `n_` | `h@%h@+h!`, with h the top of a space the program sets aside (below) |
 | `n~?` | a word that reads the line into a string, a key at a time (HEXLOAD's `L`) |
-| `0?` | the README's K, `[K0 1(;1?;:0=)]`; for one wait, its loop in place: `0 1(;1?;:0=)` |
+| `0?` | the word K, `[K0 1(;1?;:0=)]`; for one wait, its loop in place: `0 1(;1?;:0=)` |
 | `[ ... ]` (`[` and a space) | `[x ... ] x@`, with a variable x that is free |
 
 **Space for `_` and `n~?`.** Lite has no heap, so a program sets space aside in one of two ways.

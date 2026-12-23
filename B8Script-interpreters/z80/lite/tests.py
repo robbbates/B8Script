@@ -7,11 +7,12 @@ expected TOS or NOS, differs on ref.py is listed as "REF"; a case given
 diff= is a known difference, and the text says why.
 
 Keys: Lite looks at the keyboard only in ?, and `keys` gives one byte per
-look (0: no key yet). ref.py is given the same keys the same way (LiteRef):
-each look by 1? takes the next byte. Its break polls see no keys, since on
-Lite nothing but 1? looks. So a Ctrl-C reaches both at the same 1?. (On
-B8Script a Ctrl-C pressed while no 1? runs stops the program at the next poll
-instead, which Lite cannot do: no case tests that.)
+look (0: no key yet). ref.py is given the same keys the same way (LookRef):
+each look takes the next byte, and n? looks once for each of its ms. Its
+break polls see no keys, since on Lite nothing but ? looks. So a Ctrl-C
+reaches both at the same ?. (On B8Script a Ctrl-C pressed while no ? runs
+stops the program at the next poll instead, which Lite cannot do: no case
+tests that.)
 """
 import random
 import sys
@@ -19,6 +20,22 @@ from run import run, LiteRef
 
 bad = nref = cases = 0
 diffs = []
+
+
+class LookRef(LiteRef):
+    """ref.py with n? timed as Lite times it: every ms of the wait is one
+    look, so the key of the i-th look leaves n - i + 1 on top, and n looks
+    with no key leave 0 0."""
+
+    def timed_wait(self, n, k):
+        rest = n
+        while not k:
+            rest -= 1
+            if not rest:
+                break
+            k = self.getk(typed=False)
+        self.push(k)
+        self.push(rest)
 
 
 def chk(text, out=None, tos=None, nos=None, keys=b'', depth=None, ref=True, diff=None):
@@ -33,7 +50,7 @@ def chk(text, out=None, tos=None, nos=None, keys=b'', depth=None, ref=True, diff
     bad += not ok
     note = ''
     if ref:
-        r = LiteRef(text.encode('latin1'), keys)
+        r = LookRef(text.encode('latin1'), keys)
         try:
             ro = r.run().decode('latin1')
         except Exception as e:                      # ref.py fails: improper code
@@ -239,20 +256,31 @@ chk('[P:#:(:1-P0)(0);] 31P', ''.join(str(i) for i in range(31, -1, -1)), depth=6
 chk(''.join(f'[{chr(65 + i)}1({chr(66 + i)}0)]' for i in range(25)) + '[Z"z"$] A', 'z', depth=51)
 # fib by recursion: three cells a level
 chk('[F:2<(0)(:1-F%2-F+0)] 10F#', '55')
-# 1?: a key leaves ( key 1 ), none leaves ( 0 0 ); a loop waits
+# 1?: a key leaves ( key 1 ), none leaves ( 0 0 ) after one look; a loop waits
 chk('1?', tos=1, nos=65, keys=b'A'); chk('1?', tos=0, nos=0)
 chk('0 1( ; 1?; :0= )', tos=66, keys=b'\0\0\0B'); chk('9 1? 1?', tos=1, nos=66, keys=b'\0B')
 chk('1?;# 1?;# 1?;#', '06567', keys=b'\0AC')
-# the README's word that waits for a key, K ( -- key ): 1? in a loop
-WAIT = '[K0 1(;1?;:0=)] '
-chk(WAIT + '7 K', tos=65, nos=7, keys=b'A'); chk(WAIT + '7 K', tos=66, nos=7, keys=b'\0\0\0B')
-chk(WAIT + "K' K'", 'Hi', keys=b'H\0i'); chk(WAIT + 'K# K#', '1310', keys=b'\r\n')
-chk(WAIT + 'K#', '255', keys=b'\xff'); chk(WAIT + 'K#', '1', keys=b'\1')
+# n?: up to n looks, a ms apart; a key leaves the ms that were left on top
+chk('5?', tos=5, nos=65, keys=b'A'); chk('5?', tos=0, nos=0); chk('5?', tos=3, nos=65, keys=b'\0\0A')
+chk('5?', tos=1, nos=65, keys=b'\0\0\0\0A'); chk('5? 1?', tos=1, nos=65, keys=b'\0\0\0\0\0A')
+chk('9 3?;; 1?', tos=1, nos=66, keys=b'\0\0\0B'); chk('300?', tos=44, nos=67, keys=bytes(256) + b'C')
+chk("3?;' 9?#' 2?##", 'A8B00', keys=b'A\0B'); chk('1000?+#', '0'); chk('32767?', tos=32767, nos=68, keys=b'D')
+chk('"a"$ 9?;; "b"$', 'a', keys=b'\0\0\3'); chk('[W 5?;\' W] W', 'xy', keys=b'\0x\0\0y\0\0\0\0\3')
+chk('7 20 1(?%;:)', tos=0, nos=7, keys=b'\0\0A\0B')       # a frame loop: each wait takes what the last left
+chk("20 1(?%;:); 1?;'", 'C', keys=b'\0\0A\0B' + bytes(17) + b'C')
+chk('256?', tos=0, nos=0); chk('256?', tos=1, nos=65, keys=bytes(255) + b'A'); chk('257?', tos=2, nos=65, keys=bytes(255) + b'A')
+chk('512?', tos=0, nos=0); chk('513?+#', '0')
+# 0?: waits for a key, with no limit, and leaves the key alone
+chk('7 0?', tos=65, nos=7, keys=b'A'); chk('7 0?', tos=66, nos=7, keys=b'\0\0\0B')
+chk("0?' 0?'", 'Hi', keys=b'H\0i'); chk('0?# 0?#', '1310', keys=b'\r\n')
+chk('0?#', '255', keys=b'\xff'); chk('0?#', '1', keys=b'\1'); chk('7 8 0?', tos=67, nos=8, keys=bytes(700) + b'C')
+chk('0?; 5?', tos=4, nos=66, keys=b'\0A\0B'); chk('9 3?;; 0?', tos=65, nos=9, keys=b'\0\0\0\0A')
+chk('"a"$ 0?; "b"$', 'a', keys=b'\0\0\3'); chk("[W 0?' W] W", 'xy', keys=b'\0x\0\0y\0\3')
 # Ctrl-C (03h) at 1? ends the program, with nothing more printed
 chk('"a"$ 1( 1?;; "b"$ 1) "c"$', 'abb', keys=b'\0\0\3')
-chk('"a"$ 1?;; "c"$', 'a', keys=b'\3'); chk(WAIT + '"a"$ K; "c"$', 'a', keys=b'\0\3')
+chk('"a"$ 1?;; "c"$', 'a', keys=b'\3'); chk('"a"$ 0?; "c"$', 'a', keys=b'\0\3')
 chk("1?;' 1?;' 1?;'", 'AB', keys=b'AB\3')
-chk(WAIT + "K' K' K'", 'AB', keys=b'A\0\0B\0\3C')         # while K waits
+chk("0?' 0?' 0?'", 'AB', keys=b'A\0\0B\0\3C')            # while 0? waits
 chk('[W 1?;\' W] W', 'xy', keys=b'xy\3')                  # in a word, with calls open
 chk('[K 1( 1?(\'0)("."$;0) 1) ] K', '..a.', keys=b'\0\0a\0\3')
 chk(nest(20, '1?;;"no"$'), '', keys=b'\3')
@@ -287,7 +315,8 @@ chk(' ' * 127 + '"/M/J"$', '\r\n')                     # an escape ...
 chk(' ' * 126 + '"/M"$', '\r'); chk(' ' * 127 + '"' + '"$', '')  # ... and a quote on the edge
 big = ''.join(f'[{chr(65 + i)}"{chr(97 + i)}"$ ' + ' ' * 150 + ']' for i in range(26))
 chk(big + ''.join(chr(65 + i) for i in range(26)), 'abcdefghijklmnopqrstuvwxyz')
-chk('1\x1a2+#', '3'); chk('1\r\n2\t+#', '3')               # ^Z, CR, LF and tab are spaces
+chk('1\r\n2\t+#', '3')                                   # CR, LF and tab are spaces
+chk('1\x1a2+#', '', tos=1, diff='a ^Z ends the text of a file on Lite')
 
 print(f'cases: {cases}  bad: {bad}  differs from ref.py: {nref}  known differences: {sum(1 for d in diffs if d[3])}')
 for text, o, ro, why in diffs:

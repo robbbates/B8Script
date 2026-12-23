@@ -1,9 +1,11 @@
 """Run a few B8S Lite programs on real CP/M 2.2, in z80pack's cpmsim.
 
 The cases are small programs, and rewrites from lite/ (top level). Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
-CP/M boot disk, LITE.COM goes on B, the programs on C, and each runs as
-B:LITE Tn.B8S from C>. Keys are typed while it runs. Each output must equal
-run.py's (the model tests.py uses), and the run must end back at C>.
+CP/M boot disk, LITE.COM goes on B, the programs on C, and each is started as
+B:LITE Tn.B8S from C> and run with G and Return at Lite's menu. Keys are
+typed while it runs. When nothing has been printed for 2 seconds, a Ctrl-C is
+typed: on an empty line at the menu it leaves to CP/M. Each output must
+equal run.py's (the model tests.py uses), and the run must end back at C>.
 
 Needs z80pack built and cpmtools, as cpmsim.py says; set Z80PACK to the
 z80pack folder. Then: python3 cpmtest.py
@@ -36,6 +38,7 @@ CASES = [
      ''.join(chr(65 + i) for i in range(26)), b''),
     ('"?"$ 0 1( ; 1?; :0= ) \'', b'B'),
     ('[K0 1(;1?;:0=)] K\' K\' K\' "no"$', b'Hi\x03'),
+    ('0?\' 0?\' 0?\' "no"$', b'Hi\x03'),
     ('32767 1/#" "$#" "$3 5/#" "$#" "$1234 10/#" "$#', b''),
     ('"a"$ 1( 1?;; 1) "no"$', b'\x03'),
 ]
@@ -78,11 +81,16 @@ def main():
         mark = len(sim.out)
         sim.type(cmd)
         sim.until(cmd + b'\r\n', 10, mark)       # the CCP echoes the CR, then CR LF
-        start = sim.out.index(cmd + b'\r\n', mark) + len(cmd) + 2
+        mark = sim.out.index(cmd + b'\r\n', mark) + len(cmd) + 2
+        sim.type(b'G\r')                         # G and Return at the menu: run it
+        sim.until(b'G\r\n', 10, mark)            # BDOS 10 echoes the G and the CR; Lite adds the LF
+        start = sim.out.index(b'G\r\n', mark) + 3
         for k in keys:
             time.sleep(0.3)
             sim.pump(0.05)
             sim.type(bytes([k]))
+        sim.settle(2, 600)                       # the program ends at the menu, with no sign
+        sim.type(b'\x03')                        # Ctrl-C on an empty line there: back to CP/M
         ended = sim.until(b'\r\nC>', 600, start) or sim.until(b'C>', 1, start)
         got = bytes(sim.out[start:])
         got = got[:got.rfind(b'C>')] if ended else got

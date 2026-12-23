@@ -57,7 +57,7 @@ B8Script: a program is put in with `I` and run as a whole with `G`.
   is lost.
 - Lines are counted, not numbered: the text holds no line numbers, and the list shows each line's place. To change a
   line, take it out and put it in again.
-- A typed line holds 232 characters (`build.sh` prints the number: it comes from a byte of the file, to save three).
+- A typed line holds 225 characters (`build.sh` prints the number: it comes from a byte of the file, to save three).
   A program line can be all text, and may start with a digit or a letter of the menu.
 - The text ends at the file's first ^Z, and a last line with no CR LF is given one.
 - `W` ends the text with a ^Z, as a CP/M text file ends, and a NUL after it, where B8Script stops (it takes a ^Z as a
@@ -110,7 +110,7 @@ Nothing checks it: entries past the 64th run down into the variables, z first.
   if there is no key.
 - **`0?`** waits with no limit, looking once a ms.
 - **Below 0**, it reads a line with CP/M's line input, as the editor does, and leaves the line's address; the text
-  ends with a CR. The count is not used: a line holds up to 232 characters, where B8Script stops at the count (and
+  ends with a CR. The count is not used: a line holds up to 225 characters, where B8Script stops at the count (and
   at 127), so a program must not count on the line being short. Return moves the cursor to a new line. A Ctrl-C as
   the line's first key leaves to CP/M, as it does in the editor. The line is kept until the next line read.
 
@@ -137,8 +137,8 @@ Then: `bash build.sh && python3 tests.py && python3 edtests.py` (each prints `ba
 
 ## Size
 
-`LITE.COM` is 768 bytes, the hard limit, and 767 of them are used: 745 of code and 22 of dispatch table. The spare
-byte is in the editor.
+`LITE.COM` is 768 bytes, the hard limit, and 758 of them are used: 736 of code and 22 of dispatch table. Of the 10
+spare bytes, 3 are in the editor and 7 are just before the table's last piece.
 
 Memory: the typed line is in 400h-4FFh, the letters' cells are in 500h-5FFh, the return stack is 600h-67Fh, and the
 program text starts at 680h.

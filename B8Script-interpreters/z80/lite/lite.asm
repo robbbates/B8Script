@@ -55,7 +55,7 @@
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
 HPAGE:  EQU     3               ; the page of the table and its handlers
-SPAREF: EQU     1               ; spare bytes in the editor (see there)
+SPAREF: EQU     3               ; spare bytes in the editor (see there)
 
         ORG     100h
 
@@ -157,9 +157,13 @@ cwrite: OR      (HL)
         POP     HL
         LD      (HL),0          ; the text's NUL again (POP and LD change no
         LD      A,16            ;   flag: Z still says every write went well)
-        JP      Z,kbf           ; BDOS 16: close. (kbf's RET goes to menu.)
+        JR      Z,kbf           ; BDOS 16: close. (kbf's RET goes to menu.)
+; TRICK: the "?" is printed by the CALL putc in rdln, which a JR reaches
+; (putc itself needs a JP, a byte more). The rest of rdln then runs: it
+; puts the CR LF after the typed line again, where it already is, and its
+; RET goes to menu.
 cwf:    LD      A,'?'           ; not written
-        JP      putc            ; (putc's RET goes to menu)
+        JR      rd9
 
 ; D: take line n out: everything after it moves down over it.
 ; TRICK: find came back with DE = 0 if it found the line, so INC E makes
@@ -212,17 +216,79 @@ clist:  LD      A,(HL)
         LD      H,B
         LD      L,C
         CALL    pdec            ; the line's number,
-        LD      A,' '
-        CALL    putc            ;   a space,
         POP     HL
         INC     BC
-li4:    LD      A,(HL)          ;   and the line, to its LF
-        CALL    putc
-        LD      A,(HL)
+; TRICK: the loop prints first and fetches after, so the space goes out
+; through the loop's own CALL putc. The loop ends with the LF fetched but
+; not yet printed.
+        LD      A,' '           ;   a space,
+li4:    CALL    putc
+        LD      A,(HL)          ;   and the line,
         INC     HL
         CP      10
         JR      NZ,li4
+        CALL    putc            ;   to its LF
         JR      clist
+
+; kbf: BDOS function A on the file's FCB. Keeps BC and HL. It must stay
+; within a JR of kb, and of the end of W (cwrite), which jumps here.
+kbf:    LD      DE,FCB
+        JR      kb
+; pdec: print HL as an unsigned number: divide by 10, print the quotient's
+; digits first (by calling pdec again), then the remainder as this digit.
+; udiv comes back with A = H, so OR L alone tests the quotient for zero.
+; The digit is popped into DE, not HL: HL is 0 on return (h_num needs that).
+pdec:   LD      DE,10
+        CALL    udiv            ; HL = the digits before, DE = this digit
+        PUSH    DE
+        OR      L               ; A was H: zero if nothing comes before
+        CALL    NZ,pdec
+        POP     DE
+        LD      A,E
+        ADD     A,'0'
+                                ; (on into putc, which prints it and returns)
+; putc: print A. Keeps BC and HL (BDOS may change them); DE is lost.
+putc:   LD      E,A
+        LD      A,6             ; BDOS 6: direct console output
+                                ; (on into kb)
+; kb: BDOS function A, with DE. Keeps BC and HL (BDOS may change them).
+kb:     PUSH    BC
+        PUSH    HL
+        LD      C,A
+        CALL    BDOS
+        POP     HL
+        POP     BC
+        RET
+
+; rdln: read a line with BDOS 10, CP/M's own line input, and give it a
+; CR LF. Returns BC -> the line and A = its first character; Z if the line
+; is empty.
+; BDOS 10 gives Backspace and its other editing keys, and keeps some keys
+; for itself: a Ctrl-C alone on a line goes back to CP/M from inside it.
+; TRICK: BDOS 10's buffer starts with the most characters it may take, and
+; that byte is the last byte of this file: the table's last entry, the low
+; byte of h_div's address. Nothing here stores it. The count and the text
+; follow in the page after the file, which is kept for the line. build.sh
+; checks that the byte is a fair line length that fits the page, and prints
+; it.
+rdln:   LD      DE,LBUF
+        LD      A,10
+        CALL    kb              ; BDOS 10: read a line
+        LD      A,10            ; BDOS 10 ends with a CR only: print the LF
+rd9:    CALL    putc            ; (W's "?" comes here: see cwf)
+; TRICK: the count BDOS 10 leaves is at the first byte of a page, and the
+; text follows it. So the count is also the low byte of the address of the
+; last character typed: LD L,(HL) makes HL point at it.
+        LD      HL,LBUF+1
+        LD      L,(HL)
+rd0:    INC     HL              ; (the start comes here too, with HL -> the
+        LD      (HL),13         ;   text's last character)
+        INC     HL
+        LD      (HL),10         ; the line gets its CR LF
+        LD      BC,LINE
+        LD      A,(BC)
+        CP      13              ; an empty line is the CR alone
+        RET
 
 ; find: DE = a line number. Returns HL -> that line, with DE = 0, or HL ->
 ; the NUL that ends the text if there are fewer lines (or the number is 0).
@@ -241,36 +307,6 @@ fi2:    LD      A,(HL)
         CP      10
         JR      NZ,fi2          ; on to this line's LF
         JR      fi1
-
-; rdln: read a line with BDOS 10, CP/M's own line input, and give it a
-; CR LF. Returns BC -> the line and A = its first character; Z if the line
-; is empty.
-; BDOS 10 gives Backspace and its other editing keys, and keeps some keys
-; for itself: a Ctrl-C alone on a line goes back to CP/M from inside it.
-; TRICK: BDOS 10's buffer starts with the most characters it may take, and
-; that byte is the last byte of this file: the table's last entry, the low
-; byte of h_div's address. Nothing here stores it. The count and the text
-; follow in the page after the file, which is kept for the line. build.sh
-; checks that the byte is a fair line length that fits the page, and prints
-; it.
-rdln:   LD      DE,LBUF
-        LD      A,10
-        CALL    kb              ; BDOS 10: read a line
-        LD      A,10            ; BDOS 10 ends with a CR only: print the LF
-        CALL    putc
-; TRICK: the count BDOS 10 leaves is at the first byte of a page, and the
-; text follows it. So the count is also the low byte of the address of the
-; last character typed: LD L,(HL) makes HL point at it.
-        LD      HL,LBUF+1
-        LD      L,(HL)
-rd0:    INC     HL              ; (the start comes here too, with HL -> the
-        LD      (HL),13         ;   text's last character)
-        INC     HL
-        LD      (HL),10         ; the line gets its CR LF
-        LD      BC,LINE
-        LD      A,(BC)
-        CP      13              ; an empty line is the CR alone
-        RET
 
 ; fall: BDOS function B (20 reads, 21 writes) on one 128-byte record after
 ; another, from HL (which is PROG) on, until one fails (returns NZ, HL ->
@@ -336,6 +372,7 @@ ud2:    CCF                     ; the carry = the quotient bit
         LD      L,C             ; HL = the quotient
         POP     BC
         RET
+
 
 ; ---- spare bytes ---------------------------------------------------------------
 ; The dispatch table must be where "next" looks for it, at 0Ah of its page
@@ -499,19 +536,13 @@ h_fromr:PUSH    HL              ; "}"  the return stack's top to TOS
         LD      H,(IY+1)
 rdrop:  INC     IY              ; drop the return stack's top cell
         INC     IY
-rdnx:   JP      (IX)
-; The false branch of "(" (see h_open): skip to the matching ")"; if a "("
-; follows at once, it is an else, and must be entered.
-; TRICK: the else is entered by "enter", the true branch of "(" itself: the
-; IP steps past the "(" and enter puts it on the return stack. If there is
-; no else, the JR goes straight back to next.
-op2:    CALL    skip            ; the IP is now past the matching ")"
-        LD      A,(BC)
-        CP      '('
-        JR      NZ,rdnx         ; no else: carry on (rdnx is a JP (IX) in reach;
-                                ; next itself is too far for a JR)
-        INC     BC              ; an else: enter it
-        JR      enter
+        JP      (IX)
+; a-z: push the address of that letter's cell (A holds the letter)
+h_lower:PUSH    HL
+        ADD     A,A             ; the cell: VARS + 2 * the letter
+        LD      L,A
+        LD      H,VARS / 256
+        JP      (IX)
 ; The false branch of ")" (see h_close): any blocks written right after it
 ; are elses, and are skipped; then the block start is dropped.
 ; TRICK: the drop is done last, by jumping to rdrop (the end of "}"), which
@@ -523,31 +554,6 @@ cl1:    LD      A,(BC)
         INC     BC              ; an else: skip it, then look again
         CALL    skip
         JR      cl1
-; pdec: print HL as an unsigned number: divide by 10, print the quotient's
-; digits first (by calling pdec again), then the remainder as this digit.
-; udiv comes back with A = H, so OR L alone tests the quotient for zero.
-; The digit is popped into DE, not HL: HL is 0 on return (h_num needs that).
-pdec:   LD      DE,10
-        CALL    udiv            ; HL = the digits before, DE = this digit
-        PUSH    DE
-        OR      L               ; A was H: zero if nothing comes before
-        CALL    NZ,pdec
-        POP     DE
-        LD      A,E
-        ADD     A,'0'
-                                ; (on into putc, which prints it and returns)
-; putc: print A. Keeps BC and HL (BDOS may change them); DE is lost.
-putc:   LD      E,A
-        LD      A,6             ; BDOS 6: direct console output
-                                ; (on into kb)
-; kb: BDOS function A, with DE. Keeps BC and HL (BDOS may change them).
-kb:     PUSH    BC
-        PUSH    HL
-        LD      C,A
-        CALL    BDOS
-        POP     HL
-        POP     BC
-        RET
 ; The line read of "?" (see h_key). It is here, away from the rest, to fit
 ; the table's page: it must stay within a JR of h_key and of mu3.
 ky2:    PUSH    BC              ; the IP waits on the stack
@@ -558,12 +564,12 @@ ky2:    PUSH    BC              ; the IP waits on the stack
 
 ; A-Z: call the word: the return address (the IP) goes on the return stack,
 ; and the IP becomes the address in the letter's cell.
-; The return address is put in HL, with TOS waiting on the data stack; then
-; the code runs on into "{", which moves HL to the return stack and brings
-; TOS back. (PUSH BC then EX (SP),HL: the IP goes on the data stack and
-; changes places with TOS, so HL = the IP and TOS waits on the stack.)
+; The old IP is pushed on the data stack and the new one loaded. Then
+; EX (SP),HL changes the old IP's place with TOS: HL = the old IP, and TOS
+; waits on the stack. The code runs on into "{", which moves HL to the
+; return stack and brings TOS back.
+; "enter" (see h_open) joins at hu1, with the IP pushed and not changed.
 h_upper:PUSH    BC
-        EX      (SP),HL         ; HL = the return address
         ADD     A,A             ; DE = the letter's cell
         LD      E,A
         LD      D,VARS / 256
@@ -572,6 +578,7 @@ h_upper:PUSH    BC
         INC     E
         LD      A,(DE)
         LD      B,A
+hu1:    EX      (SP),HL         ; HL = the return address
                                 ; (on into h_tor)
 ; "{"  TOS to the return stack. This is also the one place that pushes on
 ; the return stack: words (above) and blocks ("enter") come here with the
@@ -610,12 +617,22 @@ h_ret:  LD      C,(IY+0)        ; the IP = the top of the return stack
         LD      B,(IY+1)
         JR      C,rdrop         ; "]": the cell is dropped ("}" ends the same way)
         JP      (IX)            ; ")": it stays
-; a-z: push the address of that letter's cell (A holds the letter)
-h_lower:PUSH    HL
-        ADD     A,A             ; the cell: VARS + 2 * the letter
-        LD      L,A
-        LD      H,VARS / 256
-        JP      (IX)
+; "#" prints TOS as a signed decimal number.
+; TRICK: the carry is clear on entry (see the top of the file). So SBC HL,HL
+; makes 0 in two bytes, and the negate is 5 bytes: 0 - the number. It must
+; come before putc: BDOS may leave any carry.
+; TRICK: pdec comes back with HL = 0 (the last quotient; putc keeps HL). So
+; there is no JR h_drop: the code runs on into "|", and 0 OR the cell under
+; the number is that cell: the number is dropped. (h_or works with any
+; carry.) h_num must stay just before h_or.
+h_num:  BIT     7,H
+        JR      Z,hn1           ; not negative
+        EX      DE,HL
+        SBC     HL,HL
+        SBC     HL,DE           ; HL = 0 - HL
+        LD      A,'-'
+        CALL    putc
+hn1:    CALL    pdec            ; (on into h_or)
 ; "|" ( a b -- a OR b ), worked out as (a + b) - (a AND b): the bits set in
 ; both are counted twice by the +, and the AND takes them off once.
 ; TRICK: no OR code at all. a + b waits on the stack, and16 leaves a AND b
@@ -632,18 +649,26 @@ h_or:   POP     DE              ; DE = a, HL = b
 h_sub:  POP     DE              ; "-"  DE = a, HL = b
         EX      DE,HL           ; HL = a, DE = b
         SBC     HL,DE           ; a - b
-        JP      (IX)
+sb1:    JP      (IX)
 ; ---- blocks -------------------------------------------------------------------
 ; "(" ( flag -- ): true enters the block: its start (the IP) goes on the
 ; return stack. False skips to the matching ")"; if a "(" follows that ")"
 ; at once, it is an else, and is entered as a true "(" would be.
+; TRICK: the false branch lies between the test and "enter", so an else
+; runs on into enter with no jump: the IP has stepped past its "(".
+; TRICK: enter is the start of a word call (h_upper) without the lines that
+; load the word's address: it pushes the IP and joins h_upper at its end.
 h_open: LD      A,H
         OR      L               ; zero: the flag is false
         POP     HL              ; the next cell becomes TOS (POP keeps flags)
-        JR      Z,op2           ; false: op2 is within a JR
-enter:  PUSH    BC              ; the block start goes on the return stack:
-        EX      (SP),HL         ; TOS waits on the data stack, HL = the IP
-        JR      h_tor           ; (as in h_upper), and "{" does the rest
+        JR      NZ,enter        ; true
+        CALL    skip            ; false: the IP is now past the matching ")"
+        LD      A,(BC)
+        CP      '('
+        JR      NZ,sb1          ; no else: carry on (sb1 is a JP (IX) in reach)
+        INC     BC              ; an else: enter it
+enter:  PUSH    BC              ; the block start goes on the return stack,
+        JR      hu1             ;   as a word's return address does
 ; "*" ( a b -- a*b ): the low 16 bits, the same for signed and unsigned.
 ; b's bits are taken from the top down, out of A and C: for each one the
 ; sum in HL doubles, and a is added if the bit was 1. HL is not cleared
@@ -662,10 +687,6 @@ mu1:    ADD     HL,HL           ; the sum doubles
 mu2:    DJNZ    mu1
 mu3:    POP     BC              ; (h_key's line read ends here too)
         JP      (IX)
-; kbf: BDOS function A on the file's FCB. Keeps BC and HL. (It is here to be
-; within a JR of kb.)
-kbf:    LD      DE,FCB
-        JR      kb
 ; "?" has three forms. None echoes the key.
 ;   n above 0  ( n -- key rest ): wait up to about n ms for a key. Leaves the
 ;              key and, on top, the ms that were left; or 0 0 if none came.
@@ -698,11 +719,6 @@ dl:     INC     DE
         JR      NZ,ky0          ; (on into h_dup: the time ran out)
 h_dup:  PUSH    HL              ; ":"
         JP      (IX)
-; "'" ( c -- ) prints the character c: its low byte. (BDOS 6 takes FFh as
-; "read a key", so FFh prints nothing.)
-h_emit: LD      A,L
-        CALL    putc
-        JR      h_drop          ; drop c
 ; "!" ( n addr -- ) stores the cell n; "." ( c addr -- ) stores only the low
 ; byte of c. So "!" stores its high byte itself, steps back, puts n back on
 ; the data stack, and runs on into ".", which stores the low byte.
@@ -713,14 +729,21 @@ h_store:POP     DE              ; "!"  DE = n
         PUSH    DE              ; n goes back, for "." to take
 h_cstore:POP    DE              ; "."  E = the byte
         LD      (HL),E
-        JR      h_drop          ; the next cell becomes TOS
+cs1:    JR      h_drop          ; the next cell becomes TOS
+; "'" ( c -- ) prints the character c: its low byte. (BDOS 6 takes FFh as
+; "read a key", so FFh prints nothing.)
+h_emit: LD      A,L
+        CALL    putc
+        JR      cs1             ; drop c (cs1 is a JR to h_drop; h_drop
+                                ;   itself is out of a JR's reach from here)
 ; "$" prints the string at TOS, up to its closing quote. "/" plus a character
 ; prints that character with bit 6 cleared: /M is CR, /J is LF; //, /" give
 ; themselves (neither "/" nor the quote has a bit 6 to clear).
 h_print:LD      A,(HL)
         INC     HL
         CP      22h
-        JR      Z,h_drop        ; the closing quote: done; drop the address
+        JR      Z,cs1           ; the closing quote: done; drop the address
+                                ;   (by way of cs1, as h_emit does)
         CP      '/'
         JR      NZ,pr1
         LD      A,(HL)          ; the escaped character
@@ -744,18 +767,6 @@ and16:  LD      A,H             ; HL = HL AND DE; the carry comes back clear
 h_cfetch:LD     L,(HL)          ; ","  ( addr -- c )  the byte there, 0-255
         LD      H,0
         JP      (IX)
-; A key came in "?" (see h_key): A = the key, HL = the ms left, or 0 from
-; "0?".
-; TRICK: one piece for both. The key is pushed. From "0?" HL is 0, and the
-; code goes to "+", which pops the key again and adds it to HL: the key is
-; then TOS. Else HL, the ms left, stays TOS, with the key under it.
-ky1:    LD      E,A
-        LD      D,0
-        PUSH    DE              ; the key
-        LD      A,H
-        OR      L
-        JR      Z,h_add
-        JP      (IX)
 ; "=" ends in the compares' last steps, which turn the carry into -1 or 0.
 ; TRICK: SBC HL,DE sets Z when a = b, and then the carry is clear (nothing
 ; was borrowed). So equal jumps to cmc, the compares' CCF, which sets the
@@ -766,25 +777,22 @@ h_eq:   POP     DE              ; "="
         JR      Z,cmc           ; equal: CCF, then -1
         OR      A               ; not equal: the carry clear
         JR      cm1             ; 0
-; "#" prints TOS as a signed decimal number.
-; TRICK: the carry is clear on entry (see the top of the file). So SBC HL,HL
-; makes 0 in two bytes, and the negate is 5 bytes: 0 - the number. It must
-; come before putc: BDOS may leave any carry.
-; TRICK: pdec comes back with HL = 0 (the last quotient; putc keeps HL). So
-; there is no JR h_drop: the code runs on into "+", and 0 + the cell under
-; the number is that cell: the number is dropped. h_add must follow.
-h_num:  BIT     7,H
-        JR      Z,hn1           ; not negative
-        EX      DE,HL
-        SBC     HL,HL
-        SBC     HL,DE           ; HL = 0 - HL
-        LD      A,'-'
-        CALL    putc
-hn1:    CALL    pdec            ; (on into h_add)
+; A key came in "?" (see h_key): A = the key, HL = the ms left, or 0 from
+; "0?".
+; TRICK: one piece for both. The key is pushed. From "0?" HL is 0, and the
+; code runs on into "+", which pops the key again and adds it to HL: the
+; key is then TOS. Else HL, the ms left, stays TOS, with the key under it.
+; ky1 must stay just before h_add.
+ky1:    LD      E,A
+        LD      D,0
+        PUSH    DE              ; the key
+        LD      A,H
+        OR      L
+        JR      NZ,ad1          ; ms left: done
 ; ---- arithmetic and compares: ( a b -- result ), a under b -------------------
 h_add:  POP     DE              ; "+"  DE = a, HL = b
         ADD     HL,DE
-        JP      (IX)
+ad1:    JP      (IX)
 ; Signed compares: is HL < DE? HL - DE is negative, unless it overflowed,
 ; and then the sign is the wrong way round. SBC HL,DE leaves the overflow in
 ; the P/V flag (PE = overflow).
@@ -815,13 +823,16 @@ h_str:  PUSH    BC              ; the IP goes on the stack and changes places
 ; skipstr: the IP is just past an opening quote: step past the closing one.
 ; A "/" escapes the next character, so /" does not end the string.
 ; Returns with A = 22h (which skip counts on: not a bracket).
+; TRICK: SUB, not CP, tests for the "/", so A is 0 after one. The jump
+; back then goes to the INC BC, not to the LD: the IP steps over the
+; escaped character, and the 0 in A is tested in its place. It is neither
+; a quote nor a "/", so the loop goes on.
 skipstr:LD      A,(BC)
-        INC     BC
+ss1:    INC     BC
         CP      22h
         RET     Z               ; the closing quote
-        CP      '/'
-        JR      NZ,skipstr
-        INC     BC              ; "/": step over the next character too
+        SUB     '/'
+        JR      Z,ss1           ; "/": step over the next character too
         JR      skipstr
 ; "/" ( a b -- q r ), unsigned: the quotient, then the remainder on top.
 ; It gives B8Script's answer whenever a and b are both 0-32767; B8Script's

@@ -5,6 +5,7 @@ what is printed and what is on the disk. The model prints only the CR that
 BDOS 10 ends a line with, so every line typed shows as CR LF (Lite adds the
 LF), written NL here.
 """
+import os
 import sys
 from run import session, Disk, LiteRef
 
@@ -239,8 +240,9 @@ out, how, end = ed(['G', ''], disk=Disk({'PROG.B8S': '7 0 5-? ,'}))
 chk('an empty line is the CR alone; what is under the count stays', (end.tos, end.nos), (13, 7))
 out, how, end = ed(['G', 'one', 'two'], disk=Disk({'PROG.B8S': '0 9-?; 0 9-? ' + show}))
 chk('the next line takes the place of the last', out, NL * 3 + 'two')
-out, how, end = ed(['G', 'x' * 231], disk=Disk({'PROG.B8S': '0 9-? ' + show}))
-chk('a line of 231 characters', out, NL * 2 + 'x' * 231)
+most = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'), 'rb').read()[-1]
+out, how, end = ed(['G', 'x' * most], disk=Disk({'PROG.B8S': '0 9-? ' + show}))
+chk('a line as long as a line may be (the file\'s last byte: %d)' % most, out, NL * 2 + 'x' * most)
 out, how, end = ed(['G', 'in', 'G', 'again', 'L1'], disk=Disk({'PROG.B8S': '[R 0 5-?] "a"$ R ' + show + ' "b"$'}))
 chk('in a word, and the program goes on; the menu still works after', out,
     NL + 'a' + NL + 'inb' + NL + 'a' + NL + 'againb' + lst('[R 0 5-?] "a"$ R ' + show + ' "b"$'))

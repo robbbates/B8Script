@@ -24,6 +24,10 @@ big enough). Nothing open.
 - [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
 - [speed-ratios](prompts/speed-ratios.md): re-measure the speed ratios (Known).
 - [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22).
+- [lite-games](prompts/lite-games.md): Lite versions of as many hard programs as will go, TINYBAS first (Robb,
+  2026-12-22).
+- [web-lite](prompts/web-lite.md): the web player's Lite mode, running the real LITE.COM on an emulated Z80 (Robb,
+  2026-12-22).
 
 ## Later
 
@@ -55,9 +59,8 @@ big enough). Nothing open.
 - **A game built on objects** (Robb, 2026-12-15): many kinds of thing that each act their own way. The FORT trial
   (a micro Dwarf Fortress, PR 161) stays an experiment in `experiments/fort/`: Robb played it and won't make it a
   full game (2026-12-20). Its README keeps the numbers and the options for cheaper distance maps.
-- **B8S Lite, what's open** (2026-12-19): a Lite mode for the web player, stopping on commands Lite lacks (deferred,
-  Robb); two loader savings (a 2-byte
-  NUL, a 4-byte FCB zeroing) that with `|` would also fit `~`, not taken: they need checks on real CP/M first.
+- **B8S Lite, what's open** (2026-12-19): two loader savings (a 2-byte
+  NUL, a 4-byte FCB zeroing), not taken: they need checks on real CP/M first (cpmtest.py now runs there).
 - **The next emergent game** (2026-12-17): Robb is choosing, and will bring it up. Options laid out: WIRE
   (Wireworld: draw circuits from 4 cell kinds; gates, clocks, a computer), SAND (a powder toy: sand, water, fire,
   plant, wall), BURN (a forest fire with firebreaks and a score), WALKERS (Lemmings-like crowds steered with a few

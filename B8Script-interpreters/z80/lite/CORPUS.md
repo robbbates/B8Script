@@ -245,13 +245,49 @@ taking back most of the gain.
 `corpus.py --depth` measures the peaks of both stacks, and how far above 680h the memory that isn't 0 goes, on
 `ref.py` with the same keys. They are peaks under those keys, not proven worst cases.
 
-- **The return stack** holds 64 entries. The deepest are REVERSI at 29, TINYBAS at 26, and IDOL and
-  B8SCALC at 23; LEDIT is at 19, HEXDUMP at 11 (measured on Lite itself), and no other passes 22.
+- **The return stack** holds 64 entries. The deepest are TICTAC at 34, REVERSI at 29, TINYBAS at 26, and IDOL and
+  B8SCALC at 23. LEDIT is at 19 and HEXDUMP at 11, measured on Lite itself.
 - **The data stack** is under the BDOS and grows down. B8SCALC's peak is 102 cells, 96 of them the numbers under a
-  formula; TETRIS's is 30, NIBBLE's 25, and the others' at most 19.
+  formula; TETRIS's is 30, TICTAC's 29, NIBBLE's 25, and the others' at most 19.
 - **Near the top of memory** are only TINYBAS and LEDIT, by design. TINYBAS's program space ends at its number A,
   C000h: with the BDOS at E406h, as in a 64 KB CP/M, about 9 KB is left above it for the stack. LEDIT's text goes up to
   256 bytes below the BDOS, and the data stack is in those 256 bytes.
 - **The rest** end far below. B8SCALC is the largest: 6,088 bytes of text and 17,289 of data, to about 6270h, so it
   needs a CP/M of 32 KB or more. IDOL ends at about 4800h, HEXLOAD and MON where the user puts bytes, SIEVE at 2816h,
   and every other below 2000h.
+
+The larger programs and the last of the small ones; the memory column is the last byte that isn't 0, so
+B8SCALC's and TINYBAS's go further with a full sheet or a longer BASIC program. HEXDUMP and LEDIT
+aren't here, as `ref.py` can't run them.
+
+| Program | Data stack, cells | Return stack, entries | Memory to |
+|---|---|---|---|
+| BATTLE | 7 | 15 | 13BBh |
+| BREAKOUT | 9 | 13 | 0C78h |
+| CONNECT4 | 4 | 14 | 0A6Ch |
+| DUNGEON | 7 | 13 | 1151h |
+| FIFTEEN | 5 | 9 | 0B52h |
+| G2048 | 5 | 15 | 0D41h |
+| GREED | 5 | 10 | 11C3h |
+| HANGMAN | 4 | 9 | 0C24h |
+| IDOL | 11 | 23 | 47F9h |
+| INVADERS | 8 | 16 | 12C0h |
+| KLONDIKE | 7 | 16 | 11C9h |
+| LIFE | 4 | 9 | 0D3Bh |
+| LIGHTS | 7 | 12 | 0C02h |
+| MASTER | 4 | 8 | 09B1h |
+| MAZE3D | 6 | 12 | 18A0h |
+| MERCHANT | 4 | 11 | 0EB8h |
+| MINES | 6 | 12 | 0F1Ah |
+| NIBBLE | 25 | 22 | 1CFEh |
+| QUBIC | 9 | 11 | 0F61h |
+| REVERSI | 9 | 29 | 1A3Ah |
+| ROBOTS | 15 | 13 | 1248h |
+| SUPERTRK | 6 | 14 | 1827h |
+| TETRIS | 30 | 14 | 0DA1h |
+| WUMPUS | 5 | 11 | 1172h |
+| DUEL | 4 | 5 | 0A44h |
+| HOPPER | 7 | 6 | 0874h |
+| SNAKE | 5 | 8 | 0A47h |
+| B8SCALC | 102 | 23 | 4DEDh |
+| TINYBAS | 8 | 26 | 1F3Eh |

@@ -118,22 +118,25 @@ menu:   LD      SP,(BDOS+1)     ; the stack starts at the top of memory
         JR      Z,clist
         CP      'G'
         JP      Z,crun
-        SUB     'W'
-        RET     NZ              ; no command: back to menu
-                                ; (on into cwrite, with A = 0)
+        SUB     'W'             ; A = 0 only for a W
+                                ; (on into cwrite)
 ; W: write the file. The old file is deleted first. If the file can't be
 ; made or a write fails (the directory or the disk is full), a "?" is
 ; printed: the text is still in memory, but the file is gone or short.
+; The file is closed even when a write failed. (Closing puts the file's
+; blocks in its directory entry, and deleting a file frees the blocks its
+; entry names. Left open, the short file's blocks would stay taken until the
+; next Ctrl-C, and W would fail again though the text now fits.)
 ; HL -> the NUL that ends the text, as menu found it. (After "W5" it would
 ; point at line 5, and the text would be cut there: so a W with a number
 ; that names a line does nothing.)
-; TRICK: SUB 'W' left A = 0, so OR (HL) tests the byte at HL, and A is still
-; 0 for the two stores after it.
+; TRICK: one test does for both: A OR (HL) is 0 only if the letter was W
+; (SUB left 0) and HL is at the NUL. A is then 0 for the two stores after it.
 ; In the file the text ends with a ^Z, as a CP/M text file does, and a NUL
 ; after it, where B8Script stops (it takes a ^Z as a space). The rest of the
 ; last record is whatever memory holds: no reader goes past the ^Z or NUL.
 cwrite: OR      (HL)
-        RET     NZ
+        RET     NZ              ; no command, or a W with a line: back to menu
         LD      (FCB+12),A      ; the FCB starts again at the file's first
         LD      (FCB+32),A      ;   record: the extent and the record are 0
         LD      A,19            ; BDOS 19: delete the old file
@@ -144,8 +147,8 @@ cwrite: OR      (HL)
 ; write to a file never made can land in another file's blocks.)
 ; TRICK: FFh + 40h is 3Fh, a "?", with the carry set; the other answers, 0
 ; to 3, give no carry. So one ADD tests for the failure and makes the
-; character to print for it. The jump goes to cw9, the jump to the print
-; that a failed write takes: A is not zero, so that one is taken too.
+; character to print for it. A is not zero, so cw9 prints it. (The close
+; after it finds no such file, and does nothing.)
         ADD     A,40h
         JR      C,cw9
         LD      (HL),1Ah        ; the ^Z, in place of the text's NUL,
@@ -158,11 +161,7 @@ cwrite: OR      (HL)
         POP     HL
         LD      (HL),0          ; the text's NUL again (POP and LD change no
         LD      A,'?'           ;   flag: NZ still says that a write failed)
-; TRICK: the "?" is printed by the CALL putc in rdln, which a JR reaches
-; (putc itself needs a JP, a byte more). The rest of rdln then runs: it
-; puts the CR LF after the typed line again, where it already is, and its
-; RET goes to menu.
-cw9:    JR      NZ,rd9          ; not written
+cw9:    CALL    NZ,putc         ; not written: print the "?"
         LD      A,16            ; BDOS 16: close. (kbf's RET goes to menu.)
                                 ; (on into kbf)
 ; kbf: BDOS function A on the file's FCB. Keeps BC and HL. It must stay
@@ -282,7 +281,7 @@ rdln:   LD      DE,LBUF
         LD      A,10
         CALL    kb              ; BDOS 10: read a line
         LD      A,10            ; BDOS 10 ends with a CR only: print the LF
-rd9:    CALL    putc            ; (W's "?" comes here: see cw9)
+        CALL    putc
 ; TRICK: the count BDOS 10 leaves is at the first byte of a page, and the
 ; text follows it. So the count is also the low byte of the address of the
 ; last character typed: LD L,(HL) makes HL point at it.

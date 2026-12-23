@@ -228,8 +228,9 @@ LINE = 0x401
 show = '1(:,:13=(;;0 0)(\'1+1 0))'                      # prints the text at TOS, up to its CR
 out, how, end = ed(['G', 'hello'], disk=Disk({'PROG.B8S': '0 9-? ' + show}))
 chk('n~? reads a line: its text, then a CR', (out, how), (NL * 2 + 'hello', 'end'))
-chk('... and ref.py runs the same program (it echoes the keys)',
-    LiteRef(('0 9-? ' + show).encode(), b'hello\r').run().decode('latin1'), 'hellohello')
+out, how, end = ed(['G', 'hello'], disk=Disk({'PROG.B8S': '0 9-? ' + show}), echo=True)
+chk('... and ref.py runs the same program the same way, with the echo',
+    'G' + NL + LiteRef(('0 9-? ' + show).encode(), b'hello\r').run().decode('latin1'), out)
 out, how, end = ed(['G', 'abc'], disk=Disk({'PROG.B8S': '0 1-?'}))
 chk('the address is the line\'s; the count is not used', (end.tos, bytes(end.m.memory[LINE:LINE + 4])), (LINE, b'abc\r'))
 out, how, end = ed(['G', ''], disk=Disk({'PROG.B8S': '7 0 5-? ,'}))

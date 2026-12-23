@@ -88,8 +88,16 @@ out, how, end = ed(['G', 'G'], disk=d)
 chk('G again', out, (NL + 'one two10') * 2)
 out, how, end = ed(['I', '"A"$', '"B"$', '', 'G', 'D1', 'G', 'I1', '"C"$', '', 'G'])
 chk('edit, run, edit, run', out, NL * 5 + 'AB' + NL * 2 + 'B' + NL * 4 + 'CB')
-out, how, end = ed(['N', 'G', 'L1', 'I', '5#', '', 'G', 'L1'], disk=d)
-chk('N: no program; then lines go in', out, NL * 6 + NL + '5' + lst('5#'))
+out, how, end = ed(['N1', 'G', 'L1', 'I', '5#', '', 'G', 'L1'], disk=d)
+chk('N1: no program; then lines go in', out, NL * 6 + NL + '5' + lst('5#'))
+five = 'A\r\nB\r\nC\r\nD\r\nE\r\n'
+chk('N with no number does nothing', prog(['N'], disk=Disk({'PROG.B8S': five})), five)
+chk('N3 takes line 3 and all after it out', prog(['N3'], disk=Disk({'PROG.B8S': five})), 'A\r\nB\r\n')
+chk('N5 takes the last line out', prog(['N5'], disk=Disk({'PROG.B8S': five})), 'A\r\nB\r\nC\r\nD\r\n')
+chk('N past the last line does nothing', prog(['N6', 'N299'], disk=Disk({'PROG.B8S': five})), five)
+chk('after N3, lines go in at the end', prog(['N3', 'I', 'X', ''], disk=Disk({'PROG.B8S': five})), 'A\r\nB\r\nX\r\n')
+out, how, end = ed(['L1'], disk=Disk({'PROG.B8S': 'A\r\nB'}))
+chk('a last line with no line end is given one, and nothing is printed for it', out, lst('A', 'B'))
 out, how, end = ed(['', 'X', '5#', ' G', 'x', '?', 'G'], disk=d)
 chk('a line that is no command does nothing', out, NL * 6 + NL + 'one two10')
 echo = "1(1?;:('0)(;0)1)"                              # prints each key, for ever
@@ -182,10 +190,10 @@ chk('the file is the one on the command line', (out, d.names(), d.text('OTHER.B8
 t = ('x' * 62 + '\r\n') * 40                           # 20 records, written over a longer and a shorter file
 for n in (60, 2):
     d = Disk({'PROG.B8S': 'y\r\n' * 43 * n})
-    out, how, end = ed(['N', 'I'] + ['x' * 62] * 40 + ['', 'W'], disk=d, limit=200_000_000)
+    out, how, end = ed(['N1', 'I'] + ['x' * 62] * 40 + ['', 'W'], disk=d, limit=200_000_000)
     chk('W over a file of another length', shape(d.get('PROG.B8S')), t)
-out, how, end = ed(['N', 'W', 'L1'], disk=(d := Disk({'PROG.B8S': 'P\r\n'})))
-chk('N, W: an empty file', (shape(d.get('PROG.B8S')), len(d.get('PROG.B8S')), how), ('', 128, 'end'))
+out, how, end = ed(['N1', 'W', 'L1'], disk=(d := Disk({'PROG.B8S': 'P\r\n'})))
+chk('N1, W: an empty file', (shape(d.get('PROG.B8S')), len(d.get('PROG.B8S')), how), ('', 128, 'end'))
 d = Disk({'PROG.B8S': 'A\r\nB\r\nC\r\n'})
 out, how, end = ed(['W2', 'L1'], disk=d)
 chk('W with a line number does nothing', (out, d.text('PROG.B8S')), (NL + lst('A', 'B', 'C'), 'A\r\nB\r\nC\r\n'))
@@ -201,11 +209,11 @@ chk('the disk is full: "?", the file is short, the text stays',
 d = Disk({'PROG.B8S': 'old\r\n' * 100}, maxrecs=4)
 out, how, end = ed(['I'] + ['n' * 100] * 8 + ['', 'W'] + ['D101'] * 8 + ['W'], disk=d, limit=200_000_000)
 chk('... and when the text is made to fit, W writes it', (out[len(NL) * 11:], d.names(), d.text('PROG.B8S')), ('?' + NL * 9, ['PROG.B8S'], 'old\r\n' * 100))
-out, how, end = ed(['i', '5#', '', 'l1', 'g', 'd1', 'l1', 'i', '6#', '', 'w', 'n', 'l1'], disk=(d := Disk()))
+out, how, end = ed(['i', '5#', '', 'l1', 'g', 'd1', 'l1', 'i', '6#', '', 'w', 'n1', 'l1'], disk=(d := Disk()))
 chk('the letter may be small', (out, d.text('PROG.B8S')), (NL * 3 + lst('5#') + NL + '5' + NL * 6 + NL * 2, '6#\r\n'))
 
 # ---- a file that W wrote, on B8Script ---------------------------------------------
-out, how, end = ed(['N', 'I', '"one"$', '5 a!', '[S 2*]', '" two"$ a@S#', '', 'W'], disk=(d := Disk()), fill=0xE5)
+out, how, end = ed(['N1', 'I', '"one"$', '5 a!', '[S 2*]', '" two"$ a@S#', '', 'W'], disk=(d := Disk()), fill=0xE5)
 data = d.get('PROG.B8S')
 t = b'"one"$\r\n5 a!\r\n[S 2*]\r\n" two"$ a@S#\r\n\x1a\0'
 chk('the file: the text, a ^Z, a NUL, then whatever was in memory', data, t + b'\xe5' * (128 - len(t)))

@@ -268,16 +268,19 @@ chk("3?;' 9?#' 2?##", 'A8B00', keys=b'A\0B'); chk('1000?+#', '0'); chk('32767?',
 chk('"a"$ 9?;; "b"$', 'a', keys=b'\0\0\3'); chk('[W 5?;\' W] W', 'xy', keys=b'\0x\0\0y\0\0\0\0\3')
 chk('7 20 1(?%;:)', tos=0, nos=7, keys=b'\0\0A\0B')       # a frame loop: each wait takes what the last left
 chk("20 1(?%;:); 1?;'", 'C', keys=b'\0\0A\0B' + bytes(17) + b'C')
-# the README's word that waits for a key, K ( -- key ): 1? in a loop
-WAIT = '[K0 1(;1?;:0=)] '
-chk(WAIT + '7 K', tos=65, nos=7, keys=b'A'); chk(WAIT + '7 K', tos=66, nos=7, keys=b'\0\0\0B')
-chk(WAIT + "K' K'", 'Hi', keys=b'H\0i'); chk(WAIT + 'K# K#', '1310', keys=b'\r\n')
-chk(WAIT + 'K#', '255', keys=b'\xff'); chk(WAIT + 'K#', '1', keys=b'\1')
+chk('256?', tos=0, nos=0); chk('256?', tos=1, nos=65, keys=bytes(255) + b'A'); chk('257?', tos=2, nos=65, keys=bytes(255) + b'A')
+chk('512?', tos=0, nos=0); chk('513?+#', '0')
+# 0?: waits for a key, with no limit, and leaves the key alone
+chk('7 0?', tos=65, nos=7, keys=b'A'); chk('7 0?', tos=66, nos=7, keys=b'\0\0\0B')
+chk("0?' 0?'", 'Hi', keys=b'H\0i'); chk('0?# 0?#', '1310', keys=b'\r\n')
+chk('0?#', '255', keys=b'\xff'); chk('0?#', '1', keys=b'\1'); chk('7 8 0?', tos=67, nos=8, keys=bytes(700) + b'C')
+chk('0?; 5?', tos=4, nos=66, keys=b'\0A\0B'); chk('9 3?;; 0?', tos=65, nos=9, keys=b'\0\0\0\0A')
+chk('"a"$ 0?; "b"$', 'a', keys=b'\0\0\3'); chk("[W 0?' W] W", 'xy', keys=b'\0x\0\0y\0\3')
 # Ctrl-C (03h) at 1? ends the program, with nothing more printed
 chk('"a"$ 1( 1?;; "b"$ 1) "c"$', 'abb', keys=b'\0\0\3')
-chk('"a"$ 1?;; "c"$', 'a', keys=b'\3'); chk(WAIT + '"a"$ K; "c"$', 'a', keys=b'\0\3')
+chk('"a"$ 1?;; "c"$', 'a', keys=b'\3'); chk('"a"$ 0?; "c"$', 'a', keys=b'\0\3')
 chk("1?;' 1?;' 1?;'", 'AB', keys=b'AB\3')
-chk(WAIT + "K' K' K'", 'AB', keys=b'A\0\0B\0\3C')         # while K waits
+chk("0?' 0?' 0?'", 'AB', keys=b'A\0\0B\0\3C')            # while 0? waits
 chk('[W 1?;\' W] W', 'xy', keys=b'xy\3')                  # in a word, with calls open
 chk('[K 1( 1?(\'0)("."$;0) 1) ] K', '..a.', keys=b'\0\0a\0\3')
 chk(nest(20, '1?;;"no"$'), '', keys=b'\3')

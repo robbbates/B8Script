@@ -2,7 +2,8 @@
 ;  B8S Lite, with a line editor
 ;  Z80, CP/M 2.2.   Usage:  LITE NAME.B8S
 ;  Commands: 0-9 a-z A-Z [ ]  + - * / < = > & |  : ; % { }  @ ! , .  ( ) )(
-;            n? (above 0: a timed key read; below 0: a line read)
+;            n? (above 0: a timed key read; 0: wait for a key; below 0: a
+;            line read)
 ;            " $ # '  `
 ;  Proper code is assumed: nothing is checked, and characters that are not
 ;  commands must not appear outside strings.
@@ -13,8 +14,10 @@
 ;    In   put lines in before line n (I alone: at the end): each line typed
 ;         goes in after the last, until an empty line
 ;    Dn   take line n out             Ln   list from line n; a key ends it
-;    G    run the program             N    no program
+;    Nn   take line n and all after it out (N1: no program)
+;    G    run the program
 ;    W    write the file named on the command line ("?" if it can't)
+;  D, L and N with no number do nothing.
 ;  The letter may be small or a capital.
 ;  Ctrl-C alone on a line goes back to CP/M (BDOS 10 does that itself).
 ;  While a program runs, a Ctrl-C that ? reads comes back to the menu.
@@ -63,28 +66,26 @@ SPAREF: EQU     0               ; spare bytes in the editor (see there)
 ;  looked at, and unless it happens to be an LF the program is one empty
 ;  line.)
 ; =============================================================================
-start:  LD      A,15            ; BDOS 15: open
-        CALL    kbf
+start:  LD      HL,PROG
+        LD      A,15            ; BDOS 15: open
+        CALL    kbf             ; (kbf keeps HL)
         INC     A               ; FFh: no such file (INC makes that Z)
-        JR      Z,cnew
+        JR      Z,st1
         LD      B,20
-        CALL    fallp           ; read records until the ^Z or the end
-        DEC     HL              ; every line must end in LF: a last line
-        LD      A,(HL)          ;   without one is given a CR LF
-        INC     HL
+        CALL    fall            ; read records until the ^Z or the end
+; Every line must end in LF: a last line without one is given a CR LF.
+; TRICK: rd0, the end of rdln, does that: it steps HL on and puts a CR LF
+; there, as it does after a typed line, and comes back with HL at the LF.
+; So HL steps back first, to the text's last character, and the INC HL
+; after the call is right both ways: with no CR LF it undoes the step back,
+; with one it steps past the LF.
+        DEC     HL
+        LD      A,(HL)
         CP      10
-        JR      Z,cn1
-        LD      (HL),13
+        CALL    NZ,rd0
         INC     HL
-        LD      (HL),10
-        INC     HL
-; TRICK: the byte DDh turns the LD HL,PROG after it into LD IX,PROG, which
-; does no harm (IX is set when a program is run): so the code above steps
-; over cnew's first line without a jump.
-        DB      0DDh
-; N: no program. (Also where the start comes when there is no file.)
-cnew:   LD      HL,PROG
-cn1:    LD      (HL),0          ; the text ends here
+; N comes here too, with HL -> line n: the text is cut there.
+st1:    LD      (HL),0          ; the text ends here
                                 ; (on into menu)
 ; =============================================================================
 ;  The menu: read a line, and do what its first letter says. Every command
@@ -117,7 +118,8 @@ menu:   LD      SP,(BDOS+1)     ; the stack starts at the top of memory
         CP      'L'
         JR      Z,clist
         CP      'N'
-        JR      Z,cnew
+        JR      Z,st1           ; N: cut the text at line n (st1 is the end
+                                ;   of the start, and runs on into menu)
         CP      'G'
         JP      Z,crun
         SUB     'W'
@@ -149,8 +151,9 @@ cwrite: OR      (HL)
         PUSH    HL
         INC     HL
         LD      (HL),0          ;   and the NUL after it
+        LD      HL,PROG
         LD      B,21            ; write records until the one with the ^Z in it
-        CALL    fallp
+        CALL    fall
         POP     HL
         LD      (HL),0          ; the text's NUL again (POP and LD change no
         LD      A,16            ;   flag: Z still says every write went well)
@@ -253,26 +256,26 @@ fi2:    LD      A,(HL)
 rdln:   LD      DE,LBUF
         LD      A,10
         CALL    kb              ; BDOS 10: read a line
+        LD      A,10            ; BDOS 10 ends with a CR only: print the LF
+        CALL    putc
 ; TRICK: the count BDOS 10 leaves is at the first byte of a page, and the
 ; text follows it. So the count is also the low byte of the address of the
 ; last character typed: LD L,(HL) makes HL point at it.
         LD      HL,LBUF+1
         LD      L,(HL)
-        INC     L
-        LD      (HL),13         ; the line gets its CR LF
-        INC     L
-        LD      (HL),10
-        LD      A,(HL)          ; BDOS 10 ends with a CR only: print the LF
-        CALL    putc            ;   (putc keeps HL)
+rd0:    INC     HL              ; (the start comes here too, with HL -> the
+        LD      (HL),13         ;   text's last character)
+        INC     HL
+        LD      (HL),10         ; the line gets its CR LF
         LD      BC,LINE
         LD      A,(BC)
         CP      13              ; an empty line is the CR alone
         RET
 
-; fallp: BDOS function B (20 reads, 21 writes) on one 128-byte record after
-; another, from PROG on, until one fails (returns NZ, HL -> that record) or
-; one holds a ^Z, the end of a text file (returns Z, HL -> the ^Z).
-fallp:  LD      HL,PROG
+; fall: BDOS function B (20 reads, 21 writes) on one 128-byte record after
+; another, from HL (which is PROG) on, until one fails (returns NZ, HL ->
+; that record) or one holds a ^Z, the end of a text file (returns Z, HL ->
+; the ^Z).
 fall:   LD      D,H
         LD      E,L
         LD      A,26            ; BDOS 26: the record's place in memory
@@ -353,19 +356,21 @@ rawk:   LD      A,0FFh
         OR      A
         RET
 
-; next comes here for a character below "!". A control character or a space
-; is stepped over. A NUL is the end of the program: back to the menu.
-; TRICK: the jump to menu is rawk's too, so it is a JP Z: Z is set here for
-; the NUL, and there for the Ctrl-C.
-nx0:    OR      A
-        JR      NZ,next
-rk1:    JP      Z,menu
-
-; G: run the program, with both stacks empty. (On into next.)
+; G: run the program, with both stacks empty.
 crun:   LD      BC,PROG
         PUSH    BC              ; the return stack is empty: it starts where
         POP     IY              ;   the program does (RTOP = PROG), and grows down
         LD      IX,next         ; for JP (IX)
+                                ; (on into nx0, and through it into next)
+; next comes here for a character below "!". A control character or a space
+; is stepped over: the code runs on into next. A NUL is the end of the
+; program: back to the menu.
+; TRICK: crun runs through these two lines to reach next. A is then the
+; "G" that was typed, not 0, so they do nothing.
+; TRICK: the jump to menu is rawk's too, so it is a JP Z: Z is set here for
+; the NUL, and there for the Ctrl-C.
+nx0:    OR      A
+rk1:    JP      Z,menu
 ; =============================================================================
 ;  The dispatch loop: read a character, sort it by range, and jump.
 ;    00h          the end of the program
@@ -465,11 +470,6 @@ skip:   LD      A,(BC)
         CP      33h             ; "[" - ")" + 1
         CALL    Z,skip          ; "[": the same
         JR      skip
-; kbf: BDOS function A on the file's FCB. Keeps BC and HL. (It is here to be
-; within a JR of kb, and not between nx41 and h_ret, which are at the end
-; of a JR's reach.)
-kbf:    LD      DE,FCB
-        JR      kb
 nx41:   CP      '['
         JR      C,h_upper       ; A-Z
         JR      Z,h_def         ; [
@@ -498,13 +498,7 @@ h_fromr:PUSH    HL              ; "}"  the return stack's top to TOS
         LD      H,(IY+1)
 rdrop:  INC     IY              ; drop the return stack's top cell
         INC     IY
-        JP      (IX)
-; a-z: push the address of that letter's cell (A holds the letter)
-h_lower:PUSH    HL
-        ADD     A,A             ; the cell: VARS + 2 * the letter
-        LD      L,A
-        LD      H,VARS / 256
-lw1:    JP      (IX)
+rdnx:   JP      (IX)
 ; The false branch of "(" (see h_open): skip to the matching ")"; if a "("
 ; follows at once, it is an else, and must be entered.
 ; TRICK: the else is entered by "enter", the true branch of "(" itself: the
@@ -513,10 +507,21 @@ lw1:    JP      (IX)
 op2:    CALL    skip            ; the IP is now past the matching ")"
         LD      A,(BC)
         CP      '('
-        JR      NZ,lw1          ; no else: carry on (lw1 is a JP (IX) in reach;
+        JR      NZ,rdnx         ; no else: carry on (rdnx is a JP (IX) in reach;
                                 ; next itself is too far for a JR)
         INC     BC              ; an else: enter it
         JR      enter
+; The false branch of ")" (see h_close): any blocks written right after it
+; are elses, and are skipped; then the block start is dropped.
+; TRICK: the drop is done last, by jumping to rdrop (the end of "}"), which
+; drops the cell and goes to next: no INC IY pair and no JP (IX) here.
+; So cl1 must stay within a JR of rdrop.
+cl1:    LD      A,(BC)
+        CP      '('
+        JR      NZ,rdrop        ; no (more) else: drop the block start; next
+        INC     BC              ; an else: skip it, then look again
+        CALL    skip
+        JR      cl1
 ; pdec: print HL as an unsigned number: divide by 10, print the quotient's
 ; digits first (by calling pdec again), then the remainder as this digit.
 ; udiv comes back with A = H, so OR L alone tests the quotient for zero.
@@ -542,6 +547,14 @@ kb:     PUSH    BC
         POP     HL
         POP     BC
         RET
+; The line read of "?" (see h_key). It is here, away from the rest, to fit
+; the table's page: it must stay within a JR of h_key and of mu3.
+ky2:    PUSH    BC              ; the IP waits on the stack
+        CALL    rdln            ; BC -> the line
+        LD      H,B
+        LD      L,C
+        JR      mu3             ; POP BC, and next
+
 ; A-Z: call the word: the return address (the IP) goes on the return stack,
 ; and the IP becomes the address in the letter's cell.
 ; The return address is put in HL, with TOS waiting on the data stack; then
@@ -596,17 +609,12 @@ h_ret:  LD      C,(IY+0)        ; the IP = the top of the return stack
         LD      B,(IY+1)
         JR      C,rdrop         ; "]": the cell is dropped ("}" ends the same way)
         JP      (IX)            ; ")": it stays
-; The false branch of ")" (see h_close): any blocks written right after it
-; are elses, and are skipped; then the block start is dropped.
-; TRICK: the drop is done last, by jumping to rdrop (the end of "}"), which
-; drops the cell and goes to next: no INC IY pair and no JP (IX) here.
-; So cl1 must stay within a JR of rdrop.
-cl1:    LD      A,(BC)
-        CP      '('
-        JR      NZ,rdrop        ; no (more) else: drop the block start; next
-        INC     BC              ; an else: skip it, then look again
-        CALL    skip
-        JR      cl1
+; a-z: push the address of that letter's cell (A holds the letter)
+h_lower:PUSH    HL
+        ADD     A,A             ; the cell: VARS + 2 * the letter
+        LD      L,A
+        LD      H,VARS / 256
+        JP      (IX)
 ; "|" ( a b -- a OR b ), worked out as (a + b) - (a AND b): the bits set in
 ; both are counted twice by the +, and the AND takes them off once.
 ; TRICK: no OR code at all. a + b waits on the stack, and16 leaves a AND b
@@ -653,6 +661,58 @@ mu1:    ADD     HL,HL           ; the sum doubles
 mu2:    DJNZ    mu1
 mu3:    POP     BC              ; (h_key's line read ends here too)
         JP      (IX)
+; kbf: BDOS function A on the file's FCB. Keeps BC and HL. (It is here to be
+; within a JR of kb.)
+kbf:    LD      DE,FCB
+        JR      kb
+; "?" has three forms. None echoes the key.
+;   n above 0  ( n -- key rest ): wait up to about n ms for a key. Leaves the
+;              key and, on top, the ms that were left; or 0 0 if none came.
+;   0          ( 0 -- key ): wait for a key, with no limit.
+;   n below 0  ( n -- addr ): read a line, as the editor does (rdln), and
+;              leave its address. The line ends with a CR. The count is not
+;              used: a line is as long as the editor's.
+; The wait: HL counts the ms down. Each ms is one look at the keyboard and
+; a delay: 256 turns of the loop at dl, 22 clock cycles each. With the BDOS
+; call that makes about a ms on a Z80 at 7.4 MHz, more on a slower one.
+; A count of 0 is never counted down, so that wait has no end.
+; TRICK: the delay loads no count: rawk leaves A = 0 when there is no key,
+; so DEC A goes round 256 times. INC DE is there only to take time.
+; TRICK: after the delay A is 0 again, so OR H / OR L alone tests HL for 0.
+; TRICK: when the time runs out HL is 0, and the answer is 0 0: so the code
+; runs on into ":", which pushes HL.
+h_key:  BIT     7,H
+        JR      NZ,ky2          ; below 0: a line (ky2 is before h_upper)
+ky0:    CALL    rawk            ; A = a key, or 0 and Z if none
+        JR      NZ,ky1          ; a key
+dl:     INC     DE
+        DEC     A
+        JR      NZ,dl
+        OR      H
+        OR      L
+        JR      Z,ky0           ; "0?": wait on, and count nothing
+        DEC     HL              ; one ms has gone
+        LD      A,H
+        OR      L
+        JR      NZ,ky0          ; (on into h_dup: the time ran out)
+h_dup:  PUSH    HL              ; ":"
+        JP      (IX)
+; "'" ( c -- ) prints the character c: its low byte. (BDOS 6 takes FFh as
+; "read a key", so FFh prints nothing.)
+h_emit: LD      A,L
+        CALL    putc
+        JR      h_drop          ; drop c
+; "!" ( n addr -- ) stores the cell n; "." ( c addr -- ) stores only the low
+; byte of c. So "!" stores its high byte itself, steps back, puts n back on
+; the data stack, and runs on into ".", which stores the low byte.
+h_store:POP     DE              ; "!"  DE = n
+        INC     HL
+        LD      (HL),D          ; the high byte, at addr + 1
+        DEC     HL
+        PUSH    DE              ; n goes back, for "." to take
+h_cstore:POP    DE              ; "."  E = the byte
+        LD      (HL),E
+        JR      h_drop          ; the next cell becomes TOS
 ; "$" prints the string at TOS, up to its closing quote. "/" plus a character
 ; prints that character with bit 6 cleared: /M is CR, /J is LF; //, /" give
 ; themselves (neither "/" nor the quote has a bit 6 to clear).
@@ -680,59 +740,20 @@ and16:  LD      A,H             ; HL = HL AND DE; the carry comes back clear
         AND     E
         LD      L,A
         RET
-; "!" ( n addr -- ) stores the cell n; "." ( c addr -- ) stores only the low
-; byte of c. So "!" stores its high byte itself, steps back, puts n back on
-; the data stack, and runs on into ".", which stores the low byte.
-h_store:POP     DE              ; "!"  DE = n
-        INC     HL
-        LD      (HL),D          ; the high byte, at addr + 1
-        DEC     HL
-        PUSH    DE              ; n goes back, for "." to take
-h_cstore:POP    DE              ; "."  E = the byte
-        LD      (HL),E
-        JR      h_drop          ; the next cell becomes TOS
-; "'" ( c -- ) prints the character c: its low byte. (BDOS 6 takes FFh as
-; "read a key", so FFh prints nothing.)
-h_emit: LD      A,L
-        CALL    putc
-        JR      h_drop          ; drop c
 h_cfetch:LD     L,(HL)          ; ","  ( addr -- c )  the byte there, 0-255
         LD      H,0
         JP      (IX)
-; "?" has two forms; there is no 0?.
-;   n above 0  ( n -- key rest ): wait up to about n ms for a key. Leaves the
-;              key and, on top, the ms that were left; or 0 0 if none came.
-;              No echo.
-;   n below 0  ( n -- addr ): read a line, as the editor does (rdln), and
-;              leave its address. The line ends with a CR. The count is not
-;              used: a line is as long as the editor's.
-; The timed wait: HL counts the ms down. Each ms is one look at the keyboard
-; and a delay: 256 turns of the loop at dl, 22 clock cycles each. With the
-; BDOS call that makes about a ms on a Z80 at 7.4 MHz, more on a slower one.
-; TRICK: the delay loads no count: rawk leaves A = 0 when there is no key,
-; so DEC A goes round 256 times. INC DE is there only to take time.
-h_key:  BIT     7,H
-        JR      NZ,ky2          ; below 0: a line
-ky0:    CALL    rawk            ; A = a key, or 0 and Z if none
-        JR      NZ,ky1          ; a key: HL = the ms left
-dl:     INC     DE
-        DEC     A
-        JR      NZ,dl
-        DEC     HL              ; one ms has gone
+; A key came in "?" (see h_key): A = the key, HL = the ms left, or 0 from
+; "0?".
+; TRICK: one piece for both. The key is pushed. From "0?" HL is 0, and the
+; code goes to "+", which pops the key again and adds it to HL: the key is
+; then TOS. Else HL, the ms left, stays TOS, with the key under it.
+ky1:    LD      E,A
+        LD      D,0
+        PUSH    DE              ; the key
         LD      A,H
         OR      L
-        JR      NZ,ky0
-ky1:    LD      E,A             ; the key (or 0: the time ran out, and HL = 0)
-        LD      D,0
-        PUSH    DE
-        JP      (IX)
-ky2:    PUSH    BC              ; the IP waits on the stack
-        CALL    rdln            ; BC -> the line
-        LD      H,B
-        LD      L,C
-        JR      mu3             ; POP BC, and next
-
-h_dup:  PUSH    HL              ; ":"
+        JR      Z,h_add
         JP      (IX)
 ; "=" ends in the compares' last steps, which turn the carry into -1 or 0.
 ; TRICK: SBC HL,DE sets Z when a = b, and then the carry is clear (nothing

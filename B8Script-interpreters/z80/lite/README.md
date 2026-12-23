@@ -20,7 +20,7 @@ Run on CP/M: `LITE NAME.B8S`, then G and Return. Lite starts in [its editor](#th
 | `+ - * & \|` | `< = >` signed, true is -1 | `: ; %` dup, drop, swap | `{ }` to / from the return stack |
 | `@ !` fetch, store a cell | `, .` fetch (0-255), store a byte | `( )` enter if true, repeat if true | `)(` else |
 | `"..."` push the text's address | `$` print it (escapes below) | `#` print signed | `'` print the character c ( c -- ) |
-| `/` divide ( a b -- q r ), operands 0 to 32767 only | `n?` wait up to n ms for a key ( n -- key rest ), or ( n -- 0 0 ) if none came | `n?` with n below 0: read a line ( n -- addr ) | `` ` `` call machine code ( addr -- ) |
+| `/` divide ( a b -- q r ), operands 0 to 32767 only | `n?` wait up to n ms for a key ( n -- key rest ), or ( n -- 0 0 ) if none came; `0?` wait for a key ( 0 -- key ) | `n?` with n below 0: read a line ( n -- addr ) | `` ` `` call machine code ( addr -- ) |
 
 **`/` takes operands 0 to 32767 only.** Lite's divide is unsigned and B8Script's is signed; they agree only when
 neither operand is negative. The remainder is left on top. Dividing by 0 is unsafe, as in B8Script.
@@ -39,10 +39,10 @@ B8Script: a program is put in with `I` and run as a whole with `G`.
 | Line | What it does |
 |---|---|
 | `I`n | Puts lines in before line n; `I` alone, or a number past the end, adds them at the end. Every line typed from then on goes in, each after the last, until an empty line, which goes back to the menu |
-| `D`n | Takes line n out |
+| `D`n | Takes line n out; `D` alone does nothing |
 | `L`n | Lists from line n, each line with its number: `L1` lists it all, and `L` alone lists nothing. Any key ends the list |
 | `G` | Runs the program |
-| `N` | New: no program |
+| `N`n | Takes line n and all after it out: `N1` leaves no program, and `N` alone does nothing |
 | `W` | Writes the file. Prints `?` if it can't |
 | Ctrl-C, as the first key of a line | Leaves, to CP/M |
 
@@ -57,7 +57,7 @@ B8Script: a program is put in with `I` and run as a whole with `G`.
   is lost.
 - Lines are counted, not numbered: the text holds no line numbers, and the list shows each line's place. To change a
   line, take it out and put it in again.
-- A typed line holds 231 characters (`build.sh` prints the number: it comes from a byte of the file, to save three).
+- A typed line holds 232 characters (`build.sh` prints the number: it comes from a byte of the file, to save three).
   A program line can be all text, and may start with a digit or a letter of the menu.
 - The text ends at the file's first ^Z, and a last line with no CR LF is given one.
 - `W` ends the text with a ^Z, as a CP/M text file ends, and a NUL after it, where B8Script stops (it takes a ^Z as a
@@ -80,7 +80,6 @@ What a Lite program writes in place of each B8Script command that Lite lacks:
 | `x~` | `0 x-` |
 | `n a^` | `:{@+:}!`, or `a@n+a!` when the sum is dropped |
 | `f\` | the rest of the block goes into `f0=( ... 0)( ... 0)`, each branch leaving the loop's flag |
-| `0?` | the word K: define `[K0 1(;1?;:0=)]` and write `K` ( -- key ) |
 | `[` and a space | `[x ... ]` then `x@`, with a variable x that is free. A letter must follow every `[` |
 | `/;` and `/a` to `/z` in a string | `/M/J`, and the string split around `x@#` |
 | `n_` | `h@%h@+h!`, over a space the program sets aside: a string run once at the top level, or the memory past the end of its text (CORPUS.md shows both) |
@@ -104,17 +103,18 @@ CP/M builds do. On CP/M 2.2 only FFh is a key call; CP/M 3 also takes FDh and FE
 **The return stack holds 64 entries.** A block entered, a word call and a value parked with `{` take one each.
 Nothing checks it: entries past the 64th run down into the variables, z first.
 
-**`?` takes any count but 0.** There is no `0?`: write the word K above.
+**`?` has B8Script's three forms, with these differences.**
 
 - **Above 0**, `n?` waits up to about n ms. Each ms is one look at the keyboard and a fixed delay, which with the
   BDOS call comes to about a ms on a 7.4 MHz Z80 and nearly twice that at 4 MHz. So `1?` looks once and waits a ms
   if there is no key.
+- **`0?`** waits with no limit, looking once a ms.
 - **Below 0**, it reads a line with CP/M's line input, as the editor does, and leaves the line's address; the text
-  ends with a CR. The count is not used: a line holds up to 231 characters, where B8Script stops at the count (and
+  ends with a CR. The count is not used: a line holds up to 232 characters, where B8Script stops at the count (and
   at 127), so a program must not count on the line being short. Return moves the cursor to a new line. A Ctrl-C as
   the line's first key leaves to CP/M, as it does in the editor. The line is kept until the next line read.
 
-Ctrl-C stops a program and comes back to the editor, but only where the program waits in `n?`: nothing else looks
+Ctrl-C stops a program and comes back to the editor, but only where the program waits in `?`: nothing else looks
 at the keyboard.
 A `^Z` can't be in a program's file: the text ends there.
 Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
@@ -137,8 +137,7 @@ Then: `bash build.sh && python3 tests.py && python3 edtests.py` (each prints `ba
 
 ## Size
 
-`LITE.COM` is 768 bytes, the hard limit, and 767 of them are used: 745 of code and 22 of dispatch table. The spare
-byte is in the editor.
+`LITE.COM` is 768 bytes, the hard limit, and all of them are used: 746 of code and 22 of dispatch table.
 
 Memory: the typed line is in 400h-4FFh, the letters' cells are in 500h-5FFh, the return stack is 600h-67Fh, and the
 program text starts at 680h.

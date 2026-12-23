@@ -2,7 +2,9 @@
 
 [`b8script.html`](b8script.html) runs B8Script in a web browser, on a computer or a phone. It is one file with everything inside it: download it and open it, from disk or from any web server. No network is needed.
 
-Every game in [`games/`](../games/) and every program in [`programs/`](../programs/) is in its menu, with a line on how to play, and so are the Lite versions in [`lite/`](../lite/), in a group of their own, "B8S Lite (experimental)". Each group lists its programs in alphabetical order, with TINYBAS first (`FIRST` in `build.py`), so a new program takes its place by name. **Open** runs any other `.B8S` or `.TXT` file, and **Edit** shows a program's text to change and run. The **?** button explains the rest.
+Every game in [`games/`](../games/) and every program in [`programs/`](../programs/) is in its menu, with a line on how to play. Each group lists its programs in alphabetical order, with TINYBAS first (`FIRST` in `build.py`), so a new program takes its place by name. **Open** runs any other `.B8S` or `.TXT` file, and **Edit** shows a program's text to change and run. The **?** button explains the rest.
+
+The **Lite** button changes the page to [Lite mode](#lite-mode), which runs B8S Lite and the programs in [`lite/`](../lite/). Pressed again, it changes back.
 
 ## Keys
 
@@ -53,6 +55,34 @@ Every game in [`games/`](../games/) and every program in [`programs/`](../progra
 - **Timing:** `n?` waits n milliseconds by the clock, and a key's time left is counted by it too.
 - **The screen** is 80 × 24, and understands the ANSI sequences the console escapes send.
 
+## Lite mode
+
+[B8S Lite](../B8Script-interpreters/z80/lite/README.md) is an experimental 768-byte interpreter for a subset of B8Script, with a small line editor, for the Z80 under CP/M. Lite mode runs the real one: `LITE.COM`, as built in [`B8Script-interpreters/z80/lite/`](../B8Script-interpreters/z80/lite/), on a small Z80 and CP/M written in JavaScript. The interpreter that runs B8Script takes no part in it.
+
+**The emulated machine is not a full Z80 or CP/M.** It has only the Z80 instructions and the CP/M calls that `LITE.COM` uses, so machine code that a program calls with `` ` `` may not run there: at an instruction it lacks, the machine stops and says which one and where. For machine code, use a real CP/M machine or a full emulator such as [z80pack](https://github.com/udo-munk/z80pack).
+
+- **The menu** lists what is in `lite/`, and a new, empty program.
+- **Picking a program** puts it on a disk in memory and starts `LITE NAME.B8S`. It opens at Lite's own menu: `I` inserts lines, `L` lists, `D` deletes, `G` runs and `W` writes the file. Lite's README explains them. The **G** button types `G` and Return.
+- **`W` writes to the disk in memory.** The file joins the menu, in a group called Written, and **Save file** downloads it. A written program lasts until the page closes, and the one in the menu that it came from doesn't change.
+- **Ctrl-C** goes back to Lite's menu from a program, where Lite checks for a key, and at the start of a line at the menu it leaves Lite for CP/M, as on a real machine. The page then says so, and **Start** starts the program again from its file on the disk. **Stop** switches the machine off at any time.
+- **Source** shows a program's commented `.TXT`, to read. **Open** puts a file of yours on the disk, with its name cut to CP/M's 8 and 3 characters.
+- A link can open it: `b8script.html#lite`, or `b8script.html#lite/NIM` for a program.
+
+**The clock is 7.3728 MHz**, an RC2014's, as the 8-bit CPU above. Every instruction takes the clock cycles it takes on a Z80, and the machine is held to real time. `n?` in Lite is a counted loop, so its milliseconds depend on the clock and on how long CP/M takes to look for a key: a CP/M call takes 1,550 cycles here, which makes them right. The speed menu's serial line works as it does for B8Script. The clock is `CLOCK` and the call's time `BDOS_T`, in `lite.js`.
+
+**The CP/M calls** (BDOS functions), by number:
+
+| Call | What it does |
+|---|---|
+| 6 | Direct console: print a character, or look for a key |
+| 10 | Read a line, with Backspace, DEL, Ctrl-X, Ctrl-U, Ctrl-R and Ctrl-C as in CP/M 2.2 |
+| 15, 16 | Open and close a file |
+| 19, 22 | Delete and make a file |
+| 20, 21 | Read and write the next 128-byte record |
+| 26 | Set where records go |
+
+A jump to 0 ends the program, as Ctrl-C at the menu does. There is one drive, and no BIOS to call, no command line and no other programs.
+
 ## Files
 
 | File | What it is |
@@ -60,8 +90,22 @@ Every game in [`games/`](../games/) and every program in [`programs/`](../progra
 | `b8script.html` | The player, built by `build.py`. Don't edit it: edit the sources and build it again |
 | `template.html` | The page: its look, the screen, the keys and the menu. It has no programs in it, so open `b8script.html`, not this |
 | `b8s.js` | The interpreter |
-| `build.py` | Builds `b8script.html` from `template.html`, `b8s.js` and the programs, taking each program's line of help from the READMEs; each program's keys are listed in it. `build.py --check` checks it is up to date. Run it after changing a game or a program |
+| `lite.js` | Lite mode's Z80, disk and CP/M, which run `LITE.COM` |
+| `build.py` | Builds `b8script.html` from `template.html`, `b8s.js`, `lite.js`, `LITE.COM` and the programs, taking each program's line of help from the READMEs; each program's keys are listed in it. Whatever is in `lite/` goes in Lite mode's menu, with its original's line and "(Lite)" where it has none of its own. `build.py --check` checks it is up to date. Run it after changing a game, a program or Lite |
+| `test_lite.py`, `lite_run.js` | The test of `lite.js`, and its Node side |
+| `test_lite_page.js`, `fake_browser.js` | The test of Lite mode's page, and the stand-in for a browser that it runs in |
 
 The tests are in [`B8Script-interpreters/testing/`](../B8Script-interpreters/testing/):
 - **`test_web.py`** runs the test suite, Tiny BASIC, the programs, the scripted games and the cases of `test_events.py` (with their timed keys, in `ref.py`'s layout and in the page's) on `b8s.js` under Node, and checks every run against `ref.py`, byte for byte (a break report by its shape).
 - **`test_page.js`** drives the page in Chromium (Playwright), as a computer and as phones: the screen, typing, the phone's keyboard, the pad, the serial line's speeds, the 8-bit CPU, `n?`'s clock, the break key, `[1`, `[2` and `[3`, checked reports, and the log.
+
+Lite mode's own tests are here, since Lite stands apart from the builds. Run them after a change to `lite.js`, the page, or Lite:
+
+```
+python3 -m pip install z80            # once: the Z80 that Lite's own tests use
+python3 web/test_lite.py              # about two minutes; --quick leaves out the programs
+node web/test_lite_page.js            # half a minute; --screens prints what each program shows
+```
+
+- **`test_lite.py`** checks `lite.js` against Lite's own model, `run.py`, which runs `LITE.COM` on the `z80` package. Every instruction it has runs from random states on both. Then Lite's own tests (`tests.py` and `edtests.py`) and every program in `lite/`, with `corpus.py`'s keys, run on both, and must print the same, end the same way, take the same clock cycles and leave the same disk. It also types keys, editing keys among them, at the page's machine.
+- **`test_lite_page.js`** runs the page's own script in Node, in a small stand-in for a browser with a clock of its own: the two modes, the menu's lists, Lite's `I`, `L`, `W` and `G`, Save file, Ctrl-C, Start and Stop, `n?`'s time and the clock, and every program in `lite/`. It can't see how the page looks: `test_page.js` or a browser does that.

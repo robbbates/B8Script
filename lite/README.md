@@ -12,7 +12,8 @@ Each one prints what its original prints, with the same keys, on Lite and on B8S
 [`CORPUS.md`](../B8Script-interpreters/z80/lite/CORPUS.md) says why these programs and not the others, and how each
 missing command is written in Lite.
 
-Run one on CP/M with `LITE NAME.B8S`, then G and Return. The web player has Lite programs too.
+Run one on CP/M with `LITE NAME.B8S`, then G and Return. They are in the web player's Lite
+mode too.
 
 Every program has its string escapes (`/;` for a new line, `/a` for a variable's value) and its `\` written out, where
 it uses them. The table says that as "the escapes" and "`\`", and gives what else changed.

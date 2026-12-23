@@ -29,7 +29,7 @@ That's the entire language.
 **[robbbates.github.io/B8Script/web/b8script.html](https://robbbates.github.io/B8Script/web/b8script.html)**: nothing to install, on a computer or a phone. Pick any of fifty games from the menu (Chess, Star Trek, Tetris, a Pac-Man-style maze chase, Idol, a space trading game, and twenty-five that each fit in a tweet), press **Source** to see how it's written, or type your own B8Script and run it. **Or load Tiny BASIC, a BASIC interpreter written in B8Script, and program in one language running inside another.**
 
 **B8S Lite (experimental): a 768-byte interpreter for a subset of B8Script, with a line editor, Z80 CP/M.** Every Lite program also runs
-unchanged on B8Script, and 23 of the games and programs have Lite versions, which the web player runs in its Lite mode. See
+unchanged on B8Script, and 61 of the games and programs have Lite versions, which the web player runs in its Lite mode. See
 [the interpreter](B8Script-interpreters/z80/lite/README.md) and [its programs](lite/).
 
 ## What B8Script is, and why it exists

@@ -163,6 +163,19 @@ def keys():
     return {
         'games/MINES.B8S': played('MINES') + [b'\0' * 1234 + b'x' + b' dddd wwww aaa f sss s f' + b'\0' * 9 + b'dds ' * 5 +
                                               b'qy ssaa ddd ddd' + b' s' * 5 + b'qn'],
+        'games/BATTLE.B8S': played('BATTLE') + [b'x' + b'\0' * 50 + b'sdtdw  aa ttss \r' + b'\0' * 7 + b'r' + b'c5d5e5' + b'\0' * 11 + b'wwaa sdd ' + b'z9j9a0' * 2 + b'qn'],
+        'games/CONNECT4.B8S': played('CONNECT4') + [b'\0' * 40 + b'4433589x' + b'\0' * 7 + b'1122667755' * 6 + b'n' * 3, b'7654321' * 6 + b'y' + b'123' * 14 + b'n'],
+        'games/G2048.B8S': played('G2048') + [b'\0' * 300 + b'x' + b'asdwASDW' * 40 + b'qyaaqn', b'x' + b'asaswd' * 120 + b'qn'],
+        'games/GREED.B8S': played('GREED') + [b'\0' * 300 + b'x3' + b'hqweadzxc' * 30 + b'Qy7' + b'cxzdaewqh' * 30 + b'Qn'],
+        'games/HANGMAN.B8S': played('HANGMAN') + [b'\0' * 300 + b'xetaoin7shrdluy' + b'\0' * 9 + b'aeiouzqxjvn', b'xzqjxvkyabcdefghijklmnopqrstuvwxyzn'],
+        'games/KLONDIKE.B8S': played('KLONDIKE') + [b'\0' * 300 + b'x3h ' + (b'd' + b''.join(b'%c%c' % (a, z) for a in b'w1234567' for z in b'f1234567')) * 9 + b'qy1' + b'dwf' * 30 + b'wqqn', b'x1' + (b'd' + b''.join(b'%c%c' % (a, z) for a in b'7654321w' for z in b'f1234567')) * 40 + b'qn'],
+        'games/LIGHTS.B8S': played('LIGHTS') + [b'\0' * 300 + b'x' + b' ddd aaaaa wwww ssss ' + b'\0' * 9 + b'n' + b'WASD w ' * 9 + b'nq'],
+        'games/MASTER.B8S': played('MASTER') + [b'\0' * 300 + b'x' + b'112233447855616' + b'\0' * 9 + b'123456' * 8 + b'yx' + b'6543' * 10 + b'n'],
+        'games/MERCHANT.B8S': played('MERCHANT') + [b'\0' * 300 + b'x' + b'b1' + b'9\rt2s1' + b'9\r' + b'\0' * 9 + b'f\rb2' + b'99\rb3' + b'0\rt1t5b9t9' * 9 + b'b19\rt3s19\r' * 20 + b'qnqn'],
+        'games/QUBIC.B8S': [k + b'\r' if k.endswith(b'qn') else k for k in played('QUBIC')]
+            + [b'\0' * 300 + b'n' + b''.join(b'%d\r' % i for i in range(111, 445))],
+        'games/ROBOTS.B8S': played('ROBOTS') + [b'\0' * 300 + b'x' + b'qweadzxcs' * 9 + b'tt ' + b'\0' * 9 + b'y' + b'tsttqct ' * 9 + b'Qn'],
+        'games/SUPERTRK.B8S': played('SUPERTRK') + [b'\0' * 300 + b'x' + b'hlgm1\r3\rt1\rp500\rz300\r' + b'\0' * 9 + b'j3\r2\rlgm9\rp9999\rz9999\rt9\r' + b'm5\r7\rt3\rj1\r1\r' * 9 + b'qnn'],
         'games/REVERSI.B8S': played('REVERSI') + [b'x' + b'\0' * 77 + b'yd3' + b'\0' * 30 + b'wwwaaa dddsm' + b'\0' * 3000 + b'e3f4 \rqn'],
         'games/WUMPUS.B8S': played('WUMPUS') + [
             b'\0' * 700 + b'yxz' + b'm2\rm5\rm8\r' + b's5\r1\r2\r1\r2\r3\r4\r9\r' * 3 + b'yn' + b'm8\rm99\rm1\r' * 5],

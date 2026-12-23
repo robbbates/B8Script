@@ -133,13 +133,18 @@ def seed(rest, after=b'', key=b'k'):
     return b'\0' * (32767 - rest) + key + after
 
 
-class Break:
-    """Keys for a program whose original is stopped by Ctrl-C and its rewrite by
-    another key, stop (Lite has no break event). In the text, 3 is that key. The
-    original gets it once its variable var is set (it is running then, not
-    waiting for a key); the rewrite gets it at its next look."""
-    def __init__(self, keys, stop, var):
-        self.orig, self.lite, self.var = keys, keys.replace(b'\x03', stop), var
+class Break(bytes):
+    """The keys of a rewrite that its own key stops, where Ctrl-C stops the
+    original (Lite has no break event). orig is the original's keys, with that
+    Ctrl-C, which it gets once its variable var is set (it is running then, not
+    waiting for a key); the rewrite gets its key at its next look."""
+    orig = var = None
+
+
+def with_break(keys, stop, var):        # keys has the Ctrl-Cs; stop is the rewrite's key
+    k = Break(keys.replace(b'\x03', stop))
+    k.orig, k.var = keys, var
+    return k
 
 
 def keys():
@@ -170,8 +175,8 @@ def keys():
     tiny = [k.replace(b'\x03', b'').replace(b'\r', b'\r' + b'\0' * 400) for n, k in SESSIONS
             if n[:5] not in ('break', 'limit', 'memor')]
     tiny.append(b'10 FOR I=1 TO 100\r20 S=S+I\r30 NEXT I\r40 PRINT S\rS=0\rRUN\r')
-    tiny.append(Break(b'10 GOTO 10\rRUN\r\x03? "A"\rGOTO 10\r\x03? "B"\r10 IF 1 THEN 10\rRUN\r\x03? "C"\r'
-                      b'10 RUN 10\rRUN\r\x03? "D"\r10 GOTO 20\r20 GOTO 10\r', b'\x1b', 'r'))
+    tiny.append(with_break(b'10 GOTO 10\rRUN\r\x03? "A"\rGOTO 10\r\x03? "B"\r10 IF 1 THEN 10\rRUN\r\x03? "C"\r'
+                           b'10 RUN 10\rRUN\r\x03? "D"\r10 GOTO 20\r20 GOTO 10\r', b'\x1b', 'r'))
     # B8SCALC: sheets of each kind of formula, good and bad (but for one that never
     # ends, as Lite has no break event, and one that runs R, which the rewrite
     # defines), and the commands (but for the help, whose text differs).
@@ -309,7 +314,6 @@ def compare(name, orig, lite, k):
     from ref import Ref
     from test_b8scalc import Z80
     ko, var = (k.orig, k.var) if isinstance(k, Break) else (k, None)
-    k = k.lite if var else k
     o = run(lite.decode('latin1'), k, limit=20_000_000_000, idle=IDLE, echo=True)[0]
     ro, rl = (LiteRef(t, kt, idle=IDLE, brk=v).run(maxsteps=100_000_000).decode('latin1')
               for t, kt, v in ((orig, ko, var), (lite, k, None)))
@@ -331,7 +335,7 @@ def files(name, com, lite, i):
     compared with test_cpm.py's model of the program. Lite prints a new line
     after a line read, so the empty lines are left out of both. As compare()."""
     import harness_z80
-    from run import run, Disk
+    from run import session, Disk
     from test_cpm import NAME, PROGRAMS, LEDIT_HEAP
     cases, model = {'programs/cpm/%s.B8S' % n: (c, m) for n, c, m in PROGRAMS}[name]
     what, data, typed, keys = cases[i]
@@ -345,9 +349,9 @@ def files(name, com, lite, i):
     inp = (typed + b'\r' if typed is not None else b'') + keys
     tail = ' PROG.B8S' + (' TEST.DAT' if typed is None else '')
     if com is None:
-        disk = Disk({'TEST.DAT': data} if data is not None else {})
-        out, how = run(lite.decode('latin1'), inp, limit=20_000_000_000, idle=IDLE, echo=True,
-                       disk=disk, tail=tail)[:2]
+        disk = Disk({'PROG.B8S': lite.decode('latin1')} | ({'TEST.DAT': data} if data is not None else {}))
+        out, how, _ = session([b'G'], inp, disk, limit=20_000_000_000, idle=IDLE, echo=True, tail=tail)
+        out = out.removeprefix('G\r\n')
         ended, left, out = how == 'end', disk.get('TEST.DAT'), out.encode('latin1')
         extra = [n for n in disk.names() if n not in ('PROG.B8S', 'TEST.DAT')]
     else:
@@ -412,7 +416,7 @@ def depth(name, k):
     start of the text to the highest that isn't 0) in one run of a rewrite."""
     from run import LiteRef
     lite = open(os.path.join(LITEDIR, name), 'rb').read()
-    r = LiteRef(lite, k.lite if isinstance(k, Break) else k, idle=IDLE)
+    r = LiteRef(lite, k, idle=IDLE)
     r.run(maxsteps=100_000_000)
     return r.dpeak, r.peak, len(bytes(r.m[r.prog_at:]).rstrip(b'\0'))
 

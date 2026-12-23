@@ -83,8 +83,8 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     is left there, it is the keys up to the next CR (no editing keys in it).
     echo: BDOS 10 echoes the line, as CP/M's does; without it, only the CR it
     ends with is printed. fill: the byte the rest of memory starts with (real
-    CP/M memory is not cleared). tail: the command tail at 0080h, which CP/M
-    makes of what follows LITE; None: a space and the name.
+    CP/M memory is not cleared). tail: what follows LITE on the
+    command line, put at 0080h as CP/M does, for a program that reads it.
     Returns (output, how it ended, end): end.disk is the disk, end.m the
     machine, and end.tos and end.nos the top two cells of the data stack as
     the last program left them (read when it came back to the menu)."""
@@ -96,8 +96,8 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     mem[0x5C:0x68] = b'\0' + Disk.key(name)       # the CCP's FCB: the name,
     mem[0x6B] = 6                                 #   a record count it left behind,
     mem[0x6C:0x78] = b'\0' + b' ' * 11            #   and a second, empty name
-    t = (' ' + name if tail is None else tail).encode('latin1')
-    mem[0x80:0x82 + len(t)] = bytes([len(t)]) + t + b'\0'
+    if tail:
+        mem[0x80:0x82 + len(tail)] = bytes([len(tail)]) + tail.encode('latin1') + b'\0'
     for i, b in enumerate(mem):
         m.memory[i] = b
     disk = disk if disk is not None else Disk()
@@ -254,14 +254,11 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     return out.decode('latin1'), how, end
 
 
-def run(text, keys=b'', limit=20_000_000, idle=None, echo=False, disk=None, tail=None):
+def run(text, keys=b'', limit=20_000_000, idle=None, echo=False):
     """Run the program `text`: it is the file on the command line, and G is
     typed at the menu. Returns (its output, how it ended, TOS, the cell
-    under TOS); the output starts after the new line that follows the G. disk and
-    tail: a Disk with the program's files, and the command tail."""
-    disk = disk or Disk()
-    disk.put('PROG.B8S', text)
-    out, how, end = session([b'G'], keys, disk, limit=limit, idle=idle, echo=echo, tail=tail)
+    under TOS); the output starts after the new line that follows the G."""
+    out, how, end = session([b'G'], keys, Disk({'PROG.B8S': text}), limit=limit, idle=idle, echo=echo)
     start = 'G\r\n' if echo else '\r\n'
     out = out[len(start):] if out.startswith(start) else out
     return out, how, end.tos or 0, end.nos or 0

@@ -55,7 +55,7 @@
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
 HPAGE:  EQU     3               ; the page of the table and its handlers
-SPAREF: EQU     3               ; spare bytes in the editor (see there)
+SPAREF: EQU     4               ; spare bytes in the editor (see there)
 
         ORG     100h
 
@@ -144,9 +144,14 @@ cwrite: OR      (HL)
         CALL    kbf
         LD      A,22            ; BDOS 22: make the file
         CALL    kbf
-        INC     A               ; FFh: the directory is full. (This must be
-        JR      Z,cwf           ;   caught: a write to a file never made can
-                                ;   land in another file's blocks.)
+; BDOS 22 answers FFh if the directory is full. (This must be caught: a
+; write to a file never made can land in another file's blocks.)
+; TRICK: FFh + 40h is 3Fh, a "?", with the carry set; the other answers, 0
+; to 3, give no carry. So one ADD tests for the failure and makes the
+; character to print for it. The jump goes to cw9, the jump to the print
+; that a failed write takes: A is not zero, so that one is taken too.
+        ADD     A,40h
+        JR      C,cw9
         LD      (HL),1Ah        ; the ^Z, in place of the text's NUL,
         PUSH    HL
         INC     HL
@@ -156,14 +161,18 @@ cwrite: OR      (HL)
         CALL    fall
         POP     HL
         LD      (HL),0          ; the text's NUL again (POP and LD change no
-        LD      A,16            ;   flag: Z still says every write went well)
-        JR      Z,kbf           ; BDOS 16: close. (kbf's RET goes to menu.)
+        LD      A,'?'           ;   flag: NZ still says that a write failed)
 ; TRICK: the "?" is printed by the CALL putc in rdln, which a JR reaches
 ; (putc itself needs a JP, a byte more). The rest of rdln then runs: it
 ; puts the CR LF after the typed line again, where it already is, and its
 ; RET goes to menu.
-cwf:    LD      A,'?'           ; not written
-        JR      rd9
+cw9:    JR      NZ,rd9          ; not written
+        LD      A,16            ; BDOS 16: close. (kbf's RET goes to menu.)
+                                ; (on into kbf)
+; kbf: BDOS function A on the file's FCB. Keeps BC and HL. It must stay
+; within a JR of kb. (W runs on into it, to close the file.)
+kbf:    LD      DE,FCB
+        JR      kb
 
 ; D: take line n out: everything after it moves down over it.
 ; TRICK: find came back with DE = 0 if it found the line, so INC E makes
@@ -230,10 +239,6 @@ li4:    CALL    putc
         CALL    putc            ;   to its LF
         JR      clist
 
-; kbf: BDOS function A on the file's FCB. Keeps BC and HL. It must stay
-; within a JR of kb, and of the end of W (cwrite), which jumps here.
-kbf:    LD      DE,FCB
-        JR      kb
 ; pdec: print HL as an unsigned number: divide by 10, print the quotient's
 ; digits first (by calling pdec again), then the remainder as this digit.
 ; udiv comes back with A = H, so OR L alone tests the quotient for zero.
@@ -275,7 +280,7 @@ rdln:   LD      DE,LBUF
         LD      A,10
         CALL    kb              ; BDOS 10: read a line
         LD      A,10            ; BDOS 10 ends with a CR only: print the LF
-rd9:    CALL    putc            ; (W's "?" comes here: see cwf)
+rd9:    CALL    putc            ; (W's "?" comes here: see cw9)
 ; TRICK: the count BDOS 10 leaves is at the first byte of a page, and the
 ; text follows it. So the count is also the low byte of the address of the
 ; last character typed: LD L,(HL) makes HL point at it.

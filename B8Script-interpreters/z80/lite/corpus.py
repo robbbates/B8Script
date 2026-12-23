@@ -21,13 +21,16 @@ forms Lite lacks and print what the original prints on ref.py with the same
 keys (keys()), both run on Lite and run on ref.py itself (it must run on
 B8Script too). ref.py times n? as Lite does, by looks at the keyboard
 (run.py's LiteRef), so a seed taken from a key's timing is the same in all
-three.
+three. HEXDUMP and LEDIT call the BDOS, which ref.py can't: files() checks
+those on Lite and on the CP/M runners.
 """
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..', '..', '..')
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'testing'))
 LITEDIR = os.path.join(ROOT, 'lite')
 HEX = set(b'0123456789ABCDEFabcdef')
 
@@ -140,7 +143,7 @@ def keys():
     from test_programs import HEX_IN, MON_IN, MON30_IN
     from test_games import TESTS
     from test_tinybas import SESSIONS
-    from test_tweets import blackjack, breakout_clear, kingdom, lightr, maze, seeded, simon, WW
+    from test_tweets import TESTS as TWEETS, blackjack, breakout_clear, kingdom, lightr, mash, maze, seeded, simon, WW
 
     def frames(k, ms):                  # each NUL is a wait of ms with no key
         return k.replace(b'\0', b'\0' * ms)
@@ -150,6 +153,10 @@ def keys():
 
     def played(game):                   # the keys of test_games.py's tests of a game
         return [k for g, _, k, _ in TESTS if g == game]
+
+    def tweet(game, ms=None):           # test_tweets.py's keys for a game, each NUL a wait of ms
+        ks = [k for g, _, k, *_ in TWEETS['tweet280'] if g == game]
+        return [frames(k, ms) for k in ks] if ms else ks
 
     # TINYBAS's sessions, but for those about its memory limit. The rewrite looks
     # at the keyboard while a BASIC program runs, so looks with no key follow each
@@ -176,6 +183,14 @@ def keys():
             + [b'\0' * 300 + b'n' + b''.join(b'%d\r' % i for i in range(111, 445))],
         'games/ROBOTS.B8S': played('ROBOTS') + [b'\0' * 300 + b'x' + b'qweadzxcs' * 9 + b'tt ' + b'\0' * 9 + b'y' + b'tsttqct ' * 9 + b'Qn'],
         'games/SUPERTRK.B8S': played('SUPERTRK') + [b'\0' * 300 + b'x' + b'hlgm1\r3\rt1\rp500\rz300\r' + b'\0' * 9 + b'j3\r2\rlgm9\rp9999\rz9999\rt9\r' + b'm5\r7\rt3\rj1\r1\r' * 9 + b'qnn'],
+        'games/LIFE.B8S': played('LIFE') + [b'\0' * 3 + b'q', b'\0' * 205 + b' '],
+        'games/FIFTEEN.B8S': played('FIFTEEN') + [b'\0' * 300 + b'xy' + b'\0' * 9 + b'wasd' * 20 + b'qy3' + b'dsawASDW' * 9 + b'qn'],
+        'games/BREAKOUT.B8S': played('BREAKOUT') + [b'\0' * 300 + b'x ' + (b',' + b'\0' * 30 + b'.. ' + b'\0' * 40) * 9 + b'qyqn'],
+        'games/TETRIS.B8S': played('TETRIS') + [b'\0' * 300 + b'x' + (b'aw' + b'\0' * 30 + b'dds ' + b'\0' * 9) * 9 + b'qyqn'],
+        'games/DUNGEON.B8S': played('DUNGEON') + [b'\0' * 300 + b'x' + b'dsdsawpdwas' * 40 + b'qyxqn'],
+        'games/INVADERS.B8S': played('INVADERS') + [b'\0' * 300 + b'4x3' + (b' ' + b'\0' * 30 + b',, ' + b'\0' * 25 + b'...') * 40 + b'\0' * 900 + b'x'],
+        'games/NIBBLE.B8S': played('NIBBLE') + [b'\0' * 300 + b'42' + b'\0' * 1000 + b''.join(b'%c' % c + b'\0' * 400 for c in b'jikliJkljiiklLjk' * 14) + b'q' + b'\0' * 999 + b'n'],
+        'games/MAZE3D.B8S': played('MAZE3D') + [b'\0' * 300 + b'x2' + b'iiJiiKliiliijiikj' * 9 + b'qxy1' + b'li' * 30 + b'qn'],
         'games/REVERSI.B8S': played('REVERSI') + [b'x' + b'\0' * 77 + b'yd3' + b'\0' * 30 + b'wwwaaa dddsm' + b'\0' * 3000 + b'e3f4 \rqn'],
         'games/WUMPUS.B8S': played('WUMPUS') + [
             b'\0' * 700 + b'yxz' + b'm2\rm5\rm8\r' + b's5\r1\r2\r1\r2\r3\r4\r9\r' * 3 + b'yn' + b'm8\rm99\rm1\r' * 5],
@@ -206,6 +221,9 @@ def keys():
                                         frames(b'.' * 28 + b'\0' * 60 + b'k' + b'\0' * 5, 200)],
         'games/tweet280/CHOMP.B8S': [b'34', b'2111', b'1027', b'4711213141'],
         'games/tweet280/COPTER.B8S': [b'\0' * 5000, (b'\0' * 250 + b'k') * 40 + b'\0' * 3000 + b'k' + b'\0' * 500],
+        'games/tweet280/DUEL.B8S': tweet('DUEL', 99) + [frames(mash(4, b'\0' * 4 + b',.', 400), 99)],
+        'games/tweet280/HOPPER.B8S': [unseed(t, 1, 64) for t in tweet('HOPPER')] +
+                                     [seed(n, frames(mash(n, b'\0\0iiijlk', 4000), 40)) for n in (77, 500, 4000, 30001)],
         'games/tweet280/HANGMN28.B8S': [seed(1, b'toggle'), seed(1, b'zqxjvw'), seed(1, b'toggle') + b'kTHREAD',
                                         seed(23, b'aeiouRNST')],
         'games/tweet280/KINGDOM.B8S': [kingdom(0), kingdom(0.5), b'500\r', b'500\rk',
@@ -218,6 +236,7 @@ def keys():
         'games/tweet280/NIM357.B8S': [b'1121111121212121', b'1121111121212121k', b'11' + b'31' * 6,
                                       b'3322113311'],
         'games/tweet280/REVERSE.B8S': [b'\0k29536286', b'\0k29536286k', b'\0' * 800 + b'k2345' + b'\0' * 300 + b'6789'],
+        'games/tweet280/SNAKE.B8S': tweet('SNAKE', 99) + [frames(mash(8, b'\0' * 9 + b',,.', 3000), 99)],
         'games/tweet280/TICTAC.B8S': [b'1739', b'2938', b'5123', b'1234', b'9876', b'3x71',
                                       b'7?39'],                         # ? is -32768
         'games/tweet280/WORDY.B8S': [seed(16, WW[1].encode() + WW[0].upper().encode(), key=b'x'),
@@ -270,26 +289,86 @@ def compare(name, orig, lite, k):
             ('the same' if same else 'DIFFERENT' + ' on Lite' * (o != ro) + ' on ref.py' * (rl != ro)), same)
 
 
+def files(name, com, lite, i):
+    """HEXDUMP or LEDIT, which call the BDOS through machine code that ref.py
+    can't run: case i of test_cpm.py's for it, run by LITE.COM (com None) or by a
+    B8Script runner (its .COM), with what is printed and the file left behind
+    compared with test_cpm.py's model of the program. Lite prints a new line
+    after a line read, so the empty lines are left out of both. As compare()."""
+    import harness_z80
+    from run import run, Disk
+    from test_cpm import NAME, PROGRAMS, LEDIT_HEAP
+    cases, model = {'programs/cpm/%s.B8S' % n: (c, m) for n, c, m in PROGRAMS}[name]
+    what, data, typed, keys = cases[i]
+    room = None
+    if callable(data):                  # the room LEDIT has for its text: from
+        start = 0x680 if com is None else harness_z80.symbols(com[:-3] + 'lst')['PROG']
+        text = start + lite.index(b'""160+') + 1 + 160 + LEDIT_HEAP     # the text's start
+        room = (0xE406 if com is None else harness_z80.TRAP) - 256 - text   # to 256 below the BDOS
+        data = data(room)
+    want, after = model(data, keys, typed, room)
+    inp = (typed + b'\r' if typed is not None else b'') + keys
+    tail = ' PROG.B8S' + (' TEST.DAT' if typed is None else '')
+    if com is None:
+        disk = Disk({'TEST.DAT': data} if data is not None else {})
+        out, how = run(lite.decode('latin1'), inp, limit=20_000_000_000, idle=IDLE, echo=True,
+                       disk=disk, tail=tail)[:2]
+        ended, left, out = how == 'end', disk.get('TEST.DAT'), out.encode('latin1')
+        extra = [n for n in disk.names() if n not in ('PROG.B8S', 'TEST.DAT')]
+    else:
+        code = open(com, 'rb').read()
+        harness_z80.load_hex = lambda f: (0x100, code)
+        disk = {b'PROG    B8S': lite}
+        if data is not None:
+            disk[NAME] = data
+        r = harness_z80.Run(None, com[:-3] + 'lst', lite, inp, mode='cpm', files=disk, tail=tail.encode())
+        out = r.run()
+        ended, left = r.ended == 'exit', disk.get(NAME)
+        extra = [n for n in disk if n not in (b'PROG    B8S', NAME)]
+
+    def lines(b):
+        return [ln for ln in b.replace(b'\r', b'').split(b'\n') if ln]
+
+    def whole(b):
+        return b and b + b'\x1a' * (-len(b) % 128)
+    same = lines(out) == lines(want) and ended and whole(left) == whole(after) and not extra
+    return f'{name}, {os.path.basename(com or "LITE.COM")}: {what}: {"the same" if same else "DIFFERENT"}', same
+
+
+def file_cases():
+    """files()'s cases for a rewrite: test_cpm.py's, on Lite and on the three
+    Z80 B8Script runners. Those with a Ctrl-C are left out, as Lite has no
+    break event, and on Lite so is the line of more than 127 characters: Lite's
+    lines are longer."""
+    from test_cpm import PROGRAMS
+    coms = [None] + [os.path.join(HERE, '..', d, 'B8S%s.COM' % x) for d, x in (('base', ''), ('fast', 'F'), ('small', 'S'))]
+    return {'programs/cpm/%s.B8S' % n: [(com, i) for com in coms for i, c in enumerate(cases)
+                                        if b'\x03' not in c[3] and (com or 'longer than 127' not in c[0])]
+            for n, cases, _ in PROGRAMS}
+
+
 def confirm(only):
-    kk = keys()
-    bad, jobs = 0, []
+    kk, ff = keys(), file_cases()
+    bad, jobs, fjobs = 0, [], []
     names = [n for n in rewrites() if not only or os.path.basename(n)[:-4] in only]
     for name in names:
         lite = open(os.path.join(LITEDIR, name), 'rb').read()
         why = ('no original in games/ or programs/' if not os.path.exists(os.path.join(ROOT, name)) else
                'has forms Lite lacks' if classify(scan(lite)) != 'as is' else
-               'has no keys to check it with' if name not in kk else '')
+               'has no keys to check it with' if name not in kk and name not in ff else '')
         if why:
             print(f'{name}: {why}')
             bad += 1
             continue
         orig = open(os.path.join(ROOT, name), 'rb').read()
-        jobs += [(name, orig, lite, k) for k in kk[name]]
+        jobs += [(name, orig, lite, k) for k in kk.get(name, [])]
+        fjobs += [(name, com, lite, i) for com, i in ff.get(name, [])]
     with ProcessPoolExecutor() as pool:
-        for line, same in pool.map(compare, *zip(*jobs)):
+        runs = [pool.submit(compare, *j) for j in jobs] + [pool.submit(files, *j) for j in fjobs]
+        for line, same in (r.result() for r in runs):
             bad += not same
             print(line, flush=True)
-    print(f'{len(names)} rewrites, {len(jobs)} runs; bad: {bad}')
+    print(f'{len(names)} rewrites, {len(runs)} runs; bad: {bad}')
     return bad
 
 

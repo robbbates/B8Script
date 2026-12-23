@@ -5,7 +5,8 @@ the CCP leaves it, and a Disk of files (each a whole number of 128-byte
 records, the last padded with ^Z, as CP/M text files are).
 BDOS calls modelled: 6 (console out; with E = FFh, a key or 0), 10 (read a
 line), 15 (open), 16 (close), 19 (delete), 20 and 21 (read and write a
-record), 22 (make), 26 (set the DMA address).
+record), 22 (make), 23 (rename), 26 (set the DMA address), 33 (read the record
+of a number), 35 (a file's size in records).
 
 session(lines, ...) types lines at the editor's menu; run(text, keys) runs
 one program (G) and returns (output, how it ended, TOS, the cell under TOS).
@@ -73,7 +74,7 @@ class Disk:
 
 
 def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=None, fill=0,
-            echo=False):
+            echo=False, tail=None):
     """Start LITE.COM with `name` on the command line and type `lines` at its
     editor: each is what is typed before Return (bytes). keys are for the key
     checks (BDOS 6), as in run().
@@ -82,7 +83,8 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     is left there, it is the keys up to the next CR (no editing keys in it).
     echo: BDOS 10 echoes the line, as CP/M's does; without it, only the CR it
     ends with is printed. fill: the byte the rest of memory starts with (real
-    CP/M memory is not cleared).
+    CP/M memory is not cleared). tail: the command tail at 0080h, which CP/M
+    makes of what follows LITE; None: a space and the name.
     Returns (output, how it ended, end): end.disk is the disk, end.m the
     machine, and end.tos and end.nos the top two cells of the data stack as
     the last program left them (read when it came back to the menu)."""
@@ -94,6 +96,8 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     mem[0x5C:0x68] = b'\0' + Disk.key(name)       # the CCP's FCB: the name,
     mem[0x6B] = 6                                 #   a record count it left behind,
     mem[0x6C:0x78] = b'\0' + b' ' * 11            #   and a second, empty name
+    t = (' ' + name if tail is None else tail).encode('latin1')
+    mem[0x80:0x82 + len(t)] = bytes([len(t)]) + t + b'\0'
     for i, b in enumerate(mem):
         m.memory[i] = b
     disk = disk if disk is not None else Disk()
@@ -214,12 +218,35 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
                 disk.files[k] = bytearray()
                 disk.open.add(k)
                 m.a = 0
+        elif c == 23:                   # rename: the new name is at FCB + 16
+            a, k = fcb()
+            new = bytes(m.memory[a + 17 + i] & 0x7F for i in range(11))
+            assert new not in disk.files, 'rename: the new name is there already'
+            m.a = 0 if k in disk.files else 0xFF
+            if k in disk.files:
+                disk.files[new] = disk.files.pop(k)
         elif c == 26:
             dma = m.de
+        elif c in (33, 35):             # the record number is at FCB + 33, 3 bytes
+            a, k = fcb()
+            d = disk.files.get(k, b'')
+            if c == 35:
+                n = len(d) // 128
+                for i in range(3):
+                    m.memory[a + 33 + i] = n >> 8 * i & 255
+                m.a = 0 if k in disk.files else 0xFF
+            else:
+                r = m.memory[a + 33] | m.memory[a + 34] << 8 | m.memory[a + 35] << 16
+                rec = d[r * 128:r * 128 + 128]
+                for i, b in enumerate(rec):
+                    m.memory[dma + i] = b
+                m.a = 0 if rec else 1
         else:
             how = 'BDOS %d' % c
             break
         m.bc = m.de = m.hl = 0xA5A5     # a real BDOS call keeps none of BC, DE and HL
+        if c >= 15:                     # a file call's answer is in HL too
+            m.hl = m.a
         sp = m.sp                       # return from the BDOS call
         m.pc = m.memory[sp] | m.memory[sp + 1] << 8
         m.sp = sp + 2
@@ -227,11 +254,14 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     return out.decode('latin1'), how, end
 
 
-def run(text, keys=b'', limit=20_000_000, idle=None, echo=False):
+def run(text, keys=b'', limit=20_000_000, idle=None, echo=False, disk=None, tail=None):
     """Run the program `text`: it is the file on the command line, and G is
     typed at the menu. Returns (its output, how it ended, TOS, the cell
-    under TOS); the output starts after the new line that follows the G."""
-    out, how, end = session([b'G'], keys, Disk({'PROG.B8S': text}), limit=limit, idle=idle, echo=echo)
+    under TOS); the output starts after the new line that follows the G. disk and
+    tail: a Disk with the program's files, and the command tail."""
+    disk = disk or Disk()
+    disk.put('PROG.B8S', text)
+    out, how, end = session([b'G'], keys, disk, limit=limit, idle=idle, echo=echo, tail=tail)
     start = 'G\r\n' if echo else '\r\n'
     out = out[len(start):] if out.startswith(start) else out
     return out, how, end.tos or 0, end.nos or 0

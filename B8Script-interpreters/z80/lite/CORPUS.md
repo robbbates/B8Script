@@ -6,183 +6,193 @@ as their originals.
 
 - **as is**: none of the forms Lite lacks; it should run on Lite unchanged.
 - **easy**: only forms with a direct emulation in Lite (below).
-- **hard**: a form with none: a timed key read, a console escape, an event, a hex load.
+- **hard**: a form with none: a console escape, an event, a hex load.
 
 The counts are of uses in the text, read as the interpreter reads it (strings are stepped over; only their escapes
-count). "`?` count not a literal" is a `?` whose count comes from the stack: in this corpus, always a frame loop that
-passes the time left from one wait to the next.
+count). A `/` with an operand below 0 is missing from Lite too, but the text can't show it: Dividing, below, says
+which programs have one.
 
 ## The emulations
 
 | B8Script | In Lite |
 |---|---|
-| `x~` | `0 x-` |
-| `n a^` | `:{@+:}!`, or `a@n+a!` when the sum is dropped |
-| `f\` | the rest of the block moves into `f0=( ... 0)( ... 0)`, each branch leaving the loop's flag |
-| `/;` | `/M/J` |
+| `( ... f\ rest flag)` | `( ... f( 0 0)( rest flag 0))`: the rest of the block is the else, and both branches leave the loop's flag |
+| `/;` in a string | `/M/J` |
 | `"... /x ..."$` | `"... "$ x@# " ..."$` |
-| `n_` | `h@%h@+h!`, with h the top of a space the program sets aside (below) |
-| `n~?` | a word that reads the line into a string, a key at a time (HEXLOAD's `L`) |
-| `0?` | the word K, `[K0 1(;1?;:0=)]`; for one wait, its loop in place: `0 1(;1?;:0=)` |
+| `n_` | `h@%h^;`, with h the first free byte past the end of the text (below) |
 | `[ ... ]` (`[` and a space) | `[x ... ] x@`, with a variable x that is free |
+| `x 256/;` with x below 0 | the high byte, from a cell in memory (Dividing, below) |
 
-**Space for `_` and `n~?`.** Lite has no heap, so a program sets space aside in one of two ways.
+In the first, `( 0 0)( ... 0)` leaves two values: the flag that ends the loop, and the 0 that the if's own `)`
+takes. Where it follows a `)`, it is written `) (`, with a space, as `)(` would make it an else.
 
-- **A string**, as long as the space: `"....."b!` at the top level, so it runs once and is never read as code again.
-  Writing into it is then safe on B8Script too: the spec's warning against a program changing its own text is about
-  a build that remembers its skips, and nothing skips this string again. Its text is the space's starting contents.
-  It costs its length in the file.
-- **The memory past the end of the program's text**, for a large space: free on Lite, and on B8Script the program's
-  own (the spec counts memory above the heap top, up to the limit, as the program's). The program ends with
-  `""160+f! M`: the last string's address plus 160 clears the rest of the text, CP/M's `^Z` padding and the closing
-  NUL, and the main program is a word, M, run last. It costs nothing in the file, but Lite can't read the limit
-  (`0_@`), so the program assumes the space is there.
+**Space for `_`.** Lite has no heap. A program takes its space from the memory past the end of its text, which is
+free on Lite, and on B8Script is the program's own (the spec counts memory above the heap top, up to the limit, as
+the program's). The main program is a word, M, and the text ends with
 
-**Dividing.** Lite's `/` takes operands 0 to 32767 only, so the rewrites use it where no operand can be negative,
-and the README's D where one can. D uses four variables; each program gives it four it has free (and another
-letter where D is taken: Q in BLACKJCK).
+    ""160+h! M
 
-- **Signed numbers.** MANDEL and MANDEL31 divide x y, signed fixed point, by D; the squares in their table are never
-  negative and divide by `/`. KINGDOM's fed count and population divide by D too: a number typed past 32767 wraps
-  negative, and they with it.
-- **A high byte**, `x 256/;`. Where x is a cell in memory, its second byte is the high byte: `v! v1+,`. MON and MON30
-  print an address so: the byte the original's `65280& 256/;` gives. BLACKJCK, MASTER28 and KINGDOM take the
-  high byte of a random state, which is negative half the time: B8Script's `/` truncates toward 0, which is one more
-  than the high byte when x is negative and not a multiple of 256, so the cards, the code and the yields would differ,
-  and these divide by D.
-- **TICTAC** halves a power of 2 that is −32768 for the key `?`. `:0<49152& % 32767&2/; +` halves the low 15 bits
+`""` is an empty string, so its address is the end of the text, give or take the few characters after it. The 160
+clears what follows: those characters, and the rest of a CP/M file's last 128-byte record, which is loaded with the
+text. The main program is a word so that it runs after h is set, with nothing but its call at the end. Lite can't read
+the memory's limit (`0_@`), so the program assumes the space is there.
+
+A string in the text is no place for data. The editor would find the text's end at the first NUL stored there, so
+`L` would stop at it and `W` would write a file cut short; and a quote stored there would end the string early the
+next time `G` runs the program.
+
+**Dividing.** Lite's `/` takes operands 0 to 32767 only. Most of the programs never divide a number below 0. Those
+that do each need less than the README's D word:
+
+- **A random state's high byte**, `r@256/;`, in BLACKJCK, MASTER28, KINGDOM, SKI, COPTER, SIMON and REVERSE, and
+  `r@4096/;` in MAZE. The state is below 0 half the time. `r1+,` reads its high byte from memory. B8Script's `/`
+  truncates toward 0, which gives one more than that byte when the state is below 0 and its low byte is not 0, so
+  `r1+, r,( r@0<- 0)` adds the one, and the cards, the code and the walls come out as the original's.
+- **An address's high byte**, in MON and MON30, which mask the low byte off first: `w! w1+,` alone.
+- **MANDEL and MANDEL31** divide a product by 64: `:0<( ~64/;~ 0)( 64/; 0)`. The product is never −32768.
+- **KINGDOM** divides the grain fed by 20. A number typed past 32767 wraps below 0; `:0>( 20/; 0)` leaves it as it
+  is there, and below 0 is Overthrown either way. (The original lets −19 to −1 pass when one person is left.)
+- **TICTAC** halves a power of 2 that is −32768 for the key `?`: `:32767&2/; % 0< 49152& +` halves the low 15 bits
   with `/` and puts the −16384 back.
 
-D gives B8Script's `/` for every pair on Lite, −32768 included, as Lite's `/` takes 32768 unsigned. On B8Script it
-differs for −32768. Here that changes nothing: MANDEL never divides −32768 (its run on `ref.py` matches the original),
-and in a random state `255&` and `3&` give the same for 128 and −128.
+| Program | Bytes | Class | `\` | `/;` | `/a`-`/z` | `_` | `[` and a space | `` /{ /} /\| /` /~ `` | events `[0`-`[3` | hex load |
+|---|--:|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| games/tweet140/HILO.B8S | 137 | easy | 1 | 2 | 1 |  |  |  |  |  |
+| games/tweet140/HURKLE.B8S | 140 | easy | 1 | 3 | 2 |  |  |  |  |  |
+| games/tweet140/LANDER.B8S | 137 | easy |  | 1 | 4 |  |  |  |  |  |
+| games/tweet140/NIM.B8S | 137 | easy | 1 | 2 |  |  |  |  |  |  |
+| games/tweet140/PIG.B8S | 135 | easy |  | 2 | 2 |  |  |  |  |  |
+| games/tweet140/RPS.B8S | 138 | easy |  | 1 |  | 2 |  |  |  |  |
+| games/tweet140/SKI.B8S | 135 | easy | 2 | 1 |  |  |  |  |  |  |
+| games/tweet280/BLACKJCK.B8S | 280 | easy |  | 4 | 1 |  |  |  |  |  |
+| games/tweet280/COPTER.B8S | 260 | easy | 2 | 3 | 1 |  |  |  |  |  |
+| games/tweet280/HANGMN28.B8S | 277 | easy |  | 3 | 1 | 1 |  |  |  |  |
+| games/tweet280/KINGDOM.B8S | 270 | easy | 2 | 2 | 4 |  |  |  |  |  |
+| games/tweet280/MASTER28.B8S | 279 | easy | 1 | 3 | 1 | 2 |  |  |  |  |
+| games/tweet280/NIM357.B8S | 276 | easy | 2 | 2 |  | 1 |  |  |  |  |
+| games/tweet280/TICTAC.B8S | 277 | easy | 1 | 1 |  |  |  |  |  |  |
+| games/tweet280/WORDY.B8S | 278 | easy |  | 2 |  | 1 |  |  |  |  |
+| programs/HEXLOAD.B8S | 248 | easy |  | 3 | 2 |  |  |  |  |  |
+| programs/MANDEL.B8S | 290 | easy | 1 | 1 |  | 1 |  |  |  |  |
+| programs/MON.B8S | 491 | easy | 1 | 4 |  | 1 |  |  |  |  |
+| programs/PI.B8S | 637 | easy | 1 | 4 |  | 1 |  |  |  |  |
+| programs/SIEVE.B8S | 227 | easy | 1 | 5 | 1 | 1 |  |  |  |  |
+| programs/small/MANDEL31.B8S | 294 | easy | 1 | 1 |  | 1 |  |  |  |  |
+| programs/small/MON30.B8S | 428 | easy | 1 | 4 |  | 1 |  |  |  |  |
+| games/BATTLE.B8S | 2822 | hard | 2 | 8 | 3 | 4 |  | 12 | 1 |  |
+| games/BREAKOUT.B8S | 1190 | hard | 2 | 6 | 3 | 1 |  | 18 | 2 |  |
+| games/CHESS.B8S | 9523 | hard | 116 | 12 |  | 79 | 4 | 40 |  |  |
+| games/CONNECT4.B8S | 744 | hard |  | 4 | 1 | 1 |  | 1 | 1 |  |
+| games/DUNGEON.B8S | 1914 | hard | 6 | 8 | 6 | 3 |  | 12 | 2 |  |
+| games/FIFTEEN.B8S | 955 | hard |  | 13 | 2 | 1 |  | 9 | 2 |  |
+| games/G2048.B8S | 1401 | hard | 6 | 10 |  | 3 |  | 6 | 1 |  |
+| games/GREED.B8S | 1124 | hard | 1 | 14 | 1 | 1 |  | 5 | 1 |  |
+| games/HANGMAN.B8S | 1212 | hard |  | 8 | 1 | 1 |  | 2 | 1 |  |
+| games/IDOL.B8S | 13503 | hard | 74 | 7 | 1 | 7 | 77 | 11 | 4 |  |
+| games/INVADERS.B8S | 2369 | hard | 12 | 5 | 3 | 7 |  | 26 | 2 |  |
+| games/KLONDIKE.B8S | 2261 | hard | 11 | 26 | 2 | 8 |  | 10 | 1 |  |
+| games/LIFE.B8S | 325 | hard |  | 1 | 1 | 2 |  | 4 | 2 |  |
+| games/LIGHTS.B8S | 1115 | hard | 1 | 13 | 4 | 2 |  | 10 | 1 |  |
+| games/MASTER.B8S | 594 | hard |  | 9 | 3 | 2 |  | 1 | 1 |  |
+| games/MAZE3D.B8S | 2202 | hard | 6 | 9 | 7 | 11 |  | 23 | 2 |  |
+| games/MERCHANT.B8S | 1826 | hard | 7 | 7 | 4 | 4 |  | 3 | 1 |  |
+| games/MINES.B8S | 1293 | hard | 3 | 14 |  | 3 |  | 5 | 1 |  |
+| games/NIBBLE.B8S | 2520 | hard | 10 | 4 | 3 | 1 |  | 16 | 2 |  |
+| games/QUBIC.B8S | 1670 | hard | 2 | 13 |  | 3 |  | 9 | 1 |  |
+| games/REVERSI.B8S | 3693 | hard |  | 9 | 5 | 3 |  | 14 | 1 |  |
+| games/ROBOTS.B8S | 1464 | hard | 4 | 7 | 5 | 2 |  | 19 | 1 |  |
+| games/SUPERTRK.B8S | 3848 | hard | 10 | 40 | 7 | 4 |  | 4 | 1 |  |
+| games/TETRIS.B8S | 1274 | hard |  | 7 | 2 | 2 |  | 10 | 2 |  |
+| games/WUMPUS.B8S | 2495 | hard | 1 | 41 |  | 2 |  | 3 | 1 |  |
+| games/tweet140/LIGHTS14.B8S | 138 | hard | 1 |  |  |  |  | 2 |  |  |
+| games/tweet140/REFLEX.B8S | 135 | hard |  | 2 | 1 |  |  |  | 1 |  |
+| games/tweet140/SIMON.B8S | 139 | hard |  | 1 |  |  |  | 2 |  |  |
+| games/tweet280/BRKOUT28.B8S | 279 | hard |  |  | 1 | 2 |  | 8 |  |  |
+| games/tweet280/CHOMP.B8S | 277 | hard | 1 | 1 |  | 1 |  | 2 |  |  |
+| games/tweet280/DUEL.B8S | 272 | hard |  |  |  | 2 |  | 7 | 1 |  |
+| games/tweet280/HOPPER.B8S | 280 | hard |  |  |  | 3 |  | 6 | 1 |  |
+| games/tweet280/MAZE.B8S | 271 | hard |  |  |  | 4 |  | 4 |  |  |
+| games/tweet280/REVERSE.B8S | 275 | hard | 1 | 2 |  | 1 |  |  | 1 |  |
+| games/tweet280/SNAKE.B8S | 268 | hard | 1 |  | 1 | 2 |  | 5 | 1 |  |
+| programs/B8SCALC.B8S | 5732 | hard | 33 | 24 | 2 | 10 |  | 27 | 2 |  |
+| programs/EVENTS.B8S | 2397 | hard | 1 | 74 | 4 | 1 |  | 28 | 6 |  |
+| programs/FORM.B8S | 1049 | hard | 5 | 1 |  | 2 | 14 | 3 |  |  |
+| programs/TINYBAS.B8S | 3760 | hard | 15 | 5 |  | 4 | 1 |  | 1 | 1 |
+| programs/cpm/HEXDUMP.B8S | 885 | hard | 4 | 6 | 2 | 4 |  | 5 |  | 1 |
+| programs/cpm/LEDIT.B8S | 1949 | hard | 20 | 14 |  | 7 |  |  | 1 | 7 |
 
-| Program | Bytes | Class | `~` | `^` | `\` | `/;` | `/a`-`/z` | `_` | `n~?` | `0?` | `[` and a space | `n?` n>1 | `?` count not a literal | `` /{ /} /\| /` /~ `` | events `[0`-`[3` | hex load |
-|---|--:|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| games/tweet140/LANDER.B8S | 137 | easy |  |  |  | 1 | 4 |  |  | 2 |  |  |  |  |  |  |
-| games/tweet140/RPS.B8S | 138 | easy | 1 | 1 |  | 1 |  | 2 |  | 2 |  |  |  |  |  |  |
-| games/tweet280/KINGDOM.B8S | 270 | easy |  | 4 | 2 | 2 | 4 |  |  | 2 |  |  |  |  |  |  |
-| games/tweet280/NIM357.B8S | 276 | easy |  | 1 | 2 | 2 |  | 1 |  | 3 |  |  |  |  |  |  |
-| games/tweet280/TICTAC.B8S | 277 | easy | 3 |  | 1 | 1 |  |  |  | 1 |  |  |  |  |  |  |
-| programs/HEXLOAD.B8S | 248 | easy |  | 6 |  | 3 | 2 |  | 1 |  |  |  |  |  |  |  |
-| programs/MANDEL.B8S | 290 | easy | 1 | 3 | 1 | 1 |  | 1 |  |  |  |  |  |  |  |  |
-| programs/MON.B8S | 491 | easy | 5 | 9 | 1 | 4 |  | 1 | 1 |  |  |  |  |  |  |  |
-| programs/PI.B8S | 637 | easy | 10 | 12 | 1 | 4 |  | 1 |  | 1 |  |  |  |  |  |  |
-| programs/SIEVE.B8S | 227 | easy | 1 | 1 | 1 | 5 | 1 | 1 |  | 1 |  |  |  |  |  |  |
-| programs/small/MANDEL31.B8S | 294 | easy | 1 | 3 | 1 | 1 |  | 1 |  |  |  |  |  |  |  |  |
-| programs/small/MON30.B8S | 428 | easy | 5 | 8 | 1 | 4 |  | 1 | 1 |  |  |  |  |  |  |  |
-| games/BATTLE.B8S | 2822 | hard | 7 | 27 | 2 | 8 | 3 | 4 |  | 4 |  |  |  | 12 | 1 |  |
-| games/BREAKOUT.B8S | 1190 | hard | 7 | 7 | 2 | 6 | 3 | 1 |  | 2 |  |  | 1 | 18 | 2 |  |
-| games/CHESS.B8S | 9523 | hard | 24 | 33 | 116 | 12 |  | 79 |  | 4 | 4 |  |  | 40 |  |  |
-| games/CONNECT4.B8S | 744 | hard | 1 | 11 |  | 4 | 1 | 1 |  | 2 |  |  |  | 1 | 1 |  |
-| games/DUNGEON.B8S | 1914 | hard | 7 | 14 | 6 | 8 | 6 | 3 |  | 3 |  |  |  | 12 | 2 |  |
-| games/FIFTEEN.B8S | 955 | hard | 3 | 7 |  | 13 | 2 | 1 |  | 4 |  |  |  | 9 | 2 |  |
-| games/G2048.B8S | 1401 | hard | 5 | 23 | 6 | 10 |  | 3 |  | 3 |  |  |  | 6 | 1 |  |
-| games/GREED.B8S | 1124 | hard |  | 10 | 1 | 14 | 1 | 1 |  | 3 |  |  |  | 5 | 1 |  |
-| games/HANGMAN.B8S | 1212 | hard |  | 8 |  | 8 | 1 | 1 |  | 3 |  |  |  | 2 | 1 |  |
-| games/IDOL.B8S | 13503 | hard | 41 | 43 | 74 | 7 | 1 | 7 | 2 | 7 | 77 |  |  | 11 | 4 |  |
-| games/INVADERS.B8S | 2369 | hard | 8 | 28 | 12 | 5 | 3 | 7 |  | 3 |  | 3 | 1 | 26 | 2 |  |
-| games/KLONDIKE.B8S | 2261 | hard | 7 | 18 | 11 | 26 | 2 | 8 |  | 5 |  |  |  | 10 | 1 |  |
-| games/LIFE.B8S | 325 | hard |  | 6 |  | 1 | 1 | 2 |  | 1 |  |  |  | 4 | 2 |  |
-| games/LIGHTS.B8S | 1115 | hard | 2 | 13 | 1 | 13 | 4 | 2 |  | 3 |  |  |  | 10 | 1 |  |
-| games/MASTER.B8S | 594 | hard |  | 11 |  | 9 | 3 | 2 |  | 3 |  |  |  | 1 | 1 |  |
-| games/MAZE3D.B8S | 2202 | hard | 5 | 11 | 6 | 9 | 7 | 11 |  | 3 |  |  |  | 23 | 2 |  |
-| games/MERCHANT.B8S | 1826 | hard | 7 | 16 | 7 | 7 | 4 | 4 |  | 6 |  |  |  | 3 | 1 |  |
-| games/MINES.B8S | 1293 | hard | 4 | 15 | 3 | 14 |  | 3 |  | 3 |  |  |  | 5 | 1 |  |
-| games/NIBBLE.B8S | 2520 | hard | 9 | 22 | 10 | 4 | 3 | 1 |  | 3 |  | 3 | 1 | 16 | 2 |  |
-| games/QUBIC.B8S | 1670 | hard | 6 | 17 | 2 | 13 |  | 3 | 1 | 2 |  |  |  | 9 | 1 |  |
-| games/REVERSI.B8S | 3693 | hard | 22 | 32 |  | 9 | 5 | 3 |  | 4 |  |  |  | 14 | 1 |  |
-| games/ROBOTS.B8S | 1464 | hard | 13 | 14 | 4 | 7 | 5 | 2 |  | 3 |  |  |  | 19 | 1 |  |
-| games/SUPERTRK.B8S | 3848 | hard | 13 | 25 | 10 | 40 | 7 | 4 |  | 6 |  |  |  | 4 | 1 |  |
-| games/TETRIS.B8S | 1274 | hard | 5 | 15 |  | 7 | 2 | 2 |  | 2 |  |  | 1 | 10 | 2 |  |
-| games/WUMPUS.B8S | 2495 | hard | 6 | 9 | 1 | 41 |  | 2 | 1 | 4 |  |  |  | 3 | 1 |  |
-| games/tweet140/HILO.B8S | 137 | hard |  |  | 1 | 2 | 1 |  |  | 1 |  | 1 |  |  |  |  |
-| games/tweet140/HURKLE.B8S | 140 | hard | 2 |  | 1 | 3 | 2 |  |  | 2 |  | 1 |  |  |  |  |
-| games/tweet140/LIGHTS14.B8S | 138 | hard |  | 1 | 1 |  |  |  |  | 1 |  |  |  | 2 |  |  |
-| games/tweet140/NIM.B8S | 137 | hard |  |  | 1 | 2 |  |  |  | 1 |  | 1 |  |  |  |  |
-| games/tweet140/PIG.B8S | 135 | hard |  | 2 |  | 2 | 2 |  |  |  |  | 1 |  |  |  |  |
-| games/tweet140/REFLEX.B8S | 135 | hard |  | 2 |  | 2 | 1 |  |  | 2 |  |  | 1 |  | 1 |  |
-| games/tweet140/SIMON.B8S | 139 | hard | 1 | 1 |  | 1 |  |  |  | 1 |  | 2 |  | 2 |  |  |
-| games/tweet140/SKI.B8S | 135 | hard | 2 | 4 | 2 | 1 |  |  |  |  |  |  | 1 |  |  |  |
-| games/tweet280/BLACKJCK.B8S | 280 | hard | 1 | 1 |  | 4 | 1 |  |  | 1 |  | 2 |  |  |  |  |
-| games/tweet280/BRKOUT28.B8S | 279 | hard | 4 | 2 |  |  | 1 | 2 |  | 1 |  | 1 | 1 | 8 |  |  |
-| games/tweet280/CHOMP.B8S | 277 | hard | 1 | 2 | 1 | 1 |  | 1 |  | 2 |  |  |  | 2 |  |  |
-| games/tweet280/COPTER.B8S | 260 | hard | 1 | 4 | 2 | 3 | 1 |  |  | 1 |  | 1 | 1 |  |  |  |
-| games/tweet280/DUEL.B8S | 272 | hard |  | 3 |  |  |  | 2 |  |  |  |  | 1 | 7 | 1 |  |
-| games/tweet280/HANGMN28.B8S | 277 | hard | 1 | 2 |  | 3 | 1 | 1 |  | 1 |  | 1 |  |  |  |  |
-| games/tweet280/HOPPER.B8S | 280 | hard | 1 | 5 |  |  |  | 3 |  |  |  | 1 | 1 | 6 | 1 |  |
-| games/tweet280/MASTER28.B8S | 279 | hard |  |  | 1 | 3 | 1 | 2 | 1 |  |  | 1 |  |  |  |  |
-| games/tweet280/MAZE.B8S | 271 | hard |  | 1 |  |  |  | 4 |  | 1 |  | 1 |  | 4 |  |  |
-| games/tweet280/REVERSE.B8S | 275 | hard | 1 | 6 | 1 | 2 |  | 1 |  | 2 |  |  |  |  | 1 |  |
-| games/tweet280/SNAKE.B8S | 268 | hard |  | 2 | 1 |  | 1 | 2 |  |  |  |  | 1 | 5 | 1 |  |
-| games/tweet280/WORDY.B8S | 278 | hard | 1 | 6 |  | 2 |  | 1 |  | 1 |  | 1 |  |  |  |  |
-| programs/B8SCALC.B8S | 5732 | hard | 16 | 54 | 33 | 24 | 2 | 10 |  | 13 |  | 2 |  | 27 | 2 |  |
-| programs/EVENTS.B8S | 2397 | hard |  | 4 | 1 | 74 | 4 | 1 |  | 3 |  |  |  | 28 | 6 |  |
-| programs/FORM.B8S | 1049 | hard | 2 | 5 | 5 | 1 |  | 2 |  | 1 | 14 |  |  | 3 |  |  |
-| programs/TINYBAS.B8S | 3760 | hard | 17 | 62 | 15 | 5 |  | 4 |  | 1 | 1 |  |  |  | 1 | 1 |
-| programs/cpm/HEXDUMP.B8S | 885 | hard | 2 | 6 | 4 | 6 | 2 | 4 | 1 | 1 |  |  |  | 5 |  | 1 |
-| programs/cpm/LEDIT.B8S | 1949 | hard | 3 | 8 | 20 | 14 |  | 7 | 3 | 1 |  |  |  |  | 1 | 7 |
-
-63 programs: 0 as is, 12 easy, 51 hard, by the forms they use. Of the hard ones, 11 are rewritten anyway (see The
-rewrites), so 23 of the 63 run on Lite.
+63 programs: 0 as is, 22 easy, 41 hard, by the forms they use. Of the hard ones, 8 are rewritten anyway (see The
+rewrites), so 30 of the 63 run on Lite.
 
 | Hard form | Programs using it | Hard only because of it |
 |---|--:|---|
-| `n?` n>1 | 16 | HILO, HURKLE, NIM, PIG, BLACKJCK, HANGMN28, MASTER28, WORDY |
-| `?` count not a literal | 11 | SKI |
-| `` /{ /} /\| /` /~ `` | 37 | CHESS, LIGHTS14, CHOMP, FORM |
-| events `[0`-`[3` | 33 | REVERSE |
+| `` /{ /} /\| /` /~ `` | 37 | CHESS, LIGHTS14, SIMON, BRKOUT28, CHOMP, MAZE, FORM |
+| events `[0`-`[3` | 33 | REFLEX, REVERSE |
 | hex load | 3 |  |
 
 ## The rewrites
 
-[`lite/`](../../../lite/) holds 23 programs rewritten for Lite: the 12 easy ones and 11 of the hard ones. Each `.TXT` is by hand, each
-`.B8S` from it with `b8strip.py`. `python3 corpus.py --run` checks them: a rewrite must have none of the forms Lite
-lacks and print what the original prints on `ref.py` with the same keys (the B8Script test suites' keys, and a few
-more), both run on Lite and run on `ref.py` itself, so that it runs on B8Script too. All 23 do. The eight seeded
-tweets can't match plain `ref.py`, as their seed differs: there `ref.py`'s `32767?` is given Lite's count as its rest
-(`SeedRef`), and everything else is compared exactly. MON and MON30 first print where free memory starts, which
-differs from build to build, so their comparison starts after that line, as B8Script's own test of them does.
+[`lite/`](../../../lite/) holds 30 programs rewritten for Lite: the 22 easy ones and 8 of the hard ones. Each `.TXT`
+is its original with only what Lite lacks changed, and each `.B8S` is made from it with `b8strip.py`.
 
-Every `0?` is K, or K's loop in place where a program waits for a key in one place only; the table says where K is a
-word.
+`python3 corpus.py --run` checks them. A rewrite must have none of the forms Lite lacks, and print what the original
+prints on `ref.py` with the same keys (the B8Script test suites' keys, and a few more), both run on Lite and run on
+`ref.py` itself, so that it runs on B8Script too. All 30 do.
+
+**Programs that depend on time** (every one with an `n?`: a seed, a pause, a frame) are compared by looks at the
+keyboard, not by the clock. On Lite each ms of an `n?` is one look, so `ref.py` is run here with the same rule
+(`run.py`'s `LiteRef`): the same key at the same look leaves the same count, and so the same seed, on both. The
+original's idle event in REFLEX and REVERSE runs once a look, as K's count does. How long a ms is, is Lite's own
+matter (its README).
+
+MON and MON30 first print where free memory starts, which differs from build to build, so their comparison starts
+after that line, as B8Script's own test of them does.
+
+`\`, `/;`, `/a`-`/z`, `_` and `[` and a space are written as in The emulations. The table lists them, and anything
+else that changed.
 
 | Program | Bytes | What changed |
 |---|---|---|
-| LANDER | 137 → 165 | `/;` and `/h /v /f`; `0?` as K. It no longer fits its 140-byte tweet |
-| RPS | 138 → 170 | the 9-byte table as a string; `^`, `~`; `0?` as K |
-| KINGDOM | 270 → 398 | `/` as D, but for a halving of a surplus above 0; N and the year loop without `\`; `^`; escapes; `0?` as K |
-| NIM357 | 276 → 316 | XOR from `\|` and `&`; the two `\` exits as flags; the 4-byte heap as a string; `0?` as K |
-| TICTAC | 277 → 320 | `~`; the win's `\` as the loop's flag; the halving's −32768 by hand |
-| HEXLOAD | 248 → 453 | `80~?` as the word L over an 81-byte string; `^`; escapes |
-| SIEVE | 227 → 272 | the 8191 flags past the end of the text, the main program as M; N without `\` |
-| MANDEL, MANDEL31 | 290 → 385, 294 → 389 | x y / 64 as D; the 2048-byte table past the end of the text, the main program as M; `\` |
-| MON, MON30 | 491 → 726, 428 → 612 | `72~?`/`30~?` as the word K over a string; free memory past the end of the text; the high byte from the cell |
-| PI | 637 → 710 | the array past the end of the text, the main program as P; `\` in N |
-| HILO, HURKLE, NIM, PIG | 137 → 166, 140 → 196, 137 → 158, 135 → 182 | the `32767?` seed as a count of `1?` looks until a key; its digits (HURKLE) and its modulo 6 (PIG) counted directly; `0?` as K (HURKLE) |
-| BLACKJCK, HANGMN28, MASTER28, WORDY | 280 → 395, 277 → 321, 279 → 499, 278 → 333 | the same seed; BLACKJCK's `999?;;` pause as a count of 5600 then `1?;;`; the random state's high byte by D (as Q in BLACKJCK); modulo 12 counted directly (HANGMN28) |
-| LIGHTS14, CHOMP, FORM | 138 → 185, 277 → 320, 1049 → 1193 | the console escapes as the ANSI bytes B8Script's ANSI builds send (`/[` is ESC); `0?` as K (CHOMP); FORM's 14 anonymous blocks as `[a ... ] a@` |
+| HILO, HURKLE | 137 → 150, 140 → 155 | `\`, `/;`, `/a`-`/z` |
+| LANDER, PIG | 137 → 152, 135 → 147 | `/;`, `/a`-`/z` |
+| NIM | 137 → 149 | `\`, `/;` |
+| RPS | 138 → 150 | `/;`, `_` |
+| SKI | 135 → 160 | `\`, `/;`, the state's high byte |
+| COPTER | 260 → 293 | `\`, `/;`, `/a`-`/z`, the state's high byte |
+| BLACKJCK | 280 → 300 | `/;`, `/a`-`/z`, the state's high byte |
+| HANGMN28 | 277 → 295 | `/;`, `/a`-`/z`, `_` |
+| WORDY | 278 → 289 | `/;`, `_` |
+| MASTER28 | 279 → 313 | `\`, `/;`, `/a`-`/z`, `_`, the state's high byte |
+| NIM357 | 276 → 303 | `\`, `/;`, `_` |
+| KINGDOM | 270 → 316 | `\`, `/;`, `/a`-`/z`, the state's high byte, the divides of a number that can wrap below 0 |
+| TICTAC | 277 → 303 | `\`, `/;`, the halving of −32768 |
+| HEXLOAD | 248 → 262 | `/;`, `/a`-`/z` |
+| MANDEL, MANDEL31 | 290 → 319, 294 → 323 | `\`, `/;`, `_`, the signed divide by 64 |
+| MON, MON30 | 491 → 511, 428 → 448 | `\`, `/;`, `_`, the address's high byte |
+| PI, SIEVE | 637 → 659, 227 → 257 | `\`, `/;`, `_` (and `/n` in SIEVE) |
+| LIGHTS14, SIMON | 138 → 168, 139 → 153 | the console escapes as ANSI codes; `\` (LIGHTS14); `/;` and the state's high byte (SIMON) |
+| BRKOUT28, CHOMP, MAZE | 279 → 322, 277 → 296, 271 → 335 | the console escapes as ANSI codes; `_`; `/s` (BRKOUT28); `\` and `/;` (CHOMP); the state's top four bits (MAZE) |
+| FORM | 1049 → 1139 | the console escapes as ANSI codes; `\`, `/;`, `_`, 14 blocks with `[` and a space |
+| REFLEX, REVERSE | 135 → 148, 275 → 318 | the idle event as the word K; `/;` and `/s` (REFLEX); `\`, `/;`, `_` and the state's high byte (REVERSE) |
 
-**Speed.** Lite's dispatch is faster than B8Script's, so a program that divides with `/`, or not at all, runs
-faster: SIEVE, one iteration, takes 74.9 M Z80 cycles on Lite against 109.4 M on B8Script's small Z80 build, and
-PI, 100 digits, 261.8 M against 310.9 M. MANDEL divides by D, a word call and its sign work at every step: 233.5 M
-against 162.3 M (1.44 times; about a minute at 4 MHz).
+**Speed.** Lite's dispatch is faster than B8Script's small Z80 build. SIEVE, one iteration, takes 75.4 M Z80 cycles on
+Lite against 109.4 M; PI, 100 digits, 244.0 M against 310.9 M; and MANDEL 153.1 M against 162.3 M, its signed divide
+taking back most of the gain.
 
 ## The hard ones
 
-One form alone keeps 14 programs off Lite (the table above).
-
-- **Timed keys: `n?` with n > 1, and a count from the stack (22 programs).** Frame timing and random seeds. Lite's
-  `1?` never waits, so a loop's speed would depend on the CPU. Eight tweets need only `n?`, and all use it to seed
-  their random numbers with the time a key took (`32767?`); BLACKJCK also pauses with `999?;;`. All eight are
-  rewritten. On Lite the seed's wait never times out, where B8Script's gives up after about 32 seconds.
-- **Console escapes (37 programs).** On an ANSI terminal Lite can send the same bytes itself (`"/[[H/[[J"$` for
-  `/{`; `/~` with `#` for the numbers), but that runs the same on B8Script only where its console is ANSI; a build
-  that calls the machine's own routines would print the codes as text. CHESS, LIGHTS14, CHOMP and FORM need only
-  these. LIGHTS14, CHOMP and FORM are rewritten this way. CHESS can't be: it uses all 26 words and all 26 variables,
-  so no cell is left for the heap top its `_` needs.
-- **Events (33 programs).** Mostly `[3` (idle, 29 uses: animation while `0?` waits), then `[2` (end: put the screen
-  back, 12), `[1` (break, 6) and `[0` (error, 3). The `[3` games could poll with `1?` in a loop instead; the others
-  have no equivalent. REVERSE needs only events.
-- **Hex loads (3 programs).** CPU-specific machine code. Lite can call it with `` ` `` and store its bytes with `.`
-  into a space set aside, but it can't load hex.
+- **Console escapes (37 programs).** On an ANSI terminal a program can send the same codes itself: `/[` is ESC in
+  both languages, so `"/[[H/[[J"$` clears the screen as `/{` does, `/[[K` clears to the end of the line as `/}`
+  does, and the word `[Y "/[["$ % 1+# ";"$ 1+# "H"$ ]` ( row col -- ) moves the cursor as `/~` does. The same text
+  works on B8Script only where its console is ANSI: a build that calls the machine's own routines prints the
+  codes as text. Seven programs need nothing else hard. LIGHTS14, SIMON, BRKOUT28, CHOMP, MAZE and FORM are rewritten
+  this way. CHESS can't be: it uses all 26 words and all 26 variables, so no cell is left for the heap top that its
+  `_` needs.
+- **Events (33 programs).** `[3`, the idle event, runs while `0?` waits. Where it only counts the time, a word that
+  waits with `1?` and counts for itself does its work: `[K 0 1(; 1?; :0=:( 1 r^; 0))]`. REFLEX and REVERSE need no more
+  than that. `[2` (put the screen back at the end), `[1` (the break key) and `[0` (an error) have no stand-in.
+- **Hex loads (3 programs).** CPU-specific machine code. Lite can call it with `` ` `` and store its bytes with `.`,
+  but it can't load hex.
+- **Both escapes and events (29 programs).** None is rewritten. In 15 of them (BATTLE, CONNECT4, G2048, GREED,
+  HANGMAN, KLONDIKE, LIGHTS, MASTER, MERCHANT, MINES, QUBIC, REVERSI, ROBOTS, SUPERTRK and WUMPUS) the only event is
+  an idle count, so the two stand-ins above would do, where a word and a variable are free.

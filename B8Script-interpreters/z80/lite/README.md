@@ -77,14 +77,21 @@ What a Lite program writes in place of each B8Script command that Lite lacks:
 
 | B8Script | In Lite |
 |---|---|
-| `f\` | the rest of the block goes into `f0=( ... 0)( ... 0)`, each branch leaving the loop's flag |
+| `( ... f\ rest flag)` | `( ... f( 0 0)( rest flag 0))`: the rest of the block is an else, and both branches leave the loop's flag. After a `)`, write `) (`, with a space, as `)(` is an else |
 | `[` and a space | `[x ... ]` then `x@`, with a variable x that is free. A letter must follow every `[` |
 | `/;` and `/a` to `/z` in a string | `/M/J`, and the string split around `x@#` |
-| `n_` | `h@%h^;`, over a space the program sets aside: a string run once at the top level, or the memory past the end of its text (CORPUS.md shows both) |
+| `n_` | `h@%h^;`, with h in the memory past the end of the program's text: put the main program in a word, M, and end the text with `""160+h! M` |
 | `/` with a negative operand | the word D, above |
+| `r@256/;` with r below 0 | `r1+, r,( r@0<- 0)`: the cell's second byte, plus one when r is below 0 and its low byte isn't 0, as B8Script's `/` truncates toward zero |
 
-Lite has no events, no console escapes and no hex load; a program that needs one of them can't be written for
-Lite.
+**Why 160 past the end.** `""` is an empty string at the end of the text. A CP/M file is loaded in records of 128
+bytes, so up to 127 more bytes can follow the text, and 160 clears them. Don't keep data in a string of the program:
+the text ends at the first NUL in it, so `L` would stop there and `W` would write a file cut short, and a quote
+stored there would end the string early at the next `G`.
+
+Lite has no events, no console escapes and no hex load. On an ANSI terminal a program can send the terminal's codes
+itself (`"/[[H/[[J"$` clears the screen; `/[` is ESC), and a word that waits with `1?` can count the time as an idle
+event would. [`CORPUS.md`](CORPUS.md) shows both, and every program written for Lite uses the forms above.
 
 ## Its limits
 
@@ -108,8 +115,10 @@ Nothing checks it: entries past the 64th run down into the variables, z first.
 - **`0?`** waits with no limit, looking once a ms.
 - **Below 0**, it reads a line with CP/M's line input, as the editor does, and leaves the line's address; the text
   ends with a CR. The count is not used: a line holds up to 232 characters, where B8Script stops at the count (and
-  at 127), so a program must not count on the line being short. Return moves the cursor to a new line. A Ctrl-C as
-  the line's first key leaves to CP/M, as it does in the editor. The line is kept until the next line read.
+  at 127), so a program must not count on the line being short. What follows the CR in memory is left over from
+  earlier lines, on both, and differs. Return moves the cursor to a new line, so a program that prints one of its own
+  after the line, as B8Script needs, leaves an empty line on Lite. A Ctrl-C as the line's first key leaves to CP/M, as
+  it does in the editor. The line is kept until the next line read.
 
 Ctrl-C stops a program and comes back to the editor, but only where the program waits in `?`: nothing else looks
 at the keyboard.
@@ -124,7 +133,8 @@ Follow `` ` `` with a space: in B8Script a hex digit after it loads hex.
 - `run.py` a small CP/M model on the `z80` emulator package, with a disk of files and BDOS 10; `tests.py` the
   interpreter's tests, each run on `ref.py` too, which must give the same (known differences are listed at the end of
   its output); `edtests.py` the editor's tests.
-- `cpmtest.py` runs a few programs on real CP/M 2.2 in z80pack's cpmsim (see `cpmsim.py`).
+- `cpmtest.py` runs the editor, `?`'s forms and some of the programs in `lite/` on real CP/M 2.2, in z80pack's cpmsim
+  (see `cpmsim.py`), and compares them with `run.py`'s model.
 - `corpus.py` counts what each program in `games/` and `programs/` uses that Lite lacks; `CORPUS.md` has the result.
   The programs rewritten for Lite are in the top-level [`lite/`](../../../lite/), at the same paths as their originals;
   `corpus.py --run` checks each against its original on `ref.py`.

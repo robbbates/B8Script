@@ -151,7 +151,7 @@ for _ in range(10):
 chk('40000 3/#" "$#', '1 13333', diff='/ is signed on B8Script: 40000 is -25536 there')
 # the README's signed divide word, D ( a b -- q r ): for every a and b but
 # -32768 it must print what B8Script's own / prints
-SDIV = '[D b!a! a@0<s! b@0<t! s@(0a@-a! 0) t@(0b@-b! 0) a@b@/ s@(0%- 0) % s@t@=0=(0%- 0) %] '
+SDIV = '[D b!a! a@0<s! b@0<t! s@(a@~a! 0) t@(b@~b! 0) a@b@/ s@(~ 0) % s@t@=0=(~ 0) %] '
 SIGNED = [0, 1, 2, 3, 7, 10, 100, 255, 256, 9999, 32767]
 SIGNED += [-v for v in SIGNED if v]
 for b in SIGNED[1:]:
@@ -162,12 +162,36 @@ for _ in range(10):
              for _ in range(25)]
     chk(SDIV + divs(pairs, 'D'), LiteRef(divs(pairs).encode('latin1'), b'').run().decode('latin1'))
 chk(SDIV + '9 0 7- 2D++', tos=5)                                 # 9 + -3 + -1: the cell under stays
+# ~ ( n -- -n ): 0 - n. 0 and -32768 are their own negatives; the cell under
+# it is left alone
+chk('5~', tos=0xFFFB); chk('5~~', tos=5); chk('0~', tos=0); chk('1~', tos=0xFFFF); chk('65535~', tos=1)
+chk('32768~', tos=0x8000); chk('32767~', tos=0x8001); chk('256~', tos=0xFF00); chk('255~', tos=0xFF01)
+chk('9 7~', tos=0xFFF9, nos=9); chk('7~#', '-7'); chk('3 4~+#', '-1'); chk('10 3~-#', '13'); chk('6~7~*#', '42')
+chk('4660~#" "$ 4660~~#', '-4660 4660'); chk('1~1~=', tos=0xFFFF); chk('2~1~<', tos=0xFFFF); chk('1~0>', tos=0)
+chk('1~(5# 0)', '5'); chk('0~(5# 0)(6# 0)', '6')
+chk(''.join(f'{n}~#" "$' for n in (1, 2, 127, 128, 255, 256, 257, 32767, 32768, 32769, 65280, 65535)))
+# after a compare, a block and a string: ~ must not count on a flag they leave
+chk('3 2<~#', '0'); chk('2 3<~#', '1'); chk('5 1(1+ 0)~#', '-6'); chk('"x"$ 9~#', 'x-9'); chk('65535 1+ 3~#;', '-3')
+chk('40000 30000+ ; 8~#', '-8'); chk('1 2- ; 8~#', '-8'); chk('[N~] 5N#', '-5'); chk('3 x! x@~#', '-3')
 # stack
 chk('5:+', tos=10); chk('5 6;', tos=5); chk('1 2%', tos=1, nos=2); chk('7 8{1+}', tos=8, nos=8)
 chk('1 2 3%', tos=2, nos=3); chk('4::++', tos=12); chk('1 2 3{%}', tos=3, nos=1)
 # variables, memory
 chk('1234 x! x@', tos=1234); chk('5 a! 7 b! a@ b@ -', tos=0xFFFE); chk('65535 b! b@ 1+', tos=0)
 chk('1 a! 2 b! 3 z! a@ b@ z@++#', '6'); chk('7 a! 8 a64-! a@#', '7')   # A's cell is not a's
+# ^ ( n addr -- new ): n is added to the cell at addr, and the sum is stored
+# there and left on the stack. It wraps at 16 bits; the carry goes from the
+# low byte into the high one; the cells on each side are left alone
+chk('5 x! 3 x^', tos=8); chk('5 x! 3 x^; x@', tos=8); chk('9 5 x! 3 x^', tos=8, nos=9); chk('0 x! 1 x^ 1 x^ 1 x^+ +#', '6')
+chk('255 x! 1 x^', tos=256); chk('65535 x! 1 x^', tos=0); chk('65535 x! 65535 x^', tos=0xFFFE)
+chk('32767 x! 1 x^#', '-32768'); chk('0 x! 1~ x^#', '-1'); chk('256 x! 1~ x^#', '255'); chk('7 x! 0 x^#', '7')
+chk('4660 x! 4660 x^# x,# x1+,#', '932010436'); chk('511 x! 513 x^ x@=', tos=0xFFFF)
+chk('65535 w! 65535 y! 65535 x! 1 x^# w@# y@#', '0-1-1'); chk('0 w! 0 y! 255 x! 65281 x^# w@# y@#', '000')
+chk('5 x! 1~ x^:(1~ x^:)# x@#', '00'); chk('0 s! 100 i! i@(i@ s^; 1~ i^:); s@#', '5050')
+chk('"abcd"m! 257 m@^; m@$', 'bccd'); chk('"a/z"m! 1 m@1+^; 7', tos=7)
+chk('100 h! 7 h@%h^;# h@#', '100107')   # the README's n_
+chk('[C 1 c^;] 0 c! CCCCC c@#', '5'); chk('0 a! 3 a^ a^ a^#', '12'); chk('3 a! a@ a^ a@*#', '36')
+chk(''.join(f'{a} x! {b} x^#" "$ x@#" "$' for a in (0, 1, 255, 256, 32767, 32768, 65535) for b in (0, 1, 255, 256, 65280, 65535)))
 # . stores the low byte only, and leaves the next byte alone
 chk('4660 x! 0 x. x@', tos=0x1200); chk('0 x! 65535 x. x@', tos=0x00FF); chk('"xy"m! 321 m@. m@$', 'Ay')
 chk('9 8 7 x.', tos=8, nos=9); chk('4660 x! 86 x1+. x@', tos=0x5634)

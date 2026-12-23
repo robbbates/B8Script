@@ -17,8 +17,8 @@ Run on CP/M: `LITE NAME.B8S`, then G and Return. Lite starts in [its editor](#th
 | | | | |
 |---|---|---|---|
 | `0`-`9` number | `a`-`z` variable's address | `A`-`Z` call word | `[X ... ]` define word X (`[x` stores the body's address in variable x) |
-| `+ - * & \|` | `< = >` signed, true is -1 | `: ; %` dup, drop, swap | `{ }` to / from the return stack |
-| `@ !` fetch, store a cell | `, .` fetch (0-255), store a byte | `( )` enter if true, repeat if true | `)(` else |
+| `+ - * & \|`, `~` negate | `< = >` signed, true is -1 | `: ; %` dup, drop, swap | `{ }` to / from the return stack |
+| `@ !` fetch, store a cell; `^` add to a cell ( n addr -- new ) | `, .` fetch (0-255), store a byte | `( )` enter if true, repeat if true | `)(` else |
 | `"..."` push the text's address | `$` print it (escapes below) | `#` print signed | `'` print the character c ( c -- ) |
 | `/` divide ( a b -- q r ), operands 0 to 32767 only | `n?` wait up to n ms for a key ( n -- key rest ), or ( n -- 0 0 ) if none came; `0?` wait for a key ( 0 -- key ) | `n?` with n below 0: read a line ( n -- addr ) | `` ` `` call machine code ( addr -- ) |
 
@@ -28,7 +28,7 @@ neither operand is negative. The remainder is left on top. Dividing by 0 is unsa
 To divide negative numbers, use this word, `D` ( a b -- q r ). It matches B8Script's `/` (truncates toward zero,
 the remainder takes a's sign) except for −32768, which proper code doesn't divide. It uses variables a, b, s and t.
 
-    [D b!a! a@0<s! b@0<t! s@(0a@-a! 0) t@(0b@-b! 0) a@b@/ s@(0%- 0) % s@t@=0=(0%- 0) %]
+    [D b!a! a@0<s! b@0<t! s@(a@~a! 0) t@(b@~b! 0) a@b@/ s@(~ 0) % s@t@=0=(~ 0) %]
 
 ## The editor
 
@@ -42,13 +42,13 @@ B8Script: a program is put in with `I` and run as a whole with `G`.
 | `D`n | Takes line n out; `D` alone does nothing |
 | `L`n | Lists from line n, each line with its number: `L1` lists it all, and `L` alone lists nothing. Any key ends the list |
 | `G` | Runs the program |
-| `N`n | Takes line n and all after it out: `N1` leaves no program, and `N` alone does nothing |
 | `W` | Writes the file. Prints `?` if it can't |
 | Ctrl-C, as the first key of a line | Leaves, to CP/M |
 
 - The letter may be small or a capital. Any other line does nothing.
 - **The file is the one named on the command line.** It is the program to start with, and `W` writes to it. With no
-  such file there is no program, and `W` makes the file. To work on another file, start Lite again with its name.
+  such file there is no program, and `W` makes the file. To work on another file, or to start a new program, start
+  Lite again with its name.
 - **`W` deletes the old file first.** If the directory or the disk is full it prints `?`: the text is still in memory,
   but the file is gone or short. Take lines out until it fits, and write again.
 - Every line is typed through CP/M's own line input (BDOS 10), so its keys work: Backspace and DEL take out the last
@@ -57,7 +57,7 @@ B8Script: a program is put in with `I` and run as a whole with `G`.
   is lost.
 - Lines are counted, not numbered: the text holds no line numbers, and the list shows each line's place. To change a
   line, take it out and put it in again.
-- A typed line holds 225 characters (`build.sh` prints the number: it comes from a byte of the file, to save three).
+- A typed line holds 232 characters (`build.sh` prints the number: it comes from a byte of the file, to save three).
   A program line can be all text, and may start with a digit or a letter of the menu.
 - The text ends at the file's first ^Z, and a last line with no CR LF is given one.
 - `W` ends the text with a ^Z, as a CP/M text file ends, and a NUL after it, where B8Script stops (it takes a ^Z as a
@@ -77,13 +77,10 @@ What a Lite program writes in place of each B8Script command that Lite lacks:
 
 | B8Script | In Lite |
 |---|---|
-| `x~` | `0 x-` |
-| `n a^` | `:{@+:}!`, or `a@n+a!` when the sum is dropped |
 | `f\` | the rest of the block goes into `f0=( ... 0)( ... 0)`, each branch leaving the loop's flag |
 | `[` and a space | `[x ... ]` then `x@`, with a variable x that is free. A letter must follow every `[` |
 | `/;` and `/a` to `/z` in a string | `/M/J`, and the string split around `x@#` |
-| `n_` | `h@%h@+h!`, over a space the program sets aside: a string run once at the top level, or the memory past the end of its text (CORPUS.md shows both) |
-| `x~?` | `0 x-?` |
+| `n_` | `h@%h^;`, over a space the program sets aside: a string run once at the top level, or the memory past the end of its text (CORPUS.md shows both) |
 | `/` with a negative operand | the word D, above |
 
 Lite has no events, no console escapes and no hex load; a program that needs one of them can't be written for
@@ -110,7 +107,7 @@ Nothing checks it: entries past the 64th run down into the variables, z first.
   if there is no key.
 - **`0?`** waits with no limit, looking once a ms.
 - **Below 0**, it reads a line with CP/M's line input, as the editor does, and leaves the line's address; the text
-  ends with a CR. The count is not used: a line holds up to 225 characters, where B8Script stops at the count (and
+  ends with a CR. The count is not used: a line holds up to 232 characters, where B8Script stops at the count (and
   at 127), so a program must not count on the line being short. Return moves the cursor to a new line. A Ctrl-C as
   the line's first key leaves to CP/M, as it does in the editor. The line is kept until the next line read.
 
@@ -137,8 +134,7 @@ Then: `bash build.sh && python3 tests.py && python3 edtests.py` (each prints `ba
 
 ## Size
 
-`LITE.COM` is 768 bytes, the hard limit, and 752 of them are used: 730 of code and 22 of dispatch table. Of the 16
-spare bytes, 9 are in the editor and 7 are just before the table's last piece.
+`LITE.COM` is 768 bytes, the hard limit, and every one is used: 746 of code and 22 of dispatch table.
 
 Memory: the typed line is in 400h-4FFh, the letters' cells are in 500h-5FFh, the return stack is 600h-67Fh, and the
 program text starts at 680h.

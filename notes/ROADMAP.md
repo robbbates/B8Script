@@ -23,7 +23,8 @@ big enough). Nothing open.
 
 - [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
 - [speed-ratios](prompts/speed-ratios.md): re-measure the speed ratios (Known).
-- [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22).
+- [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22), then Lite's layout tricks
+  applied to the Z80 source, at least enough to pay for it (Robb, 2026-12-23).
 - [lite-games](prompts/lite-games.md): Lite versions of as many hard programs as will go, TINYBAS first (Robb,
   2026-12-22).
 - [web-lite](prompts/web-lite.md): the web player's Lite mode, running the real LITE.COM on an emulated Z80 (Robb,

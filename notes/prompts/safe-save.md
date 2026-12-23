@@ -21,6 +21,15 @@ missing: both copies can be lost (`B8Script-interpreters/README.md`, the editor 
 Keep the code plain, with each step commented, so Robb can follow it. Editor builds are outside the 2,048-byte rule;
 give each build's size before and after.
 
+**Then squeeze the Z80 source** (Robb, 2026-12-23), at least enough to pay for the safe save, more if it's there.
+B8S Lite (`B8Script-interpreters/z80/lite/lite.asm`, each squeeze marked TRICK) found bytes with layout tricks:
+handlers that run on into the next instead of jumping, shared tails, code placed so a JR reaches, register values
+reused (A is 0 after a `SUB`), digits tested by range. Look for the same in `b8s-z80.asm`, every tier and build that
+shares the code; leave out anything Lite got by dropping features, since the full builds keep the whole spec. Each
+squeeze stays plain: a comment marked TRICK says what it leans on. Don't trade speed in the base or fast tiers for
+size. In the handoff, a table of each squeeze, the bytes it saved in each build, and the build sizes before and after.
+The 8080 source stays as it is.
+
 **Tests.** A model of a full disk and a full directory in the CP/M test harness (`cpmsim.py` / the editor tests,
 `test_editor.py`), and a write failure on Windows if the harness can make one: each shows the old file intact and the
 message. Then, as an interpreter change, the full run in `B8Script-interpreters/testing/README.md` (CLAUDE.md, rule

@@ -308,6 +308,7 @@ async function runSrc(page, src) {
   await fits(page, 'Lite mode');
   await page.selectOption('#prog', 'lite/games/tweet140/HILO.B8S');
   await until(page, /Waiting for a line/);
+  ok('Lite mode: the note and the description hide while Lite runs', !(await seen('#litenote')) && !(await seen('#info')));
   await page.click('#go');
   await page.waitForFunction(() => document.getElementById('screen').textContent.includes('0-127, 7 tries. Key'), null, { timeout: 5000 });
   ok('Lite mode: G runs HILO', true);

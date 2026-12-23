@@ -63,10 +63,11 @@ The **Lite** button changes the page to [Lite mode](#lite-mode), which runs B8S 
 
 - **The menu** lists what is in `lite/`, and a new, empty program.
 - **Picking a program** puts it on a disk in memory and starts `LITE NAME.B8S`. It opens at Lite's own menu: `I` inserts lines, `L` lists, `D` deletes, `G` runs and `W` writes the file. Lite's README explains them. The **G** button types `G` and Return.
+- **The notes above the screen**, on Lite and on the program picked, hide while Lite runs, so a phone's screen has the room. They come back when Lite ends, by Ctrl-C at its menu or by **Stop**.
 - **`W` writes to the disk in memory.** The file joins the menu, in a group called Written, and **Save file** downloads it. A written program lasts until the page closes, and the one in the menu that it came from doesn't change.
 - **Ctrl-C** goes back to Lite's menu from a program, where Lite checks for a key, and at the start of a line at the menu it leaves Lite for CP/M, as on a real machine. The page then says so, and **Start** starts the program again from its file on the disk. **Stop** switches the machine off at any time.
 - **Source** shows a program's commented `.TXT`, to read. **Open** puts a file of yours on the disk, with its name cut to CP/M's 8 and 3 characters.
-- A link can open it: `b8script.html#lite`, or `b8script.html#lite/NIM` for a program.
+- A link can open it: `b8script.html#lite`, or `b8script.html#lite/NIM`, which starts a program.
 
 **The clock is 7.3728 MHz**, an RC2014's, as the 8-bit CPU above. Every instruction takes the clock cycles it takes on a Z80, and the machine is held to real time. `n?` in Lite is a counted loop, so its milliseconds depend on the clock and on how long CP/M takes to look for a key: a CP/M call takes 1,550 cycles here, which makes them right. The speed menu's serial line works as it does for B8Script. The clock is `CLOCK` and the call's time `BDOS_T`, in `lite.js`.
 

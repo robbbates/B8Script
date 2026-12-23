@@ -41,9 +41,14 @@ p.until(() => /^Ended/.test(p.status()));
 }
 ok('... and picking a program does not start it', (p.pick('games/tweet140/HILO.B8S'), p.run(100), /^Ended/.test(p.status())));
 
+// The note on Lite and the program's description show while nothing runs, and leave the screen the room when Lite does
+const boxes = q => !q.doc.body.classList.contains('running');
+ok('the note and the description hide in body.running', /body\.running #info, body\.running #litenote \{ display: none; \}/.test(HTML));
 p.$('mode').click(); p.run(100);
-ok('Lite: the mode changes, and Lite starts at once', p.doc.body.classList.contains('lite')
-   && p.screen()[0] === 'A>LITE HILO.B8S' && p.$('run').textContent === 'Start', shown(p));
+ok('Lite: the mode changes, says what to do, and shows the note', p.doc.body.classList.contains('lite')
+   && p.screen()[0] === 'B8S Lite' && p.$('run').textContent === 'Start' && boxes(p), shown(p));
+p.$('run').click(); p.run(100);
+ok('Start starts the program picked, and the note hides', p.screen()[0] === 'A>LITE HILO.B8S' && !boxes(p), shown(p));
 ids = p.list().map(o => o.id);
 ok(`its list is a new program and every one in lite/ (${ids.length})`, ids[0] === 'lite:new' && ids.length === 1 + b8s('lite')
    && ids.slice(1).every(i => i.startsWith('lite/')));
@@ -56,7 +61,7 @@ ok('each has its tagline, with (Lite)', p.list().slice(1).every(o => / — .+ \(
 p.$('mode').click(); p.run(50);
 ok('back again: B8Script, its list, its greeting', !p.doc.body.classList.contains('lite') && p.list().length === b8all
    && p.$('prog').value === 'games/tweet140/HILO.B8S' && p.screen()[0] === 'B8Script' && p.status() === 'Ready', shown(p));
-ok('the page comes back in the mode it was left in', new Page(HTML, { saved: { 'b8s.lite': '1' } }).screen()[0] === 'A>LITE HILO.B8S');
+ok('the page comes back in the mode it was left in', new Page(HTML, { saved: { 'b8s.lite': '1' } }).screen()[0] === 'B8S Lite');
 {
   const q = new Page(HTML, { hash: '#lite/PI' });
   ok('#lite/PI in the address starts the Lite one', q.screen()[0] === 'A>LITE PI.B8S' && q.$('prog').value === 'lite/programs/PI.B8S');
@@ -78,19 +83,19 @@ ok('the G button runs it', p.eval('!core.atMenu') && p.screen().filter(Boolean).
 p.key('c', true); p.until(() => atMenu(p));
 ok('Ctrl-C where it waits for a key comes back to the menu', p.status() === 'Waiting for a line');
 p.key('c', true); p.run(100);
-ok('Ctrl-C at the menu leaves for CP/M, and says so', shown(p).endsWith('^C\nA>') && /back to CP\/M.*Start runs Lite again/.test(p.status()), shown(p) + p.status());
+ok('Ctrl-C at the menu leaves for CP/M, says so, and the note is back', boxes(p) && shown(p).endsWith('^C\nA>') && /back to CP\/M.*Start runs Lite again/.test(p.status()), shown(p) + p.status());
 p.type('G\r');
 ok('... and keys do nothing then', shown(p).endsWith('^C\nA>'));
 p.$('run').click(); p.run(100);
-ok('Start starts it again', shown(p) === 'A>LITE NIM.B8S' && atMenu(p), shown(p));
+ok('Start starts it again', !boxes(p) && shown(p) === 'A>LITE NIM.B8S' && atMenu(p), shown(p));
 
 // ---------------------------------------------------------------- a new program: write it, save it, change it
 p.pick('lite:new'); p.run(100);
-ok('a new program has a new name, and no Save file yet', shown(p) === 'A>LITE NEW1.B8S' && p.$('save').disabled);
+ok('a new program has a new name, no Save file yet, and the note hidden', !boxes(p) && shown(p) === 'A>LITE NEW1.B8S' && p.$('save').disabled);
 p.type('I\r2 3+#\r"!"$\r\rG\r'); p.until(() => atMenu(p));
 ok('typed in with I, it runs with G', shown(p).endsWith('\nG\n5!'), shown(p));
 p.type('W\r'); p.until(() => atMenu(p));
-ok('W writes it: it joins the list, picked, and Save file is on', p.$('prog').value === 'written:NEW1.B8S' && !p.$('save').disabled
+ok('W writes it: it joins the list, picked, Save file is on, and the note stays hidden', !boxes(p) && p.$('prog').value === 'written:NEW1.B8S' && !p.$('save').disabled
    && p.list().some(o => o.name === 'NEW1.B8S (written)'));
 p.$('save').click();
 ok('Save file downloads it', p.downloads.length === 1 && p.downloads[0].name === 'NEW1.B8S'
@@ -128,7 +133,7 @@ p.until(() => shown(p).endsWith('\na'));
 newProgram('1(1)'); p.run(500);
 ok('a loop that never ends runs', p.status() === 'Running');
 p.$('stop').click(); p.run(50);
-ok('Stop switches the machine off', /^Stopped\. Start/.test(p.status()));
+ok('Stop switches the machine off', boxes(p) && /^Stopped\. Start/.test(p.status()));
 newProgram('39 49152. 49152`'); p.run(500);
 ok('an instruction the machine lacks stops it, and it says what to use instead', /Stopped: a Z80 instruction this page doesn't have \(27h at C000h\)/.test(shown(p))
    && /not a full Z80 or CP\/M/.test(shown(p)) && /z80pack/.test(shown(p)), shown(p));

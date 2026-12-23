@@ -1,0 +1,383 @@
+"REVERSI for B8S Lite (Othello), on 8 x 8, against the computer. X moves first.";
+"A move puts a disc where, in one of the eight directions or more, the other side's";
+"discs lie in a line between it and one of your own: they all flip. With no such move";
+"you pass. When neither side can move, the one with more discs wins.";
+"Keys: w a s d move the cursor, space or Return plays the cell under it. Or type a";
+"column letter and a row digit, as d3, which plays at once. m marks every cell you";
+"can play, q resigns. You choose who goes first. The screen must be 32 x 24.";
+"The computer thinks on your time (line 13 shows how deep): the longer you think,";
+"the better.";
+"How it works: docs/programs/REVERSI.md";
+
+"Rewritten for Lite from games/REVERSI.TXT. Lite has no idle event ([3), so the word W";
+"looks for the key and, while there is none, stirs the random numbers and runs the";
+"search itself. A look at the keyboard takes about a millisecond, so on your time the";
+"search runs a little slower than the original's. Lite has no console escapes: the";
+"strings hold the ANSI codes that B8Script's ANSI builds send instead, so the game";
+"needs an ANSI terminal; the word Y moves the cursor. It has no heap (_), so b, s and e";
+"are in the free memory past the end of the text, and the main program is a word, D,";
+"run last. The original uses all 26 words, so its D (draw the screen) and W (the";
+"computer's move) are written out where they were used, in the main program. It has no";
+"\, so what \ skipped is the else of an if. Its / takes no number below 0, so L divides";
+"the sizes of its two numbers, and R reads the random state's high byte from memory.";
+
+"( a b -- c ) is a stack effect, top on the right. Notes stand before a word, since";
+"a comment inside one costs time where it runs.";
+
+"Variables: b board (the search's own while it runs), s screen copy, e search block";
+"y your side (1 X, 2 O), z whose turn, p o side to move and the other, c a cell";
+"f flip, not just count, n discs flipped, d t k Z's step, cell walked to, count";
+"a weights flipped, w undo top, u v cursor column and row (at the end, the counts)";
+"l column letter waiting, q key, m move, h marks on, x game over, g resigned";
+"i j search frame and ticks left (i scratch elsewhere), r random state";
+
+"Cell c is row*10 + column (a1 is 11, h8 is 88); rows and columns 0 and 9 are the";
+"border, so a walk needs no edge test. A byte is 0 empty, 1 X, 2 O, 3 border. The other";
+"side of p is 3-p. s holds the same, or 4 for a mark; it starts at 9, which matches";
+"nothing.";
+
+"The search's block e, by offset (while the search runs, b is e, so b@ and e@ agree):";
+"  0    its board, a copy of the game's with moves made and taken back on it";
+"  100  the weight of each cell: 100 a corner, 10 an edge, 1 inside";
+"  200  the 60 cells in the order the search tries them, 1 byte each: corners,";
+"       edges, inside, and last the cells next to a corner";
+"  260  R: for each of your cells, my answer to it (0: I would have to pass)";
+"  360  how deep that answer looked, 0 if there is none yet";
+"  460  mode: 0 off, 1 searching on your time, 2 finished, 3 searching on mine";
+"  461  D, how deep my answers look now (1 to 5)";
+"  462  the frame i and 464 the undo top w, kept between slices";
+"  466  the frame of my move (the root of my side's search)";
+"  468  1 if R and its depths belong to the position on the board";
+"  480  the frames, 18 bytes each, one a ply (7 at most): 480 is the root";
+"  606  the undo list, a cell each: the address of each disc a move flipped, then of";
+"       the cell it was played on (G, a move in the game, writes its own here too)";
+"  848  the four corners, each followed by its three neighbours";
+"  868  the move being made: its cell's address, a, and n (see T)";
+"  874  the eight directions, each plus 11";
+"  888  for each step plus 11, how many discs a move being made flips that way";
+"A frame, by offset: 0 side (plus 4 if the side before it passed), 1 the next index";
+"into the order to try, 2 alpha, 4 beta, 6 the best score, 8 the best move, 9 how";
+"many moves were tried, 10 E and 12 N (below), 14 the undo top on entry, 16 how many";
+"plies the search still goes below this frame, 17 its phase (see T).";
+"E is the board's score for X: the weights of X's discs less those of O's. N is X's";
+"discs less O's. Each frame keeps its own, worked out from its parent's and the move,";
+"so neither is counted again at a leaf.";
+
+"Routines";
+
+"R: ( n -- 0..n-1 ) a random number: a linear congruential step of r, its upper byte";
+"   (the low bits are poor), and the remainder after dividing by n. r1+, is the second";
+"   byte of r; r,( r@0<- 0) adds 1 to it when r is below 0 and its low byte isn't 0, as";
+"   the original's division by 256 does, so the numbers are the same.";
+[R r@25173*13849+r! r1+, r,( r@0<- 0) 255& %/%;]
+
+"Y: ( row column -- )  move the cursor (rows and columns from 0).";
+[Y "/[["$ % 1+# ";"$ 1+# "H"$]
+"E: ( -- )  clear to the end of the line.";
+[E "/[[K"$]
+
+"O: ( i -- c )  the cell for i from 0 to 63, row by row.";
+[O 8/ 1+ % 1+ 10* +]
+
+"P: ( c -- )  move the cursor to cell c: line row+2, column 2*col.";
+[P 20+10/ :+ Y]
+
+"I: ( c -- )  print the name of cell c, as D3.";
+[I 10/ 64+' #]
+
+"Z: ( a -- n )  how many discs side p would flip by playing at the empty cell whose";
+"   address is a (in the board b), and";
+"   if f is set, flip them. L looks along one direction (steps -11 -10 -9 -1 1 9 10 11).";
+[Z c! 0n! 11L 10L 9L 1L 1~L 9~L 10~L 11~L n@]
+
+"L: ( d -- ) one direction of Z, step d. It walks on while it finds o's discs. Only if";
+"   the walk stops on one of p's own do they count: k, worked out from how far it went";
+"   (both sizes, since a step can be below 0), is added to n. With f 1, F flips them;";
+"   with f 2 (the search trying a cell) k is kept at e+899 plus the step, for T to flip";
+"   later.";
+[L d! c@d@+,o@=( c@d@+
+      1( d@+ :,o@= )
+      :,p@=( c@- :0<( ~ 0) d@ :0<( ~ 0) /; 1- :k! n^;
+         f@( f@1=( F 0)( k@b@899+d@+. 0) 0)
+         0)( ; 0) 0)]
+
+"F: ( -- )  flip the k discs from c in direction d to side p, writing each cell at w";
+"   (the undo list) and adding its weight to a.";
+[F c@ k@ 1( %d@+ :p@%. :w@! 2w^; :100+,a^; % 1-: );;]
+
+"A: ( -- flag )  can side p move at all? Not 0 if any empty cell's Z is.";
+[A 0 0i! 1( i@O b@+:,0=( Z| 0)(; 0) 1i^ 64<)]
+
+"N: ( p -- count )  how many discs side p has.";
+[N a! 0 0i! 1( i@O b@+, a@= -1i^ 64<)]
+
+"V: ( -- )  draw every cell whose byte in s differs from what it should show (w): the";
+"   board byte, or 4 (a mark) if the marks are on and p could play there.";
+[V 0i! 1( i@O:c! b@+,w! h@ w@0=&( c@b@+Z( 4w! 0) i@Oc! 0)
+      w@ c@s@+, =0=( c@P ".XO?+"w@+,' w@ c@s@+. 0)
+      1i^ 64<)]
+
+"B: ( -- )  show the counts of discs, X and O, on line 13, under the board.";
+[B 13 0Y "X "$ 1N# "   O "$ 2N# E]
+
+"G: ( c -- )  play side p's move at c. The undo writes go to the search's list, unused";
+"   then.";
+[G b@+: p@%. e@606+w! 1f! Z; 0f!]
+
+"The search.";
+"It is alpha-beta (negamax: every score is from the view of the side to move, and";
+"a child's score is negated for its parent), but with no recursion: each ply is a";
+"frame in e, and the search moves between frames by changing i. Between two slices";
+"nothing of it is on either stack, so it can stop after any cell tried. One tick (T)";
+"does one short piece of work for the frame i; S runs a number of ticks.";
+"There are two kinds of search, by the mode:";
+"  1, on your time: the root is your side. Each of your moves is made in turn, and";
+"     under it the frame of my move searches D plies; when it is done its best move";
+"     is my answer to yours (J). The root only records: its window stays wide, so";
+"     each answer is searched in full. Then D goes up (X).";
+"  3, on my time: the root is my side, searching one ply: its best move is played.";
+
+"K: ( E -- v )  the score of the board for X at a leaf: E, less 60 for each disc";
+"   X has next to an empty corner and plus 60 for each of O's. k walks the corner";
+"   table at e+848: a corner, then its three neighbours. For a neighbour byte,";
+"   :2=%1=- is (it is O) less (it is X): 1 for X, -1 for O, 0 empty.";
+[K b@848+k!
+   1( k@,b@+,0=( 0
+         k@1+,b@+,:2=%1=-+ k@2+,b@+,:2=%1=-+ k@3+,b@+,:2=%1=-+
+         60*- 0)
+      4k^ b@864+=0=)]
+
+"M: ( E N side -- )  push a child frame under i, for side (plus 4 after a pass), with";
+"   the child's E and N, and make it the frame i. Its window is the parent's, negated";
+"   and swapped, but under the frame of my move its beta is one more: so a move of";
+"   mine that only ties the best is scored exactly, and the coin of J can take it.";
+"   Its best starts at -32000, its undo top is the present w, and it goes one ply";
+"   less deep than its parent.";
+[M i@18+t! t@. t@12+! t@10+! 0t@1+. 0t@17+.
+   i@4+@~t@2+! i@2+@~i@b@466+@=-t@4+! 32000~t@6+!
+   0t@8+. 0t@9+. w@t@14+! i@16+,1-t@16+. t@i!]
+
+"J: ( v -- )  frame i gets the score v of the child it just searched (v is from the";
+"   child's view, so ~ makes it i's). First the child's move is taken back, unless";
+"   it was a pass (the undo top is still i's own): the top of the undo list is the";
+"   cell played, which is emptied, and every cell below it down to i's undo top goes";
+"   back to the other side. That leaves the move m under the score s.";
+"   At the root on your time, s is not used: my answer to your move m is the best";
+"   move of the child frame (at i+18, offset 8), kept in R with its depth D.";
+"   Anywhere else, s beats the best (f) if it is higher, or, at the frame of my move";
+"   only, if it is equal and a coin (2R) says so: a random choice among equal";
+"   moves. Then s may raise alpha, and if alpha has reached beta the other side";
+"   will never let this line happen: the rest of the frame's cells are skipped";
+"   (its next index is set to 60).";
+[J ~ w@i@14+@=( 0 0)(
+      2~w^@ :0%. 3i@,3&-k!
+      1( 2~w^@ k@%. w@i@14+@=0=)
+      b@- 0)
+   i@b@480+= b@460+,1=&( :b@260++ i@26+,%. b@360++ b@461+,%. ; 0)(
+      %i@6+@d! :d@>f! :d@= i@b@466+@=&( 2R0= f@|f! 0)
+      f@( :i@6+! %:i@8+.% 0)
+      :i@2+@>( :i@2+! 0)
+      i@2+@ i@4+@<0=( 60i@1+. 0) ;; 0)]
+
+"X: ( v -- )  frame i is finished with score v: give it to the parent (i goes back";
+"   one frame, then J). At the root the search is finished instead: on your time, D";
+"   goes up by 1 and the root starts again (its next index and count back to 0, one";
+"   ply deeper), until D has reached 5 and the mode becomes 2; on my time the mode";
+"   becomes 2 and the best move is at the root. H shows the depth.";
+[X i@b@480+=( ;
+      b@460+,1=(
+         b@461+,:5<( 1+:b@461+. 1+b@496+. 0b@481+. 0b@489+. H 0)(
+            ; 2b@460+. H 0)
+         0)(
+         2b@460+. 0)
+      0)(
+      18~i^; J 0)]
+
+"C: ( -- )  frame i has tried every cell. If it found a move, its score is its best (X).";
+"   If not: after a pass by the other side the game is over, and the score is the";
+"   disc count: N for the side to move, 20000 plus 100 a disc if it wins, -20000";
+"   less 100 a disc if it loses, 0 for a draw. Else the side passes: the count is set";
+"   to 1, so this happens once, and the other side moves on the same board in a new";
+"   frame (plus 4: after a pass).";
+[C i@9+,( i@6+@X 0)(
+      i@,4&(
+         i@12+@ i@,3&2=( ~ 0)
+         :0>( 100*20000+ 0)(
+            :0<( 100*20000- 0) 0)
+         X 0)(
+         1i@9+. i@10+@ i@12+@ 7i@,3&- M 0) 0)]
+
+"T: ( -- )  one tick of frame i. A leaf (offset 16 is 0) takes two: K scores it";
+"   (negated if O is to move) into its best, then X gives that to the parent. Any";
+"   other frame goes through the cells in the order at e+200, and its phase (offset";
+"   17) says where it is with the cell it is on:";
+"   0: try the next cell; at index 60, C finishes the frame. Z, with f 2, counts";
+"      the flips of each direction (kept at e+899 plus the step). A move's address,";
+"      n and a (0) are kept at e+868, and the phase becomes 1.";
+"   1 to 8: F flips one direction's count (directions at e+874, each plus 11) and";
+"      clears it; the tick ends after the first direction that flipped. a is kept.";
+"   9: p goes on the cell, its address ends the undo list, the count goes up, the";
+"      phase is 0 again, and M pushes the child with the frame's E plus 2a and the";
+"      cell's weight, N plus 2n+1 (minus both for O).";
+"   So no tick flips more than one direction.";
+[T i@16+,( i@17+,:(
+         :9=( ; b@868+@c! i@,3&:p! 3%-o!
+            p@c@. c@w@! 2w^; i@9+:,1+%. 0i@17+.
+            b@870+@:+ c@100+,+ p@2=( ~ 0) i@10+@+
+            b@872+@:+1+ p@2=( ~ 0) i@12+@+
+            o@M 0)(
+            b@868+@c! b@870+@a! i@,3&p! 0n!
+            1( :b@873++,11-d! b@899+d@+,:k!( F 0b@899+d@+. k@n! 0) 1+ :9< n@0=& )
+            i@17+. a@b@870+! 0) 0)( ;
+         i@1+,:60=( ; C 0)(
+            :1+i@1+. b@200++,b@+:c! ,0=(
+               i@,3&:p! 3%-o! 2f! c@Z( c@b@868+! n@b@872+! 0b@870+! 1i@17+. 0) 0) 0) 0)
+      0)(
+      i@17+,( i@6+@X 0)(
+         i@10+@K i@,3&2=( ~ 0) i@6+! 1i@17+. 0) 0)]
+
+"S: ( n -- )  one slice of the search: n ticks (j counts them down), fewer if the";
+"   mode becomes even (off or finished) first. While it runs, b is the search's";
+"   board e, and i and w come from e. Across its wait for a key, U holds only b, p,";
+"   o and f (0) of the variables the search uses: the first three are kept on the";
+"   return stack, and f is cleared. Every other one the game sets before it reads.";
+[S j! b@{p@{o@{ e@b! b@462+@i! b@464+@w!
+   1( T 1~j^0> b@460+,1&&)
+   i@b@462+! w@b@464+! }o!}p!}b! 0f!]
+
+"Q: ( side rem root mode -- )  set the search up on the game's board: copy b to e";
+"   (a cell at a time), clear the depths of R and the counts at e+888, count E";
+"   and N, and fill the root frame for side, going rem plies deep, its window as";
+"   wide as it gets. root is the frame of my move, mode the kind of search. D";
+"   starts at 1.";
+[Q e@460+. e@466+! e@496+. e@480+.
+   0i! 1( i@b@+@ i@e@+! 2i^ 100<)
+   0i! 1( 0 i@e@360++! 2i^ 100<)
+   0i! 1( 0 i@e@888++! 2i^ 24<)
+   0a! 0n! 11i!
+   1( i@b@+, :1=( ; i@e@100++,a^; 1n^; 0)(
+         2=( i@e@100++,~a^; 1~n^; 0) 0)
+      1i^ 89<)
+   0e@481+. 0e@497+. 32000~e@482+! 32000e@484+! 32000~e@486+! 0e@488+. 0e@489+.
+   a@e@490+! n@e@492+! e@606+:e@494+! e@464+! e@480+e@462+! 1e@461+.]
+
+"W: ( -- key ) wait for a key. For every look that finds none, add 1 to r, so the";
+"   random numbers depend on how long the player takes to press a key; and while the";
+"   search is running on your time (mode 1), run a slice of it: one tick, so that a key";
+"   is never kept waiting long.";
+[W 0 1( ; 1?; :0=:( 1r^; e@460+,1=( 1S 0) 0))]
+
+"H: ( -- )  show on line 13 the depth so far, or Ready. at the end; then put the";
+"   cursor back on its cell.";
+[H 13 0Y
+   e@460+,2=( "Ready."$ 0)( "Thinking: depth "$ e@461+,# 0)
+   "/[[K"$ u@ v@10*+P]
+
+"U: ( -- )  read your move into m, or set g if you resign. First the search is set";
+"   up on your time: your side p, two plies (your move and my answer), the frame";
+"   under the root is mine, mode 1, and R is marked good for this position.";
+"   The loop goes on until m is a legal cell or g is set; a is the cell a key asks";
+"   for, or 0. l waits for one key only, so a and d also wait for a digit.";
+"   At the end the search stops (mode 0), keeping what it found.";
+[U p@2 e@498+ 1Q 1e@468+. H 0m! 0l! 1(
+      "The cursor on its cell, a key (letters folded), nothing asked for yet.";
+      u@ v@10*+P W :64>( 32| 0) q! 0a!
+      "A digit 1 to 8 (49 to 56) after a column letter: that cell, cursor on it.";
+      q@48> q@57<& l@&( q@48-v! l@u! v@10* u@+ a! 0)
+      "A letter a to h (97 to 104) waits for its digit.";
+      0l! q@96> q@105<&( q@96- l! 0)
+      "w s a d move the cursor.";
+      q@119= v@1>&( 1~v^; 0)
+      q@115= v@8<&( 1v^; 0)
+      q@97= u@1>&( 1~u^; 0)
+      q@100= u@8<&( 1u^; 0)
+      "Space or Return: the cell under the cursor. m: the marks. q: resign.";
+      q@32= q@13=|( v@10* u@+ a! 0)
+      q@109=( 1h! V 0)
+      q@113=( 1g! 0)
+      "A cell asked for: legal (empty, and Z above 0) makes it the move and clears";
+      "line 15; else line 15 says no.";
+      a@( 15 0Y a@b@+,0= a@b@+Z0>&
+         ( a@m! E 0)( "You can't play there."$ E 0) 0)
+      m@0= g@0=&)
+   0e@460+. 13 0Y "/[[K"$]
+
+"Main program";
+
+[D
+   "b is set at the end of the text; its screen copy s and the search's block e follow";
+   "it, 100 bytes each and then 912. r starts at 0; the search is off and R is not";
+   "good. Then the search's tables: the cells' weights (1, plus 9 on an edge, plus 90";
+   "more on a corner: t and k, on an edge by column and by row), the order of the";
+   "cells, the corners with their neighbours (each character 38 more than its cell: a1,";
+   "11, is 1), and the directions (65 more than step plus 11).";
+   b@100+ :s! 100+ e! 0r! 0e@460+. 0e@468+.
+   0i! 1( i@O:c! 10/ :1=%8=|t! :1=%8=|k!
+      t@k@|9& t@k@&90& +1+ c@e@100++.
+      1i^ 64<)
+   0i! 1( "18w~3456yz{|EOYcLV`jGHIJQT[^efgh=>?@opqrFPZdKU_i27;Bmtx}<Ans"i@+,38- i@e@200++.
+      1i^ 60<)
+   0i! 1( "12;<87BAwxmn~}ts"i@+,38- i@e@848++. 1i^ 16<)
+   0i! 1( "WVUMKCBA"i@+,65- i@e@874++. 1i^ 8<)
+   "Title screen and instructions. W waits for a key (stirring r); the ; drops the key.";
+   "/[[H/[[JREVERSI/M/J/M/JPut a disc where it shuts a/M/Jline of mine between it and one/M/Jof your own: those discs all/M/Jturn to your side. Most discs/M/Jat the end wins./M/J/M/JPress a key."$ W;
+
+   "Outer loop: one game per pass. Ask who goes first: y (121) makes you X (1), who";
+   "moves first, and anything else makes you O (2). Every byte of b is 3 (border), then";
+   "the 64 cells are cleared; s is all 9 so V draws every cell. The four starting discs:";
+   "O on d4 and e5 (44, 55), X on e4 and d5 (45, 54). X moves first (z is 1). f is 0,";
+   "so Z only counts until G sets it for a move.";
+   1( "/[[H/[[JDo you want to go first? (y//n) "$ 2y! W 121=( 1y! 0)
+      0i! 1( 3i@b@+. 9i@s@+. 1i^ 100<)
+      0i! 1( 0i@O b@+. 1i^ 64<)
+      2 44b@+. 2 55b@+. 1 45b@+. 1 54b@+.
+      1z! 0x! 0g! 0h! 0f! 4u! 3v!
+      "Draw the screen: the title and the sides on line 0, the column letters above and";
+      "below the board, the row digits at both sides, the keys under the board. V draws";
+      "the cells, since s is 9, and B the counts. The letters go on lines 2 and 11 and";
+      "the keys on lines 17 to 20, at column 0: each string's pairs are pushed last";
+      "line first.";
+      "/[[H/[[JREVERSI  You are "$ ".XO"y@+,' ", I am "$ ".XO"3y@-+,' "."$
+      11 2 2 2 Y "A B C D E F G H"$ Y "A B C D E F G H"$
+      1i! 1( i@2+ 0Y i@# i@2+ 18Y i@# 1i^ 9<)
+      20 0 19 0 18 0 17 0 Y "w a s d move the cursor,"$ Y "space or Return plays there,"$
+      Y "or type the cell, as d3."$ Y "m marks your moves, q resigns."$
+      V B
+      "Turn loop. p is the side to move, o the other. If p can move (A): your move is";
+      "read by U. Mine goes into m, saying Thinking... while I look: if R is good for";
+      "this position (the search ran on your last move, m) and holds an answer for your";
+      "move, that is the move. Otherwise search one ply on my time, with more ticks";
+      "than it can need, and take the root's best move. Either way R is no longer good.";
+      "Unless you resigned, G plays it, the marks go off, V redraws and B counts. Then";
+      "the other's move is reported.";
+      1( z@p! 3z@-o!
+         A(
+            z@y@=( U 0)( 14 0Y "Thinking..."$ E
+               e@468+, e@360+m@+,0>&( e@260+m@+,m! 0)(
+                  p@1 e@480+ 3Q 32000S e@488+,m! 0)
+               0e@468+. 0)
+            g@0=( m@G 0h! V B z@y@=0=( 14 0Y "I play "$ m@I "."$ E 0) 0) 0)(
+         "If p cannot move: if the other side can, p passes and says so; if neither";
+         "can, the game is over (x).";
+            3z@-p! z@o!
+            A(
+               z@y@=( 15 0Y "You have no move, so you pass."$ E 0)(
+                  14 0Y "I have no move, so I pass."$ E 0)
+            0)( 1x! 0) 0)
+         "Hand the turn over: 3-z. Go on while the game is not over and you play on.";
+         3z@-z!
+         x@0= g@0=&)
+      "The game is over. Count the discs: u yours, v mine (N uses i, so not i), and say";
+      "who won on line 22.";
+      y@N u! 3y@-N v!
+      22 0Y g@( "You resign. "$ 0)(
+         u@v@>( "You win "$ u@# " to "$ v@# "."$ 0)
+         u@v@<( "I win "$ v@# " to "$ u@# "."$ 0)
+         u@v@=( "A draw, "$ u@# " each."$ 0) 0)
+      E 23 0Y "Play again? (y//n) "$ E
+      W 121=)
+   "/[[H/[[JBye./M/J"$]
+
+"The text ends here: b starts 160 bytes past its last string (a CP/M file can run on";
+"127 bytes past its text).";
+""160+b! D

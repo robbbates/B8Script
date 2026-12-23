@@ -163,6 +163,7 @@ def keys():
     return {
         'games/MINES.B8S': played('MINES') + [b'\0' * 1234 + b'x' + b' dddd wwww aaa f sss s f' + b'\0' * 9 + b'dds ' * 5 +
                                               b'qy ssaa ddd ddd' + b' s' * 5 + b'qn'],
+        'games/REVERSI.B8S': played('REVERSI') + [b'x' + b'\0' * 77 + b'yd3' + b'\0' * 30 + b'wwwaaa dddsm' + b'\0' * 3000 + b'e3f4 \rqn'],
         'games/WUMPUS.B8S': played('WUMPUS') + [
             b'\0' * 700 + b'yxz' + b'm2\rm5\rm8\r' + b's5\r1\r2\r1\r2\r3\r4\r9\r' * 3 + b'yn' + b'm8\rm99\rm1\r' * 5],
         'games/tweet140/HILO.B8S': [seed(4, b'64\r32\r16\r8\r4\r'), seed(1, b'100\r50\r25\r12\r6\r3\r2\r'),

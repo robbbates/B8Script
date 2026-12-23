@@ -24,8 +24,6 @@ big enough). Nothing open.
 - [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
 - [speed-ratios](prompts/speed-ratios.md): re-measure the speed ratios (Known).
 - [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22).
-- [lite-corpus](prompts/lite-corpus.md): Lite's first run on real CP/M, then the corpus classes and every `lite/`
-  rewrite done again from the originals (Robb, 2026-12-22).
 
 ## Later
 
@@ -96,6 +94,11 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-22: PR 186, **B8S Lite on real CP/M, and its corpus again** (a stage): run in z80pack's cpmsim, it
+  behaved as the model says but for one bug (a failed `W` left its file open, so a later `W` kept failing; now
+  closed, still 768 bytes; the model fixed too). The corpus is now 0 as is, 22 easy, 41 hard (was 0/12/51). `lite/`
+  holds 30 programs, each rewritten from its original: the 22 easy ones and 8 hard ones with stand-ins (ANSI codes
+  for escapes, a waiting word K for the idle event). `cpmtest.py` runs on CP/M 2.2.
 - 2026-12-22: PRs 182-183, **B8S Lite at 768 bytes** (built with Robb): a menu line editor (`I`n `D`n `L`n `G` `W`,
   through BDOS 10), timed `n?` with any count, `0?`, the line read (a count below 0), `~` and `^`; every byte used.
   Its `W` deletes the old file first (the safe save didn't fit) and ends the text with ^Z and NUL. 547 tests and 121

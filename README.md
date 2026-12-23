@@ -78,7 +78,7 @@ issue or a discussion here.
 | [`web/`](web/) | The web player: [`b8script.html`](web/b8script.html) runs B8Script and every game and program in a browser, on a computer or a phone. [Play it online](https://robbbates.github.io/B8Script/web/b8script.html), or download the one file and open it |
 | [`games/`](games/) | Fifty games, from Star Trek and Klondike to twenty-five that each fit in a tweet. Its README says how to run and play each one, and has two short games to read |
 | [`programs/`](programs/) | Programs that aren't games: Tiny BASIC, B8SCALC (a spreadsheet whose formulas are B8Script), a memory monitor, the BYTE sieve benchmark, the digits of pi and the Mandelbrot set, copies of the monitor and the Mandelbrot set for a 32-column screen, and for CP/M a file viewer and a line editor. Its README also has short example programs |
-| [`lite/`](lite/) | Lite versions of 23 games and programs, for B8S Lite, at the same paths as their originals, with a line each on what changed |
+| [`lite/`](lite/) | Lite versions of 30 games and programs, for B8S Lite, at the same paths as their originals, with a line each on what changed |
 | [`experiments/`](experiments/) | Proofs of concept and studies that aren't ready for general use, such as a survey of how the programs fit small screens |
 | [`B8Script-interpreters/testing/`](B8Script-interpreters/testing/) | The reference interpreter, the test suite and emulator harnesses, which also run the games |
 | [`docs/programs/`](docs/programs/) | How the bigger programs work, from above: the idea, how the parts fit, the tricks |

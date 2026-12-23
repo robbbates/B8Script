@@ -9,10 +9,12 @@ record), 22 (make), 26 (set the DMA address).
 
 session(lines, ...) types lines at the editor's menu; run(text, keys) runs
 one program (G) and returns (output, how it ended, TOS, the cell under TOS).
-keys: bytes given out one per key check; a 0 byte means "no key yet".
+keys: bytes given out one per key check; a 0 byte means "no key yet". A line
+a program reads (n~?) is its characters and a CR in the keys, too.
 idle: once the keys are used up, stop after this many more key checks
 ('waits'), as ref.py stops when it needs a key; None: never.
-LiteRef(text, keys) is ref.py (B8Script) given the keys the same way.
+LiteRef(text, keys) is ref.py (B8Script) given the keys the same way, with
+Lite's timing of n? and its new line after a line read.
 """
 import os
 import sys
@@ -21,7 +23,7 @@ import z80
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 '..', '..', 'testing'))
-from ref import Ref  # noqa: E402
+from ref import Ref, NeedKey  # noqa: E402
 
 COM = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LITE.COM'), 'rb').read()
 BDOS = 0xE406                       # where the jump at 0005h goes
@@ -32,11 +34,14 @@ LAST = {}                           # the last run's clock cycles, in 'ticks'
 class Disk:
     """One CP/M drive, as far as Lite's editor uses it: files by their 11-byte
     name (bytes of whole 128-byte records). maxrecs and maxfiles make a full
-    disk and a full directory."""
+    disk and a full directory. open: the files made and not closed. lost: the
+    records no longer free because such a file was deleted: its directory
+    entry never got its blocks, so CP/M frees them only at a warm boot."""
 
     def __init__(self, files=None, maxrecs=None, maxfiles=None):
         self.files = {}
         self.maxrecs, self.maxfiles = maxrecs, maxfiles
+        self.open, self.lost = set(), 0
         for name, data in (files or {}).items():
             self.put(name, data)
 
@@ -64,17 +69,20 @@ class Disk:
         return sorted((k[:8].decode().rstrip() + '.' + k[8:].decode().rstrip()) for k in self.files)
 
     def used(self):
-        return sum(len(d) // 128 for d in self.files.values())
+        return sum(len(d) // 128 for d in self.files.values()) + self.lost
 
 
-def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=None, fill=0):
+def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=None, fill=0,
+            echo=False):
     """Start LITE.COM with `name` on the command line and type `lines` at its
     editor: each is what is typed before Return (bytes). keys are for the key
     checks (BDOS 6), as in run().
     The run ends when the editor asks for a line and none is left ('end'), or
-    as run() says. BDOS 10 is modelled without its echo: only the CR it ends
-    with is printed. fill: the byte the rest of memory starts with (real CP/M
-    memory is not cleared).
+    as run() says. A line read by a program comes from `lines` too; when none
+    is left there, it is the keys up to the next CR (no editing keys in it).
+    echo: BDOS 10 echoes the line, as CP/M's does; without it, only the CR it
+    ends with is printed. fill: the byte the rest of memory starts with (real
+    CP/M memory is not cleared).
     Returns (output, how it ended, end): end.disk is the disk, end.m the
     machine, and end.tos and end.nos the top two cells of the data stack as
     the last program left them (read when it came back to the menu)."""
@@ -98,6 +106,7 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     m.memory[0xE3F0], m.memory[0xE3F1] = 0, 0      # a RET would be a warm boot
     dma, out, ticks = 0x80, bytearray(), 0
     end = types.SimpleNamespace(m=m, disk=disk, tos=None, nos=None)
+    menu = False                                   # the next line is the menu's
 
     def fcb():
         a = m.de
@@ -126,6 +135,7 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
         if m.pc == MENU:                # back at the menu: HL is TOS, and the
             sp = m.sp                   # rest of the data stack is still there
             end.tos, end.nos = m.hl, m.memory[sp] | m.memory[sp + 1] << 8
+            menu = True
             m.step_over_breakpoint()
             continue
         if m.pc != BDOS:                # the emulator's run also stops at the
@@ -141,10 +151,15 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
         elif c == 6:
             out.append(m.e)
         elif c == 10:
-            if not lines:
-                how = 'end'
+            if lines:
+                ln = lines.pop(0)
+            elif 13 in keys and not menu:
+                ln = bytes(keys[:keys.index(13)])
+                del keys[:len(ln) + 1]
+            else:
+                how = 'end' if menu or idle is None else 'waits'
                 break
-            ln = lines.pop(0)
+            menu = False
             if ln == b'\x03':           # Ctrl-C on an empty line: BDOS 10 itself
                 how = 'boot'            # leaves to CP/M
                 break
@@ -152,15 +167,19 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
             m.memory[m.de + 1] = len(ln)
             for i, b in enumerate(ln):
                 m.memory[m.de + 2 + i] = b
-            out.append(13)
+            out += (ln if echo else b'') + b'\r'
         elif c == 15:                   # open
             a, k = fcb()
             m.a = 0 if k in disk.files else 0xFF
         elif c == 16:                   # close
             a, k = fcb()
             m.a = 0 if k in disk.files else 0xFF
+            disk.open.discard(k)
         elif c == 19:                   # delete
             a, k = fcb()
+            if k in disk.open:
+                disk.lost += len(disk.files[k]) // 128
+                disk.open.remove(k)
             m.a = 0 if disk.files.pop(k, None) is not None else 0xFF
         elif c == 20:                   # read the next record
             a, k = fcb()
@@ -193,6 +212,7 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
                 m.a = 0xFF              # the directory is full
             else:
                 disk.files[k] = bytearray()
+                disk.open.add(k)
                 m.a = 0
         elif c == 26:
             dma = m.de
@@ -207,23 +227,29 @@ def session(lines, keys=b'', disk=None, name='PROG.B8S', limit=20_000_000, idle=
     return out.decode('latin1'), how, end
 
 
-def run(text, keys=b'', limit=20_000_000, idle=None):
+def run(text, keys=b'', limit=20_000_000, idle=None, echo=False):
     """Run the program `text`: it is the file on the command line, and G is
     typed at the menu. Returns (its output, how it ended, TOS, the cell
     under TOS); the output starts after the new line that follows the G."""
-    out, how, end = session([b'G'], keys, Disk({'PROG.B8S': text}), limit=limit, idle=idle)
-    out = out[2:] if out.startswith('\r\n') else out
+    out, how, end = session([b'G'], keys, Disk({'PROG.B8S': text}), limit=limit, idle=idle, echo=echo)
+    start = 'G\r\n' if echo else '\r\n'
+    out = out[len(start):] if out.startswith(start) else out
     return out, how, end.tos or 0, end.nos or 0
 
 
 class LiteRef(Ref):
     """ref.py with the keys given as Lite takes them, and the peak depth of
-    the return stack kept. 0? looks until a key that is not 0 comes, as
-    Lite's does. A line for n~? is its characters and a CR in the keys."""
+    the return stack kept.
+    0? looks until a key that is not 0 comes, as Lite's does. n? is timed as
+    Lite times it: every ms of the wait is one look, so the key of the i-th
+    look leaves n - i + 1 on top, and n looks with no key leave 0 0. A line
+    for n~? is its characters and a CR in the keys; a new line is printed
+    after it, as Lite prints one. idle is as run()'s."""
 
-    def __init__(self, prog, keys):
+    def __init__(self, prog, keys, idle=None):
         super().__init__(prog, filepad=True)       # a CP/M file: ^Z-padded
-        self.lk = list(keys)
+        self.lk = bytearray(keys)
+        self.idle = idle
         self.wait0 = False
         self.peak = 0
 
@@ -240,9 +266,28 @@ class LiteRef(Ref):
             if k == 3:
                 self.ctlc()                         # ends the run: [1 is unset
                 return None
-            if k or not self.wait0:
+            if k or not self.wait0 or self.ev[3]:       # the idle event runs at each look
                 return k
-        return 0                                    # no more keys
+        if self.idle is not None:                   # no more keys
+            self.idle -= 1
+            if self.idle < 0:
+                raise NeedKey
+        return 0
+
+    def timed_wait(self, n, k):
+        rest = n
+        while not k:
+            rest -= 1
+            if not rest:
+                break
+            k = self.getk(typed=False)
+        self.push(k)
+        self.push(rest)
+
+    def readline(self, n):
+        line = super().readline(n)
+        self.out += b'\r\n'
+        return line
 
     def step(self):
         super().step()

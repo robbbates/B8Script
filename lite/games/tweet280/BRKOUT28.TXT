@@ -1,0 +1,126 @@
+"BREAKOUT for B8S Lite, in a tweet. Six rows of 32 bricks, a paddle, a ball.";
+"Keys: , moves the paddle left, . moves it right (a column a key). Break the bricks";
+"and keep the ball in play. Where the ball meets the paddle steers it: the left half";
+"sends it left, the right half right, and an end sends it out at a steeper angle, two";
+"columns a row. The score, under the paddle, is the number of bricks broken. The game";
+"ends when the ball falls to the paddle's row; then a key starts the next one. Needs";
+"an ANSI terminal.";
+
+"Rewritten for Lite from games/tweet280/BRKOUT28.TXT. Lite has no console escapes, so";
+"the program sends the codes that B8Script's ANSI builds send for them (/[ is ESC in";
+"both): ESC [H ESC [J clears the screen, ESC [K the rest of a line, and ESC";
+"[row;columnH, counted from 1, moves the cursor (the word Y). Lite has no heap (_), so";
+"the map is in the free memory past the end of the text, and the main program is a";
+"word, run last.";
+
+"Why every brick can be reached. Number the field's cells by column x and row y.";
+"A step one across and one up or down changes x + y by 0 or 2, so it keeps x + y even";
+"or odd; a step two across keeps x even or odd. The ball meets the paddle's row again";
+"after an even number of rows, so with either step the column where it meets the";
+"paddle would keep its evenness all game, and a quarter of the bricks (the even";
+"columns of rows 1, 3 and 5, as it first meets the paddle on an odd column) could";
+"never be hit. The side walls break that: the ball turns on the wall's outer edge, as";
+"a real ball does, so it moves one column less in that step (from column 30 two to";
+"the right it lands on 31, and from 31 one to the right it stays on 31 for a row).";
+"Each wall bounce changes the evenness of the column the ball meets the paddle in,";
+"and the paddle's middle and ends, from either evenness, reach every cell.";
+"test_tweets.py plays a whole game that clears all 192 bricks.";
+
+"Variables";
+"  g  the map: a block of 736 bytes, 32 per row, 23 rows; 1 is a brick";
+"  x y  the ball, in screen columns 0 to 31 and rows 0 to 20 (its map cell is";
+"       y * 32 + x)";
+"  d  the ball's step in x: -2, -1, 1 or 2   e  its step in y: 1 or -1";
+"  s  the score";
+"  p  the paddle's column, 0 to 28 (the bar is the 4 characters from p)";
+
+"Routines";
+
+"Z: ( addr -- )  negate the cell at addr. The bounces use it: dZ and eZ.";
+[Z :@~ %!]
+
+"Y: ( row col -- )  move the cursor to a row and column, both from 0.";
+[Y "/[["$ % 1+# ";"$ 1+# "H"$]
+
+"Main program";
+
+"It is the word M, run at the end of the text, where g is set.";
+"The map: 736 bytes from g, each set to 0. 736:( pushes the count and enters: a nonzero";
+"count is already true. It is made once: a game clears only the bricks it breaks, and";
+"the next game puts them all back.";
+[M
+736:( 1- :g@+ 0%. :) ;
+
+"The games are one loop, a game a pass.";
+"Clear the screen.";
+1( "/[[H/[[J"$
+
+   "The bricks: for n from 191 down to 0, cell n + 32 (rows 1 to 6) gets a 1 in the";
+   "map, and a # is drawn for it at row (n + 32) / 32, column (n + 32) mod 32.";
+   192:( 1- :32+ :g@+ 1%. 32/ Y "#"$ :) ;
+
+   "The start: the ball at row 11, column 11 moving right and up (d 1, e -1); the";
+   "score and the paddle at 0. Rows 7 to 10 are empty, so the ball's first hit is on";
+   "row 6 in the fifth frame.";
+   11:y! x! 1d! 1~e! 0s! 0p!
+
+   "The game is a loop, a frame a pass; it goes on while the ball's row is under 20.";
+   "Each frame:";
+   "  1. A steady frame of 200 ms: ? waits for a key and leaves it with the time left";
+   "     on top; % puts the key on top. 45- makes , -1 and . +1, and every other key";
+   "     something else: ::*1=& keeps it only if its square is 1, so any other key";
+   "     moves nothing. If the new paddle place is 0 to 28 (the unsigned test";
+   "     32767& 29< catches a negative one too), it is stored; otherwise it is";
+   "     dropped. Then the paddle is drawn: ESC [K clears row 19 from";
+   "     column 0, and the bar goes at column p. Clearing the whole row wipes the";
+   "     bar's trail, however many keys come, and keeps every character within 32";
+   "     columns. The loop waits again for the time left, so no key shortens the";
+   "     frame, and ends when the time runs out; ; drops its 0.";
+   "  2. Note the ball's place (y@x@) for the wipe at the end of the frame.";
+   "  3. Move the ball across, bouncing off the side walls. v = x + d is the next";
+   "     column. Only one off the field (-2, -1, 32 or 33) has bit 5 (32) set, so 32&";
+   "     is a true flag for the bounce. A bounce turns the ball in x and makes v";
+   "     -v - 1 (~1-), and 31& then gives x for every v: a column 0 to 31 is";
+   "     unchanged, and -1, -2, 32 and 33 bounce to 0, 1, 31 and 30. So the ball";
+   "     turns on the wall's outer edge and never goes into the wall. Then bounce off";
+   "     the top (y is 0).";
+   "  4. Move the ball up or down, and look at the map cell it moved into. A brick";
+   "     there is cleared, the ball turns in y and the score goes up. The brick is";
+   "     never redrawn over: next frame the ball's old cell is wiped, which wipes it.";
+   "     The cell's address stays on the stack: a brick's store takes it, and 1s^";
+   "     leaves the new score in its place, so the one ; after the if drops";
+   "     whichever is left.";
+   "  5. If the ball is on row 19 and over the paddle, it turns in y, and the part of";
+   "     the bar it meets sets its way across. x - p + 4 is 4 to 7 over the bar, so";
+   "     4/ leaves 1 under the remainder, 0 to 3: the bar's four characters from the";
+   "     left. (Below 0, Lite's quotient is not B8Script's, but neither is 1.) :";
+   "     copies it (the ; after the if drops the remainder, met or not); 2- makes the";
+   "     copy -2, -1, 0 or 1, and :1~>- adds 1 where it is not negative (subtracting";
+   "     the true flag, -1), so d is -2, -1, 1 or 2: the outer ends send the ball two";
+   "     columns a row, the middle one.";
+   "  6. Draw the score at row 21 column 0, the ball at its row and column, and a";
+   "     blank at its old place, whose row and column have waited on the stack since";
+   "     2. The loop flag is y under 20.";
+   1( 200:( ?% 45- ::*1=& p@+ :32767& 29<( :p! 0) ;
+         19 0Y "/[[K"$ 19 p@Y "===="$
+         :) ;
+      y@ x@
+      x@d@+ :32&( dZ ~1- 0) 31& x!
+      y@0=( eZ 0)
+      e@y^ 32* x@+ g@+
+      :,( 0%. eZ 1s^ 0) ;
+      x@p@- 4+ 4/ %1= y@19= &( :2- :1~>- d! eZ 0) ;
+      21 0Y s@# y@ x@Y "o"$ Y " "$
+      y@20<)
+
+   "The end of a game: wait until no key has come for 99 ms (99? leaves the key under";
+   "the time left; ; drops the time, and the key is the loop's flag), so a key still";
+   "held from the game doesn't start the next one. Then a key starts it; at the end of";
+   "redirected input 0? gives 0 and the program ends.";
+   1( 99?;)
+   0?)
+]
+
+"The text ends here: the map starts 160 bytes past its last string (a CP/M file can";
+"run on 127 bytes past its text).";
+""160+g! M

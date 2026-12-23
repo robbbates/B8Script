@@ -21,21 +21,17 @@ big enough). Nothing open.
 
 ## Next
 
-Prompts written 2026-12-22, to run side by side (the fitting stages touch only their own program; the coordinator
-rebuilds the web player, the survey's Counts and `snapshots.txt` after):
-
-- Small screens after 1.0: [fit32-battle](prompts/fit32-battle.md), [fit32-maze3d](prompts/fit32-maze3d.md),
-  [fit32-robots](prompts/fit32-robots.md), [fit32-breakout](prompts/fit32-breakout.md),
-  [fit32-dungeon](prompts/fit32-dungeon.md), [fit32-b8scalc](prompts/fit32-b8scalc.md), and
-  [idol-small-design](prompts/idol-small-design.md) (a design, no program changed).
 - [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
-- [speed-ratios](prompts/speed-ratios.md): after fit32-robots lands (Known).
+- [speed-ratios](prompts/speed-ratios.md): re-measure the speed ratios (Known).
 - [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22).
 - [lite-corpus](prompts/lite-corpus.md): Lite's first run on real CP/M, then the corpus classes and every `lite/`
   rewrite done again from the originals (Robb, 2026-12-22).
 
 ## Later
 
+- **Small screens, the larger programs: on hold** (Robb, 2026-12-22: not worth it now; he may come back to it).
+  BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D and IDOL stay 80 columns. The method is
+  [prompts/fit32-common.md](prompts/fit32-common.md); the survey's proposals are in `experiments/small-screens/README.md`.
 - **The skip cache's shape, in the spec** (2026-12-21): at most 64 entries by the start's low 6 bits, so 64 skips
   forget the cache portably. Robb started the stage, stopped it, and is leaving it alone for now.
 - **B8SMON, what next** (`experiments/mini-os/`, 2026-12-18): the DRQ wait has no limit (a card that never raises
@@ -88,9 +84,6 @@ Small items, none of them language changes.
 
 - **No storage hooks in the generic editor** (Robb, 2026-12-22): a porter edits `cread` and `cwrite`, as
   implementing.md's Program storage says; no fixed addresses like `KEY` and `CONOUT`. Nothing to build.
-- **Small screens after 1.0** (Robb, 2026-12-15; the 1.0 set is done): the fitting stages followed
-  [prompts/fit32-common.md](prompts/fit32-common.md), kept for these. After 1.0:
-  BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, IDOL (TETRIS was fitted before 1.0, PR 144). Decisions in `experiments/small-screens/README.md`.
 
 ## Ideas
 

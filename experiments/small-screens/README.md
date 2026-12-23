@@ -23,7 +23,7 @@ The widths are what the key scripts reached: a screen they never got to could be
 
 ### Decided on 2026-12-15
 
-- **Before and after 1.0.** Fitting to 32 is part of 1.0 for the easy programs, plus GREED, QUBIC and NIBBLE. The other moderate ones and IDOL come after 1.0.
+- **Before and after 1.0.** Fitting to 32 is part of 1.0 for the easy programs, plus GREED, QUBIC and NIBBLE. The other moderate ones and IDOL are on hold (Robb, 2026-12-22): they stay 80 columns for now.
 - **BLACKJCK:** the computer's ("Me") hand goes on the next line. A line with many small cards may wrap, and that's fine.
 - **MAZE:** 31 wide and 23 tall, with "Out in n keys" on the line right under the maze.
 - **REVERSI and CHESS:** the extra gap after the row numbers on the left removed; the help and the messages under the board.
@@ -134,4 +134,4 @@ Long lines wrap at the screen's edge. Prose survives that; tables and pictures d
 | of which moderate | 6 | 6 |
 | of which hard | 1 (IDOL) | 1 (IDOL) |
 | Fitted before 1.0 | | 29, all done: 27 fitted (SNAKE, DUEL, MAZE, BRKOUT28, NIM357, MASTER28, BLACKJCK, WUMPUS, SUPERTRK, MASTER, MERCHANT, HANGMAN, SIEVE, PI, EVENTS, FORM, KLONDIKE, FIFTEEN, G2048, MINES, LIGHTS, REVERSI, CHESS, GREED, QUBIC, NIBBLE, TETRIS), MANDEL and MON kept with their copies |
-| After 1.0 | | 7 (BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, IDOL) |
+| On hold | | 7 (BATTLE, ROBOTS, B8SCALC, BREAKOUT, DUNGEON, MAZE3D, IDOL) |

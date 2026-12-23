@@ -1,16 +1,25 @@
-"""Run a few B8S Lite programs on real CP/M 2.2, in z80pack's cpmsim.
+"""Run B8S Lite on real CP/M 2.2, in z80pack's cpmsim: python3 cpmtest.py
 
-The cases are small programs, and rewrites from lite/ (top level). Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
+Three parts (name some to run only those), each compared with run.py's model of CP/M (what tests.py and
+edtests.py use), byte for byte:
+
+  programs  small programs, and programs from lite/ (top level): their output
+            with the same keys. A program whose random numbers come from a
+            key's timing can't be compared, so none of those is here.
+  editor    sessions at the menu: what is printed, and the file that W leaves.
+  full      the same on a full disk and on one with a full directory.
+
+Uses cpmsim.py's pty driver (B8Script-interpreters/testing): drive A is the
 CP/M boot disk, LITE.COM goes on B, the programs on C, and each is started as
-B:LITE Tn.B8S from C> and run with G and Return at Lite's menu. Keys are
-typed while it runs. When nothing has been printed for 2 seconds, a Ctrl-C is
-typed: on an empty line at the menu it leaves to CP/M. Each output must
-equal run.py's (the model tests.py uses), and the run must end back at C>.
+B:LITE NAME.B8S from C>. When nothing has been printed for a while, the next
+thing is typed; a Ctrl-C at the menu leaves to CP/M, and every run must end
+back at C>.
 
 Needs z80pack built and cpmtools, as cpmsim.py says; set Z80PACK to the
-z80pack folder. Then: python3 cpmtest.py
+z80pack folder.
 """
 import os
+import re
 import shutil
 import sys
 import time
@@ -18,14 +27,14 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'testing'))
 import cpmsim  # noqa: E402
-from run import run  # noqa: E402
+from run import Disk, run, session  # noqa: E402
 
 
 def nest(n, inner):
     return '1(' * n + inner + '0)' * n
 
 
-# (program, keys typed one at a time 0.3 s apart once it has started)
+# Programs: (its text, the keys, typed one at a time 0.3 s apart once it has started)
 CASES = [
     ('2 3+# 32767 1+# 0 3- 0 4- *# 65537# 182 182*#', b''),
     ('"a/"b//c/M/J/@/["$ 34\'47\'', b''),
@@ -37,10 +46,13 @@ CASES = [
     (''.join(f'[{chr(65 + i)}"{chr(97 + i)}"$ ' + ' ' * 150 + ']' for i in range(26)) +
      ''.join(chr(65 + i) for i in range(26)), b''),
     ('"?"$ 0 1( ; 1?; :0= ) \'', b'B'),
-    ('[K0 1(;1?;:0=)] K\' K\' K\' "no"$', b'Hi\x03'),
     ('0?\' 0?\' 0?\' "no"$', b'Hi\x03'),
     ('32767 1/#" "$#" "$3 5/#" "$#" "$1234 10/#" "$#', b''),
     ('"a"$ 1( 1?;; 1) "no"$', b'\x03'),
+    ('20000?0>## 300?## 1?##', b'k'),                       # a key, with ms left; no key; no key
+    ('20000?##"no"$', b'\x03'),
+    # lines read and typed back up to their CR: two, and an empty one
+    ('[L 1~?x! x@,13-(x@,\' 1x^,13-) "."$] LLL', b'hello\ra/b;"c\r\r'),
 ]
 
 
@@ -48,7 +60,7 @@ def lite(name):
     return open(os.path.join(HERE, '..', '..', '..', 'lite', name), 'rb').read().decode('latin1')
 
 
-# The rewrites in lite/. The games never end: a Ctrl-C while they wait for a key ends them.
+# Programs from lite/. The games never end: a Ctrl-C while they wait for a key ends them.
 CASES += [
     (lite('games/tweet140/LANDER.B8S'), b'0' * 21 + b'99998999996\x03'),
     (lite('games/tweet280/NIM357.B8S'), b'1121111121212121k\x03'),
@@ -67,39 +79,133 @@ CASES += [
 ]
 
 
-def main():
+BIG = ''.join(f'"line {i}"$ {i}#\r\n' for i in range(1300)).encode()       # 27 KB: two extents
+FULL = b''.join(b'"%02d%s"$\r\n' % (i, b'x' * 121) for i in range(31))     # just under 4 KB, four blocks
+LINE = b'"' + b'y' * 220 + b'"$'
+
+# The editor: (file name, its contents, '' for the file as the session before
+# left it, or None for none; what is typed). A line ends in Return; the rest
+# are keys for a running program (the model has them all from the start, and L
+# stops at a key: so no L before the last of them). A Ctrl-C is typed after the
+# last step, at the menu or where lines are being put in: it leaves to CP/M.
+EDITOR = [
+    ('NEW.B8S', None, [b'L1\r', b'I\r', b'"one"$\r', b'"two"$ 300?##\r', b'0?\'\r', b'5~?,#\r', b'\r', b'L1\r',
+                       b'l2\r', b'D2\r', b'L1\r', b'I1\r', b'"first"$\r', b'[Q65\']\r', b'\r', b'L\r', b'L1\r',
+                       b'x\r', b'5#\r', b'W\r']),
+    # run: a key and a line; again, with Ctrl-C at the key; the text is as it was
+    ('NEW.B8S', '', [b'G\r', b'k', b'hello\r', b'G\r', b'\x03', b'L4\r', b'D9\r', b'I99\r', b'Q\r', b'\r', b'L1\r',
+                     b'W\r']),
+    ('NEW.B8S', '', [b'L1\r', b'I2\r', b'lost\r']),                  # leaves from I: nothing is written
+    ('NEW.B8S', '', [b'L1\r', b'I1\r', b'"abX\x08\x08\x08hi"$\r', b'\r', b'L1\r', b'W\r']),    # Backspace
+    ('BIG.B8S', BIG, [b'L1296\r', b'I2\r', b'7 7*#\r', b'\r', b'D1\r', b'L1295\r', b'W\r', b'W\r']),
+    ('BIG.B8S', '', [b'L1297\r']),
+    ('EXACT.B8S', b'"' + b'x' * 379 + b'"$\r\n', [b'G\r', b'W\r', b'L1\r']),     # 384 bytes, three whole records
+]
+# On a disk with no room but the file's own four blocks: a line too many, and
+# the W that fails; the line out again, and the W that works.
+FULLDISK = [('P.B8S', FULL, [b'I\r', LINE + b'\r', b'\r', b'W\r', b'W\r', b'D32\r', b'W\r', b'L31\r'])]
+# On a disk whose directory has no entry free
+FULLDIR = [('P.B8S', None, [b'I\r', b'5#\r', b'\r', b'W\r', b'L1\r', b'G\r'])]
+
+
+def boot(files):
+    """CP/M with LITE.COM on drive B and these files on C: (the simulator, disk C)."""
     zp = cpmsim.ZP
     shutil.copy(os.path.join(zp, 'disks', 'library', 'cpm22-1.dsk'), os.path.join(zp, 'disks', 'drivea.dsk'))
     cpmsim.put(cpmsim.blank('driveb.dsk'), 'LITE.COM', open(os.path.join(HERE, 'LITE.COM'), 'rb').read())
     c = cpmsim.blank('drivec.dsk')
-    for i, (text, _) in enumerate(CASES):
-        cpmsim.put(c, f'T{i}.B8S', text.encode('latin1'))
-    sim = cpmsim.Sim(False)
+    for name, data in files:
+        cpmsim.put(c, name, data)
+    return cpmsim.Sim(False), c
+
+
+def start(sim, name):
+    """Start Lite with a file. Returns where its output starts."""
+    cmd = f'B:LITE {name}\r'.encode()
+    mark = len(sim.out)
+    sim.type(cmd)
+    sim.until(cmd + b'\r\n', 10, mark)           # the CCP echoes the CR, then CR LF
+    return sim.out.index(cmd + b'\r\n', mark) + len(cmd) + 2
+
+
+def leave(sim, at):
+    """Ctrl-C where Lite reads a line: back to CP/M. Returns the output from `at` on, or None if C> never came."""
+    sim.type(b'\x03')
+    if not (sim.until(b'\r\nC>', 600, at) or sim.until(b'C>', 1, at)):
+        return None
+    got = bytes(sim.out[at:])
+    return got[:got.rfind(b'C>')]
+
+
+def same(got, want):
+    """CP/M shows the Ctrl-C it leaves on as ^C, and starts its prompt on a new line."""
+    return got == want + b'^C\r\n'
+
+
+def programs():
+    sim, _ = boot((f'T{i}.B8S', text.encode('latin1')) for i, (text, _) in enumerate(CASES))
     bad = 0
     for i, (text, keys) in enumerate(CASES):
-        cmd = f'B:LITE T{i}.B8S\r'.encode()
-        mark = len(sim.out)
-        sim.type(cmd)
-        sim.until(cmd + b'\r\n', 10, mark)       # the CCP echoes the CR, then CR LF
-        mark = sim.out.index(cmd + b'\r\n', mark) + len(cmd) + 2
-        sim.type(b'G\r')                         # G and Return at the menu: run it
-        sim.until(b'G\r\n', 10, mark)            # BDOS 10 echoes the G and the CR; Lite adds the LF
-        start = sim.out.index(b'G\r\n', mark) + 3
+        mark = start(sim, f'T{i}.B8S')
+        sim.type(b'G\r')                          # G and Return at the menu: run it
+        sim.until(b'G\r\n', 10, mark)             # BDOS 10 echoes the G and the CR; Lite adds the LF
+        at = sim.out.index(b'G\r\n', mark) + 3
         for k in keys:
             time.sleep(0.3)
             sim.pump(0.05)
             sim.type(bytes([k]))
         sim.settle(2, 600)                       # the program ends at the menu, with no sign
-        sim.type(b'\x03')                        # Ctrl-C on an empty line there: back to CP/M
-        ended = sim.until(b'\r\nC>', 600, start) or sim.until(b'C>', 1, start)
-        got = bytes(sim.out[start:])
-        got = got[:got.rfind(b'C>')] if ended else got
-        want = run(text, keys, limit=20_000_000_000)[0].encode('latin1')
-        # the CCP starts its prompt on a new line: CR LF, unless the output ended with one
-        ok = ended and got in (want, want + b'\r\n')
+        got = leave(sim, at)
+        ok = same(got, run(text, keys, limit=20_000_000_000, echo=True)[0].encode('latin1'))
         bad += not ok
-        print(('ok  ' if ok else 'BAD ') + f'T{i} {text[:40]!r:44} {got[-50:]!r}')
+        print(('ok  ' if ok else 'BAD ') + f'T{i} {text[:40]!r:44} {(got or b"hung")[-50:]!r}', flush=True)
     sim.close()
+    return bad
+
+
+def editor(cases, others=(), **limits):
+    """Editor sessions, one after another on one disk with `others` on it too.
+    limits: the model disk's maxrecs and maxfiles (run.py's Disk)."""
+    sim, c = boot([(n, d) for n, d, _ in cases if d] + list(others))
+    disk = Disk({n: d for n, d, _ in cases if d}, **limits)
+    bad = 0
+    for name, _, steps in cases:
+        at = start(sim, name)
+        for s in steps:
+            sim.settle(0.4, 60)
+            sim.type(s)
+        sim.settle(1.5, 60)
+        got = leave(sim, at)
+        while got and b'\b \b' in got:           # a character taken back
+            got = re.sub(rb'[^\b]\x08 \x08', b'', got, count=1)
+        lines = [s[:-1] for s in steps if s.endswith(b'\r')] + [b'\x03']
+        while any(b'\b' in ln for ln in lines):
+            lines = [re.sub(rb'[^\b]\x08', b'', ln, count=1) for ln in lines]
+        keys = b''.join(s for s in steps if not s.endswith(b'\r'))
+        want = session(lines, keys, disk, name, limit=20_000_000_000, echo=True)[0].encode('latin1')
+        file, model = cpmsim.get(c, name), disk.get(name)
+        text = [d and d.split(b'\x1a')[0] for d in (file, model)]       # after the ^Z is what memory held
+        ok = same(got, want) and text[0] == text[1] and len(file or b'') == len(model or b'')
+        bad += not ok
+        print(('ok  ' if ok else 'BAD ') + f'{name:10} {len(steps)} steps, {len(got or b"")} bytes out, ' +
+              (f'a file of {len(file)} bytes' if file is not None else 'no file'), flush=True)
+        if not ok:
+            print('   got ', got, '\n   want', want, '\n   file', text)
+    sim.close()
+    return bad
+
+
+def full():
+    # 241 blocks of 1 KB, less four; and 64 directory entries
+    return (editor(FULLDISK, [('FILL.DAT', b'x' * 237 * 1024)], maxrecs=32) +
+            editor(FULLDIR, [(f'F{i}.X', b'x') for i in range(64)], maxfiles=0))
+
+
+PARTS = {'programs': programs, 'editor': lambda: editor(EDITOR), 'full': full}
+
+
+def main():
+    bad = sum(PARTS[p]() for p in sys.argv[1:] or PARTS)
     print('bad:', bad)
     return bad
 

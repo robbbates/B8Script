@@ -55,7 +55,7 @@
 BDOS:   EQU     5
 FCB:    EQU     5Ch             ; the CCP puts the command line's file name here
 HPAGE:  EQU     3               ; the page of the table and its handlers
-SPAREF: EQU     0               ; spare bytes in the editor (see there)
+SPAREF: EQU     1               ; spare bytes in the editor (see there)
 
         ORG     100h
 
@@ -454,8 +454,9 @@ h_def:  LD      A,(BC)          ; the letter
 ; stack while the skip lasts.)
 ; The four brackets are tested on A = the character - ")": that is zero for
 ; ")", and one INC makes it zero for "(", the code just below ")".
-; An inner call comes back with 0 or 34h in A (it met a closer), which the
-; tests after the call let pass.
+; TRICK: both openers use the one CALL. "(" jumps to it over the test for
+; "[", with Z still set, so the CALL is made. A JR is a byte less than a
+; second CALL.
 ; Strings are stepped over whole, so a bracket in one is only text.
 skip:   LD      A,(BC)
         INC     BC
@@ -466,9 +467,9 @@ skip:   LD      A,(BC)
         CP      34h             ; "]" - ")"
         RET     Z               ; "]": the same
         INC     A
-        CALL    Z,skip          ; "(": skip that whole level
+        JR      Z,sk1           ; "(": skip that whole level
         CP      33h             ; "[" - ")" + 1
-        CALL    Z,skip          ; "[": the same
+sk1:    CALL    Z,skip          ; "[": the same
         JR      skip
 nx41:   CP      '['
         JR      C,h_upper       ; A-Z

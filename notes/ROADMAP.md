@@ -26,9 +26,6 @@ big enough). Nothing open.
 - [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22).
 - [lite-games](prompts/lite-games.md): Lite versions of as many hard programs as will go, TINYBAS first (Robb,
   2026-12-22).
-- [web-lite](prompts/web-lite.md): the web player's Lite mode, running the real LITE.COM on an emulated Z80 (Robb,
-  2026-12-22). On review: the page and `web/README.md` must say plainly that it is not a full Z80 or
-  CP/M, so nobody writes machine code (`` ` ``) for it expecting it to run (Robb).
 
 ## Later
 
@@ -101,6 +98,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-23: PR 189, **The web player's Lite mode** (a stage): a Lite button opens a mode of its own, with its own
+  list (whatever is in `lite/`), running the real `LITE.COM` on a Z80 and tiny CP/M in JavaScript (`web/lite.js`,
+  ported from `run.py`, 7.3728 MHz held to real time) with a disk in memory; `W`, Save file, Open, New program. It
+  says plainly it is not a full Z80 or CP/M. Checked against `run.py` and the `z80` package; Robb ran it on Android.
 - 2026-12-22: **B8S Lite on real hardware** (Robb): `LITE.COM` ran FORM on his RC2014 under CP/M, as expected.
 - 2026-12-22: PR 186, **B8S Lite on real CP/M, and its corpus again** (a stage): run in z80pack's cpmsim, it
   behaved as the model says but for one bug (a failed `W` left its file open, so a later `W` kept failing; now

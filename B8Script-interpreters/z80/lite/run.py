@@ -244,17 +244,20 @@ class LiteRef(Ref):
     Lite times it: every ms of the wait is one look, so the key of the i-th
     look leaves n - i + 1 on top, and n looks with no key leave 0 0. A line
     for n~? is its characters and a CR in the keys; a new line is printed
-    after it, as Lite prints one. idle is as run()'s."""
+    after it, as Lite prints one. idle is as run()'s. brk: a variable's
+    letter; while it isn't 0, a Ctrl-C next in the keys is found by the break
+    polls (B8Script's; Lite has none), as if pressed while the program runs."""
 
-    def __init__(self, prog, keys, idle=None):
+    def __init__(self, prog, keys, idle=None, brk=None):
         super().__init__(prog, filepad=True)       # a CP/M file: ^Z-padded
         self.lk = bytearray(keys)
         self.idle = idle
         self.wait0 = False
         self.peak = 0
+        self.brk = brk and self.let + 2 * (ord(brk) - 0x41)
 
-    def look(self):
-        return 0                                    # the break polls
+    def look(self):                                 # the break polls
+        return self.lk.pop(0) if self.brk and self.lk[:1] == b'\x03' and self.r(self.brk) else 0
 
     def key_cmd(self):
         self.wait0 = bool(self.ds) and self.ds[-1] == 0

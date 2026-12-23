@@ -126,9 +126,19 @@ def seed(rest, after=b'', key=b'k'):
     return b'\0' * (32767 - rest) + key + after
 
 
+class Break:
+    """Keys for a program whose original is stopped by Ctrl-C and its rewrite by
+    another key, stop (Lite has no break event). In the text, 3 is that key. The
+    original gets it once its variable var is set (it is running then, not
+    waiting for a key); the rewrite gets it at its next look."""
+    def __init__(self, keys, stop, var):
+        self.orig, self.lite, self.var = keys, keys.replace(b'\x03', stop), var
+
+
 def keys():
     sys.path.insert(0, os.path.join(ROOT, 'B8Script-interpreters', 'testing'))
     from test_programs import HEX_IN, MON_IN, MON30_IN
+    from test_tinybas import SESSIONS
     from test_tweets import blackjack, breakout_clear, kingdom, lightr, maze, seeded, simon, WW
 
     def frames(k, ms):                  # each NUL is a wait of ms with no key
@@ -136,6 +146,16 @@ def keys():
 
     def unseed(t, n, ms=1):             # a test_tweets.seeded() run, its seed n
         return seed(n, frames(t.keys[1:], ms))
+
+    # TINYBAS's sessions, but for those about its memory limit. The rewrite looks
+    # at the keyboard while a BASIC program runs, so looks with no key follow each
+    # line typed. The break sessions' own programs print counts that depend on
+    # when the break comes, so these are others.
+    tiny = [k.replace(b'\x03', b'').replace(b'\r', b'\r' + b'\0' * 400) for n, k in SESSIONS
+            if n[:5] not in ('break', 'limit', 'memor')]
+    tiny.append(b'10 FOR I=1 TO 100\r20 S=S+I\r30 NEXT I\r40 PRINT S\rS=0\rRUN\r')
+    tiny.append(Break(b'10 GOTO 10\rRUN\r\x03? "A"\rGOTO 10\r\x03? "B"\r10 IF 1 THEN 10\rRUN\r\x03? "C"\r'
+                      b'10 RUN 10\rRUN\r\x03? "D"\r10 GOTO 20\r20 GOTO 10\r', b'\x1b', 'r'))
     return {
         'games/tweet140/HILO.B8S': [seed(4, b'64\r32\r16\r8\r4\r'), seed(1, b'100\r50\r25\r12\r6\r3\r2\r'),
                                     b'k0\rk0\r', seed(300, b'99\r')],
@@ -189,6 +209,7 @@ def keys():
         'programs/MON.B8S': [MON_IN, b'c000: 41 42\rc000\rC000.C003\r?\rq\r'],
         'programs/PI.B8S': [b'60\r', b'0\r', b'1\r', b'x'],
         'programs/SIEVE.B8S': [b'1\r', b'0\r', b'2x'],
+        'programs/TINYBAS.B8S': tiny,
         'programs/small/MANDEL31.B8S': [b''],
         'programs/small/MON30.B8S': [MON30_IN, b'c000: 41 42\rc000\r?\rq\r'],
     }
@@ -213,8 +234,11 @@ def rewrites():
 def compare(name, orig, lite, k):
     """One rewrite with one set of keys: (the line to print, is it right?)."""
     from run import run, LiteRef
+    ko, var = (k.orig, k.var) if isinstance(k, Break) else (k, None)
+    k = k.lite if var else k
     o = run(lite.decode('latin1'), k, limit=20_000_000_000, idle=IDLE, echo=True)[0]
-    ro, rl = (LiteRef(t, k, idle=IDLE).run(maxsteps=100_000_000).decode('latin1') for t in (orig, lite))
+    ro, rl = (LiteRef(t, kt, idle=IDLE, brk=v).run(maxsteps=100_000_000).decode('latin1')
+              for t, kt, v in ((orig, ko, var), (lite, k, None)))
     if name in SKIP_FIRST_LINE:
         o, ro, rl = (x.split('\r\n', 1)[1] for x in (o, ro, rl))
     same = o == ro and rl == ro

@@ -101,6 +101,7 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-22: **B8S Lite on real hardware** (Robb): `LITE.COM` ran FORM on his RC2014 under CP/M, as expected.
 - 2026-12-22: PR 186, **B8S Lite on real CP/M, and its corpus again** (a stage): run in z80pack's cpmsim, it
   behaved as the model says but for one bug (a failed `W` left its file open, so a later `W` kept failing; now
   closed, still 768 bytes; the model fixed too). The corpus is now 0 as is, 22 easy, 41 hard (was 0/12/51). `lite/`

@@ -143,6 +143,7 @@ def keys():
     from test_programs import HEX_IN, MON_IN, MON30_IN
     from test_games import TESTS
     from test_tinybas import SESSIONS
+    from test_b8scalc import ed, CALC_SHEET, CALC_SAVED
     from test_tweets import TESTS as TWEETS, blackjack, breakout_clear, kingdom, lightr, mash, maze, seeded, simon, WW
 
     def frames(k, ms):                  # each NUL is a wait of ms with no key
@@ -167,6 +168,26 @@ def keys():
     tiny.append(b'10 FOR I=1 TO 100\r20 S=S+I\r30 NEXT I\r40 PRINT S\rS=0\rRUN\r')
     tiny.append(Break(b'10 GOTO 10\rRUN\r\x03? "A"\rGOTO 10\r\x03? "B"\r10 IF 1 THEN 10\rRUN\r\x03? "C"\r'
                       b'10 RUN 10\rRUN\r\x03? "D"\r10 GOTO 20\r20 GOTO 10\r', b'\x1b', 'r'))
+    # B8SCALC: sheets of each kind of formula, good and bad (but for one that never
+    # ends, as Lite has no break event, and one that runs R, which the rewrite
+    # defines), and the commands (but for the help, whose text differs).
+    sheets = [
+        ed(b'12') + b'k' + ed(b'30') + b'l' + ed(b'1A 2A+') + b'k' + ed(b'2 A 2 B+') + b'k' + ed(b'A12 1+') + b'k' +
+        ed(b'H20 C1 G7+ +') + b'k' + ed(b'B8 2*') + b'kk' + ed(b'21') + b'/qn/qy',
+        ed(b'B1 2/; 10+') + b'l' + ed(b'A1') + b'k' + ed(b'A3 1+') + b'k' + ed(b'B2'),
+        ed(b'+') + b'k' + ed(b'1 0/') + b'k' + ed(b'1 0/;') + b'k' + ed(b';') + b'k' + ed(b'1 2 3') + b'iiiil' +
+        ed(b'A1 A3 6+ +') + b'k' + ed(b'B1 2*') + b'k' + ed(b'1 0/') + b'k' + ed(b'B2 1+') + b'k' + ed(b';;;') + b'k' +
+        ed(b'1 1(:1+:40=)'),
+        ed(b'A2 1+') + b'k' + ed(b'1 0/') + b'k' + ed(b'4') + b'i' + ed(b'1') + b'ik',
+        ed(b'7~2/;') + b'k' + ed(b'7~2/%;') + b'k' + ed(b'7 2~/;') + b'k' + ed(b'7 2~/%;') + b'k' + ed(b'0 32767-1-') +
+        b'k' + ed(b'5A 1~/;') + b'k' + ed(b'5A 7/%;') + b'k' + ed(b'5A 5A/;') + b'k' + ed(b'5A 3 T') + b'k' + ed(b'9 5A Q'),
+        b'/f2' + ed(b'12.5') + b'\r\x08\x0875\r=\x1b\r' + b'\x08' * 9 + b'\r' + ed(b'400') + ed(b'1.239') + b'/cn/cy' +
+        ed(b'5') + b'/zn/zy',
+        CALC_SHEET + b'/s x',
+        CALC_SHEET + b'/l' + CALC_SAVED.replace(b'\r\n', b'\r\r\r') + b'x /s',
+        b'/l' + b'\r\n'.join(ln.ljust(80) if ln else ln for ln in CALC_SAVED.split(b'\r\n')) + b'x /s',
+        b'/l' + CALC_SAVED.replace(b'A1 A2 T', b'A1 2 T').replace(b'B6 "a/b', b'K6 "a/b') + b'x ',
+        ed(b'7') + b'/lA1 5\r\n\x1b' + b'\x1b[B\x1b[C\x1b[C\x1b[A\x1b[D' + b'k' * 24 + b'l' * 10 + ed(b'1')]
     return {
         'games/MINES.B8S': played('MINES') + [b'\0' * 1234 + b'x' + b' dddd wwww aaa f sss s f' + b'\0' * 9 + b'dds ' * 5 +
                                               b'qy ssaa ddd ddd' + b' s' * 5 + b'qn'],
@@ -242,6 +263,7 @@ def keys():
         'games/tweet280/WORDY.B8S': [seed(16, WW[1].encode() + WW[0].upper().encode(), key=b'x'),
                                      seed(1, b'sassyabcdeeeeeeqqqqqzzzzzrrrrr', key=b'x') + b'k',
                                      seed(37, b'ABCDEfghijKLMNOpqrstUVWXYzzzzz')],
+        'programs/B8SCALC.B8S': sheets,
         'programs/FORM.B8S': [b'Robb\tllllllllllljj\t \t \t \tlllllll\t\r', b'\x1b', b'\t\t\t\t\t\t\t\r',
                               b'abcdefghijkl\x08\x7f\t\t\t\t\tj j\t ', b'Al\tj\tj \tl\t \t\t ',
                               b'\tjjjj \t\t\t\t llll \t\r'],
@@ -260,6 +282,8 @@ def keys():
 # builds (and on Lite): the comparison starts after that line, as
 # test_programs.py's does.
 SKIP_FIRST_LINE = {'programs/MON.B8S', 'programs/small/MON30.B8S'}
+# B8SCALC needs a checked build, for its error event, so ref.py runs the original.
+CHECKED = {'programs/B8SCALC.B8S'}
 IDLE = 1000                             # looks with no key left, and the run ends
 
 
@@ -275,11 +299,15 @@ def rewrites():
 def compare(name, orig, lite, k):
     """One rewrite with one set of keys: (the line to print, is it right?)."""
     from run import run, LiteRef
+    from ref import Ref
+    from test_b8scalc import Z80
     ko, var = (k.orig, k.var) if isinstance(k, Break) else (k, None)
     k = k.lite if var else k
     o = run(lite.decode('latin1'), k, limit=20_000_000_000, idle=IDLE, echo=True)[0]
     ro, rl = (LiteRef(t, kt, idle=IDLE, brk=v).run(maxsteps=100_000_000).decode('latin1')
               for t, kt, v in ((orig, ko, var), (lite, k, None)))
+    if name in CHECKED:
+        ro = Ref(orig, k, checked=True, **Z80).run(400_000_000).decode('latin1')
     if name in SKIP_FIRST_LINE:
         o, ro, rl = (x.split('\r\n', 1)[1] for x in (o, ro, rl))
     same = o == ro and rl == ro

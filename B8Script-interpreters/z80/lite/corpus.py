@@ -138,6 +138,7 @@ class Break:
 def keys():
     sys.path.insert(0, os.path.join(ROOT, 'B8Script-interpreters', 'testing'))
     from test_programs import HEX_IN, MON_IN, MON30_IN
+    from test_games import TESTS
     from test_tinybas import SESSIONS
     from test_tweets import blackjack, breakout_clear, kingdom, lightr, maze, seeded, simon, WW
 
@@ -146,6 +147,9 @@ def keys():
 
     def unseed(t, n, ms=1):             # a test_tweets.seeded() run, its seed n
         return seed(n, frames(t.keys[1:], ms))
+
+    def played(game):                   # the keys of test_games.py's tests of a game
+        return [k for g, _, k, _ in TESTS if g == game]
 
     # TINYBAS's sessions, but for those about its memory limit. The rewrite looks
     # at the keyboard while a BASIC program runs, so looks with no key follow each
@@ -157,6 +161,10 @@ def keys():
     tiny.append(Break(b'10 GOTO 10\rRUN\r\x03? "A"\rGOTO 10\r\x03? "B"\r10 IF 1 THEN 10\rRUN\r\x03? "C"\r'
                       b'10 RUN 10\rRUN\r\x03? "D"\r10 GOTO 20\r20 GOTO 10\r', b'\x1b', 'r'))
     return {
+        'games/MINES.B8S': played('MINES') + [b'\0' * 1234 + b'x' + b' dddd wwww aaa f sss s f' + b'\0' * 9 + b'dds ' * 5 +
+                                              b'qy ssaa ddd ddd' + b' s' * 5 + b'qn'],
+        'games/WUMPUS.B8S': played('WUMPUS') + [
+            b'\0' * 700 + b'yxz' + b'm2\rm5\rm8\r' + b's5\r1\r2\r1\r2\r3\r4\r9\r' * 3 + b'yn' + b'm8\rm99\rm1\r' * 5],
         'games/tweet140/HILO.B8S': [seed(4, b'64\r32\r16\r8\r4\r'), seed(1, b'100\r50\r25\r12\r6\r3\r2\r'),
                                     b'k0\rk0\r', seed(300, b'99\r')],
         'games/tweet140/HURKLE.B8S': [seed(23, b'32'), seed(23, b'0009952232'), seed(23, b'0009952233'),

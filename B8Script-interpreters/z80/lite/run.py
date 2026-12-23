@@ -266,7 +266,7 @@ class LiteRef(Ref):
             if k == 3:
                 self.ctlc()                         # ends the run: [1 is unset
                 return None
-            if k or not self.wait0:
+            if k or not self.wait0 or self.ev[3]:       # the idle event runs at each look
                 return k
         if self.idle is not None:                   # no more keys
             self.idle -= 1

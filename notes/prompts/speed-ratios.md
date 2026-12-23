@@ -1,6 +1,6 @@
 # Re-measure the speed ratios in benchmarks.md
 
-Mechanical. Sonnet high. **Run after the ROBOTS fitting stage has landed** (ROBOTS is one of the eight runs).
+Mechanical. Sonnet high.
 
 `docs/benchmarks.md` says its speed ratios are not re-measured since PR 54 (`^`/`~`) and PR 53 (the case ladder).
 Re-measure them with `bench.py` on every build it covers, update the tables and the text around them, and remove the

@@ -31,8 +31,8 @@ rebuilds the web player, the survey's Counts and `snapshots.txt` after):
 - [fuse6809](prompts/fuse6809.md): the 6809 fast builds' fused `^` measured, with options (Known).
 - [speed-ratios](prompts/speed-ratios.md): after fit32-robots lands (Known).
 - [safe-save](prompts/safe-save.md): a failed ^W keeps the old file (Robb, 2026-12-22).
-- [lite-editor](prompts/lite-editor.md): B8S Lite grows to 768 bytes with the editor (BDOS 10 line input), then
-  options for what else fits; escapes, if chosen, assume ANSI (Robb, 2026-12-22).
+- [lite-corpus](prompts/lite-corpus.md): Lite's first run on real CP/M, then the corpus classes and every `lite/`
+  rewrite done again from the originals (Robb, 2026-12-22).
 
 ## Later
 
@@ -62,7 +62,7 @@ rebuilds the web player, the survey's Counts and `snapshots.txt` after):
   (a micro Dwarf Fortress, PR 161) stays an experiment in `experiments/fort/`: Robb played it and won't make it a
   full game (2026-12-20). Its README keeps the numbers and the options for cheaper distance maps.
 - **B8S Lite, what's open** (2026-12-19): a Lite mode for the web player, stopping on commands Lite lacks (deferred,
-  Robb); the editor (decided: lite-editor, under Next); two loader savings (a 2-byte
+  Robb); two loader savings (a 2-byte
   NUL, a 4-byte FCB zeroing) that with `|` would also fit `~`, not taken: they need checks on real CP/M first.
 - **The next emergent game** (2026-12-17): Robb is choosing, and will bring it up. Options laid out: WIRE
   (Wireworld: draw circuits from 4 cell kinds; gates, clocks, a computer), SAND (a powder toy: sand, water, fire,
@@ -103,6 +103,10 @@ Under discussion, nothing decided unless the note says so:
 
 ## Landed
 
+- 2026-12-22: PRs 182-183, **B8S Lite at 768 bytes** (built with Robb): a menu line editor (`I`n `D`n `L`n `G` `W`,
+  through BDOS 10), timed `n?` with any count, `0?`, the line read (a count below 0), `~` and `^`; every byte used.
+  Its `W` deletes the old file first (the safe save didn't fit) and ends the text with ^Z and NUL. 547 tests and 121
+  editor tests against `ref.py`; not yet run on a real CP/M. The corpus and `lite/` are behind: lite-corpus.
 - 2026-12-22: PR 180, **Program storage in implementing.md** (a stage): what each build does to load and save, paste
   and printing in the generic Z80 editor, what optional storage routines must do and how ^R and ^W use them, and a
   program's own storage (the CompactFlash kit as the example). Found: the CP/M and Windows editors don't notice a
